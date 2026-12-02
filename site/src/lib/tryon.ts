@@ -1,5 +1,5 @@
-// Presets for the virtual try-on. Both nails and hair are repainted on the visitor's
-// own photo by an image-editing AI on the server (a few cents each, capped per day).
+// Presets for the virtual try-on. Nails are tracked and painted live in the browser
+// (see nailEngine.ts). Hairstyles are made by an image-editing AI on the server.
 
 export type NailFinish = "gloss" | "matte" | "chrome" | "glitter" | "french" | "ombre" | "cateye";
 
@@ -10,14 +10,15 @@ export type NailDesign = {
   base: string; // main colour (swatch)
   accent?: string; // tip / glitter / second colour (swatch)
   service: string; // service id to book this look
+  sheer?: number; // how much of the natural nail shows through (opacity 0..1, default 0.96)
   look: string; // what the manicure looks like, for the image model
 };
 
 export const nailDesigns: NailDesign[] = [
   { id: "classic-red", name: "Classic red", finish: "gloss", base: "#b3121f", service: "gel-nails", look: "an opaque classic true-red gel polish (colour close to #b3121f) with a high-gloss top coat" },
-  { id: "milky-pink", name: "Milky pink", finish: "gloss", base: "#f0c4c6", service: "gel-nails", look: "a sheer milky baby-pink gel polish (colour close to #f0c4c6), slightly translucent, with a glossy top coat" },
-  { id: "french", name: "French tips", finish: "french", base: "#f3d3cc", accent: "#fbfaf7", service: "gel-nails", look: "a classic French manicure: a sheer natural pink base with a thin, crisp, soft-white smile line on the free edge of each nail, glossy top coat" },
-  { id: "babyboomer", name: "Baby boomer", finish: "ombre", base: "#efc2bb", accent: "#fbf6f2", service: "acrylic-nails", look: "a baby boomer ombre: soft nude pink at the cuticle fading smoothly into milky white at the tip, with no hard line, glossy top coat" },
+  { id: "milky-pink", name: "Milky pink", finish: "gloss", base: "#f0c4c6", sheer: 0.78, service: "gel-nails", look: "a sheer milky baby-pink gel polish (colour close to #f0c4c6), slightly translucent, with a glossy top coat" },
+  { id: "french", name: "French tips", finish: "french", base: "#f1cdc6", accent: "#fbfaf7", sheer: 0.8, service: "gel-nails", look: "a classic French manicure: a sheer natural pink base with a thin, crisp, soft-white smile line on the free edge of each nail, glossy top coat" },
+  { id: "babyboomer", name: "Baby boomer", finish: "ombre", base: "#efc2bb", accent: "#fbf6f2", sheer: 0.86, service: "acrylic-nails", look: "a baby boomer ombre: soft nude pink at the cuticle fading smoothly into milky white at the tip, with no hard line, glossy top coat" },
   { id: "cherry-wine", name: "Cherry wine", finish: "gloss", base: "#5a0f1e", service: "gel-nails", look: "an opaque deep cherry-wine burgundy gel polish (colour close to #5a0f1e) with a high-gloss top coat" },
   { id: "chrome", name: "Silver chrome", finish: "chrome", base: "#c9ccd2", accent: "#ffffff", service: "gel-nails", look: "a mirror silver chrome powder finish that reflects the surroundings like polished metal" },
   { id: "gold-glitter", name: "Gold glitter", finish: "glitter", base: "#d8b35f", accent: "#fff3c4", service: "gel-nails", look: "a dense, fine champagne-gold glitter gel polish that sparkles in the light, sealed under a smooth glossy top coat" },
@@ -26,6 +27,18 @@ export const nailDesigns: NailDesign[] = [
   { id: "black-matte", name: "Black matte", finish: "matte", base: "#1b1a1d", service: "gel-nails", look: "an opaque black polish with a velvety matte top coat, with no shine or reflections" },
   { id: "coral", name: "Summer coral", finish: "gloss", base: "#f36b5a", service: "manicure", look: "an opaque bright summer coral polish (colour close to #f36b5a) with a glossy top coat" },
   { id: "nude", name: "Soft nude", finish: "gloss", base: "#d9a58f", service: "gel-reinforced", look: "a soft, warm nude-beige gel polish (colour close to #d9a58f) with a glossy top coat and a very clean cuticle line" },
+  { id: "hot-pink", name: "Hot pink", finish: "gloss", base: "#e2206f", service: "gel-nails", look: "an opaque vivid hot-pink gel polish (colour close to #e2206f) with a glossy top coat" },
+  { id: "dusty-rose", name: "Dusty rose", finish: "gloss", base: "#c98089", service: "gel-nails", look: "an opaque dusty rose gel polish (colour close to #c98089) with a glossy top coat" },
+  { id: "peach", name: "Peach sorbet", finish: "gloss", base: "#f7a98a", service: "manicure", look: "an opaque soft peach polish (colour close to #f7a98a) with a glossy top coat" },
+  { id: "baby-blue", name: "Baby blue", finish: "gloss", base: "#a9cdea", service: "gel-nails", look: "an opaque pastel baby-blue gel polish (colour close to #a9cdea) with a glossy top coat" },
+  { id: "sage", name: "Sage green", finish: "gloss", base: "#9db59a", service: "gel-nails", look: "an opaque muted sage-green gel polish (colour close to #9db59a) with a glossy top coat" },
+  { id: "navy", name: "Midnight navy", finish: "gloss", base: "#14213f", service: "gel-nails", look: "an opaque deep navy gel polish (colour close to #14213f) with a high-gloss top coat" },
+  { id: "chocolate", name: "Chocolate", finish: "gloss", base: "#4a2a20", service: "gel-nails", look: "an opaque rich chocolate-brown gel polish (colour close to #4a2a20) with a high-gloss top coat" },
+  { id: "black-gloss", name: "Black gloss", finish: "gloss", base: "#121114", service: "gel-nails", look: "an opaque jet-black gel polish with a mirror-like glossy top coat" },
+  { id: "rose-chrome", name: "Rose chrome", finish: "chrome", base: "#e3a9a4", accent: "#fff1ec", service: "gel-nails", look: "a mirror rose-gold chrome powder finish that reflects the surroundings like polished metal" },
+  { id: "pink-glitter", name: "Pink glitter", finish: "glitter", base: "#e79ab4", accent: "#ffe3ee", service: "gel-nails", look: "a dense, fine pink glitter gel polish that sparkles in the light, sealed under a smooth glossy top coat" },
+  { id: "ruby-cat-eye", name: "Ruby cat eye", finish: "cateye", base: "#4d0a18", accent: "#ff7a8f", service: "gel-nails", look: "a deep ruby-red magnetic cat-eye gel polish with a bright velvety shimmer band running diagonally across each nail, glossy top coat" },
+  { id: "white", name: "Milk white", finish: "gloss", base: "#f6f1ea", service: "gel-nails", look: "an opaque soft milk-white gel polish with a glossy top coat" },
 ];
 
 export type NailShape = "natural" | "round" | "square" | "almond" | "coffin";

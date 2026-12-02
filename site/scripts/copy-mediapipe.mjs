@@ -11,6 +11,12 @@ mkdirSync(out, { recursive: true });
 const src = join(root, "node_modules", "@mediapipe", "tasks-vision", "wasm");
 for (const f of ["vision_wasm_internal.js", "vision_wasm_internal.wasm"]) cpSync(join(src, f), join(out, f));
 
+// ONNX Runtime (WebAssembly) for the nail segmentation model, served from our own origin.
+const ortOut = join(root, "public", "ort");
+mkdirSync(ortOut, { recursive: true });
+const ortSrc = join(root, "node_modules", "onnxruntime-web", "dist");
+for (const f of ["ort.wasm.min.js", "ort-wasm-simd-threaded.mjs", "ort-wasm-simd-threaded.wasm"]) cpSync(join(ortSrc, f), join(ortOut, f));
+
 const model = join(out, "hand_landmarker.task");
 if (!existsSync(model)) {
   try {
