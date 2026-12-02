@@ -5,9 +5,10 @@ import { useEffect, useState } from "react";
 import { CloseIcon, MenuIcon, PhoneIcon } from "./Icons";
 import { BagButton } from "./AddToBag";
 import { LangSwitch, useT } from "./Lang";
+import { AccountLink } from "./Club";
 
 
-export function Header({ name, phone }: { name: string; phone?: string }) {
+export function Header({ name, phone, club }: { name: string; phone?: string; club?: boolean }) {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const path = usePathname();
@@ -40,6 +41,7 @@ export function Header({ name, phone }: { name: string; phone?: string }) {
           {links.map((l) => <Link key={l.href} href={l.href} className="text-muted hover:text-ink">{l.label}</Link>)}
           {tel && <a href={tel} className="inline-flex items-center gap-1.5 font-medium text-ink hover:text-accent"><PhoneIcon size={16} />{phone}</a>}
           {onShop && <BagButton />}
+          {club && <AccountLink className="whitespace-nowrap text-muted hover:text-ink" />}
           <LangSwitch />
           {!onBook && <Link href="/book" className="btn-primary !py-2.5">{t.nav.book}</Link>}
         </nav>
@@ -56,6 +58,7 @@ export function Header({ name, phone }: { name: string; phone?: string }) {
           {links.map((l) => (
             <Link key={l.href} href={l.href} onClick={() => setOpen(false)} className="rounded-lg px-2 py-3 text-base hover:bg-soft">{l.label}</Link>
           ))}
+          {club && <AccountLink className="rounded-lg px-2 py-3 text-base hover:bg-soft" />}
           <LangSwitch full />
         </nav>
       )}

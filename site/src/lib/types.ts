@@ -48,6 +48,7 @@ export type SalonSettings = {
   booking_window_days: number;
   slot_step_minutes: number;
   default_theme: string;
+  club?: Partial<import("./club").ClubCfg>;
 };
 
 export type Busy = { staff_id: string; starts_at: string; ends_at: string };

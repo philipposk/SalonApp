@@ -10,11 +10,12 @@ import { eur } from "@/lib/money";
 import { ProductImage } from "./ProductImage";
 import { Avatar } from "./Avatar";
 import { ArrowUpRightIcon, CloseIcon } from "./Icons";
+import { ClubSettingsAdmin, DealsAdmin, MembersAdmin } from "./ClubAdmin";
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const ORDER = [1, 2, 3, 4, 5, 6, 0];
 
-type BookingRow = { id: string; starts_at: string; ends_at: string; customer_name: string; customer_phone: string; notes: string | null; status: string; service_names: string; staff_id: string };
+type BookingRow = { member_id?: string | null; discount?: number | null; price?: number | null; id: string; starts_at: string; ends_at: string; customer_name: string; customer_phone: string; notes: string | null; status: string; service_names: string; staff_id: string };
 
 export function StaffPortal({ services, demoStaff }: { services: Service[]; demoStaff: Staff[] }) {
   const [session, setSession] = useState<Session | null>(null);
@@ -115,7 +116,7 @@ function Portal({ session, services }: { session: Session; services: Service[] }
     </Shell>
   );
 
-  const tabs = [["profile", "My profile"], ["bookings", "My bookings"], ...(me.is_admin ? [["all", "All bookings"], ["team", "Team"], ["services", "Services"], ["orders", "Shop orders"], ["products", "Products"], ["salon", "Salon info"]] : [])];
+  const tabs = [["profile", "My profile"], ["bookings", "My bookings"], ["members", "Members"], ...(me.is_admin ? [["all", "All bookings"], ["deals", "Deals"], ["club", "Club"], ["team", "Team"], ["services", "Services"], ["orders", "Shop orders"], ["products", "Products"], ["salon", "Salon info"]] : [])];
   return (
     <Shell wide>
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -136,6 +137,9 @@ function Portal({ session, services }: { session: Session; services: Service[] }
         }} />}
         {tab === "bookings" && <Bookings filter={me.id} />}
         {tab === "all" && <Bookings />}
+        {tab === "members" && <MembersAdmin isAdmin={!!me.is_admin} />}
+        {tab === "deals" && <DealsAdmin />}
+        {tab === "club" && <ClubSettingsAdmin />}
         {tab === "team" && <TeamAdmin />}
         {tab === "services" && <ServicesAdmin />}
         {tab === "orders" && <OrdersAdmin />}
@@ -303,8 +307,10 @@ function Bookings({ filter }: { filter?: string }) {
                   <div className="text-sm">{r.service_names}</div>
                   <div className="text-sm text-muted"><a href={`tel:${r.customer_phone}`} className="hover:text-ink">{r.customer_phone}</a>{!filter && `, with ${staff[r.staff_id] ?? "?"}`}</div>
                   {r.notes && <div className="text-sm italic text-muted">“{r.notes}”</div>}
+                  {(r.member_id || !!Number(r.discount)) && <div className="mt-1 flex flex-wrap gap-2">{r.member_id && <span className="chip">Club member</span>}{!!Number(r.discount) && <span className="chip !border-accent !text-accent">Deal: {eur(Number(r.discount))} off, pays {eur(Number(r.price) - Number(r.discount))}</span>}</div>}
                 </div>
                 <span className="chip">{r.status}</span>
+                {r.status === "confirmed" && new Date(r.starts_at) < new Date() && <button onClick={() => setStatus(r.id, "done")} className="btn-ghost !px-4 !py-2 text-sm">Done{r.member_id ? " (adds stamp)" : ""}</button>}
                 {r.status === "confirmed" && <button onClick={() => setStatus(r.id, "cancelled")} className="text-sm text-muted hover:text-ink">Cancel</button>}
                 {r.status === "confirmed" && new Date(r.starts_at) < new Date() && <button onClick={() => setStatus(r.id, "no_show")} className="text-sm text-muted hover:text-ink">No-show</button>}
               </div>

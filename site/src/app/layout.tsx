@@ -35,7 +35,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="min-h-screen font-sans">
         <LangProvider lang={lang}>
         <ThemeProvider defaultTheme={settings.default_theme}>
-          <Header name={settings.name} phone={settings.phone} />
+          <Header name={settings.name} phone={settings.phone} club={settings.club?.enabled !== false} />
           <main>{children}</main>
           <Footer settings={settings} />
           <MobileBar phone={settings.phone} />
