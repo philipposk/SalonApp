@@ -25,7 +25,7 @@ export const nailDesigns: NailDesign[] = [
   { id: "cat-eye", name: "Emerald cat eye", finish: "cateye", base: "#0d3b2e", accent: "#6fe0b3", service: "gel-nails", look: "a deep emerald-green magnetic cat-eye gel polish with a bright, velvety light-green shimmer band running diagonally across each nail, glossy top coat" },
   { id: "black-matte", name: "Black matte", finish: "matte", base: "#1b1a1d", service: "gel-nails", look: "an opaque black polish with a velvety matte top coat, with no shine or reflections" },
   { id: "coral", name: "Summer coral", finish: "gloss", base: "#f36b5a", service: "manicure", look: "an opaque bright summer coral polish (colour close to #f36b5a) with a glossy top coat" },
-  { id: "nude", name: "Soft nude", finish: "gloss", base: "#d9a58f", service: "russian-manicure", look: "a soft, warm nude-beige gel polish (colour close to #d9a58f) with a glossy top coat and a very clean cuticle line" },
+  { id: "nude", name: "Soft nude", finish: "gloss", base: "#d9a58f", service: "gel-reinforced", look: "a soft, warm nude-beige gel polish (colour close to #d9a58f) with a glossy top coat and a very clean cuticle line" },
 ];
 
 export type NailShape = "natural" | "round" | "square" | "almond" | "coffin";
