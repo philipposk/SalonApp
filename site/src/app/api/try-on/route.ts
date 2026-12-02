@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { sb } from "@/lib/supabase";
 import { hairPrompt, hairStyles, TRYON_DAILY_CAP, TRYON_PER_VISITOR_DAY } from "@/lib/tryon";
+import { editImage, imageEditConfigured } from "@/lib/imageEdit";
 
 // AI hairstyle preview. The photo is sent to the image model and the result returned;
 // nothing is stored. Spend is capped per visitor and per day (see site_tryon_take).
@@ -9,8 +10,6 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-const KEY = process.env.GEMINI_API_KEY || process.env.GOOGLE_AI_API_KEY || "";
-const MODELS = Array.from(new Set([process.env.TRYON_MODEL, "gemini-2.5-flash-image", "gemini-3.1-flash-image-preview"].filter(Boolean))) as string[];
 const PER_VISITOR = Number(process.env.TRYON_PER_VISITOR_DAY) || TRYON_PER_VISITOR_DAY;
 const CAP = Number(process.env.TRYON_DAILY_CAP) || TRYON_DAILY_CAP;
 const SECRET = process.env.TRYON_SECRET || "";
@@ -53,7 +52,7 @@ async function quota(visitor: string, delta: 0 | 1 | -1): Promise<Quota> {
   return { ok: true, left: Math.min(PER_VISITOR - mine, CAP - total) - delta };
 }
 
-const enabled = () => Boolean(KEY && (SECRET || !sb()));
+const enabled = () => Boolean(imageEditConfigured && (SECRET || !sb()));
 
 export async function GET(req: NextRequest) {
   if (!enabled()) return NextResponse.json({ enabled: false, left: 0 });
@@ -61,8 +60,6 @@ export async function GET(req: NextRequest) {
   if (q.reason === "unavailable") return NextResponse.json({ enabled: false, left: 0 });
   return NextResponse.json({ enabled: true, left: q.ok ? q.left : 0, reason: q.reason });
 }
-
-type GeminiPart = { text?: string; inlineData?: { mimeType: string; data: string }; inline_data?: { mime_type: string; data: string } };
 
 export async function POST(req: NextRequest) {
   if (!enabled()) return NextResponse.json({ error: "AI previews aren't switched on yet." }, { status: 503 });
@@ -83,37 +80,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: msg, left: 0 }, { status: 429 });
   }
 
-  const payload = {
-    contents: [{ role: "user", parts: [{ inline_data: { mime_type: m[1], data: m[2] } }, { text: hairPrompt(style) }] }],
-    generationConfig: { responseModalities: ["IMAGE"] },
-  };
-  let lastErr = "";
-  for (const model of MODELS) {
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-goog-api-key": KEY },
-      body: JSON.stringify(payload),
-    }).catch((e) => { lastErr = String(e); return null; });
-    if (!r) continue;
-    if (r.status === 404) { lastErr = `model ${model} not found`; continue; }
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) {
-      console.error("[try-on] model error", r.status, JSON.stringify(j).slice(0, 400));
-      const back = await quota(visitor, -1);
-      return NextResponse.json({ error: "The preview couldn't be made right now. Please try again in a minute.", left: back.left }, { status: 502 });
-    }
-    const parts: GeminiPart[] = j?.candidates?.[0]?.content?.parts || [];
-    const img = parts.find((p) => p.inlineData || p.inline_data);
-    const data = img?.inlineData?.data || img?.inline_data?.data;
-    const mime = img?.inlineData?.mimeType || img?.inline_data?.mime_type || "image/png";
-    if (!data) {
-      console.error("[try-on] no image returned", JSON.stringify(j).slice(0, 400));
-      const back = await quota(visitor, -1);
-      return NextResponse.json({ error: "We couldn't restyle this photo. Try a clear, front-facing selfie with your hair visible.", left: back.left }, { status: 422 });
-    }
-    return NextResponse.json({ image: `data:${mime};base64,${data}`, left: q.left });
-  }
-  console.error("[try-on] all models failed", lastErr);
+  const res = await editImage(m[1], m[2], hairPrompt(style));
+  if (res.ok) return NextResponse.json({ image: res.image, left: q.left });
+  console.error("[try-on] failed", res.kind, res.detail);
   const back = await quota(visitor, -1);
-  return NextResponse.json({ error: "The preview couldn't be made right now. Please try again later.", left: back.left }, { status: 502 });
+  return res.kind === "refused"
+    ? NextResponse.json({ error: "We couldn't restyle this photo. Try a clear, front-facing selfie with your hair visible.", left: back.left }, { status: 422 })
+    : NextResponse.json({ error: "The preview couldn't be made right now. Please try again later.", left: back.left }, { status: 502 });
 }
