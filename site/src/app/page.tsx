@@ -29,11 +29,11 @@ export default async function Home() {
       <section className="marble relative -mt-16 overflow-hidden pt-16">
         <div className="container-x grid grid-cols-1 items-center gap-12 pb-20 pt-10 md:grid-cols-[1.1fr_1fr] md:pt-16">
           <div>
-            <p className="eyebrow">Nail bar · ΑΘΗΝΑ</p>
+            <p className="eyebrow">Βύρωνας, Αθήνα</p>
             <h1 className="mt-5 font-display text-[3.4rem] font-medium leading-[.95] tracking-tight sm:text-7xl lg:text-8xl">
               {settings.tagline.replace(/\.$/, "")}<span className="text-accent">.</span>
             </h1>
-            <div className="meander mt-6 w-40" aria-hidden />
+            <div className="rule mt-7 w-16" aria-hidden />
             <p className="mt-6 max-w-md text-lg text-muted">{settings.about}</p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link href="/book" className="btn-primary !px-8 !py-4 text-base">Book an appointment</Link>
@@ -45,7 +45,7 @@ export default async function Home() {
                 <div className="flex flex-wrap gap-2">
                   {popular.map((s) => (
                     <Link key={s.id} href={`/book?service=${s.id}`} className="rounded-full border border-line bg-surface px-4 py-2 text-sm transition hover:border-accent hover:text-accent">
-                      {s.name} <span className="text-muted">· €{s.price}</span>
+                      {s.name} <span className="ml-1.5 font-semibold text-accent">€{s.price}</span>
                     </Link>
                   ))}
                 </div>
@@ -61,9 +61,9 @@ export default async function Home() {
         <div className="container-x">
           <div className="marble relative overflow-hidden rounded-[2rem] border border-gold/30 px-6 py-12 shadow-[0_30px_80px_-40px_rgb(var(--accent)/.45)] sm:px-12">
           <div className="text-center">
-            <p className="eyebrow">Τιμοκατάλογος · Price list</p>
+            <p className="eyebrow">Τιμοκατάλογος</p>
             <h2 className="mt-3 font-display text-5xl font-medium tracking-tight sm:text-6xl">Services & prices</h2>
-            <div className="meander mx-auto mt-5 w-48" aria-hidden />
+            <div className="rule mx-auto mt-6 w-16" aria-hidden />
             <p className="mx-auto mt-5 max-w-lg text-muted">Pick one or several. Extras add on to any service, and the time is added up for you when you book.</p>
           </div>
           <div className="mt-12 grid gap-x-14 gap-y-12 md:grid-cols-2 lg:grid-cols-3">
@@ -77,7 +77,7 @@ export default async function Home() {
             ))}
           </div>
           <p className="mt-12 text-center text-sm text-muted">
-            Also at the studio: <b className="font-medium text-ink">Hair studio · Lash lift · Brow lamination</b>.{" "}
+            Also at the studio: <b className="font-medium text-ink">hair styling, lash lift and brow lamination</b>.{" "}
             {settings.phone ? <a href={`tel:${settings.phone.replace(/[^0-9+]/g, "")}`} className="font-medium text-accent underline underline-offset-4">Call {settings.phone}</a> : "Call us"} to book these.
           </p>
           </div>
@@ -160,7 +160,7 @@ export default async function Home() {
         <div className="container-x">
           <div className="card grid items-center gap-8 overflow-hidden p-8 md:grid-cols-[1.3fr_1fr] md:p-12">
             <div>
-              <p className="eyebrow">New · Virtual try-on</p>
+              <p className="eyebrow">Virtual try-on</p>
               <h2 className="mt-3 font-display text-4xl tracking-tight sm:text-5xl">See it on you first</h2>
               <p className="mt-4 max-w-md text-muted">Snap a photo of your hand to try twelve nail designs, or a selfie to preview a new cut or colour, before you book.</p>
               <div className="mt-6 flex flex-wrap gap-3">
@@ -215,7 +215,7 @@ function SectionTitle({ eyebrow, title, sub }: { eyebrow: string; title: string;
     <div className="max-w-2xl">
       <p className="eyebrow">{eyebrow}</p>
       <h2 className="mt-3 font-display text-5xl font-medium tracking-tight sm:text-6xl">{title}</h2>
-      <div className="meander mt-4 w-32" aria-hidden />
+      <div className="rule mt-5 w-16" aria-hidden />
       {sub && <p className="mt-4 text-muted">{sub}</p>}
     </div>
   );

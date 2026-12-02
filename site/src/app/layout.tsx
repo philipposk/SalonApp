@@ -17,7 +17,7 @@ export const revalidate = 60;
 export async function generateMetadata(): Promise<Metadata> {
   const s = await getSettings();
   return {
-    title: { default: `${s.name} · Book online`, template: `%s · ${s.name}` },
+    title: { default: `${s.name}, Athens`, template: `%s | ${s.name}` },
     description: `${s.tagline} Book manicures, pedicures and more online in seconds.`,
     openGraph: { title: s.name, description: s.tagline, type: "website" },
   };

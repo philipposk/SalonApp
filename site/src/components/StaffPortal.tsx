@@ -295,8 +295,10 @@ function Bookings({ filter }: { filter?: string }) {
               <div key={r.id} className={`card flex flex-wrap items-center gap-4 p-4 ${r.status !== "confirmed" ? "opacity-50" : ""}`}>
                 <div className="w-24 font-display text-lg tabular-nums">{fmtTime(new Date(r.starts_at))}</div>
                 <div className="min-w-0 flex-1">
-                  <div className="font-medium">{r.customer_name} <span className="text-sm font-normal text-muted">· {r.service_names}</span></div>
-                  <div className="text-sm text-muted"><a href={`tel:${r.customer_phone}`} className="hover:text-ink">{r.customer_phone}</a>{!filter && ` · with ${staff[r.staff_id] ?? "?"}`}{r.notes ? ` · “${r.notes}”` : ""}</div>
+                  <div className="font-medium">{r.customer_name}</div>
+                  <div className="text-sm">{r.service_names}</div>
+                  <div className="text-sm text-muted"><a href={`tel:${r.customer_phone}`} className="hover:text-ink">{r.customer_phone}</a>{!filter && `, with ${staff[r.staff_id] ?? "?"}`}</div>
+                  {r.notes && <div className="text-sm italic text-muted">“{r.notes}”</div>}
                 </div>
                 <span className="chip">{r.status}</span>
                 {r.status === "confirmed" && <button onClick={() => setStatus(r.id, "cancelled")} className="text-sm text-muted hover:text-ink">Cancel</button>}
