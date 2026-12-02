@@ -14,7 +14,7 @@ const en = {
     heroText: "Manicure, pedicure and acrygel, hair studio, lash lift and brow lamination, at Kyprou 6 in Vyronas.",
     book: "Book an appointment", prices: "See prices", quick: "Quick book",
     pricesScript: "Price list", pricesTitle: "Services & prices",
-    pricesSub: "Pick one or several. Extras add on to any service, and the time is added up for you when you book.",
+    pricesSub: "Extras can be added to any service.",
     popular: "Popular", min: "min",
     extraCats: [
       { title: "Hair studio", items: [{ name: "Haircut and styling", desc: "Cut, blow-dry and styling for every occasion." }, { name: "Colour", desc: "Colour, highlights and toning." }] },
@@ -41,7 +41,7 @@ const en = {
   footer: { contact: "Contact", hours: "Opening hours", manage: "Manage a booking", shop: "Shop" },
   book: {
     steps: ["Services", "Professional", "Date & time", "Your details"],
-    whatTitle: "What would you like?", whatSub: "Pick one or more. You can combine services in a single visit.", all: "All",
+    whatTitle: "What would you like?", whatSub: "Pick one or more.", all: "All",
     whoTitle: "Who would you like?", whoSub: "Choose a favourite, or get the earliest time with anyone on the team.",
     anyone: "Anyone available", anyoneSub: "Most choice of times", onlyEligible: "Only showing people who do every service you picked.",
     timeTitle: "Pick a time", timeSub: (min: number, who: string) => `${min} min with ${who}. Times are Athens time.`, anyoneLower: "anyone available",
@@ -49,7 +49,7 @@ const en = {
     morning: "Morning", afternoon: "Afternoon", evening: "Evening",
     noTimes: "No free times on this day. Try another date", noTimesAny: " or choose “Anyone available”",
     detailsTitle: "Almost done", detailsSub: "We'll only use these to confirm and remind you about your visit.",
-    name: "Full name", mobile: "Mobile", email: "Email (optional)", notes: "Anything we should know? (optional)", notesPh: "Colour ideas, allergies, nail length…",
+    name: "Full name", mobile: "Mobile phone", email: "Email (optional)", notes: "Notes (optional): colour ideas, allergies, nail length", notesPh: "Colour ideas, allergies, nail length…",
     booking: "Booking…", confirmBooking: "Confirm booking", confirm: "Confirm", policy: "Free cancellation up to 24 hours before. By booking you agree to our salon policy.",
     skip: "Skip", next: "Continue", back: "Back", choose: "Choose a service",
     visit: "Your visit", nothing: "Nothing selected yet.", with: "With", when: "When", duration: "Duration", total: "Total (pay in salon)",
@@ -81,7 +81,9 @@ const en = {
   },
   errors: {
     slot: "Someone just booked that time. Please pick another slot.", hours: "That time is outside working hours. Please pick another slot.",
-    past: "That time has already passed.", notFound: "We couldn't find that booking.", generic: "Something went wrong. Please try again or call us.", gone: "These products are no longer available. Please refresh the shop.",
+    past: "That time has already passed.", notFound: "We couldn't find that booking.", generic: "Something went wrong. Please try again or call us.",
+    bad_phone: "Please enter a real mobile number, e.g. 69XX XXX XXX.", too_many: "This number already has several bookings. Please call us to book more.",
+    gone: "These products are no longer available. Please refresh the shop.",
   },
 };
 
@@ -96,7 +98,7 @@ const el: Dict = {
     heroText: "Μανικιούρ, πεντικιούρ και acrygel, hair studio, lash lift και brow lamination, στην Κύπρου 6 στον Βύρωνα.",
     book: "Κλείστε ραντεβού", prices: "Τιμοκατάλογος", quick: "Γρήγορο ραντεβού",
     pricesScript: "Price list", pricesTitle: "Υπηρεσίες και τιμές",
-    pricesSub: "Επιλέξτε μία ή περισσότερες. Τα extra προστίθενται σε κάθε υπηρεσία και ο χρόνος υπολογίζεται αυτόματα στο ραντεβού.",
+    pricesSub: "Τα extra προστίθενται σε οποιαδήποτε υπηρεσία.",
     popular: "Δημοφιλές", min: "λεπτά",
     extraCats: [
       { title: "Hair studio", items: [{ name: "Κούρεμα και χτένισμα", desc: "Κούρεμα, πιστολάκι και χτένισμα για κάθε περίσταση." }, { name: "Βαφή", desc: "Βαφή, ανταύγειες και τόνοι." }] },
@@ -123,7 +125,7 @@ const el: Dict = {
   footer: { contact: "Επικοινωνία", hours: "Ωράριο", manage: "Διαχείριση ραντεβού", shop: "Κατάστημα" },
   book: {
     steps: ["Υπηρεσίες", "Τεχνίτρια", "Ημέρα και ώρα", "Στοιχεία"],
-    whatTitle: "Τι θα θέλατε;", whatSub: "Επιλέξτε μία ή περισσότερες. Μπορείτε να συνδυάσετε υπηρεσίες στην ίδια επίσκεψη.", all: "Όλα",
+    whatTitle: "Τι θα θέλατε;", whatSub: "Μία ή περισσότερες.", all: "Όλα",
     whoTitle: "Με ποια θα θέλατε;", whoSub: "Διαλέξτε την αγαπημένη σας, ή πάρτε την πιο κοντινή ώρα με όποια είναι διαθέσιμη.",
     anyone: "Όποια είναι διαθέσιμη", anyoneSub: "Περισσότερες διαθέσιμες ώρες", onlyEligible: "Εμφανίζονται μόνο όσες κάνουν όλες τις υπηρεσίες που διαλέξατε.",
     timeTitle: "Διαλέξτε ώρα", timeSub: (min: number, who: string) => `${min} λεπτά με ${who}. Ώρα Ελλάδας.`, anyoneLower: "όποια είναι διαθέσιμη",
@@ -131,7 +133,7 @@ const el: Dict = {
     morning: "Πρωί", afternoon: "Απόγευμα", evening: "Βράδυ",
     noTimes: "Δεν υπάρχουν ελεύθερες ώρες αυτή τη μέρα. Δοκιμάστε άλλη ημερομηνία", noTimesAny: " ή επιλέξτε «Όποια είναι διαθέσιμη»",
     detailsTitle: "Σχεδόν έτοιμο", detailsSub: "Θα τα χρησιμοποιήσουμε μόνο για επιβεβαίωση και υπενθύμιση του ραντεβού σας.",
-    name: "Ονοματεπώνυμο", mobile: "Κινητό", email: "Email (προαιρετικό)", notes: "Κάτι που πρέπει να ξέρουμε; (προαιρετικό)", notesPh: "Ιδέες για χρώμα, αλλεργίες, μήκος νυχιών…",
+    name: "Ονοματεπώνυμο", mobile: "Κινητό τηλέφωνο", email: "Email (προαιρετικό)", notes: "Σημειώσεις (προαιρετικό): χρώμα, αλλεργίες, μήκος", notesPh: "Ιδέες για χρώμα, αλλεργίες, μήκος νυχιών…",
     booking: "Κράτηση…", confirmBooking: "Επιβεβαίωση ραντεβού", confirm: "Επιβεβαίωση", policy: "Δωρεάν ακύρωση έως 24 ώρες πριν. Με την κράτηση αποδέχεστε την πολιτική του καταστήματος.",
     skip: "Παράλειψη", next: "Συνέχεια", back: "Πίσω", choose: "Διαλέξτε υπηρεσία",
     visit: "Η επίσκεψή σας", nothing: "Δεν έχετε επιλέξει ακόμα.", with: "Με", when: "Πότε", duration: "Διάρκεια", total: "Σύνολο (πληρωμή στο κατάστημα)",
@@ -163,7 +165,9 @@ const el: Dict = {
   },
   errors: {
     slot: "Κάποιος μόλις έκλεισε αυτή την ώρα. Διαλέξτε άλλη.", hours: "Η ώρα είναι εκτός ωραρίου. Διαλέξτε άλλη.",
-    past: "Αυτή η ώρα έχει ήδη περάσει.", notFound: "Δεν βρήκαμε αυτό το ραντεβού.", generic: "Κάτι πήγε στραβά. Δοκιμάστε ξανά ή καλέστε μας.", gone: "Αυτά τα προϊόντα δεν είναι πια διαθέσιμα. Ανανεώστε τη σελίδα.",
+    past: "Αυτή η ώρα έχει ήδη περάσει.", notFound: "Δεν βρήκαμε αυτό το ραντεβού.", generic: "Κάτι πήγε στραβά. Δοκιμάστε ξανά ή καλέστε μας.",
+    bad_phone: "Βάλτε ένα πραγματικό κινητό, π.χ. 69XX XXX XXX.", too_many: "Αυτό το τηλέφωνο έχει ήδη αρκετά ραντεβού. Καλέστε μας για περισσότερα.",
+    gone: "Αυτά τα προϊόντα δεν είναι πια διαθέσιμα. Ανανεώστε τη σελίδα.",
   },
 };
 

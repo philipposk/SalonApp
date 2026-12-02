@@ -133,6 +133,8 @@ function friendly(msg: string) {
   if (msg.includes("past")) return "past";
   if (msg.includes("not_found")) return "notFound";
   if (msg.includes("no_items")) return "gone";
+  if (msg.includes("bad_phone")) return "bad_phone";
+  if (msg.includes("too_many")) return "too_many";
   return "generic";
 }
 
