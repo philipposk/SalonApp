@@ -135,6 +135,7 @@ function friendly(msg: string) {
   if (msg.includes("no_items")) return "gone";
   if (msg.includes("bad_phone")) return "bad_phone";
   if (msg.includes("too_many")) return "too_many";
+  if (msg.includes("need_code")) return "need_code";
   return "generic";
 }
 

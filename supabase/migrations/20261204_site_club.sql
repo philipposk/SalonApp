@@ -352,13 +352,13 @@ begin
   delete from site_members where id = auth.uid();
 end $$;
 
--- ---------- Team functions ----------
+-- ---------- Admin functions ----------
 create or replace function salon.site_staff_members(p_q text default '')
 returns table (id uuid, name text, phone text, email text, card_code text, stamps numeric, credit numeric, birthday_now boolean, sub_status text, grp text, joined timestamptz)
 language plpgsql stable security definer set search_path = salon, public, extensions as $$
 declare q text := lower(trim(coalesce(p_q, ''))); qd text := regexp_replace(coalesce(p_q, ''), '[^0-9]', '', 'g');
 begin
-  if not site_is_staff() then raise exception 'forbidden'; end if;
+  if not site_is_admin() then raise exception 'forbidden'; end if;
   return query
     select m.id, m.name, m.phone, m.email, m.card_code, site_balance(m.id, 'stamp'), site_balance(m.id, 'credit'),
            coalesce(m.birth_month = extract(month from (now() at time zone 'Europe/Athens'))::int, false),
@@ -376,7 +376,7 @@ create or replace function salon.site_staff_ledger(p_member uuid, p_action text,
 returns jsonb language plpgsql security definer set search_path = salon, public, extensions as $$
 declare v_staff text := (site_me()).id; pl site_plans;
 begin
-  if not site_is_staff() then raise exception 'forbidden'; end if;
+  if not site_is_admin() then raise exception 'forbidden'; end if;
   if not exists (select 1 from site_members where id = p_member) then raise exception 'not_found'; end if;
   perform pg_advisory_xact_lock(hashtext('site_ledger:' || p_member::text));
   if p_action = 'stamp' then
@@ -406,7 +406,7 @@ create or replace function salon.site_staff_gift(p_amount numeric, p_buyer text 
 language plpgsql security definer set search_path = salon, public, extensions as $$
 declare v_code text := site_code(10);
 begin
-  if not site_is_staff() then raise exception 'forbidden'; end if;
+  if not site_is_admin() then raise exception 'forbidden'; end if;
   if coalesce(p_amount, 0) < 5 or p_amount > 500 then raise exception 'bad_amount'; end if;
   insert into site_gift_cards (code, amount, buyer_name, recipient_name, sold_by) values (v_code, p_amount, p_buyer, p_recipient, (site_me()).id);
   return v_code;
@@ -487,12 +487,13 @@ alter table salon.site_plans enable row level security;
 alter table salon.site_gift_cards enable row level security;
 alter table salon.site_subscriptions enable row level security;
 
--- Members read their own data through the functions above. The team reads directly; only admins write deals and plans.
-create policy "members staff read" on salon.site_members for select using (site_is_staff());
-create policy "ledger staff read" on salon.site_ledger for select using (site_is_staff());
-create policy "gift staff read" on salon.site_gift_cards for select using (site_is_staff());
-create policy "subs staff read" on salon.site_subscriptions for select using (site_is_staff());
-create policy "circles staff read" on salon.site_circles for select using (site_is_staff());
+-- Members read their own data through the functions above. Only admins see members, balances and gift cards,
+-- and only admins write deals and plans. Other team members just mark visits as done.
+create policy "members admin read" on salon.site_members for select using (site_is_admin());
+create policy "ledger admin read" on salon.site_ledger for select using (site_is_admin());
+create policy "gift admin read" on salon.site_gift_cards for select using (site_is_admin());
+create policy "subs admin read" on salon.site_subscriptions for select using (site_is_admin());
+create policy "circles admin read" on salon.site_circles for select using (site_is_admin());
 create policy "deals read" on salon.site_deals for select using (active or site_is_admin());
 create policy "deals admin" on salon.site_deals for all using (site_is_admin()) with check (site_is_admin());
 create policy "plans read" on salon.site_plans for select using (active or site_is_admin());
