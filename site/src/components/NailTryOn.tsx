@@ -1,279 +1,260 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { HandLandmarker, NormalizedLandmark } from "@mediapipe/tasks-vision";
-import { nailDesigns, type NailDesign, type NailShape } from "@/lib/tryon";
-import { PhotoPicker, loadImage } from "./PhotoPicker";
+import { nailDesigns, type NailDesign } from "@/lib/tryon";
+import type { Hint, NailEngine } from "@/lib/nailEngine";
+import { loadImage } from "./PhotoPicker";
+import { CameraIcon, CloseIcon, HandIcon } from "./Icons";
 
-const MODEL_LOCAL = "/mediapipe/hand_landmarker.task";
-const MODEL_REMOTE = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
+// Live nail try-on: the camera feed (or a photo) is tracked and painted in the browser by NailEngine.
+// Nothing leaves the visitor's phone.
 
-// fingertip, previous joint, and how wide/long the nail is relative to that bone
-const FINGERS = [
-  { tip: 4, joint: 3, w: 0.66, l: 0.66, at: 0.58 }, // thumb
-  { tip: 8, joint: 7, w: 0.64, l: 0.84, at: 0.56 },
-  { tip: 12, joint: 11, w: 0.64, l: 0.84, at: 0.56 },
-  { tip: 16, joint: 15, w: 0.64, l: 0.84, at: 0.56 },
-  { tip: 20, joint: 19, w: 0.64, l: 0.86, at: 0.56 },
-];
+type Mode = "idle" | "camera" | "photo" | "frozen";
+type Load = "none" | "loading" | "ready" | "failed";
 
-type Nail = { x: number; y: number; angle: number; w: number; h: number; seed: number };
+const HINTS: Record<Hint, string> = {
+  loading: "Getting your mirror ready…",
+  nohand: "Show the back of your hand",
+  closer: "Move your hand closer",
+  farther: "Move back a little",
+  nonails: "Turn your hand so your nails face the camera",
+  dark: "Find a brighter spot",
+  ok: "",
+};
 
-let detectorPromise: Promise<HandLandmarker> | null = null;
-function getDetector() {
-  if (!detectorPromise) {
-    detectorPromise = (async () => {
-      const { FilesetResolver, HandLandmarker } = await import("@mediapipe/tasks-vision");
-      const fileset = await FilesetResolver.forVisionTasks("/mediapipe");
-      const make = (modelAssetPath: string, delegate: "GPU" | "CPU") =>
-        HandLandmarker.createFromOptions(fileset, { baseOptions: { modelAssetPath, delegate }, runningMode: "IMAGE", numHands: 2 });
-      for (const [m, d] of [[MODEL_LOCAL, "GPU"], [MODEL_LOCAL, "CPU"], [MODEL_REMOTE, "CPU"]] as const) {
-        try { return await make(m, d); } catch { /* try next */ }
-      }
-      throw new Error("Hand tracking could not start on this device.");
-    })();
-    detectorPromise.catch(() => { detectorPromise = null; });
-  }
-  return detectorPromise;
-}
-
-function nailsFromHands(hands: NormalizedLandmark[][], W: number, H: number): Nail[] {
-  const nails: Nail[] = [];
-  hands.forEach((lm, hi) => {
-    const P = (i: number) => ({ x: lm[i].x * W, y: lm[i].y * H });
-    FINGERS.forEach((f, fi) => {
-      const t = P(f.tip), j = P(f.joint);
-      const dx = t.x - j.x, dy = t.y - j.y;
-      const L = Math.hypot(dx, dy);
-      if (L < 4) return;
-      nails.push({
-        x: j.x + dx * f.at, y: j.y + dy * f.at,
-        angle: Math.atan2(dy, dx) - Math.PI / 2,
-        w: L * f.w, h: L * f.l, seed: hi * 10 + fi + 1,
-      });
-    });
-  });
-  return nails;
-}
-
-function nailPath(ctx: CanvasRenderingContext2D, w: number, h: number, shape: NailShape) {
-  // local space: x across the nail (-w/2..w/2), y from cuticle (-h/2) to free edge (+h/2)
-  const a = w / 2, b = h / 2;
-  ctx.beginPath();
-  ctx.moveTo(-a, -b * 0.35);
-  // cuticle: gentle curve
-  ctx.bezierCurveTo(-a, -b * 1.05, a, -b * 1.05, a, -b * 0.35);
-  if (shape === "square") {
-    ctx.lineTo(a, b - a * 0.35);
-    ctx.quadraticCurveTo(a, b, a - a * 0.35, b);
-    ctx.lineTo(-a + a * 0.35, b);
-    ctx.quadraticCurveTo(-a, b, -a, b - a * 0.35);
-  } else if (shape === "almond") {
-    ctx.bezierCurveTo(a, b * 0.55, a * 0.35, b * 1.05, 0, b * 1.25);
-    ctx.bezierCurveTo(-a * 0.35, b * 1.05, -a, b * 0.55, -a, -b * 0.35);
-  } else {
-    ctx.lineTo(a, b * 0.35);
-    ctx.bezierCurveTo(a, b * 1.15, -a, b * 1.15, -a, b * 0.35);
-  }
-  ctx.closePath();
-}
-
-function rand(seed: number) {
-  let s = seed * 9301 + 49297;
-  return () => ((s = (s * 9301 + 49297) % 233280) / 233280);
-}
-
-function drawNail(ctx: CanvasRenderingContext2D, n: Nail, d: NailDesign, shape: NailShape, scale: number) {
-  const w = n.w * scale, h = n.h * scale * (shape === "almond" ? 1.05 : 1);
-  ctx.save();
-  ctx.translate(n.x, n.y);
-  ctx.rotate(n.angle);
-  // soft contact shadow
-  ctx.save();
-  ctx.shadowColor = "rgba(0,0,0,.28)";
-  ctx.shadowBlur = Math.max(2, w * 0.12);
-  ctx.shadowOffsetY = w * 0.03;
-  nailPath(ctx, w, h, shape);
-  ctx.fillStyle = d.base;
-  ctx.fill();
-  ctx.restore();
-
-  nailPath(ctx, w, h, shape);
-  ctx.save();
-  ctx.clip();
-  const top = -h / 2, bot = h / 2 * (shape === "almond" ? 1.25 : 1.1);
-
-  if (d.finish === "ombre" || d.finish === "french") {
-    if (d.finish === "ombre") {
-      const g = ctx.createLinearGradient(0, top, 0, bot);
-      g.addColorStop(0, d.base); g.addColorStop(0.45, d.base); g.addColorStop(1, d.accent!);
-      ctx.fillStyle = g; ctx.fillRect(-w, top, w * 2, bot - top);
-    } else {
-      ctx.fillStyle = d.accent!;
-      ctx.beginPath();
-      const s = h * 0.2;
-      ctx.moveTo(-w, bot);
-      ctx.lineTo(-w / 2, h * 0.08);
-      ctx.quadraticCurveTo(0, h * 0.08 + s, w / 2, h * 0.08);
-      ctx.lineTo(w, bot);
-      ctx.closePath();
-      ctx.fill();
-    }
-  } else if (d.finish === "chrome") {
-    const g = ctx.createLinearGradient(-w / 2, 0, w / 2, 0);
-    g.addColorStop(0, "#7c818a"); g.addColorStop(0.22, "#f4f6f8"); g.addColorStop(0.45, "#a3a8b0");
-    g.addColorStop(0.7, "#ffffff"); g.addColorStop(1, "#6f747c");
-    ctx.fillStyle = g; ctx.fillRect(-w, top, w * 2, bot - top);
-  } else if (d.finish === "cateye") {
-    const g = ctx.createLinearGradient(-w / 2, top, w / 2, bot);
-    g.addColorStop(0, d.base); g.addColorStop(0.42, d.base); g.addColorStop(0.55, d.accent!);
-    g.addColorStop(0.68, d.base); g.addColorStop(1, d.base);
-    ctx.fillStyle = g; ctx.fillRect(-w, top, w * 2, bot - top);
-  } else if (d.finish === "glitter") {
-    const r = rand(n.seed);
-    const count = Math.round(w * h * 0.12);
-    for (let i = 0; i < count; i++) {
-      ctx.fillStyle = r() > 0.5 ? d.accent! : (r() > 0.5 ? "#ffffff" : "#a8802f");
-      ctx.globalAlpha = 0.5 + r() * 0.5;
-      const sz = Math.max(0.6, w * (0.02 + r() * 0.04));
-      ctx.fillRect((r() - 0.5) * w, top + r() * (bot - top), sz, sz);
-    }
-    ctx.globalAlpha = 1;
-  }
-
-  // depth: darker towards the sides
-  const side = ctx.createLinearGradient(-w / 2, 0, w / 2, 0);
-  side.addColorStop(0, "rgba(0,0,0,.22)"); side.addColorStop(0.25, "rgba(0,0,0,0)");
-  side.addColorStop(0.75, "rgba(0,0,0,0)"); side.addColorStop(1, "rgba(0,0,0,.22)");
-  ctx.fillStyle = side; ctx.fillRect(-w, top, w * 2, bot - top);
-
-  // gloss highlight
-  if (d.finish !== "matte") {
-    ctx.globalAlpha = d.finish === "chrome" ? 0.35 : 0.55;
-    const hl = ctx.createLinearGradient(-w * 0.3, 0, -w * 0.05, 0);
-    hl.addColorStop(0, "rgba(255,255,255,0)"); hl.addColorStop(0.5, "rgba(255,255,255,.9)"); hl.addColorStop(1, "rgba(255,255,255,0)");
-    ctx.fillStyle = hl;
-    ctx.beginPath();
-    ctx.ellipse(-w * 0.17, -h * 0.05, w * 0.09, h * 0.34, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.globalAlpha = 1;
-  } else {
-    ctx.fillStyle = "rgba(255,255,255,.06)"; ctx.fillRect(-w, top, w * 2, bot - top);
-  }
-  ctx.restore();
-
-  // thin edge
-  nailPath(ctx, w, h, shape);
-  ctx.lineWidth = Math.max(0.6, w * 0.025);
-  ctx.strokeStyle = "rgba(60,20,20,.25)";
-  ctx.stroke();
-  ctx.restore();
-}
+const icon = { width: 20, height: 20, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.5, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
+const FlipIcon = () => (<svg {...icon}><path d="M4 9a8 8 0 0 1 14.2-3.6L20 7.5M20 4v3.5h-3.5M20 15a8 8 0 0 1-14.2 3.6L4 16.5M4 20v-3.5h3.5" /></svg>);
+const PhotoIcon = () => (<svg {...icon}><rect x="3.5" y="4.5" width="17" height="15" rx="2.5" /><circle cx="9" cy="10" r="1.6" /><path d="m4.5 17 4.6-4.2 3.3 2.9 2.7-2.3 4.4 3.8" /></svg>);
 
 export function NailTryOn() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [img, setImg] = useState<HTMLCanvasElement | null>(null);
-  const [nails, setNails] = useState<Nail[]>([]);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const engineRef = useRef<NailEngine | null>(null);
+  const enginePromise = useRef<Promise<NailEngine> | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const ticket = useRef(0); // newest start wins
+
+  const [mode, setMode] = useState<Mode>("idle");
+  const [load, setLoad] = useState<Load>("none");
+  const [hint, setHint] = useState<Hint>("loading");
   const [design, setDesign] = useState<NailDesign>(nailDesigns[0]);
-  const [shape, setShape] = useState<NailShape>("round");
-  const [scale, setScale] = useState(1);
-  const [status, setStatus] = useState<"idle" | "loading" | "ready" | "nohand" | "error">("idle");
+  const [beautify, setBeautify] = useState(true);
+  const [facing, setFacing] = useState<"environment" | "user">("environment");
+  const [canFlip, setCanFlip] = useState(false);
+  const [mirror, setMirror] = useState(false);
   const [error, setError] = useState("");
+  const [canShare, setCanShare] = useState(false);
 
-  // warm up the detector as soon as the tab opens
-  useEffect(() => { getDetector().catch(() => {}); }, []);
+  useEffect(() => { setCanShare(typeof navigator !== "undefined" && typeof navigator.share === "function" && typeof navigator.canShare === "function"); }, []);
 
-  const uploadId = useRef(0);
-  const onFile = useCallback(async (file: File) => {
-    const id = ++uploadId.current; // ignore slower, older uploads
-    setStatus("loading"); setError(""); setNails([]);
-    try {
-      const c = await loadImage(file, 1400);
-      if (id !== uploadId.current) return;
-      setImg(c);
-      const det = await getDetector();
-      if (id !== uploadId.current) return;
-      const res = det.detect(c);
-      const nails = nailsFromHands(res.landmarks, c.width, c.height);
-      setNails(nails);
-      setStatus(nails.length ? "ready" : "nohand");
-    } catch (e) {
-      if (id !== uploadId.current) return;
-      setError(e instanceof Error ? e.message : "Something went wrong."); setStatus("error");
-    }
+  const stopCamera = useCallback(() => {
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
+    if (videoRef.current) videoRef.current.srcObject = null;
   }, []);
 
-  useEffect(() => {
-    const cv = canvasRef.current;
-    if (!cv || !img) return;
-    cv.width = img.width; cv.height = img.height;
-    const ctx = cv.getContext("2d")!;
-    ctx.drawImage(img, 0, 0);
-    nails.forEach((n) => drawNail(ctx, n, design, shape, scale));
-  }, [img, nails, design, shape, scale]);
+  useEffect(() => () => { ticket.current++; stopCamera(); engineRef.current?.destroy(); engineRef.current = null; }, [stopCamera]);
 
-  const save = () => {
-    const cv = canvasRef.current; if (!cv) return;
-    const a = document.createElement("a");
-    a.download = `emily-nails-${design.id}.jpg`;
-    a.href = cv.toDataURL("image/jpeg", 0.92);
-    a.click();
+  // Release the camera when the tab is hidden; the visitor restarts it with one tap.
+  useEffect(() => {
+    const onHide = () => { if (document.hidden && streamRef.current) { ticket.current++; engineRef.current?.stop(); stopCamera(); setMode("idle"); } };
+    document.addEventListener("visibilitychange", onHide);
+    return () => document.removeEventListener("visibilitychange", onHide);
+  }, [stopCamera]);
+
+  const getEngine = useCallback(() => {
+    if (!enginePromise.current) {
+      setLoad("loading");
+      enginePromise.current = (async () => {
+        const { NailEngine } = await import("@/lib/nailEngine");
+        const e = new NailEngine(canvasRef.current!, setHint, (m) => setError(m));
+        await e.init();
+        engineRef.current = e;
+        if (process.env.NODE_ENV !== "production") (window as unknown as { __nails?: NailEngine }).__nails = e;
+        setLoad("ready");
+        return e;
+      })();
+      enginePromise.current.catch(() => { enginePromise.current = null; setLoad("failed"); });
+    }
+    return enginePromise.current;
+  }, []);
+
+  useEffect(() => { engineRef.current?.setDesign(design); }, [design, load]);
+  useEffect(() => { engineRef.current?.setBeautify(beautify); }, [beautify, load]);
+
+  const startCamera = useCallback(async (want: "environment" | "user") => {
+    const id = ++ticket.current;
+    setError(""); setHint("loading");
+    if (!navigator.mediaDevices?.getUserMedia) { setError("This browser can't open the camera. Try a photo instead."); return; }
+    engineRef.current?.stop(); stopCamera();
+    setMode("camera");
+    const enginePending = getEngine(); // model download starts while the visitor answers the permission prompt
+    enginePending.catch(() => {});
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: want }, width: { ideal: 1280 }, height: { ideal: 720 } } });
+      if (id !== ticket.current) { stream.getTracks().forEach((t) => t.stop()); return; }
+      streamRef.current = stream;
+      const settings = stream.getVideoTracks()[0]?.getSettings() || {};
+      const selfie = settings.facingMode ? settings.facingMode === "user" : true; // laptops report nothing: treat as a mirror
+      setMirror(selfie); setFacing(selfie ? "user" : "environment");
+      navigator.mediaDevices.enumerateDevices().then((d) => setCanFlip(d.filter((x) => x.kind === "videoinput").length > 1)).catch(() => {});
+      const v = videoRef.current!;
+      v.srcObject = stream;
+      await v.play();
+      const e = await enginePending;
+      if (id !== ticket.current) return;
+      e.setSource(v, selfie); e.setCompare(false); e.start();
+    } catch (err) {
+      if (id !== ticket.current) return;
+      stopCamera(); setMode("idle");
+      const name = err instanceof DOMException ? err.name : "";
+      setError(name === "NotAllowedError" ? "The camera is blocked for this site. Allow it in your browser settings, or try a photo instead."
+        : name === "NotFoundError" || name === "OverconstrainedError" ? "We couldn't find a camera. Try a photo instead."
+        : err instanceof Error && !name ? err.message : "The camera couldn't start. Try a photo instead.");
+    }
+  }, [getEngine, stopCamera]);
+
+  const onPhoto = useCallback(async (file?: File | null) => {
+    if (fileRef.current) fileRef.current.value = "";
+    if (!file) return;
+    const id = ++ticket.current;
+    setError(""); setHint("loading");
+    try {
+      const photo = await loadImage(file, 1600);
+      if (id !== ticket.current) return;
+      engineRef.current?.stop(); stopCamera();
+      setMode("photo"); setMirror(false);
+      const e = await getEngine();
+      if (id !== ticket.current) return;
+      e.setSource(photo, false); e.setCompare(false); e.start();
+    } catch (err) {
+      if (id !== ticket.current) return;
+      setError(err instanceof Error ? err.message : "Couldn't read that photo.");
+    }
+  }, [getEngine, stopCamera]);
+
+  const close = () => { ticket.current++; engineRef.current?.stop(); stopCamera(); setMode("idle"); setError(""); };
+  const freeze = () => { engineRef.current?.stop(); setMode("frozen"); };
+  const unfreeze = () => { engineRef.current?.start(); setMode("camera"); };
+
+  const save = async (share: boolean) => {
+    const blob = await engineRef.current?.snapshot();
+    if (!blob) return;
+    const name = `emily-nails-${design.id}.jpg`;
+    const file = new File([blob], name, { type: "image/jpeg" });
+    if (share && navigator.canShare?.({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: `${design.name} at Emily Nail Bar` }); return; } catch { return; }
+    }
+    const url = URL.createObjectURL(blob), a = document.createElement("a");
+    a.href = url; a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
   };
 
+  const hold = {
+    onPointerDown: () => engineRef.current?.setCompare(true), onPointerUp: () => engineRef.current?.setCompare(false),
+    onPointerLeave: () => engineRef.current?.setCompare(false), onPointerCancel: () => engineRef.current?.setCompare(false),
+    onKeyDown: (e: React.KeyboardEvent) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); engineRef.current?.setCompare(true); } },
+    onKeyUp: () => engineRef.current?.setCompare(false), onBlur: () => engineRef.current?.setCompare(false),
+    onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+  };
+
+  const active = mode !== "idle";
+  const live = mode === "camera";
+  const waiting = active && load !== "ready";
+  const message = load === "failed" ? "" : waiting ? HINTS.loading : mode === "frozen" ? "" : HINTS[hint];
+  const round = "grid h-11 w-11 place-items-center rounded-full bg-black/45 text-white backdrop-blur transition hover:bg-black/60";
+
   return (
-    <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1.2fr_1fr] [&>*]:min-w-0">
+    <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1.1fr_1fr] [&>*]:min-w-0">
       <div>
-        {!img ? (
-          <PhotoPicker onFile={onFile} title="Add a photo of your hand" tip="Back of the hand, fingers relaxed and slightly apart, good light. Your photo stays on your phone: nothing is uploaded." />
-        ) : (
-          <div className="relative overflow-hidden rounded-xl2 border border-line bg-soft">
-            <canvas ref={canvasRef} className="mx-auto block h-auto max-h-[70vh] w-auto max-w-full" aria-label={`Your hand with ${design.name} nails`} />
-            {status === "loading" && <Overlay>Finding your nails…</Overlay>}
-          </div>
-        )}
-        {img && (
+        <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => onPhoto(e.target.files?.[0])} />
+        <div className={`relative mx-auto aspect-[3/4] max-h-[74vh] w-full overflow-hidden rounded-xl2 border border-line ${active ? "bg-black" : "bg-surface"}`}>
+          {/* raw camera shows until the painted view is ready */}
+          <video ref={videoRef} playsInline muted className={`absolute inset-0 h-full w-full object-cover ${live && load !== "ready" ? "" : "invisible"} ${mirror ? "-scale-x-100" : ""}`} />
+          <canvas ref={canvasRef} className={`absolute inset-0 h-full w-full ${mode === "photo" ? "object-contain" : "object-cover"} ${active && load === "ready" ? "" : "invisible"}`} aria-label={`Your hand with ${design.name} nails`} />
+
+          {!active && (
+            <div className="absolute inset-0 grid place-items-center p-8 text-center">
+              <div>
+                <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-soft text-accent" aria-hidden><HandIcon size={28} /></div>
+                <div className="mt-4 font-display text-2xl">Try a colour on your own nails</div>
+                <p className="mx-auto mt-2 max-w-xs text-sm text-muted">Hold your hand in front of the camera and tap through the shades. It all happens on your phone: nothing is uploaded.</p>
+                <button onClick={() => startCamera(facing)} className="btn-primary mt-6 gap-2"><CameraIcon size={18} />Start camera</button>
+                <div><button onClick={() => fileRef.current?.click()} className="mt-3 text-sm text-muted underline-offset-4 hover:text-accent hover:underline">or use a photo</button></div>
+              </div>
+            </div>
+          )}
+
+          {active && message && (
+            <div className="pointer-events-none absolute inset-x-0 top-4 flex justify-center px-16" role="status" aria-live="polite">
+              <span className="flex items-center gap-2 rounded-full bg-black/55 px-4 py-2 text-center text-sm font-medium text-white backdrop-blur">
+                {waiting && <span className="h-3.5 w-3.5 shrink-0 animate-spin rounded-full border-2 border-white/30 border-t-white" />}{message}
+              </span>
+            </div>
+          )}
+          {active && load === "failed" && (
+            <div className="absolute inset-0 grid place-items-center bg-black/60 p-8 text-center text-white">
+              <div>
+                <p className="text-sm">The try-on couldn&apos;t load. Check your connection and try again.</p>
+                <button onClick={() => (mode === "photo" ? close() : startCamera(facing))} className="btn-primary mt-4">Try again</button>
+              </div>
+            </div>
+          )}
+
+          {active && (
+            <>
+              <button onClick={close} className={`${round} absolute right-3 top-3`} aria-label="Close"><CloseIcon size={20} /></button>
+              {live && canFlip && <button onClick={() => startCamera(facing === "user" ? "environment" : "user")} className={`${round} absolute left-3 top-3`} aria-label="Switch camera"><FlipIcon /></button>}
+              {load === "ready" && (
+                <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 bg-gradient-to-t from-black/45 to-transparent p-4 pt-10">
+                  <button {...hold} className="select-none rounded-full bg-black/45 px-3.5 py-2 text-xs text-white backdrop-blur [-webkit-touch-callout:none]">Hold for before</button>
+                  {live && <button onClick={freeze} className="grid h-16 w-16 place-items-center rounded-full border-4 border-white/90 bg-white/25 backdrop-blur transition active:scale-95" aria-label="Take a picture"><span className="h-11 w-11 rounded-full bg-white" /></button>}
+                  <button onClick={() => fileRef.current?.click()} className={round} aria-label="Use a photo"><PhotoIcon /></button>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+
+        {(mode === "frozen" || mode === "photo") && load === "ready" && (
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <PhotoPicker compact onFile={onFile} title="New photo" />
-            {status === "ready" && <button onClick={save} className="btn-ghost !py-2">Save picture</button>}
+            {canShare && <button onClick={() => save(true)} className="btn-primary !py-2">Share</button>}
+            <button onClick={() => save(false)} className={canShare ? "btn-ghost !py-2" : "btn-primary !py-2"}>Save picture</button>
+            {mode === "frozen" ? <button onClick={unfreeze} className="btn-ghost !py-2">Back to camera</button> : <button onClick={() => startCamera(facing)} className="btn-ghost !py-2">Use camera</button>}
           </div>
         )}
-        {status === "nohand" && <p className="mt-3 text-sm text-accent">We couldn&apos;t spot a hand in that photo. Try the back of your hand, closer to the camera, on a plain background.</p>}
-        {status === "ready" && <p className="mt-3 text-sm text-muted">Nails look off? Use the size slider, or retake with the back of your hand facing the camera.</p>}
-        {status === "error" && <p className="mt-3 text-sm text-accent">{error}</p>}
+        {error && <p className="mt-3 text-sm text-accent">{error}</p>}
       </div>
 
       <div>
-        <div className="mb-3 text-sm font-semibold">Pick a design</div>
-        <div className="-mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-4 sm:overflow-visible sm:px-0 sm:pb-0">
+        <div className="mb-3 flex items-baseline justify-between gap-3">
+          <div className="text-sm font-semibold">Pick a shade</div>
+          <div className="text-xs text-muted">{design.name}</div>
+        </div>
+        <div className="-mx-4 flex snap-x gap-1 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-6 sm:gap-2 sm:overflow-visible sm:px-0 sm:pb-0">
           {nailDesigns.map((d) => (
-            <button key={d.id} onClick={() => setDesign(d)}
-              className={`card flex w-24 shrink-0 snap-start flex-col items-center gap-2 p-3 text-center text-xs transition sm:w-auto ${design.id === d.id ? "!border-accent ring-4 ring-accent/15" : "hover:border-accent"}`}>
+            <button key={d.id} onClick={() => setDesign(d)} aria-pressed={design.id === d.id} title={d.name}
+              className={`flex w-[4.25rem] shrink-0 snap-start flex-col items-center gap-1.5 rounded-xl border p-2 text-center text-[11px] leading-tight transition sm:w-auto ${design.id === d.id ? "border-accent bg-surface ring-4 ring-accent/15" : "border-transparent hover:border-line"}`}>
               <NailSwatch d={d} />
-              <span className="leading-tight">{d.name}</span>
+              <span className="line-clamp-2 min-h-[2lh]">{d.name}</span>
             </button>
           ))}
         </div>
-        <div className="mt-6 grid gap-5 sm:grid-cols-2">
-          <div>
-            <div className="mb-2 text-sm font-semibold">Shape</div>
-            <div className="flex gap-2">
-              {(["round", "square", "almond"] as const).map((s) => (
-                <button key={s} onClick={() => setShape(s)} className={`chip !px-3.5 !py-1.5 capitalize ${shape === s ? "!border-accent !text-accent" : ""}`}>{s}</button>
-              ))}
-            </div>
-          </div>
-          <label className="block">
-            <div className="mb-2 text-sm font-semibold">Size</div>
-            <input type="range" min={0.7} max={1.4} step={0.02} value={scale} onChange={(e) => setScale(+e.target.value)} className="w-full accent-[rgb(var(--accent))]" />
-          </label>
-        </div>
-        <div className="card mt-6 flex items-center justify-between gap-4 p-5">
+
+        <label className="mt-5 flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-line bg-surface px-4 py-3 text-sm">
+          <span><span className="font-medium">Smooth skin</span><span className="block text-xs text-muted">A light touch-up on your hand</span></span>
+          <input type="checkbox" checked={beautify} onChange={(e) => setBeautify(e.target.checked)} className="h-5 w-5 accent-[rgb(var(--accent))]" />
+        </label>
+
+        <div className="card mt-5 flex items-center justify-between gap-4 p-5">
           <div>
             <div className="font-display text-xl">Love {design.name.toLowerCase()}?</div>
             <div className="text-sm text-muted">Mention it when you book and we&apos;ll have it ready.</div>
           </div>
           <Link href={`/book?service=${design.service}`} className="btn-primary shrink-0">Book</Link>
         </div>
+        <p className="mt-4 text-xs text-muted">A preview only: colours vary with your screen and light. Nail detection by mnemic (<a className="underline" href="https://huggingface.co/mnemic/nails_seg_yolov8" target="_blank" rel="noreferrer">nails_seg_yolov8</a>, CC BY 4.0).</p>
       </div>
     </div>
   );
@@ -281,19 +262,15 @@ export function NailTryOn() {
 
 function NailSwatch({ d }: { d: NailDesign }) {
   const bg =
-    d.finish === "french" ? `linear-gradient(180deg, ${d.base} 62%, ${d.accent} 63%)` :
-    d.finish === "ombre" ? `linear-gradient(180deg, ${d.base} 30%, ${d.accent})` :
-    d.finish === "chrome" ? "linear-gradient(90deg,#7c818a,#f4f6f8 25%,#a3a8b0 50%,#fff 72%,#6f747c)" :
-    d.finish === "cateye" ? `linear-gradient(135deg, ${d.base} 40%, ${d.accent} 55%, ${d.base} 70%)` :
+    d.finish === "french" ? `linear-gradient(180deg, ${d.accent} 0 16%, ${d.base} 24%)` :
+    d.finish === "ombre" ? `linear-gradient(180deg, ${d.accent}, ${d.base} 70%)` :
+    d.finish === "chrome" ? `linear-gradient(100deg, ${d.base}, ${d.accent} 28%, ${d.base} 52%, #fff 72%, ${d.base})` :
+    d.finish === "cateye" ? `linear-gradient(125deg, ${d.base} 38%, ${d.accent} 52%, ${d.base} 66%)` :
     d.finish === "glitter" ? `radial-gradient(${d.accent} 1px, transparent 1.5px) 0 0/5px 5px, radial-gradient(#fff 1px, transparent 1.5px) 2px 3px/6px 6px, ${d.base}` :
     d.base;
   return (
-    <span className="relative block h-10 w-7 overflow-hidden rounded-t-[14px] rounded-b-[10px] shadow-md" style={{ background: bg }}>
-      {d.finish !== "matte" && <span className="absolute left-1.5 top-1.5 h-5 w-1 rounded-full bg-white/50" />}
+    <span className="relative block h-11 w-7 overflow-hidden rounded-t-[14px] rounded-b-[9px] shadow-md ring-1 ring-black/10" style={{ background: bg }}>
+      {d.finish !== "matte" && <span className="absolute left-1.5 top-2 h-5 w-[3px] rounded-full bg-white/45 blur-[0.5px]" />}
     </span>
   );
-}
-
-function Overlay({ children }: { children: React.ReactNode }) {
-  return <div className="absolute inset-0 grid place-items-center bg-bg/60 text-sm font-medium backdrop-blur-sm">{children}</div>;
 }
