@@ -25,5 +25,5 @@ Deploy on Vercel with Root Directory = `site`.
 ## Virtual try-on (`/try-on`)
 
 - **Nails** run fully in the browser (MediaPipe hand tracking, copied into `public/mediapipe` by `npm run dev/build`). Free, unlimited, photos never leave the phone.
-- **Hair** uses Google's Gemini image model through `/api/try-on` (about $0.04 per preview, photos are not stored). It switches on when `GEMINI_API_KEY` is set in Vercel. Optional: `TRYON_PER_VISITOR_DAY` (default 5), `TRYON_DAILY_CAP` (default 40 for the whole site), `TRYON_MODEL`.
+- **Hair** uses Google's Gemini image model through `/api/try-on` (about $0.04 per preview, photos are not stored). It switches on when `GEMINI_API_KEY` and `TRYON_SECRET` are set in Vercel (the secret's sha256 goes in `salon.site_tryon_config`, see the migration). Optional: `TRYON_PER_VISITOR_DAY` (default 5), `TRYON_DAILY_CAP` (default 40 for the whole site), `TRYON_MODEL`.
 - Daily counters live in `salon.site_tryon_usage` (migration `20261203_site_tryon.sql`); `select * from salon.site_tryon_daily` shows usage per day.

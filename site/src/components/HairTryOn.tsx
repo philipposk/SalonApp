@@ -1,7 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { hairStyles, type HairStyle } from "@/lib/tryon";
 import { PhotoPicker, loadImage } from "./PhotoPicker";
 
@@ -13,6 +13,7 @@ export function HairTryOn() {
   const [busy, setBusy] = useState<string>("");
   const [error, setError] = useState("");
   const [showOriginal, setShowOriginal] = useState(false);
+  const photoGen = useRef(0); // bumps on every new photo so late answers for an old photo are dropped
 
   useEffect(() => {
     fetch("/api/try-on").then((r) => r.json()).then(setInfo).catch(() => setInfo({ enabled: false, left: 0 }));
@@ -20,28 +21,33 @@ export function HairTryOn() {
 
   const onFile = useCallback(async (f: File) => {
     setError("");
+    const gen = ++photoGen.current;
     try {
       const c = await loadImage(f, 768);
+      if (gen !== photoGen.current) return;
       setPhoto(c.toDataURL("image/jpeg", 0.85));
-      setResults({}); setActive("");
-    } catch (e) { setError(e instanceof Error ? e.message : "Couldn't read that photo."); }
+      setResults({}); setActive(""); setBusy("");
+    } catch (e) { if (gen === photoGen.current) setError(e instanceof Error ? e.message : "Couldn't read that photo."); }
   }, []);
 
   const tryStyle = async (s: HairStyle) => {
     setError("");
     if (results[s.id]) { setActive(s.id); return; }
     if (!photo || busy) return;
+    const gen = photoGen.current;
     setBusy(s.id); setActive(s.id);
     try {
       const r = await fetch("/api/try-on", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ style: s.id, image: photo }) });
       const j = await r.json();
       if (typeof j.left === "number") setInfo((i) => (i ? { ...i, left: j.left } : i));
+      if (gen !== photoGen.current) return;
       if (!r.ok || !j.image) throw new Error(j.error || "Something went wrong.");
       setResults((x) => ({ ...x, [s.id]: j.image }));
     } catch (e) {
+      if (gen !== photoGen.current) return;
       setError(e instanceof Error ? e.message : "Something went wrong.");
       setActive((a) => (a === s.id ? "" : a));
-    } finally { setBusy(""); }
+    } finally { if (gen === photoGen.current) setBusy(""); }
   };
 
   const current = hairStyles.find((s) => s.id === active);
@@ -78,6 +84,9 @@ export function HairTryOn() {
             {active && results[active] && (
               <button
                 onPointerDown={() => setShowOriginal(true)} onPointerUp={() => setShowOriginal(false)} onPointerLeave={() => setShowOriginal(false)}
+                onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); setShowOriginal(true); } }}
+                onKeyUp={(e) => { if (e.key === " " || e.key === "Enter") setShowOriginal(false); }}
+                onBlur={() => setShowOriginal(false)} aria-pressed={showOriginal}
                 className="absolute bottom-3 left-3 rounded-full bg-black/55 px-3 py-1.5 text-xs text-white backdrop-blur select-none">
                 Hold to see before
               </button>

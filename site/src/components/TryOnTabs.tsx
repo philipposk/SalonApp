@@ -16,7 +16,9 @@ export function TryOnTabs({ initial }: { initial: "nails" | "hair" }) {
           </button>
         ))}
       </div>
-      <div className="mt-8">{tab === "nails" ? <NailTryOn /> : <HairTryOn />}</div>
+      {/* both stay mounted so photos and previews survive switching tabs */}
+      <div className="mt-8" hidden={tab !== "nails"}><NailTryOn /></div>
+      <div className="mt-8" hidden={tab !== "hair"}><HairTryOn /></div>
     </>
   );
 }

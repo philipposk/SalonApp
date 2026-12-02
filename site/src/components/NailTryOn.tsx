@@ -183,17 +183,22 @@ export function NailTryOn() {
   // warm up the detector as soon as the tab opens
   useEffect(() => { getDetector().catch(() => {}); }, []);
 
+  const uploadId = useRef(0);
   const onFile = useCallback(async (file: File) => {
+    const id = ++uploadId.current; // ignore slower, older uploads
     setStatus("loading"); setError(""); setNails([]);
     try {
       const c = await loadImage(file, 1400);
+      if (id !== uploadId.current) return;
       setImg(c);
       const det = await getDetector();
+      if (id !== uploadId.current) return;
       const res = det.detect(c);
       const nails = nailsFromHands(res.landmarks, c.width, c.height);
       setNails(nails);
       setStatus(nails.length ? "ready" : "nohand");
     } catch (e) {
+      if (id !== uploadId.current) return;
       setError(e instanceof Error ? e.message : "Something went wrong."); setStatus("error");
     }
   }, []);
