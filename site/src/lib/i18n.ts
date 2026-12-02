@@ -48,7 +48,7 @@ const en = {
     loadErr: "We couldn't load free times right now.", tryAgain: "Try again",
     morning: "Morning", afternoon: "Afternoon", evening: "Evening",
     noTimes: "No free times on this day. Try another date", noTimesAny: " or choose “Anyone available”",
-    detailsTitle: "Almost done", detailsSub: "We'll only use these to confirm and remind you about your visit.",
+    codeSent: (e: string) => `We sent a code to ${e}. Enter it to confirm your booking.`, codePh: "Code from the email", codeConfirm: "Confirm booking", codeResend: "Send a new code", codeChange: "Change email", detailsTitle: "Almost done", detailsSub: "We'll only use these to confirm and remind you about your visit.",
     name: "Full name", mobile: "Mobile phone", email: "Email (optional)", notes: "Notes (optional): colour ideas, allergies, nail length", notesPh: "Colour ideas, allergies, nail length…",
     booking: "Booking…", confirmBooking: "Confirm booking", confirm: "Confirm", policy: "Free cancellation up to 24 hours before. By booking you agree to our salon policy.",
     skip: "Skip", next: "Continue", back: "Back", choose: "Choose a service",
@@ -82,7 +82,7 @@ const en = {
   errors: {
     slot: "Someone just booked that time. Please pick another slot.", hours: "That time is outside working hours. Please pick another slot.",
     past: "That time has already passed.", notFound: "We couldn't find that booking.", generic: "Something went wrong. Please try again or call us.",
-    bad_phone: "Please enter a real mobile number, e.g. 69XX XXX XXX.", too_many: "This number already has several bookings. Please call us to book more.",
+    bad_phone: "Please enter a real mobile number, e.g. 69XX XXX XXX.", too_many: "This number already has several bookings. Please call us to book more.", need_code: "Please confirm your email with the code we sent you.", bad_code: "That code didn't work. Check it or send a new one.", send_fail: "We couldn't send the code. Please try again in a minute.",
     gone: "These products are no longer available. Please refresh the shop.",
   },
 };
@@ -132,7 +132,7 @@ const el: Dict = {
     loadErr: "Δεν μπορέσαμε να φορτώσουμε τις διαθέσιμες ώρες.", tryAgain: "Ξανά",
     morning: "Πρωί", afternoon: "Απόγευμα", evening: "Βράδυ",
     noTimes: "Δεν υπάρχουν ελεύθερες ώρες αυτή τη μέρα. Δοκιμάστε άλλη ημερομηνία", noTimesAny: " ή επιλέξτε «Όποια είναι διαθέσιμη»",
-    detailsTitle: "Σχεδόν έτοιμο", detailsSub: "Θα τα χρησιμοποιήσουμε μόνο για επιβεβαίωση και υπενθύμιση του ραντεβού σας.",
+    codeSent: (e: string) => `Στείλαμε έναν κωδικό στο ${e}. Γράψτε τον για να επιβεβαιωθεί το ραντεβού.`, codePh: "Κωδικός από το email", codeConfirm: "Επιβεβαίωση ραντεβού", codeResend: "Στείλτε νέο κωδικό", codeChange: "Αλλαγή email", detailsTitle: "Σχεδόν έτοιμο", detailsSub: "Θα τα χρησιμοποιήσουμε μόνο για επιβεβαίωση και υπενθύμιση του ραντεβού σας.",
     name: "Ονοματεπώνυμο", mobile: "Κινητό τηλέφωνο", email: "Email (προαιρετικό)", notes: "Σημειώσεις (προαιρετικό): χρώμα, αλλεργίες, μήκος", notesPh: "Ιδέες για χρώμα, αλλεργίες, μήκος νυχιών…",
     booking: "Κράτηση…", confirmBooking: "Επιβεβαίωση ραντεβού", confirm: "Επιβεβαίωση", policy: "Δωρεάν ακύρωση έως 24 ώρες πριν. Με την κράτηση αποδέχεστε την πολιτική του καταστήματος.",
     skip: "Παράλειψη", next: "Συνέχεια", back: "Πίσω", choose: "Διαλέξτε υπηρεσία",
@@ -166,7 +166,7 @@ const el: Dict = {
   errors: {
     slot: "Κάποιος μόλις έκλεισε αυτή την ώρα. Διαλέξτε άλλη.", hours: "Η ώρα είναι εκτός ωραρίου. Διαλέξτε άλλη.",
     past: "Αυτή η ώρα έχει ήδη περάσει.", notFound: "Δεν βρήκαμε αυτό το ραντεβού.", generic: "Κάτι πήγε στραβά. Δοκιμάστε ξανά ή καλέστε μας.",
-    bad_phone: "Βάλτε ένα πραγματικό κινητό, π.χ. 69XX XXX XXX.", too_many: "Αυτό το τηλέφωνο έχει ήδη αρκετά ραντεβού. Καλέστε μας για περισσότερα.",
+    bad_phone: "Βάλτε ένα πραγματικό κινητό, π.χ. 69XX XXX XXX.", too_many: "Αυτό το τηλέφωνο έχει ήδη αρκετά ραντεβού. Καλέστε μας για περισσότερα.", need_code: "Επιβεβαιώστε το email σας με τον κωδικό που σας στείλαμε.", bad_code: "Ο κωδικός δεν ισχύει. Ελέγξτε τον ή ζητήστε νέο.", send_fail: "Δεν μπορέσαμε να στείλουμε τον κωδικό. Δοκιμάστε ξανά σε ένα λεπτό.",
     gone: "Αυτά τα προϊόντα δεν είναι πια διαθέσιμα. Ανανεώστε τη σελίδα.",
   },
 };

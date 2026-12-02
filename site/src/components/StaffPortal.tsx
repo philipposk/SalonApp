@@ -509,6 +509,10 @@ function SalonAdmin() {
       <L label="Default colour theme for new visitors">
         <select className="input" value={s.default_theme ?? "rose-gold"} onChange={(e) => setS({ ...s, default_theme: e.target.value })}>{themes.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
       </L>
+      <label className="flex items-start gap-3 rounded-xl border border-line p-4 text-sm">
+        <input type="checkbox" className="mt-1" checked={!!s.verify_email} onChange={(e) => { setS({ ...s, verify_email: e.target.checked }); setSaved(false); }} />
+        <span><span className="font-medium">Email code for online bookings</span><br /><span className="text-muted">When on, customers must give an email and type the code we send them before the booking counts. Fake phone numbers and booking limits are always checked either way.</span></span>
+      </label>
       <button onClick={async () => {
         setSaveErr("");
         // Merge onto the latest stored copy so keys not on this form (hours, booking window...) are kept.

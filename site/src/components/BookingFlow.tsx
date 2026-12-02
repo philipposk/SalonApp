@@ -9,6 +9,7 @@ import { Avatar } from "./Avatar";
 import { ArrowLeftIcon, CheckIcon } from "./Icons";
 import { useLang, useT } from "./Lang";
 import { locale, pick } from "@/lib/i18n";
+import { sb } from "@/lib/supabase";
 
 type Step = 0 | 1 | 2 | 3;
 
@@ -106,9 +107,35 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
     setResult(r);
   }
 
+  // Optional email code (admin switch). Returns true once the visitor is signed in with the booking email.
+  const [codeFor, setCodeFor] = useState(""); const [code, setCode] = useState(""); const [codeErr, setCodeErr] = useState("");
+  async function sendCode(email: string) {
+    const c = sb(); if (!c) return;
+    setSending(true); setCodeErr("");
+    const { error } = await c.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
+    setSending(false);
+    if (error) setCodeErr(t.errors.send_fail); else { setCodeFor(email); setCode(""); }
+  }
+  async function verified() {
+    const c = sb(); if (!c) return true;
+    const email = form.email.trim().toLowerCase();
+    const { data } = await c.auth.getSession();
+    if (data.session?.user.email?.toLowerCase() === email) return true;
+    if (codeFor === email && code.trim()) {
+      setSending(true); setCodeErr("");
+      const { error } = await c.auth.verifyOtp({ email, token: code.replace(/\s/g, ""), type: "email" });
+      setSending(false);
+      if (error) { setCodeErr(t.errors.bad_code); return false; }
+      return true;
+    }
+    if (codeFor !== email) await sendCode(email);
+    return false;
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!slot) return;
+    if (settings.verify_email && !(await verified())) return;
     setSending(true);
     try { localStorage.setItem("emily-details", JSON.stringify({ name: form.name, phone: form.phone, email: form.email })); } catch {}
     const r = await createBooking({
@@ -248,9 +275,19 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
             <form id="details" onSubmit={submit} className="mt-6 grid max-w-lg gap-4">
               <Field label={b.name}><input required autoComplete="name" placeholder={b.name} className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
               <Field label={b.mobile}><input required type="tel" autoComplete="tel" inputMode="tel" placeholder={b.mobile} pattern="[+0-9 ()-]{10,20}" title={t.errors.bad_phone} className="input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></Field>
-              <Field label={b.email}><input type="email" autoComplete="email" placeholder={b.email} className="input" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></Field>
+              <Field label={b.email}><input type="email" required={!!settings.verify_email} autoComplete="email" placeholder={settings.verify_email ? b.email.replace(/ \(.*\)$/, "") : b.email} className="input" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></Field>
+              {settings.verify_email && codeFor && codeFor === form.email.trim().toLowerCase() && (
+                <div className="grid gap-3 rounded-2xl bg-soft p-4">
+                  <p className="text-sm">{b.codeSent(codeFor)}</p>
+                  <Field label={b.codePh}><input required autoFocus inputMode="numeric" autoComplete="one-time-code" placeholder={b.codePh} className="input tracking-[.3em]" value={code} onChange={(e) => setCode(e.target.value)} /></Field>
+                  <div className="flex gap-4 text-sm">
+                    <button type="button" disabled={sending} onClick={() => sendCode(codeFor)} className="text-accent underline underline-offset-4">{b.codeResend}</button>
+                  </div>
+                </div>
+              )}
+              {codeErr && <p className="text-sm text-accent">{codeErr}</p>}
               <Field label={b.notes}><textarea rows={3} placeholder={b.notes} className="input" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></Field>
-              <button disabled={sending} className="btn-primary mt-2 hidden !py-4 lg:inline-flex">{sending ? b.booking : b.confirmBooking}</button>
+              <button disabled={sending} className="btn-primary mt-2 hidden !py-4 lg:inline-flex">{sending ? b.booking : codeFor && codeFor === form.email.trim().toLowerCase() ? b.codeConfirm : b.confirmBooking}</button>
               <p className="text-xs text-muted">{b.policy}</p>
             </form>
           </section>
