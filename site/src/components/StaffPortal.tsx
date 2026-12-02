@@ -1,0 +1,420 @@
+"use client";
+/* eslint-disable @next/next/no-img-element */
+import { useCallback, useEffect, useState } from "react";
+import type { Session } from "@supabase/supabase-js";
+import { hasBackend, sb } from "@/lib/supabase";
+import { dayKey, fmtDay, fmtTime } from "@/lib/slots";
+import { themes } from "@/lib/themes";
+import type { SalonSettings, Service, Staff, WeekHours } from "@/lib/types";
+import { Avatar } from "./Avatar";
+
+const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const ORDER = [1, 2, 3, 4, 5, 6, 0];
+
+type BookingRow = { id: string; starts_at: string; ends_at: string; customer_name: string; customer_phone: string; notes: string | null; status: string; service_names: string; staff_id: string };
+
+export function StaffPortal({ services, demoStaff }: { services: Service[]; demoStaff: Staff[] }) {
+  const [session, setSession] = useState<Session | null>(null);
+  const [ready, setReady] = useState(!hasBackend);
+
+  useEffect(() => {
+    const c = sb(); if (!c) return;
+    c.auth.getSession().then(({ data }) => { setSession(data.session); setReady(true); });
+    const { data } = c.auth.onAuthStateChange((_e, s) => setSession(s));
+    return () => data.subscription.unsubscribe();
+  }, []);
+
+  if (!ready) return <Shell><p className="text-muted">Loading…</p></Shell>;
+  if (!hasBackend) return <DemoPortal services={services} staff={demoStaff} />;
+  if (!session) return <SignIn />;
+  return <Portal session={session} services={services} />;
+}
+
+function Shell({ children, wide }: { children: React.ReactNode; wide?: boolean }) {
+  return <div className={`container-x py-10 ${wide ? "" : "max-w-xl"}`}>{children}</div>;
+}
+
+function SignIn() {
+  const [email, setEmail] = useState(""); const [code, setCode] = useState("");
+  const [sent, setSent] = useState(false); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
+  async function send(e: React.FormEvent) {
+    e.preventDefault(); setBusy(true); setErr("");
+    const { error } = await sb()!.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: window.location.href } });
+    setBusy(false); if (error) setErr(error.message); else setSent(true);
+  }
+  async function verify(e: React.FormEvent) {
+    e.preventDefault(); setBusy(true); setErr("");
+    const { error } = await sb()!.auth.verifyOtp({ email, token: code.trim(), type: "email" });
+    setBusy(false); if (error) setErr("That code didn't work. Check it or send a new one.");
+  }
+  return (
+    <Shell>
+      <p className="eyebrow">Team area</p>
+      <h1 className="mt-3 font-display text-4xl">Staff sign in</h1>
+      <p className="mt-2 text-muted">No password needed. We'll email you a sign-in link and code.</p>
+      {!sent ? (
+        <form onSubmit={send} className="mt-8 grid gap-3">
+          <input className="input" type="email" required placeholder="you@email.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <button disabled={busy} className="btn-primary !py-4">{busy ? "Sending…" : "Email me a sign-in code"}</button>
+        </form>
+      ) : (
+        <form onSubmit={verify} className="mt-8 grid gap-3">
+          <p className="text-sm">Sent to <b>{email}</b>. Tap the link in the email, or type the code here:</p>
+          <input className="input text-center font-display text-2xl tracking-[.4em]" inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={code} onChange={(e) => setCode(e.target.value)} />
+          <button disabled={busy || code.length < 6} className="btn-primary !py-4">Sign in</button>
+          <button type="button" onClick={() => setSent(false)} className="text-sm text-muted">Use a different email</button>
+        </form>
+      )}
+      {err && <p className="mt-4 text-sm text-accent">{err}</p>}
+    </Shell>
+  );
+}
+
+function Portal({ session, services }: { session: Session; services: Service[] }) {
+  const c = sb()!;
+  const [me, setMe] = useState<Staff | null | undefined>(undefined);
+  const [tab, setTab] = useState("profile");
+  const load = useCallback(async () => {
+    const { data } = await c.from("site_staff").select("*").ilike("email", session.user.email ?? "").maybeSingle();
+    setMe((data as Staff) ?? null);
+  }, [c, session.user.email]);
+  useEffect(() => { load(); }, [load]);
+
+  if (me === undefined) return <Shell><p className="text-muted">Loading…</p></Shell>;
+  if (me === null) return (
+    <Shell>
+      <h1 className="font-display text-3xl">Almost there</h1>
+      <p className="mt-3 text-muted"><b>{session.user.email}</b> isn't on the team list yet. Ask Emily to add this email under Team, then sign in again.</p>
+      <button onClick={() => c.auth.signOut()} className="btn-ghost mt-6">Sign out</button>
+    </Shell>
+  );
+
+  const tabs = [["profile", "My profile"], ["bookings", "My bookings"], ...(me.is_admin ? [["all", "All bookings"], ["team", "Team"], ["services", "Services"], ["salon", "Salon info"]] : [])];
+  return (
+    <Shell wide>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-4">
+          <Avatar name={me.name} src={me.photo_url} size={56} />
+          <div><div className="text-sm text-muted">Hi,</div><div className="font-display text-3xl">{me.name}</div></div>
+        </div>
+        <button onClick={() => c.auth.signOut()} className="btn-ghost">Sign out</button>
+      </div>
+      <div className="mt-8 flex gap-2 overflow-x-auto border-b border-line">
+        {tabs.map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={`whitespace-nowrap border-b-2 px-4 py-3 text-sm ${tab === k ? "border-accent text-ink" : "border-transparent text-muted"}`}>{l}</button>)}
+      </div>
+      <div className="mt-8">
+        {tab === "profile" && <ProfileEditor staff={me} services={services} uid={session.user.id} onSave={async (patch) => {
+          const { error } = await c.from("site_staff").update(patch).eq("id", me.id);
+          if (!error) setMe({ ...me, ...patch });
+          return error?.message;
+        }} />}
+        {tab === "bookings" && <Bookings filter={me.id} />}
+        {tab === "all" && <Bookings />}
+        {tab === "team" && <TeamAdmin />}
+        {tab === "services" && <ServicesAdmin />}
+        {tab === "salon" && <SalonAdmin />}
+      </div>
+    </Shell>
+  );
+}
+
+// ---------- Profile editor (used by staff, and in demo mode) ----------
+export function ProfileEditor({ staff, services, uid, onSave }: { staff: Staff; services: Service[]; uid?: string; onSave: (patch: Partial<Staff>) => Promise<string | undefined> }) {
+  const [d, setD] = useState<Staff>(staff);
+  const [tag, setTag] = useState(""); const [state, setState] = useState<"" | "saving" | "saved" | string>("");
+  const [uploading, setUploading] = useState(false);
+  useEffect(() => setD(staff), [staff]);
+  const set = (p: Partial<Staff>) => { setD((x) => ({ ...x, ...p })); setState(""); };
+
+  async function upload(files: FileList | null, kind: "photo" | "gallery") {
+    if (!files?.length) return;
+    setUploading(true);
+    const urls: string[] = []; let failed = 0;
+    for (const f of Array.from(files)) {
+      const blob = await shrink(f, kind === "photo" ? 600 : 1600);
+      const c = sb();
+      if (c && uid) {
+        const path = `${uid}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.jpg`;
+        const { error } = await c.storage.from("salon-media").upload(path, blob, { contentType: "image/jpeg" });
+        if (!error) urls.push(c.storage.from("salon-media").getPublicUrl(path).data.publicUrl); else failed++;
+      } else urls.push(await toDataUrl(blob));
+    }
+    setUploading(false);
+    if (failed) setState(`${failed} photo${failed > 1 ? "s" : ""} didn't upload. Please try again.`);
+    if (kind === "photo" && urls[0]) set({ photo_url: urls[0] });
+    if (kind === "gallery") set({ gallery: [...urls, ...d.gallery] });
+  }
+
+  async function save() {
+    setState("saving");
+    const err = await onSave({ name: d.name, title: d.title, bio: d.bio, specialties: d.specialties, instagram: d.instagram, photo_url: d.photo_url, gallery: d.gallery, hours: d.hours, service_ids: d.service_ids });
+    setState(err ? err : "saved");
+  }
+
+  const hours = d.hours ?? Array(7).fill(null) as WeekHours;
+  const setDay = (i: number, v: { open: string; close: string } | null) => { const h = [...hours]; h[i] = v; set({ hours: h }); };
+
+  return (
+    <div className="grid gap-10 lg:grid-cols-[1fr_320px]">
+      <div className="grid gap-8">
+        <Block title="Photo">
+          <div className="flex items-center gap-5">
+            <Avatar name={d.name} src={d.photo_url} size={96} />
+            <label className="btn-ghost cursor-pointer">{uploading ? "Uploading…" : "Change photo"}<input type="file" accept="image/*" className="hidden" onChange={(e) => upload(e.target.files, "photo")} /></label>
+            {d.photo_url && <button onClick={() => set({ photo_url: null })} className="text-sm text-muted">Remove</button>}
+          </div>
+        </Block>
+        <Block title="About you">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <L label="Name"><input className="input" value={d.name} onChange={(e) => set({ name: e.target.value })} /></L>
+            <L label="Job title"><input className="input" value={d.title} onChange={(e) => set({ title: e.target.value })} /></L>
+          </div>
+          <L label="Short bio (shown on your page)"><textarea rows={4} className="input" value={d.bio} onChange={(e) => set({ bio: e.target.value })} /></L>
+          <L label="Your Instagram (optional)"><input className="input" placeholder="https://instagram.com/…" value={d.instagram ?? ""} onChange={(e) => set({ instagram: e.target.value || null })} /></L>
+          <L label="What you're great at">
+            <div className="flex flex-wrap gap-2">
+              {d.specialties.map((t) => <button key={t} onClick={() => set({ specialties: d.specialties.filter((x) => x !== t) })} className="chip hover:border-accent">{t} ✕</button>)}
+              <form onSubmit={(e) => { e.preventDefault(); if (tag.trim()) { set({ specialties: [...d.specialties, tag.trim()] }); setTag(""); } }}>
+                <input className="rounded-full border border-dashed border-line bg-transparent px-3 py-1 text-xs outline-none focus:border-accent" placeholder="+ add (press Enter)" value={tag} onChange={(e) => setTag(e.target.value)} />
+              </form>
+            </div>
+          </L>
+        </Block>
+        <Block title="My work (gallery)">
+          <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-line p-8 text-center hover:border-accent">
+            <span className="text-3xl">＋</span>
+            <span className="mt-1 text-sm font-medium">{uploading ? "Uploading…" : "Add photos"}</span>
+            <span className="text-xs text-muted">Pick several at once from your phone</span>
+            <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => upload(e.target.files, "gallery")} />
+          </label>
+          {d.gallery.length > 0 && (
+            <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-4">
+              {d.gallery.map((src, i) => (
+                <div key={src + i} className="group relative">
+                  <img src={src} alt="" className="aspect-square w-full rounded-xl object-cover" />
+                  <button onClick={() => set({ gallery: d.gallery.filter((_, j) => j !== i) })} className="absolute right-1 top-1 grid h-7 w-7 place-items-center rounded-full bg-black/60 text-xs text-white">✕</button>
+                </div>
+              ))}
+            </div>
+          )}
+        </Block>
+        <Block title="When I work">
+          <div className="grid gap-2">
+            {ORDER.map((i) => (
+              <div key={i} className="flex flex-wrap items-center gap-3">
+                <label className="flex w-36 items-center gap-2 text-sm">
+                  <input type="checkbox" className="h-4 w-4 accent-[rgb(var(--accent))]" checked={!!hours[i]} onChange={(e) => setDay(i, e.target.checked ? { open: "10:00", close: "20:00" } : null)} />
+                  {DAYS[i]}
+                </label>
+                {hours[i] ? (
+                  <span className="flex items-center gap-2 text-sm">
+                    <input type="time" step={900} className="input !w-32 !py-2" value={hours[i]!.open} onChange={(e) => setDay(i, { ...hours[i]!, open: e.target.value })} />–
+                    <input type="time" step={900} className="input !w-32 !py-2" value={hours[i]!.close} onChange={(e) => setDay(i, { ...hours[i]!, close: e.target.value })} />
+                  </span>
+                ) : <span className="text-sm text-muted">Day off</span>}
+              </div>
+            ))}
+          </div>
+        </Block>
+        <Block title="Services I do">
+          <p className="mb-3 text-sm text-muted">Leave all unticked if you do everything.</p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {services.map((s) => (
+              <label key={s.id} className="flex items-center gap-2 text-sm">
+                <input type="checkbox" className="h-4 w-4 accent-[rgb(var(--accent))]" checked={d.service_ids.includes(s.id)} onChange={(e) => set({ service_ids: e.target.checked ? [...d.service_ids, s.id] : d.service_ids.filter((x) => x !== s.id) })} />
+                {s.name}
+              </label>
+            ))}
+          </div>
+        </Block>
+      </div>
+      <div>
+        <div className="card sticky top-24 p-6">
+          <div className="text-sm text-muted">Preview</div>
+          <Avatar name={d.name} src={d.photo_url} size={72} className="mt-3" />
+          <div className="mt-3 font-display text-2xl">{d.name}</div>
+          <div className="text-sm text-muted">{d.title}</div>
+          <p className="mt-3 line-clamp-4 text-sm">{d.bio}</p>
+          <button onClick={save} disabled={state === "saving"} className="btn-primary mt-6 w-full !py-4">{state === "saving" ? "Saving…" : "Save changes"}</button>
+          {state === "saved" && <p className="mt-3 text-center text-sm text-accent">Saved. Your page updates within a minute.</p>}
+          {state && state !== "saved" && state !== "saving" && <p className="mt-3 text-center text-sm text-accent">{state}</p>}
+          <a href={`/team/${d.slug}`} target="_blank" className="mt-3 block text-center text-sm text-muted hover:text-ink">View my public page ↗</a>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Bookings({ filter }: { filter?: string }) {
+  const c = sb()!;
+  const [rows, setRows] = useState<BookingRow[] | null>(null);
+  const [staff, setStaff] = useState<Record<string, string>>({});
+  const load = useCallback(async () => {
+    let q = c.from("site_bookings").select("*").gte("starts_at", new Date(Date.now() - 86400000).toISOString()).order("starts_at").limit(300);
+    if (filter) q = q.eq("staff_id", filter);
+    const [{ data }, { data: st }] = await Promise.all([q, c.from("site_staff_public").select("id,name")]);
+    setRows((data as BookingRow[]) ?? []);
+    setStaff(Object.fromEntries((st ?? []).map((s: { id: string; name: string }) => [s.id, s.name])));
+  }, [c, filter]);
+  useEffect(() => { load(); }, [load]);
+  async function setStatus(id: string, status: string) { await c.from("site_bookings").update({ status }).eq("id", id); load(); }
+  if (!rows) return <p className="text-muted">Loading…</p>;
+  if (!rows.length) return <p className="text-muted">No upcoming bookings.</p>;
+  const byDay = rows.reduce<Record<string, BookingRow[]>>((m, r) => { const k = dayKey(new Date(r.starts_at)); (m[k] ||= []).push(r); return m; }, {});
+  return (
+    <div className="grid gap-8">
+      {Object.entries(byDay).map(([k, list]) => (
+        <div key={k}>
+          <div className="mb-3 font-display text-xl">{fmtDay(new Date(list[0].starts_at))}</div>
+          <div className="grid gap-2">
+            {list.map((r) => (
+              <div key={r.id} className={`card flex flex-wrap items-center gap-4 p-4 ${r.status !== "confirmed" ? "opacity-50" : ""}`}>
+                <div className="w-24 font-display text-lg tabular-nums">{fmtTime(new Date(r.starts_at))}</div>
+                <div className="min-w-0 flex-1">
+                  <div className="font-medium">{r.customer_name} <span className="text-sm font-normal text-muted">· {r.service_names}</span></div>
+                  <div className="text-sm text-muted"><a href={`tel:${r.customer_phone}`} className="hover:text-ink">{r.customer_phone}</a>{!filter && ` · with ${staff[r.staff_id] ?? "?"}`}{r.notes ? ` · “${r.notes}”` : ""}</div>
+                </div>
+                <span className="chip">{r.status}</span>
+                {r.status === "confirmed" && <button onClick={() => setStatus(r.id, "cancelled")} className="text-sm text-muted hover:text-ink">Cancel</button>}
+                {r.status === "confirmed" && new Date(r.starts_at) < new Date() && <button onClick={() => setStatus(r.id, "no_show")} className="text-sm text-muted hover:text-ink">No-show</button>}
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function TeamAdmin() {
+  const c = sb()!;
+  const [rows, setRows] = useState<Staff[]>([]);
+  const [n, setN] = useState({ name: "", email: "" });
+  const load = useCallback(async () => { const { data } = await c.from("site_staff").select("*").order("sort"); setRows((data as Staff[]) ?? []); }, [c]);
+  useEffect(() => { load(); }, [load]);
+  async function add(e: React.FormEvent) {
+    e.preventDefault();
+    const slug = n.name.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "member";
+    await c.from("site_staff").insert({ name: n.name, email: n.email.toLowerCase(), slug: `${slug}-${Math.random().toString(36).slice(2, 5)}`, title: "Nail technician", sort: rows.length + 1 });
+    setN({ name: "", email: "" }); load();
+  }
+  async function patch(id: string, p: Partial<Staff>) { await c.from("site_staff").update(p).eq("id", id); load(); }
+  return (
+    <div className="grid max-w-3xl gap-6">
+      <form onSubmit={add} className="card grid gap-3 p-5 sm:grid-cols-[1fr_1fr_auto]">
+        <input required className="input" placeholder="Name" value={n.name} onChange={(e) => setN({ ...n, name: e.target.value })} />
+        <input required type="email" className="input" placeholder="Their email (for sign in)" value={n.email} onChange={(e) => setN({ ...n, email: e.target.value })} />
+        <button className="btn-primary">Add</button>
+      </form>
+      {rows.map((s) => (
+        <div key={s.id} className="card flex flex-wrap items-center gap-4 p-4">
+          <Avatar name={s.name} src={s.photo_url} size={44} />
+          <div className="min-w-0 flex-1"><div className="font-medium">{s.name}</div><div className="truncate text-sm text-muted">{s.email || "no email yet"}</div></div>
+          <input className="input !w-56 !py-2 text-sm" defaultValue={s.email ?? ""} placeholder="email" onBlur={(e) => e.target.value !== (s.email ?? "") && patch(s.id, { email: e.target.value.toLowerCase() })} />
+          <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={!!s.is_admin} onChange={(e) => patch(s.id, { is_admin: e.target.checked })} /> Admin</label>
+          <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={s.listed !== false} onChange={(e) => patch(s.id, { listed: e.target.checked })} /> On website</label>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ServicesAdmin() {
+  const c = sb()!;
+  const [rows, setRows] = useState<(Service & { active: boolean })[]>([]);
+  const load = useCallback(async () => { const { data } = await c.from("site_services").select("*").order("sort"); setRows((data as (Service & { active: boolean })[]) ?? []); }, [c]);
+  useEffect(() => { load(); }, [load]);
+  async function patch(id: string, p: Record<string, unknown>) { await c.from("site_services").update(p).eq("id", id); load(); }
+  async function add() { const id = "svc-" + Math.random().toString(36).slice(2, 7); await c.from("site_services").insert({ id, name: "New service", category: "Hands", description: "", duration: 60, price: 20, sort: rows.length + 1 }); load(); }
+  return (
+    <div className="grid gap-3">
+      {rows.map((s) => (
+        <div key={s.id} className="card grid gap-3 p-4 sm:grid-cols-[1.4fr_110px_90px_90px_auto] sm:items-center">
+          <div className="grid gap-2">
+            <input className="input !py-2 font-medium" defaultValue={s.name} onBlur={(e) => patch(s.id, { name: e.target.value })} />
+            <input className="input !py-2 text-sm" defaultValue={s.description} onBlur={(e) => patch(s.id, { description: e.target.value })} />
+          </div>
+          <select className="input !py-2 text-sm" defaultValue={s.category} onChange={(e) => patch(s.id, { category: e.target.value })}>
+            {["Hands", "Feet", "Extensions", "Men", "Hair", "At home"].map((x) => <option key={x}>{x}</option>)}
+          </select>
+          <label className="text-xs text-muted">€<input type="number" className="input !py-2" defaultValue={s.price} onBlur={(e) => patch(s.id, { price: Number(e.target.value) })} /></label>
+          <label className="text-xs text-muted">min<input type="number" step={5} className="input !py-2" defaultValue={s.duration} onBlur={(e) => patch(s.id, { duration: Number(e.target.value) })} /></label>
+          <div className="flex gap-3 text-sm">
+            <label className="flex items-center gap-1"><input type="checkbox" checked={!!s.popular} onChange={(e) => patch(s.id, { popular: e.target.checked })} />Popular</label>
+            <label className="flex items-center gap-1"><input type="checkbox" checked={s.active} onChange={(e) => patch(s.id, { active: e.target.checked })} />Shown</label>
+          </div>
+        </div>
+      ))}
+      <button onClick={add} className="btn-ghost justify-self-start">+ Add service</button>
+    </div>
+  );
+}
+
+function SalonAdmin() {
+  const c = sb()!;
+  const [s, setS] = useState<Partial<SalonSettings> | null>(null); const [saved, setSaved] = useState(false);
+  const [loadErr, setLoadErr] = useState(false); const [saveErr, setSaveErr] = useState("");
+  const load = useCallback(() => {
+    setLoadErr(false);
+    c.from("site_settings").select("data").eq("id", 1).single().then(({ data, error }) => {
+      if (error || !data) { setS(null); setLoadErr(true); return; }
+      setS((data.data as Partial<SalonSettings>) ?? {});
+    });
+  }, [c]);
+  useEffect(() => { load(); }, [load]);
+  if (loadErr) return <div><p className="text-muted">Couldn't load the salon info.</p><button onClick={load} className="btn-ghost mt-3">Try again</button></div>;
+  if (!s) return <p className="text-muted">Loading…</p>;
+  const f = (k: keyof SalonSettings, label: string) => (
+    <L label={label}><input className="input" value={(s[k] as string) ?? ""} onChange={(e) => { setS({ ...s, [k]: e.target.value }); setSaved(false); }} /></L>
+  );
+  return (
+    <div className="grid max-w-2xl gap-4">
+      {f("name", "Salon name")}{f("tagline", "Headline")}
+      <L label="About text"><textarea rows={3} className="input" value={s.about ?? ""} onChange={(e) => setS({ ...s, about: e.target.value })} /></L>
+      <div className="grid gap-4 sm:grid-cols-2">{f("phone", "Phone")}{f("email", "Email")}</div>
+      {f("address", "Address")}{f("map_url", "Google Maps link")}
+      <div className="grid gap-4 sm:grid-cols-3">{f("instagram", "Instagram")}{f("facebook", "Facebook")}{f("tiktok", "TikTok")}</div>
+      <L label="Default colour theme for new visitors">
+        <select className="input" value={s.default_theme ?? "rose-gold"} onChange={(e) => setS({ ...s, default_theme: e.target.value })}>{themes.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
+      </L>
+      <button onClick={async () => {
+        setSaveErr("");
+        // Merge onto the latest stored copy so keys not on this form (hours, booking window...) are kept.
+        const { data: cur, error } = await c.from("site_settings").select("data").eq("id", 1).single();
+        if (error || !cur) { setSaveErr("Couldn't save. Please try again."); return; }
+        const { error: e2 } = await c.from("site_settings").update({ data: { ...(cur.data as object), ...s } }).eq("id", 1);
+        if (e2) setSaveErr("Couldn't save. Please try again."); else setSaved(true);
+      }} className="btn-primary justify-self-start">Save</button>
+      {saved && <p className="text-sm text-accent">Saved. The site updates within a minute.</p>}
+      {saveErr && <p className="text-sm text-accent">{saveErr}</p>}
+    </div>
+  );
+}
+
+// ---------- Demo mode (no database yet) ----------
+function DemoPortal({ services, staff }: { services: Service[]; staff: Staff[] }) {
+  const [who, setWho] = useState(staff[0]);
+  return (
+    <Shell wide>
+      <div className="mb-8 rounded-xl bg-soft p-4 text-sm">Preview mode: the salon database isn't switched on yet, so changes here stay on this device. Once it's on, each team member signs in with their email and edits their own page.</div>
+      <div className="mb-8 flex flex-wrap gap-2">
+        {staff.map((s) => <button key={s.id} onClick={() => setWho(s)} className={`flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm ${who.id === s.id ? "border-accent bg-soft" : "border-line"}`}><Avatar name={s.name} src={s.photo_url} size={24} />{s.name}</button>)}
+      </div>
+      <ProfileEditor key={who.id} staff={who} services={services} onSave={async () => undefined} />
+    </Shell>
+  );
+}
+
+const Block = ({ title, children }: { title: string; children: React.ReactNode }) => <section className="card grid gap-4 p-6"><h2 className="font-display text-xl">{title}</h2>{children}</section>;
+const L = ({ label, children }: { label: string; children: React.ReactNode }) => <label className="grid gap-1.5 text-sm font-medium">{label}{children}</label>;
+
+async function shrink(file: File, max: number): Promise<Blob> {
+  const bmp = await createImageBitmap(file).catch(() => null);
+  if (!bmp) return file;
+  const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const cv = document.createElement("canvas");
+  cv.width = Math.round(bmp.width * scale); cv.height = Math.round(bmp.height * scale);
+  cv.getContext("2d")!.drawImage(bmp, 0, 0, cv.width, cv.height);
+  return new Promise((r) => cv.toBlob((b) => r(b ?? file), "image/jpeg", 0.85));
+}
+const toDataUrl = (b: Blob) => new Promise<string>((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result as string); fr.readAsDataURL(b); });

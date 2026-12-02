@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Emily Nail Bar · Offline</title>
+<style>
+  :root { --bg:#fdf8f5; --ink:#2b1f21; --muted:#786365; --accent:#b76e79; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#161416; --ink:#f4eeec; --muted:#b0a4a4; --accent:#e2a0aa; } }
+  html,body{height:100%;margin:0} body{display:grid;place-items:center;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,system-ui,sans-serif;text-align:center;padding:24px}
+  h1{font-family:Georgia,serif;font-weight:500;font-size:34px;margin:16px 0 6px} p{color:var(--muted);margin:0 0 24px}
+  button{background:var(--accent);color:#fff;border:0;border-radius:999px;padding:12px 28px;font-size:15px;cursor:pointer}
+  .dot{width:56px;height:56px;border-radius:50%;margin:auto;background:conic-gradient(#e8a0a8,#b76e79,#f6d5c8,#c9a0dc,#a68034,#e8a0a8)}
+</style></head>
+<body><div>
+  <div class="dot"></div>
+  <h1>You're offline</h1>
+  <p>We can't reach the salon right now. Check your internet connection.</p>
+  <button id="r">Try again</button>
+</div>
+<script>
+  const target = new URLSearchParams(location.search).get("retry") || "https://emily-salon.vercel.app/staff";
+  document.getElementById("r").onclick = () => location.href = target;
+  window.addEventListener("online", () => location.href = target);
+</script>
+</body></html>

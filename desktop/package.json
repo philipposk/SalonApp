@@ -1,0 +1,24 @@
+{
+  "name": "emily-nail-bar-desktop",
+  "productName": "Emily Nail Bar",
+  "version": "1.0.0",
+  "description": "Desktop app for Emily Nail Bar (wraps the website, opens straight to the staff area).",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist:mac": "electron-builder --mac",
+    "dist:win": "electron-builder --win"
+  },
+  "devDependencies": {
+    "electron": "45.5.0",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "gr.emilysnailbar.desktop",
+    "productName": "Emily Nail Bar",
+    "files": ["main.js", "preload.js", "offline.html", "config.json"],
+    "mac": { "category": "public.app-category.business", "target": ["dmg"], "identity": null },
+    "win": { "target": ["nsis"] }
+  }
+}
