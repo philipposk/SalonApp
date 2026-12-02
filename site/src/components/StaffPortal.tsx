@@ -34,32 +34,55 @@ function Shell({ children, wide }: { children: React.ReactNode; wide?: boolean }
   return <div className={`container-x py-10 ${wide ? "" : "max-w-xl"}`}>{children}</div>;
 }
 
+async function sendCode(email: string) {
+  // Only people an admin added under Team get an email. Everyone sees the same reply, so the form doesn't reveal who's on the team.
+  const c = sb()!;
+  const { data: ok } = await c.rpc("site_can_sign_in", { p_email: email.trim() });
+  if (!ok) return null;
+  const { error } = await c.auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: true, emailRedirectTo: `${window.location.origin}/admin` } });
+  return error;
+}
+
 function SignIn() {
-  const [email, setEmail] = useState(""); const [code, setCode] = useState("");
+  const [email, setEmail] = useState(""); const [code, setCode] = useState(""); const [pw, setPw] = useState("");
+  const [mode, setMode] = useState<"code" | "password">("code");
   const [sent, setSent] = useState(false); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
   async function send(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setErr("");
-    const { error } = await sb()!.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: window.location.href } });
+    const error = await sendCode(email);
     setBusy(false); if (error) setErr(error.message); else setSent(true);
   }
   async function verify(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setErr("");
-    const { error } = await sb()!.auth.verifyOtp({ email, token: code.trim(), type: "email" });
+    const { error } = await sb()!.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: "email" });
     setBusy(false); if (error) setErr("That code didn't work. Check it or send a new one.");
+  }
+  async function withPassword(e: React.FormEvent) {
+    e.preventDefault(); setBusy(true); setErr("");
+    const { error } = await sb()!.auth.signInWithPassword({ email: email.trim(), password: pw });
+    setBusy(false); if (error) setErr("Wrong email or password.");
   }
   return (
     <Shell>
-      <p className="eyebrow">Team area</p>
-      <h1 className="mt-3 font-display text-4xl">Staff sign in</h1>
-      <p className="mt-2 text-muted">No password needed. We'll email you a sign-in link and code.</p>
-      {!sent ? (
+      <p className="eyebrow">Team only</p>
+      <h1 className="mt-3 font-display text-4xl">Sign in</h1>
+      <p className="mt-2 text-muted">For the salon team. Emily adds you under Team, then you get a sign-in code by email.</p>
+      {mode === "password" ? (
+        <form onSubmit={withPassword} className="mt-8 grid gap-3">
+          <input className="input" type="email" required autoComplete="username" placeholder="you@email.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <input className="input" type="password" required autoComplete="current-password" placeholder="Password" value={pw} onChange={(e) => setPw(e.target.value)} />
+          <button disabled={busy} className="btn-primary !py-4">{busy ? "Signing in…" : "Sign in"}</button>
+          <button type="button" onClick={() => setMode("code")} className="text-sm text-muted">Use an email code instead</button>
+        </form>
+      ) : !sent ? (
         <form onSubmit={send} className="mt-8 grid gap-3">
           <input className="input" type="email" required placeholder="you@email.com" value={email} onChange={(e) => setEmail(e.target.value)} />
           <button disabled={busy} className="btn-primary !py-4">{busy ? "Sending…" : "Email me a sign-in code"}</button>
+          <button type="button" onClick={() => setMode("password")} className="text-sm text-muted">Sign in with a password</button>
         </form>
       ) : (
         <form onSubmit={verify} className="mt-8 grid gap-3">
-          <p className="text-sm">Sent to <b>{email}</b>. Tap the link in the email, or type the code here:</p>
+          <p className="text-sm">If <b>{email}</b> is on the team, a sign-in email is on its way. Tap the link in it, or type the code here:</p>
           <input className="input text-center font-display text-2xl tracking-[.4em]" inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={code} onChange={(e) => setCode(e.target.value)} />
           <button disabled={busy || code.length < 6} className="btn-primary !py-4">Sign in</button>
           <button type="button" onClick={() => setSent(false)} className="text-sm text-muted">Use a different email</button>
@@ -290,13 +313,22 @@ function TeamAdmin() {
   const c = sb()!;
   const [rows, setRows] = useState<Staff[]>([]);
   const [n, setN] = useState({ name: "", email: "" });
+  const [msg, setMsg] = useState("");
   const load = useCallback(async () => { const { data } = await c.from("site_staff").select("*").order("sort"); setRows((data as Staff[]) ?? []); }, [c]);
   useEffect(() => { load(); }, [load]);
   async function add(e: React.FormEvent) {
     e.preventDefault();
     const slug = n.name.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "member";
-    await c.from("site_staff").insert({ name: n.name, email: n.email.toLowerCase(), slug: `${slug}-${Math.random().toString(36).slice(2, 5)}`, title: "Nail technician", sort: rows.length + 1 });
+    const { error } = await c.from("site_staff").insert({ name: n.name, email: n.email.toLowerCase(), slug: `${slug}-${Math.random().toString(36).slice(2, 5)}`, title: "Nail technician", sort: rows.length + 1 });
+    if (error) { setMsg(`Couldn't add ${n.name}: ${error.message}`); return; }
+    const e2 = await sendCode(n.email.toLowerCase());
+    setMsg(e2 ? `Added ${n.name}, but the invite email failed. Try "Send invite" again later.` : `Added ${n.name} and emailed them a sign-in invite.`);
     setN({ name: "", email: "" }); load();
+  }
+  async function invite(s: Staff) {
+    if (!s.email) return;
+    const e = await sendCode(s.email);
+    setMsg(e ? `Invite to ${s.email} failed: ${e.message}` : `Sign-in invite sent to ${s.email}.`);
   }
   async function patch(id: string, p: Partial<Staff>) { await c.from("site_staff").update(p).eq("id", id); load(); }
   return (
@@ -304,13 +336,16 @@ function TeamAdmin() {
       <form onSubmit={add} className="card grid gap-3 p-5 sm:grid-cols-[1fr_1fr_auto]">
         <input required className="input" placeholder="Name" value={n.name} onChange={(e) => setN({ ...n, name: e.target.value })} />
         <input required type="email" className="input" placeholder="Their email (for sign in)" value={n.email} onChange={(e) => setN({ ...n, email: e.target.value })} />
-        <button className="btn-primary">Add</button>
+        <button className="btn-primary">Add &amp; invite</button>
       </form>
+      <p className="-mt-3 text-sm text-muted">Only people on this list can sign in at <b>/admin</b>. Adding someone emails them a sign-in invite.</p>
+      {msg && <p className="text-sm text-accent">{msg}</p>}
       {rows.map((s) => (
         <div key={s.id} className="card flex flex-wrap items-center gap-4 p-4">
           <Avatar name={s.name} src={s.photo_url} size={44} />
           <div className="min-w-0 flex-1"><div className="font-medium">{s.name}</div><div className="truncate text-sm text-muted">{s.email || "no email yet"}</div></div>
           <input className="input !w-56 !py-2 text-sm" defaultValue={s.email ?? ""} placeholder="email" onBlur={(e) => e.target.value !== (s.email ?? "") && patch(s.id, { email: e.target.value.toLowerCase() })} />
+          {s.email && <button type="button" onClick={() => invite(s)} className="btn-ghost !px-3 !py-2 text-sm">Send invite</button>}
           <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={!!s.is_admin} onChange={(e) => patch(s.id, { is_admin: e.target.checked })} /> Admin</label>
           <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={s.listed !== false} onChange={(e) => patch(s.id, { listed: e.target.checked })} /> On website</label>
         </div>

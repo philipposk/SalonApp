@@ -68,7 +68,7 @@ function buildMenu() {
   const template = [
     ...(process.platform === "darwin" ? [{ role: "appMenu" }] : []),
     { label: "Go", submenu: [
-      { label: "Staff area", accelerator: "CmdOrCtrl+1", click: go("/staff") },
+      { label: "Staff area", accelerator: "CmdOrCtrl+1", click: go("/admin") },
       { label: "Website", accelerator: "CmdOrCtrl+2", click: go("/") },
       { label: "New booking", accelerator: "CmdOrCtrl+N", click: go("/book") },
       { type: "separator" },

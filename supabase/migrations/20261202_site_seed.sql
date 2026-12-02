@@ -2,7 +2,7 @@
 update salon.site_settings set data = '{
   "name":"Emily Nail Bar","tagline":"Nails, done beautifully.",
   "about":"A calm, bright little studio for hands and feet. We use professional-grade products, sterilise every tool, and take the time to get the shape, colour and finish exactly right.",
-  "phone":"","email":"info@emilysnailbar.gr","address":"Athens, Greece",
+  "phone":"","email":"","address":"Athens, Greece",
   "map_url":"https://www.google.com/maps/search/?api=1&query=Emily+Nail+Bar",
   "instagram":"https://www.instagram.com/emily_nail_bar/","facebook":"https://www.facebook.com/61550421523829/","tiktok":"https://www.tiktok.com/@emily_nail_bar_",
   "hours":[null,{"open":"10:00","close":"20:00"},{"open":"10:00","close":"20:00"},{"open":"10:00","close":"20:00"},{"open":"10:00","close":"20:00"},{"open":"10:00","close":"20:00"},{"open":"10:00","close":"16:00"}],
