@@ -111,6 +111,28 @@ export default async function Home() {
         </div>
       </section>
 
+      {/* TRY-ON */}
+      <section className="pt-20">
+        <div className="container-x">
+          <div className="card grid items-center gap-8 overflow-hidden p-8 md:grid-cols-[1.3fr_1fr] md:p-12">
+            <div>
+              <p className="eyebrow">New · Virtual try-on</p>
+              <h2 className="mt-3 font-display text-4xl tracking-tight sm:text-5xl">See it on you first</h2>
+              <p className="mt-4 max-w-md text-muted">Snap a photo of your hand to try twelve nail designs, or a selfie to preview a new cut or colour, before you book.</p>
+              <div className="mt-6 flex flex-wrap gap-3">
+                <Link href="/try-on?for=nails" className="btn-primary">Try nail designs</Link>
+                <Link href="/try-on?for=hair" className="btn-ghost">Try hairstyles</Link>
+              </div>
+            </div>
+            <div className="flex justify-center gap-3" aria-hidden>
+              {["#b3121f", "#f0c4c6", "#5a0f1e", "#b9a3e3", "#d8b35f"].map((c, i) => (
+                <div key={c} className="h-28 w-12 rounded-t-[24px] rounded-b-[14px] shadow-lg sm:h-36 sm:w-14" style={{ background: `linear-gradient(100deg, ${c} 55%, rgba(255,255,255,.45) 62%, ${c} 70%)`, transform: `translateY(${[18, 4, 0, 6, 22][i]}px)` }} />
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* THEMES */}
       <section className="py-20">
         <div className="container-x">
