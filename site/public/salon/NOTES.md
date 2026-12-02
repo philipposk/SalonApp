@@ -65,7 +65,7 @@ owner's name is not given anywhere on these pages.
 - **Instagram name:** 𝔼𝕞𝕚𝕝𝕪 ℕ𝕒𝕚𝕝 𝔹𝕒𝕣 (category Health/beauty)
 - **Instagram bio:** "•Manicure-Pedicure-Acrygel •Hair Studio •Lash Lift-Brow Lamination ☎️2130990353"
 - **Story highlights:** PRICE LIST, YOU, HAIR, MANI&PEDI, LASH & BROW, EMILY NAIL BAR
-  (not downloaded: highlights need a logged-in browser).
+  (images not downloaded; the nail price list text is below).
 - **Phone:** +30 21 3099 0353 (Instagram bio, Facebook, promo graphics)
 - **Address:** Λεωφόρος Κύπρου 6, 162 32 Βύρωνας (Kyprou Ave 6, Vyronas 16232, Athens)
 - **TikTok bio:** "📍Κύπρου 6 Βυρωνας · Instagram: emily_nail_bar" (1,905 followers, 45.1K likes)
@@ -74,3 +74,40 @@ owner's name is not given anywhere on these pages.
   "Closed now" when logged out.
 - **Recent events:** closed 29 Oct – 9 Nov 2026 for renovation, reopened 10 Nov
   ("New look, same love! 🤍"). July 2026 offer: Lash Lift €25.
+
+## Price list (nails)
+
+From the PRICE LIST story highlight, as sent by the owner (2 Dec 2026). Hair and
+lash/brow prices were not included.
+
+**Μανικιούρ (Manicure)**
+
+| Service | Price |
+|---|---|
+| Μανικιούρ μόνο περιποίηση (care only) | €10 |
+| Μανικιούρ απλή βαφή (regular polish) | €15 |
+| Μανικιούρ ημιμόνιμο (gel polish) | €17 |
+| Μανικιούρ ενισχυμένο ημιμόνιμο (reinforced gel) | €20 |
+| Φυσική ενίσχυση (natural nail strengthening) | €25 |
+| Συντήρηση τεχνητών (artificial nails, refill) | €30 |
+| Τοποθέτηση τεχνητών (artificial nails, new set) | €40 |
+
+**Πεντικιούρ (Pedicure)**
+
+| Service | Price |
+|---|---|
+| Πεντικιούρ μόνο περιποίηση (care only) | €17 |
+| Πεντικιούρ απλή βαφή (regular polish) | €19 |
+| Πεντικιούρ ημιμόνιμο (gel polish) | €22 |
+
+**Extra υπηρεσίες (Extras)**
+
+| Service | Price |
+|---|---|
+| Γαλλικό ή ombré (French or ombré) | +€2 |
+| Χτιστά σχέδια (built-up / 3D designs) | +€5 |
+| Αφαίρεση ημιμόνιμου (gel removal) | €5 |
+| Αφαίρεση ημιμόνιμου & κόψιμο νυχιών (gel removal + trim) | €10 |
+| Αφαίρεση τεχνητών νυχιών (artificial nail removal) | €10 |
+
+Lash Lift was €25 as a July 2026 offer (promo post DaVBSsiRZu7); regular price not shown.
