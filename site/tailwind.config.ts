@@ -16,7 +16,7 @@ const config: Config = {
         gold: "rgb(var(--gold, 168 96 105) / <alpha-value>)",
       },
       fontFamily: {
-        display: ["var(--font-display)", "Georgia", "serif"],
+        display: ["var(--font-sans)", "system-ui", "sans-serif"],
         sans: ["var(--font-sans)", "system-ui", "sans-serif"],
         script: ["var(--font-script)", "cursive"],
       },

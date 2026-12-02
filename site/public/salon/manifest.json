@@ -225,10 +225,18 @@
   },
   {
     "file": "work-Dc_qY-rjLRN.jpg",
-    "kind": "work",
+    "kind": "hair",
     "caption": "Hair by:Emily 🩷Nail🩷 bar🩷",
     "date": "2026-09-07",
     "person": null,
     "source": "https://www.instagram.com/p/Dc_qY-rjLRN/"
+  },
+  {
+    "file": "team-wide.jpg",
+    "kind": "person",
+    "caption": "Team photo, cropped above the inset heart",
+    "date": "2026-08-14",
+    "person": "@aimilia_mp_",
+    "source": "https://www.instagram.com/p/DcBrTeyMNoS/"
   }
 ]

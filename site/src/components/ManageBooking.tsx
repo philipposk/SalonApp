@@ -2,46 +2,50 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { cancelBooking } from "@/lib/data";
-import { sb } from "@/lib/supabase";
+import { cancelBooking, lookupBooking, type BookingInfo } from "@/lib/data";
 import { fmtDay, fmtTime } from "@/lib/slots";
+import { locale } from "@/lib/i18n";
+import { useLang, useT } from "./Lang";
 
-type B = { id: string; starts_at: string; status: string; staff_name: string; services: string };
+type B = BookingInfo;
 
 export function ManageBooking() {
   const p = useSearchParams();
+  const lang = useLang(); const t = useT(); const m = t.manage;
   const id = p.get("id") ?? ""; const token = p.get("token") ?? "";
   const [b, setB] = useState<B | null | undefined>(undefined);
   const [msg, setMsg] = useState("");
   useEffect(() => {
-    const c = sb();
     let current = true;
     setB(undefined); setMsg("");
-    if (!c || !id || !token) { setB(null); return; }
-    c.rpc("site_lookup", { p_id: id, p_token: token }).then(({ data }) => { if (current) setB((Array.isArray(data) ? data[0] : data) ?? null); });
+    if (!id || !token) { setB(null); return; }
+    lookupBooking(id, token).then((r) => { if (current) setB(r); });
     return () => { current = false; };
   }, [id, token]);
   async function cancel() {
     if (!b || b.id !== id) return;
     const r = await cancelBooking(b.id, token);
-    if (r.ok) { setB((x) => (x ? { ...x, status: "cancelled" } : x)); setMsg("Your booking is cancelled and the time is free for someone else. Hope to see you soon!"); }
-    else setMsg(r.error ?? "Could not cancel.");
+    if (r.ok) { setB((x) => (x ? { ...x, status: "cancelled" } : x)); setMsg(m.cancelled); }
+    else setMsg((t.errors as Record<string, string>)[r.error ?? ""] ?? m.cantCancel);
   }
   return (
     <div className="container-x max-w-xl py-16">
-      <h1 className="font-display text-4xl">Your booking</h1>
-      {b === undefined && <p className="mt-6 text-muted">Loading…</p>}
-      {b === null && <p className="mt-6 text-muted">We couldn't find this booking. Use the link from your confirmation, or call the salon.</p>}
+      <h1 className="title text-2xl sm:text-3xl">{m.title}</h1>
+      {b === undefined && <p className="mt-6 text-muted">{m.loading}</p>}
+      {b === null && <p className="mt-6 text-muted">{m.notFound}</p>}
       {b && (
         <div className="card mt-6 p-6">
           <div className="text-lg font-medium">{b.services}</div>
-          <div className="mt-1 text-muted">{fmtDay(new Date(b.starts_at))} at {fmtTime(new Date(b.starts_at))} with {b.staff_name}</div>
-          <div className="mt-3 chip">{b.status}</div>
+          <div className="mt-1 text-muted">{fmtDay(new Date(b.starts_at), locale(lang))} {m.at} {fmtTime(new Date(b.starts_at))} {m.with} {b.staff_name}</div>
+          <div className="mt-3 chip">{m.status[b.status] ?? b.status}</div>
           {b.status === "confirmed" && new Date(b.starts_at) > new Date() && (
-            <div className="mt-6 flex gap-3">
-              <button onClick={cancel} className="btn-ghost">Cancel booking</button>
-              <Link href="/book" className="btn-primary">Book another time</Link>
-            </div>
+            <>
+              <div className="mt-6 flex flex-wrap gap-3">
+                <Link href={`/book?reschedule=${b.id}&token=${encodeURIComponent(token)}`} className="btn-primary">{m.change}</Link>
+                <button onClick={cancel} className="btn-ghost">{m.cancel}</button>
+              </div>
+              <p className="mt-4 text-sm text-muted">{m.changeServices}</p>
+            </>
           )}
         </div>
       )}

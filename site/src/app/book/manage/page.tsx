@@ -1,4 +1,6 @@
 import { Suspense } from "react";
 import { ManageBooking } from "@/components/ManageBooking";
-export const metadata = { title: "Manage booking" };
+import { getLang } from "@/lib/lang";
+import { dicts } from "@/lib/i18n";
+export function generateMetadata() { return { title: dicts[getLang()].manage.title }; }
 export default function Page() { return <Suspense><ManageBooking /></Suspense>; }

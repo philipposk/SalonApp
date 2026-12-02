@@ -20,3 +20,8 @@ export const HandIcon = ({ className, size }: P) => (
 export const ScissorsIcon = ({ className, size }: P) => (
   <svg {...base(size)} className={className}><circle cx="6.5" cy="6.5" r="2.5" /><circle cx="6.5" cy="17.5" r="2.5" /><path d="M8.6 8 20 18M8.6 16 20 6" /></svg>
 );
+export const BagIcon = ({ className, size }: P) => (
+  <svg {...base(size)} className={className}><path d="M5.5 8h13l-1 11.2a1.5 1.5 0 0 1-1.5 1.3H8a1.5 1.5 0 0 1-1.5-1.3Z" /><path d="M9 10V7a3 3 0 0 1 6 0v3" /></svg>
+);
+export const PlusIcon = ({ className, size }: P) => (<svg {...base(size)} className={className}><path d="M12 5v14M5 12h14" /></svg>);
+export const MinusIcon = ({ className, size }: P) => (<svg {...base(size)} className={className}><path d="M5 12h14" /></svg>);

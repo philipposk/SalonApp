@@ -3,6 +3,8 @@ export type Service = {
   category: string;
   name: string;
   description: string;
+  name_en?: string | null;
+  description_en?: string | null;
   duration: number; // minutes
   price: number; // EUR, "from" price
   popular?: boolean;
@@ -46,6 +48,8 @@ export type SalonSettings = {
   booking_window_days: number;
   slot_step_minutes: number;
   default_theme: string;
+  club?: Partial<import("./club").ClubCfg>;
+  verify_email?: boolean; // admin switch: email code before a website booking counts
 };
 
 export type Busy = { staff_id: string; starts_at: string; ends_at: string };
@@ -63,3 +67,20 @@ export type BookingRequest = {
 export type BookingResult =
   | { ok: true; id: string; staff_id: string; staff_name: string; starts_at: string; ends_at: string; token?: string; demo?: boolean }
   | { ok: false; error: string };
+
+export type Product = {
+  id: string;
+  name: string;
+  brand: string;
+  category: string;
+  description: string;
+  name_en?: string | null;
+  description_en?: string | null;
+  price: number;
+  image: string | null;
+  in_stock: boolean;
+  active?: boolean;
+  sort?: number;
+};
+
+export type CartLine = { id: string; qty: number };
