@@ -53,8 +53,8 @@ html:not(.fx) .fx-canvas { display: none; }
 html.fx-gl .fx-canvas { opacity: 1; }
 /* The live marble replaces the tiled one */
 html.fx-wait .marble, html.fx-gl .marble { background-image: none; background-color: transparent; }
-html.fx-wait #services .marble, html.fx-gl #services .marble { background-color: rgb(var(--surface) / .78); }
-@media (min-width: 768px) { html.fx-gl #services .marble { background-color: rgb(var(--surface) / .62); -webkit-backdrop-filter: blur(18px) saturate(1.1); backdrop-filter: blur(18px) saturate(1.1); } }
+html.fx-wait .marble:not(section), html.fx-gl .marble:not(section) { background-color: rgb(var(--surface) / .93); }
+@media (min-width: 768px) { html.fx-gl #services .marble { background-color: rgb(var(--surface) / .64); -webkit-backdrop-filter: blur(18px) saturate(1.1); backdrop-filter: blur(18px) saturate(1.1); } }
 
 /* Work ring: photos standing on a turning cylinder */
 .fx-ring { --card: 220px; position: relative; height: calc(var(--card) * 1.38 + 56px); perspective: 1250px; perspective-origin: 50% 46%; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; outline: none; }
@@ -87,7 +87,7 @@ html.fx [data-hero] [aria-hidden] > .arch:nth-child(3) { animation-delay: .42s; 
 .fx-tilt { transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) !important; transition: transform .35s ease, border-color .2s, box-shadow .3s !important; }
 
 /* Photos glide inside their frames as they cross the screen (browsers with scroll timelines) */
-@keyframes fx-glide { from { transform: scale(1.16) translate3d(0, -5%, 0); } to { transform: scale(1.16) translate3d(0, 5%, 0); } }
+@keyframes fx-glide { from { transform: scale(1.12) translate3d(0, -4%, 0); } to { transform: scale(1.12) translate3d(0, 4%, 0); } }
 @supports (animation-timeline: view()) {
-  html.fx #studio img, html.fx #team figure img { animation: fx-glide linear both; animation-timeline: view(); }
+  html.fx #studio img { animation: fx-glide linear both; animation-timeline: view(); }
 }

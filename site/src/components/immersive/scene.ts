@@ -48,7 +48,11 @@ void main(){
   // Veins: a few bold ones, a web of fine ones, each fading in and out
   float mask1 = smoothstep(.42, .7, fbm(p * .7 + 11.));
   float mask2 = smoothstep(.35, .75, r.y);
+  #ifdef RICH
   float v1 = veins(p, f, 2.3, 26.) * mask1;
+#else
+  float v1 = veins(p, f, 2.3, 18.) * mask1 * 1.3;
+#endif
   float v2 = veins(p.yx * vec2(1., -1.) + 3.1, q.x, 5.1, 40.) * mask2 * .55;
   float halo = veins(p, f, 2.3, 5.) * mask1 * .22;
   col = mix(col, uVein2, clamp(halo, 0., 1.) * .5);
@@ -160,8 +164,11 @@ export function createScene({ canvas, lite, force, onFail }: SceneOpts): SceneHa
     [0.035, -0.38, 0.45, -0.33, -1.4, 0.13, 4.6, 0.44], [0.455, 0.41, -0.45, -0.4, -2.4, 0.16, 5.7, 0.36],
   ];
 
+  // After the hero the tips keep to the page margins so they never sit behind the text.
+  const LANES_WIDE = [-0.47, 0.46, -0.435, 0.485, 0.44], LANES_TALL = [-0.5, 0.5, -0.52, 0.49, 0.53];
+
   // Pearls
-  const N = lite ? 5 : 8;
+  const N = lite ? 4 : 6;
   const pearlMat = new THREE.MeshPhysicalMaterial({ roughness: 0.24, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.1, envMapIntensity: 1 });
   const pearls = new THREE.InstancedMesh(new THREE.SphereGeometry(1, lite ? 24 : 40, lite ? 16 : 28), pearlMat, N);
   pearls.instanceMatrix.setUsage(THREE.DynamicDrawUsage); pearls.frustumCulled = false; group.add(pearls);
@@ -219,7 +226,7 @@ export function createScene({ canvas, lite, force, onFail }: SceneOpts): SceneHa
   window.addEventListener("scroll", onScroll, { passive: true });
 
   let objects = 1, objectsT = 1, active = true, raf = 0, last = performance.now(), time = 0, born = -1, frame = 0;
-  let slow = 0, measured = 0, acc = 0, lost = false;
+  let slow = 0, measured = 0, acc = 0, lost = false, lastRaf = performance.now();
   const v3 = new THREE.Vector3();
   const dprNow = () => mu.uRes.value.y / Math.max(1, H);
   const blobs = mu.uBlob.value;
@@ -232,7 +239,8 @@ export function createScene({ canvas, lite, force, onFail }: SceneOpts): SceneHa
 
   function tick(now: number) {
     raf = requestAnimationFrame(tick);
-    if (!active || lost || document.hidden) { last = now; return; }
+    const rawDt = now - lastRaf; lastRaf = now;
+    if (!active || lost || document.hidden || rawDt > 400) { last = now; return; }
     frame++;
     const idle = now - lastMove > 900;
     if (lite && idle && frame % 2) return; // halve the frame rate on phones while nothing moves
@@ -267,7 +275,7 @@ export function createScene({ canvas, lite, force, onFail }: SceneOpts): SceneHa
         const sp = vh / 2 + len;
         const travel = (wide ? wy : ty) * vh + s * vh * sf;
         const lap = Math.floor((travel + sp) / (2 * sp));
-        const lane = lap === 0 ? (wide ? wx : tx) : ((((i * 2 + lap) % 5) / 4) - 0.5) * 0.96;
+        const lane = lap === 0 ? (wide ? wx : tx) : (wide ? LANES_WIDE : LANES_TALL)[(((i * 2 + lap) % 5) + 5) % 5];
         const px = lane * vw + Math.cos(time * 0.3 + ph) * 0.07;
         const py = wrap(travel, -sp, sp) + Math.sin(time * 0.42 + ph) * 0.09;
         const pop = ease((now - born - 300 - i * 140) / 1700);
@@ -284,7 +292,8 @@ export function createScene({ canvas, lite, force, onFail }: SceneOpts): SceneHa
         const rr = fr * (wide ? viewH : viewW * 1.25);
         const sp = vh / 2 + rr * 2;
         const py = wrap(fy * vh + s * vh * sf + Math.sin(time * 0.35 + ph) * 0.12, -sp, sp);
-        const px = fx * vw * (wide ? 1 : 1.05) + Math.cos(time * 0.27 + ph * 1.3) * 0.1;
+        const edge = wide ? (Math.abs(fx) < 0.3 && s > 0.6 ? Math.sign(fx || 1) * 0.46 : fx) : Math.sign(fx || 1) * (0.45 + Math.abs(fx) * 0.1);
+        const px = edge * vw + Math.cos(time * 0.27 + ph * 1.3) * 0.08;
         const pop = ease((now - born - 500 - i * 110) / 1500);
         dummy.position.set(px, py, z); dummy.scale.setScalar(Math.max(rr * pop * objects, 0.0001)); dummy.updateMatrix();
         pearls.setMatrixAt(i, dummy.matrix);
@@ -296,11 +305,11 @@ export function createScene({ canvas, lite, force, onFail }: SceneOpts): SceneHa
 
     // If the device can't keep up, first drop the resolution, then hand back to the static look.
     if (!force && measured < 90 && now - born > 1200) {
-      acc += dt; measured++;
+      acc += rawDt; measured++;
       if (measured === 90) {
         const avg = acc / 90;
-        if (avg > 0.034 && slow === 0 && dpr > 1) { slow = 1; dpr = 1; measured = 0; acc = 0; resize(true); }
-        else if (avg > 0.05) { dispose(); onFail(); }
+        if (avg > 30 && slow === 0 && dpr > 1) { slow = 1; dpr = 1; measured = 0; acc = 0; resize(true); }
+        else if (avg > 48) { dispose(); onFail(); }
       }
     }
   }
