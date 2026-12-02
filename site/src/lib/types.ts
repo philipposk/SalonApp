@@ -48,6 +48,7 @@ export type SalonSettings = {
   booking_window_days: number;
   slot_step_minutes: number;
   default_theme: string;
+  club?: Partial<import("./club").ClubCfg>;
   verify_email?: boolean; // admin switch: email code before a website booking counts
 };
 

@@ -9,6 +9,9 @@ import { Avatar } from "./Avatar";
 import { ArrowLeftIcon, CheckIcon } from "./Icons";
 import { useLang, useT } from "./Lang";
 import { locale, pick } from "@/lib/i18n";
+import { clubCfg, dealFor, getDeals, type Deal } from "@/lib/club";
+import { eur } from "@/lib/money";
+import { useClubT, useMember } from "./Club";
 import { sb } from "@/lib/supabase";
 
 type Step = 0 | 1 | 2 | 3;
@@ -37,6 +40,11 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
   const [form, setForm] = useState({ name: "", phone: "", email: "", notes: "" });
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<BookingResult | null>(null);
+  // Emily Club: optional. A signed-in member gets details filled in, a stamp and any deal that fits.
+  const club = clubCfg(settings).enabled; const ct = useClubT(); const { me } = useMember();
+  const [deals, setDeals] = useState<Deal[]>([]);
+  useEffect(() => { if (club) getDeals().then(setDeals); }, [club]);
+  useEffect(() => { if (me) setForm((f) => ({ ...f, name: f.name || me.name, phone: f.phone || me.phone, email: f.email || me.email })); }, [me]);
   const [cat, setCat] = useState<string>("*");
 
   // Changing the time of an existing booking: same services and person, straight to the times.
@@ -58,6 +66,7 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
   const eligible = useMemo(() => staff.filter((s) => canDo(s, picked)), [staff, picked]);
   const team = staffId === "any" ? eligible : eligible.filter((s) => s.id === staffId);
   const person = staff.find((s) => s.id === staffId);
+  const deal = club && slot && !moving ? dealFor(deals, !!me, slot.start, chosen) : null;
 
   // Reset staff if the chosen person can't do the new selection.
   // Each step starts at the top on phones, so the new choices are in view.
@@ -148,7 +157,7 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
     setResult(r);
   }
 
-  if (result?.ok) return <Confirmed r={result} services={chosen} settings={settings} moved={!!moving} />;
+  if (result?.ok) return <Confirmed r={result} services={chosen} settings={settings} moved={!!moving} joinHint={club && !me ? ct.bookedJoin : ""} />;
   if (rid && !moving) return <div className="container-x py-16 text-muted">{t.manage.loading}</div>;
   const errText = result && !result.ok ? (t.errors as Record<string, string>)[result.error] ?? t.errors.generic : "";
 
@@ -272,6 +281,8 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
         {step === 3 && slot && (
           <section>
             <p className="text-muted">{b.detailsSub}</p>
+            {club && (me ? <p className="mt-3 text-sm text-accent">{ct.bookAs(me.name.split(" ")[0])}</p>
+              : <p className="mt-3 text-sm text-muted">{ct.bookHint} <Link href="/account" className="text-accent underline">{ct.signIn}</Link></p>)}
             <form id="details" onSubmit={submit} className="mt-6 grid max-w-lg gap-4">
               <Field label={b.name}><input required autoComplete="name" placeholder={b.name} className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
               <Field label={b.mobile}><input required type="tel" autoComplete="tel" inputMode="tel" placeholder={b.mobile} pattern="[+0-9 ()-]{10,20}" title={t.errors.bad_phone} className="input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></Field>
@@ -297,7 +308,7 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
       {/* Summary: sidebar on desktop, sticky bar on mobile */}
       <aside className="hidden lg:block">
         <div className="card sticky top-24 p-6">
-          <Summary chosen={chosen} duration={duration} price={price} person={person} slot={slot} />
+          <Summary chosen={chosen} duration={duration} price={price} person={person} slot={slot} deal={deal} />
           <NextButton step={step} canNext={canNext} sending={sending} onNext={() => setStep((step + 1) as Step)} onMove={moving ? move : undefined} />
         </div>
       </aside>
@@ -305,7 +316,7 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
         <div className="mx-auto flex max-w-6xl items-center gap-4">
           <div className="min-w-0 flex-1 text-sm">
             <div className="truncate font-medium">{chosen.length ? chosen.map(nm).join(" + ") : b.choose}</div>
-            <div className="text-muted">{duration ? <><span className="font-medium text-ink">€{price}</span>, {duration} {t.home.min}</> : " "}</div>
+            <div className="text-muted">{duration ? <><span className="font-medium text-ink">{eur(price - (deal?.discount ?? 0))}</span>, {duration} {t.home.min}</> : " "}</div>
             {slot && <div className="truncate text-muted">{fmtDate(slot.start, { weekday: "short", day: "numeric", month: "short" }, loc)}, {fmtTime(slot.start)}</div>}
           </div>
           <div className="w-40"><NextButton step={step} canNext={canNext} sending={sending} onNext={() => setStep((step + 1) as Step)} onMove={moving ? move : undefined} /></div>
@@ -324,8 +335,8 @@ function NextButton({ step, canNext, sending, onNext, onMove }: { step: Step; ca
   return <button onClick={onNext} disabled={!canNext} className="btn-primary w-full lg:mt-6">{b.next}</button>;
 }
 
-function Summary({ chosen, duration, price, person, slot }: { chosen: Service[]; duration: number; price: number; person?: Staff; slot: Slot | null }) {
-  const lang = useLang(); const t = useT(); const b = t.book;
+function Summary({ chosen, duration, price, person, slot, deal }: { chosen: Service[]; duration: number; price: number; person?: Staff; slot: Slot | null; deal?: { deal: Deal; discount: number } | null }) {
+  const lang = useLang(); const t = useT(); const b = t.book; const ct = useClubT();
   return (
     <div>
       <div className="eyebrow">{b.visit}</div>
@@ -339,8 +350,9 @@ function Summary({ chosen, duration, price, person, slot }: { chosen: Service[];
         <Row k={b.when} v={slot ? `${fmtDate(slot.start, { weekday: "short", day: "numeric", month: "short" }, locale(lang))}, ${fmtTime(slot.start)}` : "—"} />
         <Row k={b.duration} v={duration ? `${duration} ${t.home.min}` : "—"} />
       </div>
+      {deal && <div className="mt-4 flex justify-between gap-3 border-t border-line pt-4 text-sm text-accent"><span>{ct.deal}: {pick(lang, deal.deal.title, deal.deal.title_en)}</span><span>-{eur(deal.discount)}</span></div>}
       <div className="mt-4 flex items-baseline justify-between border-t border-line pt-4">
-        <span className="text-sm text-muted">{b.total}</span><span className="text-2xl font-light">€{price}</span>
+        <span className="text-sm text-muted">{b.total}</span><span className="text-2xl font-light">{eur(price - (deal?.discount ?? 0))}</span>
       </div>
     </div>
   );
@@ -358,7 +370,7 @@ function StaffChoice({ active, onClick, title, sub, icon }: { active: boolean; o
   );
 }
 
-function Confirmed({ r, services, settings, moved }: { r: Extract<BookingResult, { ok: true }>; services: Service[]; settings: SalonSettings; moved?: boolean }) {
+function Confirmed({ r, services, settings, moved, joinHint }: { r: Extract<BookingResult, { ok: true }>; services: Service[]; settings: SalonSettings; moved?: boolean; joinHint?: string }) {
   const lang = useLang(); const t = useT(); const b = t.book; const loc = locale(lang);
   const start = new Date(r.starts_at); const end = new Date(r.ends_at);
   const title = b.calTitle(services.map((s) => pick(lang, s.name, s.name_en)).join(" + "), settings.name);
@@ -381,6 +393,7 @@ function Confirmed({ r, services, settings, moved }: { r: Extract<BookingResult,
         <a className="btn-primary" href={ics}>{b.addApple}</a>
         <a className="btn-ghost" href={gcal} target="_blank" rel="noreferrer">{b.addGoogle}</a>
       </div>
+      {joinHint && !moved && <p className="mt-8 text-sm"><Link className="text-accent underline" href="/account">{joinHint}</Link></p>}
       {manage && <p className="mt-8 text-sm text-muted">{b.needCancel} <Link className="text-accent underline" href={manage}>{b.manage}</Link> {b.saveLink}</p>}
       <Link href="/" className="mt-10 inline-flex items-center gap-1.5 text-sm text-muted hover:text-ink"><ArrowLeftIcon size={15} />{b.home}</Link>
     </div>
