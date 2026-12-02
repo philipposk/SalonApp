@@ -50,14 +50,20 @@ const LENGTH: Record<NailLength, string> = {
   natural: "",
   short: "short, ending just past the fingertip",
   medium: "medium length, extending about 5 mm past the fingertip",
-  long: "long salon extensions, extending about 12 mm past the fingertip",
+  long: "long, extending about 12 mm past the fingertip",
 };
 
 export function nailPrompt(d: NailDesign, shape: NailShape, length: NailLength) {
-  const form = shape === "natural" && length === "natural"
-    ? "Keep each nail's current shape and length exactly as it is; only the surface of the nail changes."
-    : `Give every nail the same professionally built form: ${[LENGTH[length], SHAPE[shape]].filter(Boolean).join(", with ")}. ` +
-      "Extensions must grow naturally out of the real nail bed, in the direction and perspective of each finger.";
+  const grows = length === "medium" || length === "long";
+  const parts: string[] = [];
+  if (shape === "natural" && length === "natural") {
+    parts.push("Keep each nail's current shape and length exactly as it is; only the surface of the nail changes.");
+  } else {
+    parts.push(length === "natural" ? "Keep each nail at its current length." : `Make every nail ${LENGTH[length]}.`);
+    parts.push(shape === "natural" ? "Keep the current shape of each nail's tip." : `Give every nail ${SHAPE[shape]}, filed evenly so all nails match.`);
+    if (grows) parts.push("The added length is a professionally built extension that grows naturally out of the real nail bed, in the direction and perspective of each finger.");
+  }
+  const form = parts.join(" ");
   return (
     "Edit this photo so the person has a fresh, professional salon manicure. " +
     `Every visible fingernail is finished with ${d.look}. ${form} ` +

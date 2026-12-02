@@ -80,25 +80,31 @@ export function NailTryOn() {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [showOriginal, setShowOriginal] = useState(false);
-  const photoGen = useRef(0); // bumps on every new photo so late answers for an old photo are dropped
+  const photoGen = useRef(0); // bumps when a new photo replaces the old one, so late answers for the old photo are dropped
+  const loadId = useRef(0); // newest upload wins; a failed upload leaves the current photo and its preview alone
 
-  useEffect(() => {
+  const check = useCallback(() => {
+    setInfo(null);
     fetch("/api/try-on").then((r) => r.json()).then(setInfo).catch(() => setInfo({ enabled: false, left: 0 }));
-    getDetector().catch(() => {}); // warm up
   }, []);
+  useEffect(() => {
+    check();
+    getDetector().catch(() => {}); // warm up
+  }, [check]);
 
   const onFile = useCallback(async (f: File) => {
-    const gen = ++photoGen.current;
+    const id = ++loadId.current;
     setError(""); setPreparing(true);
     try {
       const full = await loadImage(f, 2000);
       const { canvas, found } = await frameHands(full);
-      if (gen !== photoGen.current) return;
+      if (id !== loadId.current) return;
+      photoGen.current++;
       setPhoto(canvas.toDataURL("image/jpeg", 0.9));
       setHandFound(found); setResults({}); setBusy(""); setShowOriginal(false);
     } catch (e) {
-      if (gen === photoGen.current) setError(e instanceof Error ? e.message : "Couldn't read that photo.");
-    } finally { if (gen === photoGen.current) setPreparing(false); }
+      if (id === loadId.current) setError(e instanceof Error ? e.message : "Couldn't read that photo.");
+    } finally { if (id === loadId.current) setPreparing(false); }
   }, []);
 
   const key = `${design.id}|${shape}|${length}`;
@@ -107,32 +113,25 @@ export function NailTryOn() {
 
   const paint = async () => {
     if (!photo || busy || result) return;
-    const gen = photoGen.current, k = key;
-    setError(""); setBusy(k);
+    const gen = photoGen.current, k = key, token = `${gen}:${k}`;
+    setError(""); setBusy(token);
     try {
       const r = await fetch("/api/try-on", {
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({ kind: "nails", design: design.id, shape, length, image: photo }),
       });
       const j = await r.json();
-      if (typeof j.left === "number") setInfo((i) => (i ? { ...i, left: j.left } : i));
       if (gen !== photoGen.current) return;
+      // a 503 means the counter could not be read, not that the visitor ran out
+      if (typeof j.left === "number" && r.status !== 503) setInfo((i) => (i ? { ...i, left: j.left } : i));
       if (!r.ok || !j.image) throw new Error(j.error || "Something went wrong.");
       setResults((x) => ({ ...x, [k]: j.image }));
     } catch (e) {
       if (gen === photoGen.current) setError(e instanceof Error ? e.message : "Something went wrong.");
-    } finally { if (gen === photoGen.current) setBusy(""); }
+    } finally { setBusy((b) => (b === token ? "" : b)); }
   };
 
-  if (info && !info.enabled) {
-    return (
-      <div className="card p-8 text-center">
-        <div className="font-display text-2xl">Nail previews are taking a short break</div>
-        <p className="mx-auto mt-2 max-w-md text-muted">Browse our designs below in the meantime, or book and choose your look in the salon.</p>
-        <Link href="/book?service=gel-nails" className="btn-primary mt-6">Book your nails</Link>
-      </div>
-    );
-  }
+  const off = Boolean(info && !info.enabled);
 
   const shown = result && !showOriginal ? result : photo;
   const hold = {
@@ -145,7 +144,16 @@ export function NailTryOn() {
   return (
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1.2fr_1fr] [&>*]:min-w-0">
       <div>
-        {!photo ? (
+        {off ? (
+          <div className="card p-8 text-center">
+            <div className="font-display text-2xl">Nail previews are taking a short break</div>
+            <p className="mx-auto mt-2 max-w-md text-muted">Browse our designs in the meantime and book the one you like, or try again in a moment.</p>
+            <div className="mt-6 flex flex-wrap justify-center gap-2">
+              <button onClick={check} className="btn-ghost">Try again</button>
+              <Link href={`/book?service=${design.service}`} className="btn-primary">Book your nails</Link>
+            </div>
+          </div>
+        ) : !photo ? (
           <div className="relative">
             <PhotoPicker onFile={onFile} title="Add a photo of your hand" tip="Back of your hand, fingers relaxed and slightly apart, in daylight, with all your nails showing. Your photo is only used to make the preview and is never saved." />
             {preparing && <Veil title="Getting your photo ready…" />}
@@ -163,7 +171,7 @@ export function NailTryOn() {
           </div>
         )}
 
-        {photo && (
+        {photo && !off && (
           <>
             {/* the main action sits right under the photo so it is always in reach on a phone */}
             {!result && (
@@ -178,10 +186,10 @@ export function NailTryOn() {
             </div>
           </>
         )}
-        {photo && handFound === false && !result && !error && (
+        {photo && !off && handFound === false && !result && !error && (
           <p className="mt-3 text-sm text-muted">We couldn&apos;t clearly see a hand in this photo. For the best result, retake it with the back of your hand facing the camera, close up, on a plain background.</p>
         )}
-        {outOfTries && photo && !result && !error && <p className="mt-3 text-sm text-muted">You&apos;ve used today&apos;s previews. Come back tomorrow for more.</p>}
+        {outOfTries && photo && !off && !result && !error && <p className="mt-3 text-sm text-muted">You&apos;ve used today&apos;s previews. Come back tomorrow for more.</p>}
         {error && <p className="mt-3 text-sm text-accent">{error}</p>}
       </div>
 
@@ -205,7 +213,7 @@ export function NailTryOn() {
           <Choice label="Shape" value={shape} options={nailShapes} onChange={setShape} disabled={Boolean(busy)} />
           <Choice label="Length" value={length} options={nailLengths} onChange={setLength} disabled={Boolean(busy)} />
         </div>
-        {!photo && <p className="mt-4 text-xs text-muted">Add a photo of your hand first, then choose a look and see it on your own nails.</p>}
+        {!photo && !off && <p className="mt-4 text-xs text-muted">Add a photo of your hand first, then choose a look and see it on your own nails.</p>}
 
         <div className="card mt-6 flex items-center justify-between gap-4 p-5">
           <div>

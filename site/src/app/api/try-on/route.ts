@@ -65,19 +65,21 @@ export async function POST(req: NextRequest) {
   if (!enabled()) return NextResponse.json({ error: "AI previews aren't switched on yet." }, { status: 503 });
   let body: { kind?: string; style?: string; design?: string; shape?: string; length?: string; image?: string };
   try { body = await req.json(); } catch { return NextResponse.json({ error: "Bad request." }, { status: 400 }); }
+  if (!body || typeof body !== "object") return NextResponse.json({ error: "Bad request." }, { status: 400 });
   const nails = body.kind === "nails";
   // The prompt is always built here from known ids; no visitor text reaches the model.
   let prompt = "";
   if (nails) {
     const design = nailDesigns.find((d) => d.id === body.design);
-    const shape = nailShapes.find((s) => s.id === (body.shape || "natural"));
-    const length = nailLengths.find((l) => l.id === (body.length || "natural"));
+    // omitted options mean "keep my own"; anything else must be a known id
+    const shape = nailShapes.find((s) => s.id === (body.shape === undefined ? "natural" : body.shape));
+    const length = nailLengths.find((l) => l.id === (body.length === undefined ? "natural" : body.length));
     if (design && shape && length) prompt = nailPrompt(design, shape.id, length.id);
   } else {
     const style = hairStyles.find((s) => s.id === body.style);
     if (style) prompt = hairPrompt(style);
   }
-  const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(body.image || "");
+  const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(typeof body.image === "string" ? body.image : "");
   if (!prompt || !m) return NextResponse.json({ error: nails ? "Please choose a photo and a design." : "Please choose a photo and a style." }, { status: 400 });
   if (m[2].length > MAX_B64) return NextResponse.json({ error: "That photo is too large." }, { status: 413 });
 
