@@ -244,7 +244,8 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
         <div className="mx-auto flex max-w-6xl items-center gap-4">
           <div className="min-w-0 flex-1 text-sm">
             <div className="truncate font-medium">{chosen.length ? chosen.map((c) => c.name).join(" + ") : "Choose a service"}</div>
-            <div className="text-muted">{duration ? `${duration} min · €${price}` : " "}{slot ? ` · ${fmtDate(slot.start, { day: "numeric", month: "short" })} ${fmtTime(slot.start)}` : ""}</div>
+            <div className="text-muted">{duration ? <><span className="font-medium text-ink">€{price}</span>, {duration} min</> : " "}</div>
+            {slot && <div className="truncate text-muted">{fmtDate(slot.start, { weekday: "short", day: "numeric", month: "short" })}, {fmtTime(slot.start)}</div>}
           </div>
           <div className="w-40"><NextButton step={step} canNext={canNext} sending={sending} onNext={() => setStep((step + 1) as Step)} /></div>
         </div>

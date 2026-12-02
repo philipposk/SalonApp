@@ -34,8 +34,8 @@ body { background: rgb(var(--bg)); color: rgb(var(--ink)); -webkit-font-smoothin
 
 /* Marble: soft pink veins over the theme background (public/marble.svg). Works on every theme. */
 .marble { background-image: url(/marble.svg), radial-gradient(120% 80% at 80% 0%, rgb(var(--soft)) 0%, transparent 60%); background-size: 1200px 1200px, 100% 100%; background-color: rgb(var(--bg)); }
-/* Greek key (meander) ornament in gold */
-.meander { height: 14px; background-color: rgb(var(--gold)); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='14'%3E%3Cpath d='M0 13h4V1h20v8h-12V5h4v2h4V3H8v10h20' fill='none' stroke='black' stroke-width='1.6'/%3E%3C/svg%3E") repeat-x left center / 28px 14px; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='14'%3E%3Cpath d='M0 13h4V1h20v8h-12V5h4v2h4V3H8v10h20' fill='none' stroke='black' stroke-width='1.6'/%3E%3C/svg%3E") repeat-x left center / 28px 14px; opacity: .55; }
+/* Thin divider line */
+.rule { height: 1px; background-color: rgb(var(--gold) / .55); }
 .gold-text { background: linear-gradient(100deg, #9c7440, #e2c48a 45%, #a9813f 70%, #d9b778); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .arch { border-radius: 999px 999px 1.25rem 1.25rem; }
 
