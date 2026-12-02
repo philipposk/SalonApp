@@ -1,6 +1,6 @@
-import { seedServices, seedSettings, seedStaff } from "./seed";
+import { seedProducts, seedServices, seedSettings, seedStaff } from "./seed";
 import { sb } from "./supabase";
-import type { Busy, BookingRequest, BookingResult, SalonSettings, Service, Staff } from "./types";
+import type { Busy, BookingRequest, BookingResult, CartLine, Product, SalonSettings, Service, Staff } from "./types";
 
 // Every reader falls back to the built-in content when the database is
 // unreachable or empty, so the site never shows a blank page.
@@ -38,6 +38,33 @@ export async function getStaff(): Promise<Staff[]> {
 
 export async function getStaffBySlug(slug: string) {
   return (await getStaff()).find((s) => s.slug === slug) ?? null;
+}
+
+export async function getProducts(): Promise<Product[]> {
+  const c = sb();
+  if (!c) return seedProducts;
+  const { data, error } = await c.from("site_products").select("*").eq("active", true).order("sort");
+  if (error) return seedProducts;
+  return (data ?? []) as Product[];
+}
+
+export async function getProduct(id: string) {
+  return (await getProducts()).find((p) => p.id === id) ?? null;
+}
+
+export type ReserveResult = { ok: true; id: string; total: number; demo?: boolean } | { ok: false; error: string };
+
+export async function reserveProducts(items: CartLine[], d: { name: string; phone: string; email: string; notes: string }): Promise<ReserveResult> {
+  const c = sb();
+  if (!c) {
+    const total = items.reduce((a, l) => a + (seedProducts.find((p) => p.id === l.id)?.price ?? 0) * l.qty, 0);
+    return { ok: true, demo: true, id: "demo-" + Math.random().toString(36).slice(2, 8), total };
+  }
+  const { data, error } = await c.rpc("site_reserve", { p_items: items, p_name: d.name, p_phone: d.phone, p_email: d.email, p_notes: d.notes });
+  if (error) return { ok: false, error: friendly(error.message) };
+  const row = Array.isArray(data) ? data[0] : data;
+  if (!row?.id) return { ok: false, error: friendly("") };
+  return { ok: true, id: row.id, total: Number(row.total) };
 }
 
 export async function getBusy(fromISO: string, toISO: string): Promise<Busy[] | null> {
@@ -81,12 +108,14 @@ export async function cancelBooking(id: string, token: string) {
   return error ? { ok: false, error: friendly(error.message) } : { ok: true };
 }
 
+// Returns an error code; the UI shows it in the visitor's language (t.errors[code]).
 function friendly(msg: string) {
-  if (msg.includes("slot_taken")) return "Someone just booked that time. Please pick another slot.";
-  if (msg.includes("outside_hours")) return "That time is outside working hours. Please pick another slot.";
-  if (msg.includes("past")) return "That time has already passed.";
-  if (msg.includes("not_found")) return "We couldn't find that booking.";
-  return "Something went wrong. Please try again or call us.";
+  if (msg.includes("slot_taken")) return "slot";
+  if (msg.includes("outside_hours")) return "hours";
+  if (msg.includes("past")) return "past";
+  if (msg.includes("not_found")) return "notFound";
+  if (msg.includes("no_items")) return "gone";
+  return "generic";
 }
 
 // A few fake busy blocks so the demo calendar looks realistic.

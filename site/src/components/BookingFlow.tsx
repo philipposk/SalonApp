@@ -7,13 +7,16 @@ import { canDo, fmtDate, fmtDay, fmtTime, icsFor, salonDays, slotsForDay, tzPart
 import type { BookingResult, Busy, SalonSettings, Service, Staff } from "@/lib/types";
 import { Avatar } from "./Avatar";
 import { ArrowLeftIcon, CheckIcon } from "./Icons";
+import { useLang, useT } from "./Lang";
+import { locale, pick } from "@/lib/i18n";
 
 type Step = 0 | 1 | 2 | 3;
-const STEPS = ["Services", "Professional", "Date & time", "Your details"];
 
 export function BookingFlow({ settings, services, staff }: { settings: SalonSettings; services: Service[]; staff: Staff[] }) {
   const params = useSearchParams();
   const router = useRouter();
+  const lang = useLang(); const t = useT(); const b = t.book; const loc = locale(lang);
+  const nm = (s: Service) => pick(lang, s.name, s.name_en);
 
   const [picked, setPicked] = useState<string[]>(() => {
     const s = params.get("service");
@@ -31,7 +34,7 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
   const [form, setForm] = useState({ name: "", phone: "", email: "", notes: "" });
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<BookingResult | null>(null);
-  const [cat, setCat] = useState<string>("All");
+  const [cat, setCat] = useState<string>("*");
 
   useEffect(() => {
     try { const saved = JSON.parse(localStorage.getItem("emily-details") || "null"); if (saved) setForm((f) => ({ ...f, ...saved, notes: "" })); } catch {}
@@ -76,9 +79,9 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
 
   const daySlots = day ? slotsByDay.get(day.getTime()) ?? [] : [];
   const groups = [
-    { label: "Morning", list: daySlots.filter((s) => tzParts(s.start).h < 12) },
-    { label: "Afternoon", list: daySlots.filter((s) => tzParts(s.start).h >= 12 && tzParts(s.start).h < 17) },
-    { label: "Evening", list: daySlots.filter((s) => tzParts(s.start).h >= 17) },
+    { label: b.morning, list: daySlots.filter((s) => tzParts(s.start).h < 12) },
+    { label: b.afternoon, list: daySlots.filter((s) => tzParts(s.start).h >= 12 && tzParts(s.start).h < 17) },
+    { label: b.evening, list: daySlots.filter((s) => tzParts(s.start).h >= 17) },
   ].filter((g) => g.list.length);
 
   const toggle = (id: string) => { setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id])); setSlot(null); };
@@ -99,6 +102,7 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
   }
 
   if (result?.ok) return <Confirmed r={result} services={chosen} settings={settings} />;
+  const errText = result && !result.ok ? (t.errors as Record<string, string>)[result.error] ?? t.errors.generic : "";
 
   const canNext = [picked.length > 0, true, !!slot, false][step];
 
@@ -107,7 +111,7 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
       <div className="min-w-0">
         {/* Stepper */}
         <ol className="mb-8 flex gap-2 overflow-x-auto text-sm">
-          {STEPS.map((label, i) => (
+          {b.steps.map((label, i) => (
             <li key={label}>
               <button
                 disabled={i > step}
@@ -121,19 +125,19 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
           ))}
         </ol>
 
-        {result && !result.ok && <div className="mb-6 rounded-xl border border-accent/40 bg-soft p-4 text-sm">{result.error}</div>}
+        {errText && <div className="mb-6 rounded-xl border border-accent/40 bg-soft p-4 text-sm">{errText}</div>}
 
         {step === 0 && (
           <section>
-            <h1 className="font-display text-4xl">What would you like?</h1>
-            <p className="mt-2 text-muted">Pick one or more. You can combine services in a single visit.</p>
+            <h1 className="title text-2xl sm:text-3xl">{b.whatTitle}</h1>
+            <p className="mt-2 text-muted">{b.whatSub}</p>
             <div className="mt-6 flex gap-2 overflow-x-auto pb-1">
-              {["All", ...Array.from(new Set(services.map((s) => s.category)))].map((c) => (
-                <button key={c} onClick={() => setCat(c)} className={`whitespace-nowrap rounded-full border px-4 py-2 text-sm ${cat === c ? "border-accent bg-accent text-accent-ink" : "border-line bg-surface"}`}>{c}</button>
+              {["*", ...Array.from(new Set(services.map((s) => s.category)))].map((c) => (
+                <button key={c} onClick={() => setCat(c)} className={`whitespace-nowrap rounded-full border px-4 py-2 text-sm ${cat === c ? "border-accent bg-accent text-accent-ink" : "border-line bg-surface"}`}>{c === "*" ? b.all : t.cat[c] ?? c}</button>
               ))}
             </div>
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
-              {services.filter((s) => cat === "All" || s.category === cat).map((s) => {
+              {services.filter((s) => cat === "*" || s.category === cat).map((s) => {
                 const on = picked.includes(s.id);
                 return (
                   <button key={s.id} onClick={() => toggle(s.id)} aria-pressed={on}
@@ -141,11 +145,11 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
                     <span className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full border text-xs ${on ? "border-accent bg-accent text-accent-ink" : "border-line"}`}>{on ? <CheckIcon size={14} /> : null}</span>
                     <span className="flex-1">
                       <span className="flex items-baseline justify-between gap-3">
-                        <span className="font-medium">{s.name}</span>
-                        <span className="font-display text-lg">€{s.price}</span>
+                        <span className="font-medium">{nm(s)}</span>
+                        <span className="font-semibold tabular-nums text-accent">€{s.price}</span>
                       </span>
-                      <span className="mt-1 block text-sm text-muted">{s.description}</span>
-                      <span className="mt-2 block text-xs text-muted">{s.duration} min</span>
+                      <span className="mt-1 block text-sm text-muted">{pick(lang, s.description, s.description_en)}</span>
+                      <span className="mt-2 block text-xs text-muted">{s.duration} {t.home.min}</span>
                     </span>
                   </button>
                 );
@@ -156,26 +160,26 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
 
         {step === 1 && (
           <section>
-            <h1 className="font-display text-4xl">Who would you like?</h1>
-            <p className="mt-2 text-muted">Choose a favourite, or get the earliest time with anyone on the team.</p>
+            <h1 className="title text-2xl sm:text-3xl">{b.whoTitle}</h1>
+            <p className="mt-2 text-muted">{b.whoSub}</p>
             <div className="mt-6 grid gap-3 sm:grid-cols-2">
               <StaffChoice active={staffId === "any"} onClick={() => { setStaffId("any"); setSlot(null); setStep(2); }}
-                title="Anyone available" sub="Most choice of times" icon={<div className="grid h-14 w-14 place-items-center rounded-full bg-gradient-to-br from-soft to-accent/30 font-script text-3xl text-accent">E</div>} />
+                title={b.anyone} sub={b.anyoneSub} icon={<div className="grid h-14 w-14 place-items-center rounded-full bg-gradient-to-br from-soft to-accent/30 font-script text-3xl text-accent">E</div>} />
               {eligible.map((p) => (
                 <StaffChoice key={p.id} active={staffId === p.id} onClick={() => { setStaffId(p.id); setSlot(null); setStep(2); }}
                   title={p.name} sub={p.title} icon={<Avatar name={p.name} src={p.photo_url} size={56} />} />
               ))}
             </div>
-            {eligible.length < staff.length && <p className="mt-4 text-xs text-muted">Only showing people who do every service you picked.</p>}
+            {eligible.length < staff.length && <p className="mt-4 text-xs text-muted">{b.onlyEligible}</p>}
           </section>
         )}
 
         {step === 2 && (
           <section>
-            <h1 className="font-display text-4xl">Pick a time</h1>
-            <p className="mt-2 text-muted">{duration} min with {person ? person.name : "anyone available"}. Times are Athens time.</p>
+            <h1 className="title text-2xl sm:text-3xl">{b.timeTitle}</h1>
+            <p className="mt-2 text-muted">{b.timeSub(duration, person ? person.name : b.anyoneLower)}</p>
             {busyErr ? (
-              <div className="mt-8"><p className="text-muted">We couldn't load free times right now.</p><button onClick={() => setBusyErr(false)} className="btn-ghost mt-3">Try again</button></div>
+              <div className="mt-8"><p className="text-muted">{b.loadErr}</p><button onClick={() => setBusyErr(false)} className="btn-ghost mt-3">{b.tryAgain}</button></div>
             ) : !busy ? (
               <div className="mt-8 grid grid-cols-4 gap-2 sm:grid-cols-6">{Array.from({ length: 12 }).map((_, i) => <div key={i} className="h-11 animate-pulse rounded-xl bg-soft" />)}</div>
             ) : (
@@ -187,15 +191,15 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
                     return (
                       <button key={d.getTime()} disabled={!n} onClick={() => { setDay(d); setSlot(null); }}
                         className={`flex w-16 shrink-0 flex-col items-center rounded-2xl border py-3 transition ${on ? "border-accent bg-accent text-accent-ink" : "border-line bg-surface"} disabled:opacity-35`}>
-                        <span className="text-[11px] uppercase tracking-wider opacity-80">{fmtDate(d, { weekday: "short" })}</span>
-                        <span className="font-display text-xl">{tzParts(d).d}</span>
-                        <span className="text-[10px] opacity-80">{fmtDate(d, { month: "short" })}</span>
+                        <span className="text-[11px] uppercase tracking-wider opacity-80">{fmtDate(d, { weekday: "short" }, loc)}</span>
+                        <span className="text-xl font-light">{tzParts(d).d}</span>
+                        <span className="text-[10px] opacity-80">{fmtDate(d, { month: "short" }, loc)}</span>
                         <span className={`mt-1 h-1.5 w-1.5 rounded-full ${n ? (on ? "bg-accent-ink" : "bg-accent") : "bg-transparent"}`} />
                       </button>
                     );
                   })}
                 </div>
-                {day && <div className="mt-6 text-sm font-medium">{fmtDay(day)}</div>}
+                {day && <div className="mt-6 text-sm font-medium">{fmtDay(day, loc)}</div>}
                 {groups.length ? groups.map((g) => (
                   <div key={g.label} className="mt-4">
                     <div className="mb-2 text-xs uppercase tracking-wider text-muted">{g.label}</div>
@@ -211,7 +215,7 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
                       })}
                     </div>
                   </div>
-                )) : <p className="mt-6 text-muted">No free times on this day. Try another date{staffId !== "any" ? " or choose “Anyone available”" : ""}.</p>}
+                )) : <p className="mt-6 text-muted">{b.noTimes}{staffId !== "any" ? b.noTimesAny : ""}.</p>}
               </>
             )}
           </section>
@@ -219,15 +223,15 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
 
         {step === 3 && slot && (
           <section>
-            <h1 className="font-display text-4xl">Almost done</h1>
-            <p className="mt-2 text-muted">We'll only use these to confirm and remind you about your visit.</p>
+            <h1 className="title text-2xl sm:text-3xl">{b.detailsTitle}</h1>
+            <p className="mt-2 text-muted">{b.detailsSub}</p>
             <form id="details" onSubmit={submit} className="mt-6 grid max-w-lg gap-4">
-              <Field label="Full name"><input required autoComplete="name" className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
-              <Field label="Mobile"><input required type="tel" autoComplete="tel" inputMode="tel" placeholder="+30 69…" className="input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></Field>
-              <Field label="Email (optional)"><input type="email" autoComplete="email" className="input" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></Field>
-              <Field label="Anything we should know? (optional)"><textarea rows={3} placeholder="Colour ideas, allergies, nail length…" className="input" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></Field>
-              <button disabled={sending} className="btn-primary mt-2 hidden !py-4 lg:inline-flex">{sending ? "Booking…" : "Confirm booking"}</button>
-              <p className="text-xs text-muted">Free cancellation up to 24 hours before. By booking you agree to our salon policy.</p>
+              <Field label={b.name}><input required autoComplete="name" className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
+              <Field label={b.mobile}><input required type="tel" autoComplete="tel" inputMode="tel" placeholder="+30 69…" className="input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></Field>
+              <Field label={b.email}><input type="email" autoComplete="email" className="input" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></Field>
+              <Field label={b.notes}><textarea rows={3} placeholder={b.notesPh} className="input" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></Field>
+              <button disabled={sending} className="btn-primary mt-2 hidden !py-4 lg:inline-flex">{sending ? b.booking : b.confirmBooking}</button>
+              <p className="text-xs text-muted">{b.policy}</p>
             </form>
           </section>
         )}
@@ -243,40 +247,42 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg/95 p-4 backdrop-blur lg:hidden">
         <div className="mx-auto flex max-w-6xl items-center gap-4">
           <div className="min-w-0 flex-1 text-sm">
-            <div className="truncate font-medium">{chosen.length ? chosen.map((c) => c.name).join(" + ") : "Choose a service"}</div>
-            <div className="text-muted">{duration ? <><span className="font-medium text-ink">€{price}</span>, {duration} min</> : " "}</div>
-            {slot && <div className="truncate text-muted">{fmtDate(slot.start, { weekday: "short", day: "numeric", month: "short" })}, {fmtTime(slot.start)}</div>}
+            <div className="truncate font-medium">{chosen.length ? chosen.map(nm).join(" + ") : b.choose}</div>
+            <div className="text-muted">{duration ? <><span className="font-medium text-ink">€{price}</span>, {duration} {t.home.min}</> : " "}</div>
+            {slot && <div className="truncate text-muted">{fmtDate(slot.start, { weekday: "short", day: "numeric", month: "short" }, loc)}, {fmtTime(slot.start)}</div>}
           </div>
           <div className="w-40"><NextButton step={step} canNext={canNext} sending={sending} onNext={() => setStep((step + 1) as Step)} /></div>
         </div>
       </div>
-      <button onClick={() => (step > 0 ? setStep((step - 1) as Step) : router.push("/"))} className="text-sm text-muted hover:text-ink lg:col-span-2 lg:justify-self-start inline-flex items-center gap-1.5"><ArrowLeftIcon size={15} />Back</button>
+      <button onClick={() => (step > 0 ? setStep((step - 1) as Step) : router.push("/"))} className="text-sm text-muted hover:text-ink lg:col-span-2 lg:justify-self-start inline-flex items-center gap-1.5"><ArrowLeftIcon size={15} />{b.back}</button>
     </div>
   );
 }
 
 function NextButton({ step, canNext, sending, onNext }: { step: Step; canNext: boolean; sending: boolean; onNext: () => void }) {
-  if (step === 3) return <button form="details" disabled={sending} className="btn-primary mt-0 w-full lg:mt-6">{sending ? "Booking…" : "Confirm"}</button>;
-  if (step === 1) return <button onClick={onNext} className="btn-ghost w-full lg:mt-6">Skip</button>;
-  return <button onClick={onNext} disabled={!canNext} className="btn-primary w-full lg:mt-6">Continue</button>;
+  const b = useT().book;
+  if (step === 3) return <button form="details" disabled={sending} className="btn-primary mt-0 w-full lg:mt-6">{sending ? b.booking : b.confirm}</button>;
+  if (step === 1) return <button onClick={onNext} className="btn-ghost w-full lg:mt-6">{b.skip}</button>;
+  return <button onClick={onNext} disabled={!canNext} className="btn-primary w-full lg:mt-6">{b.next}</button>;
 }
 
 function Summary({ chosen, duration, price, person, slot }: { chosen: Service[]; duration: number; price: number; person?: Staff; slot: Slot | null }) {
+  const lang = useLang(); const t = useT(); const b = t.book;
   return (
     <div>
-      <div className="eyebrow">Your visit</div>
+      <div className="eyebrow">{b.visit}</div>
       {chosen.length ? (
         <ul className="mt-4 space-y-2 text-sm">
-          {chosen.map((s) => <li key={s.id} className="flex justify-between gap-3"><span>{s.name}</span><span className="text-muted">€{s.price}</span></li>)}
+          {chosen.map((s) => <li key={s.id} className="flex justify-between gap-3"><span>{pick(lang, s.name, s.name_en)}</span><span className="text-muted">€{s.price}</span></li>)}
         </ul>
-      ) : <p className="mt-4 text-sm text-muted">Nothing selected yet.</p>}
+      ) : <p className="mt-4 text-sm text-muted">{b.nothing}</p>}
       <div className="mt-4 space-y-2 border-t border-line pt-4 text-sm">
-        <Row k="With" v={person ? person.name : "Anyone available"} />
-        <Row k="When" v={slot ? `${fmtDate(slot.start, { weekday: "short", day: "numeric", month: "short" })}, ${fmtTime(slot.start)}` : "—"} />
-        <Row k="Duration" v={duration ? `${duration} min` : "—"} />
+        <Row k={b.with} v={person ? person.name : b.anyone} />
+        <Row k={b.when} v={slot ? `${fmtDate(slot.start, { weekday: "short", day: "numeric", month: "short" }, locale(lang))}, ${fmtTime(slot.start)}` : "—"} />
+        <Row k={b.duration} v={duration ? `${duration} ${t.home.min}` : "—"} />
       </div>
       <div className="mt-4 flex items-baseline justify-between border-t border-line pt-4">
-        <span className="text-sm text-muted">Total (pay in salon)</span><span className="font-display text-2xl">€{price}</span>
+        <span className="text-sm text-muted">{b.total}</span><span className="text-2xl font-light">€{price}</span>
       </div>
     </div>
   );
@@ -294,28 +300,29 @@ function StaffChoice({ active, onClick, title, sub, icon }: { active: boolean; o
 }
 
 function Confirmed({ r, services, settings }: { r: Extract<BookingResult, { ok: true }>; services: Service[]; settings: SalonSettings }) {
+  const lang = useLang(); const t = useT(); const b = t.book; const loc = locale(lang);
   const start = new Date(r.starts_at); const end = new Date(r.ends_at);
-  const title = `${services.map((s) => s.name).join(" + ")} at ${settings.name}`;
-  const desc = `With ${r.staff_name}. ${settings.phone ? "Call " + settings.phone + " to change." : ""}`;
+  const title = b.calTitle(services.map((s) => pick(lang, s.name, s.name_en)).join(" + "), settings.name);
+  const desc = b.calDesc(r.staff_name, settings.phone);
   const ics = icsFor({ title, start, end, location: settings.address, description: desc });
   const gcal = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${[start, end].map((d) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "")).join("/")}&location=${encodeURIComponent(settings.address)}&details=${encodeURIComponent(desc)}`;
   const manage = r.token ? `/book/manage?id=${r.id}&token=${r.token}` : null;
   return (
     <div className="container-x max-w-2xl py-16 text-center">
       <div className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-accent text-accent-ink"><CheckIcon size={34} /></div>
-      <h1 className="mt-6 font-display text-5xl">You're booked!</h1>
-      <p className="mt-3 text-lg text-muted">{fmtDay(start)} at {fmtTime(start)} with {r.staff_name}</p>
-      {r.demo && <p className="mx-auto mt-4 max-w-md rounded-xl bg-soft p-3 text-sm">Preview mode: this booking wasn't saved. Online booking goes live once the salon database is switched on.</p>}
+      <h1 className="title mt-6 text-3xl">{b.booked}</h1>
+      <p className="mt-3 text-lg text-muted">{b.bookedSub(fmtDay(start, loc), fmtTime(start), r.staff_name)}</p>
+      {r.demo && <p className="mx-auto mt-4 max-w-md rounded-xl bg-soft p-3 text-sm">{b.demo}</p>}
       <div className="card mx-auto mt-8 max-w-md p-6 text-left text-sm">
-        {services.map((s) => <div key={s.id} className="flex justify-between py-1"><span>{s.name}</span><span className="text-muted">€{s.price}</span></div>)}
+        {services.map((s) => <div key={s.id} className="flex justify-between py-1"><span>{pick(lang, s.name, s.name_en)}</span><span className="text-muted">€{s.price}</span></div>)}
         <div className="mt-2 border-t border-line pt-3 text-muted">{settings.address}</div>
       </div>
       <div className="mt-8 flex flex-wrap justify-center gap-3">
-        <a className="btn-primary" href={`data:text/calendar;charset=utf-8,${encodeURIComponent(ics)}`} download="emily-nail-bar.ics">Add to Apple / Outlook</a>
-        <a className="btn-ghost" href={gcal} target="_blank" rel="noreferrer">Add to Google Calendar</a>
+        <a className="btn-primary" href={`data:text/calendar;charset=utf-8,${encodeURIComponent(ics)}`} download="emily-nail-bar.ics">{b.addApple}</a>
+        <a className="btn-ghost" href={gcal} target="_blank" rel="noreferrer">{b.addGoogle}</a>
       </div>
-      {manage && <p className="mt-8 text-sm text-muted">Need to cancel? <Link className="text-accent underline" href={manage}>Manage your booking</Link> (save this link).</p>}
-      <Link href="/" className="mt-10 inline-flex items-center gap-1.5 text-sm text-muted hover:text-ink"><ArrowLeftIcon size={15} />Back to home</Link>
+      {manage && <p className="mt-8 text-sm text-muted">{b.needCancel} <Link className="text-accent underline" href={manage}>{b.manage}</Link> {b.saveLink}</p>}
+      <Link href="/" className="mt-10 inline-flex items-center gap-1.5 text-sm text-muted hover:text-ink"><ArrowLeftIcon size={15} />{b.home}</Link>
     </div>
   );
 }

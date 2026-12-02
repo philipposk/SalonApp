@@ -20,6 +20,9 @@ body { background: rgb(var(--bg)); color: rgb(var(--ink)); -webkit-font-smoothin
   .eyebrow { @apply text-xs font-semibold uppercase tracking-[.3em] text-gold; }
   .input { @apply w-full rounded-xl border border-line bg-surface px-4 py-3 text-ink placeholder:text-muted/70 outline-none focus:border-accent focus:ring-4 focus:ring-accent/15; }
   .chip { @apply inline-flex items-center rounded-full border border-line px-3 py-1 text-xs text-muted; }
+  /* Headings like their promo graphics: light, spaced capitals, with an English script accent above. */
+  .title { @apply font-sans font-light uppercase leading-[1.2] tracking-[.14em]; }
+  .script-accent { @apply block font-script text-[2rem] leading-none text-gold sm:text-[2.4rem]; }
   .container-x { @apply mx-auto w-full max-w-6xl px-4 sm:px-6; }
 }
 
@@ -40,4 +43,4 @@ body { background: rgb(var(--bg)); color: rgb(var(--ink)); -webkit-font-smoothin
 .arch { border-radius: 999px 999px 1.25rem 1.25rem; }
 
 /* Grid children must be allowed to shrink so nothing clips on small phones. */
-@layer base { .grid > * { min-width: 0; } }
+@layer base { .grid > * { min-width: 0; } .font-display { font-weight: 300; letter-spacing: -.01em; } }

@@ -5,7 +5,9 @@ import type { Session } from "@supabase/supabase-js";
 import { hasBackend, sb } from "@/lib/supabase";
 import { dayKey, fmtDay, fmtTime } from "@/lib/slots";
 import { themes } from "@/lib/themes";
-import type { SalonSettings, Service, Staff, WeekHours } from "@/lib/types";
+import type { Product, SalonSettings, Service, Staff, WeekHours } from "@/lib/types";
+import { eur } from "@/lib/money";
+import { ProductImage } from "./ProductImage";
 import { Avatar } from "./Avatar";
 import { ArrowUpRightIcon, CloseIcon } from "./Icons";
 
@@ -113,7 +115,7 @@ function Portal({ session, services }: { session: Session; services: Service[] }
     </Shell>
   );
 
-  const tabs = [["profile", "My profile"], ["bookings", "My bookings"], ...(me.is_admin ? [["all", "All bookings"], ["team", "Team"], ["services", "Services"], ["salon", "Salon info"]] : [])];
+  const tabs = [["profile", "My profile"], ["bookings", "My bookings"], ...(me.is_admin ? [["all", "All bookings"], ["team", "Team"], ["services", "Services"], ["orders", "Shop orders"], ["products", "Products"], ["salon", "Salon info"]] : [])];
   return (
     <Shell wide>
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -136,6 +138,8 @@ function Portal({ session, services }: { session: Session; services: Service[] }
         {tab === "all" && <Bookings />}
         {tab === "team" && <TeamAdmin />}
         {tab === "services" && <ServicesAdmin />}
+        {tab === "orders" && <OrdersAdmin />}
+        {tab === "products" && <ProductsAdmin uid={session.user.id} />}
         {tab === "salon" && <SalonAdmin />}
       </div>
     </Shell>
@@ -363,7 +367,7 @@ function ServicesAdmin() {
   const load = useCallback(async () => { const { data } = await c.from("site_services").select("*").order("sort"); setRows((data as (Service & { active: boolean })[]) ?? []); }, [c]);
   useEffect(() => { load(); }, [load]);
   async function patch(id: string, p: Record<string, unknown>) { await c.from("site_services").update(p).eq("id", id); load(); }
-  async function add() { const id = "svc-" + Math.random().toString(36).slice(2, 7); await c.from("site_services").insert({ id, name: "New service", category: "Hands", description: "", duration: 60, price: 20, sort: rows.length + 1 }); load(); }
+  async function add() { const id = "svc-" + Math.random().toString(36).slice(2, 7); await c.from("site_services").insert({ id, name: "New service", category: "Μανικιούρ", description: "", duration: 60, price: 20, sort: rows.length + 1 }); load(); }
   return (
     <div className="grid gap-3">
       {rows.map((s) => (
@@ -373,7 +377,7 @@ function ServicesAdmin() {
             <input className="input !py-2 text-sm" defaultValue={s.description} onBlur={(e) => patch(s.id, { description: e.target.value })} />
           </div>
           <select className="input !py-2 text-sm" defaultValue={s.category} onChange={(e) => patch(s.id, { category: e.target.value })}>
-            {["Hands", "Feet", "Extensions", "Men", "Hair", "At home"].map((x) => <option key={x}>{x}</option>)}
+            {Array.from(new Set(["Μανικιούρ", "Πεντικιούρ", "Extra", s.category])).map((x) => <option key={x}>{x}</option>)}
           </select>
           <label className="text-xs text-muted">€<input type="number" className="input !py-2" defaultValue={s.price} onBlur={(e) => patch(s.id, { price: Number(e.target.value) })} /></label>
           <label className="text-xs text-muted">min<input type="number" step={5} className="input !py-2" defaultValue={s.duration} onBlur={(e) => patch(s.id, { duration: Number(e.target.value) })} /></label>
@@ -384,6 +388,96 @@ function ServicesAdmin() {
         </div>
       ))}
       <button onClick={add} className="btn-ghost justify-self-start">+ Add service</button>
+    </div>
+  );
+}
+
+type OrderRow = { id: string; items: { id: string; name: string; brand: string; price: number; qty: number }[]; total: number; customer_name: string; customer_phone: string; customer_email: string | null; notes: string | null; status: string; created_at: string };
+
+function OrdersAdmin() {
+  const c = sb()!;
+  const [rows, setRows] = useState<OrderRow[] | null>(null);
+  const load = useCallback(async () => { const { data } = await c.from("site_orders").select("*").order("created_at", { ascending: false }).limit(100); setRows((data as OrderRow[]) ?? []); }, [c]);
+  useEffect(() => { load(); }, [load]);
+  async function setStatus(id: string, status: string) { await c.from("site_orders").update({ status }).eq("id", id); load(); }
+  if (!rows) return <p className="text-muted">Loading…</p>;
+  if (!rows.length) return <p className="text-muted">No shop reservations yet. They appear here when someone reserves products on the website.</p>;
+  const label: Record<string, string> = { new: "New", ready: "Ready for pickup", collected: "Collected", cancelled: "Cancelled" };
+  return (
+    <div className="grid max-w-3xl gap-3">
+      {rows.map((o) => (
+        <div key={o.id} className="card grid gap-3 p-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <div className="font-medium">{o.customer_name}</div>
+            <div className="text-sm text-muted">{new Date(o.created_at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Athens" })}</div>
+          </div>
+          <div className="text-sm text-muted"><a href={`tel:${o.customer_phone}`} className="hover:text-ink">{o.customer_phone}</a>{o.customer_email ? `, ${o.customer_email}` : ""}</div>
+          <ul className="text-sm">{o.items.map((i) => <li key={i.id}>{i.qty} x {i.brand} {i.name} <span className="text-muted">{eur(Number(i.price) * i.qty)}</span></li>)}</ul>
+          {o.notes && <div className="text-sm italic text-muted">“{o.notes}”</div>}
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-semibold tabular-nums text-accent">{eur(Number(o.total))}</span>
+            <span className="chip">{label[o.status] ?? o.status}</span>
+            <span className="flex-1" />
+            {o.status === "new" && <button onClick={() => setStatus(o.id, "ready")} className="btn-ghost !px-3 !py-1.5 text-sm">Mark ready</button>}
+            {(o.status === "new" || o.status === "ready") && <button onClick={() => setStatus(o.id, "collected")} className="btn-primary !px-3 !py-1.5 text-sm">Collected</button>}
+            {(o.status === "new" || o.status === "ready") && <button onClick={() => setStatus(o.id, "cancelled")} className="text-sm text-muted hover:text-ink">Cancel</button>}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ProductsAdmin({ uid }: { uid: string }) {
+  const c = sb()!;
+  const [rows, setRows] = useState<Product[]>([]);
+  const [msg, setMsg] = useState("");
+  const load = useCallback(async () => { const { data } = await c.from("site_products").select("*").order("sort"); setRows((data as Product[]) ?? []); }, [c]);
+  useEffect(() => { load(); }, [load]);
+  async function patch(id: string, p: Partial<Product>) { const { error } = await c.from("site_products").update(p).eq("id", id); if (error) setMsg("Couldn't save. Please try again."); load(); }
+  async function add() {
+    const id = "p-" + Math.random().toString(36).slice(2, 8);
+    await c.from("site_products").insert({ id, name: "New product", brand: "", category: rows[0]?.category ?? "Νύχια", price: 10, sort: rows.length + 1 });
+    load();
+  }
+  async function photo(id: string, files: FileList | null) {
+    const f = files?.[0]; if (!f) return;
+    setMsg("Uploading photo…");
+    const blob = await shrink(f, 1200);
+    const path = `${uid}/products/${id}-${Date.now()}.jpg`;
+    const { error } = await c.storage.from("salon-media").upload(path, blob, { contentType: "image/jpeg" });
+    if (error) { setMsg("The photo didn't upload. Please try again."); return; }
+    await patch(id, { image: c.storage.from("salon-media").getPublicUrl(path).data.publicUrl });
+    setMsg("");
+  }
+  const cats = Array.from(new Set(["Νύχια", "Μαλλιά", "Δώρο", ...rows.map((r) => r.category)]));
+  return (
+    <div className="grid gap-3">
+      <p className="text-sm text-muted">Products show in the website shop. Customers reserve them and pay at the studio; reservations appear under Shop orders.</p>
+      {msg && <p className="text-sm text-accent">{msg}</p>}
+      {rows.map((p) => (
+        <div key={p.id} className="card grid gap-3 p-4 sm:grid-cols-[96px_1fr_150px_100px_auto] sm:items-center">
+          <label className="relative block w-24 cursor-pointer" title="Change photo">
+            <ProductImage p={p} small className="!rounded-xl" />
+            <span className="absolute inset-x-1 bottom-1 rounded-md bg-surface/90 py-0.5 text-center text-[11px]">Photo</span>
+            <input type="file" accept="image/*" className="hidden" onChange={(e) => photo(p.id, e.target.files)} />
+          </label>
+          <div className="grid gap-2">
+            <input className="input !py-2 font-medium" defaultValue={p.name} onBlur={(e) => e.target.value !== p.name && patch(p.id, { name: e.target.value })} />
+            <input className="input !py-2 text-sm" placeholder="Brand" defaultValue={p.brand} onBlur={(e) => e.target.value !== p.brand && patch(p.id, { brand: e.target.value })} />
+            <input className="input !py-2 text-sm" placeholder="Short description" defaultValue={p.description} onBlur={(e) => e.target.value !== p.description && patch(p.id, { description: e.target.value })} />
+          </div>
+          <select className="input !py-2 text-sm" defaultValue={p.category} onChange={(e) => patch(p.id, { category: e.target.value })}>
+            {cats.map((x) => <option key={x}>{x}</option>)}
+          </select>
+          <label className="text-xs text-muted">€<input type="number" step="0.1" className="input !py-2" defaultValue={p.price} onBlur={(e) => Number(e.target.value) !== Number(p.price) && patch(p.id, { price: Number(e.target.value) })} /></label>
+          <div className="flex gap-3 text-sm sm:flex-col sm:gap-1">
+            <label className="flex items-center gap-1"><input type="checkbox" checked={p.in_stock} onChange={(e) => patch(p.id, { in_stock: e.target.checked })} />In stock</label>
+            <label className="flex items-center gap-1"><input type="checkbox" checked={p.active !== false} onChange={(e) => patch(p.id, { active: e.target.checked })} />Shown</label>
+          </div>
+        </div>
+      ))}
+      <button onClick={add} className="btn-ghost justify-self-start">+ Add product</button>
     </div>
   );
 }

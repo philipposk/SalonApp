@@ -79,9 +79,10 @@ export function slotsForDay(opts: {
   }));
 }
 
+// loc: "el-GR" (default) or "en-GB"
 export const fmtTime = (d: Date) => d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: TZ });
-export const fmtDay = (d: Date) => d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: TZ });
-export const fmtDate = (d: Date, o: Intl.DateTimeFormatOptions) => d.toLocaleDateString("en-GB", { ...o, timeZone: TZ });
+export const fmtDay = (d: Date, loc = "el-GR") => d.toLocaleDateString(loc, { weekday: "long", day: "numeric", month: "long", timeZone: TZ });
+export const fmtDate = (d: Date, o: Intl.DateTimeFormatOptions, loc = "el-GR") => d.toLocaleDateString(loc, { ...o, timeZone: TZ });
 
 const icsText = (v: string) => v.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
 

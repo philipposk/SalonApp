@@ -2,8 +2,10 @@ import { Suspense } from "react";
 import { getServices, getSettings, getStaff } from "@/lib/data";
 import { BookingFlow } from "@/components/BookingFlow";
 
-export const revalidate = 60;
-export const metadata = { title: "Book online" };
+import { getLang } from "@/lib/lang";
+import { dicts } from "@/lib/i18n";
+
+export function generateMetadata() { return { title: dicts[getLang()].nav.book }; }
 
 export default async function BookPage() {
   const [settings, services, staff] = await Promise.all([getSettings(), getServices(), getStaff()]);
