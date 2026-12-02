@@ -5,6 +5,7 @@ import { ThemeCards } from "@/components/ThemeCards";
 import { HoursTable } from "@/components/HoursTable";
 import type { Service } from "@/lib/types";
 import { salonPhotos } from "@/lib/photos";
+import { ArrowRightIcon } from "@/components/Icons";
 
 export const revalidate = 60;
 
@@ -13,19 +14,23 @@ export default async function Home() {
   const popular = services.filter((s) => s.popular).slice(0, 4);
   const categories = Array.from(new Set(services.map((s) => s.category)));
   const photos = salonPhotos();
-  const work = photos.filter((p) => p.kind === "work" || p.kind === "interior");
-  const heroPhotos = work.slice(0, 3);
+  const byName = (f: string) => photos.find((p) => p.file.endsWith(f))?.file;
+  const work = photos.filter((p) => p.kind === "work");
+  const interior = photos.filter((p) => p.kind === "interior");
+  const teamPhoto = byName("team.jpg");
+  const heroPhotos = [byName("interior-10.jpg"), byName("work-Db0j5U2jC1w.jpg"), byName("work-Dcy_rtbRleK.jpg")].filter(Boolean) as string[];
+  const studio = ["interior-11.jpg", "interior-00.jpg", "interior-09.jpg", "interior-14.jpg"].map(byName).filter(Boolean) as string[];
   const staffGallery = staff.flatMap((s) => s.gallery.map((src) => ({ src, by: s.name as string | null, slug: s.slug as string | null })));
-  const gallery = [...staffGallery, ...work.slice(3).map((p) => ({ src: p.file, by: p.person ?? null, slug: null as string | null }))].slice(0, 16);
+  const gallery = [...staffGallery, ...work.filter((p) => !heroPhotos.includes(p.file)).map((p) => ({ src: p.file, by: null as string | null, slug: null as string | null }))].slice(0, 16);
 
   return (
     <>
       {/* HERO */}
       <section className="marble relative -mt-16 overflow-hidden pt-16">
-        <div className="container-x grid items-center gap-12 pb-20 pt-10 md:grid-cols-[1.1fr_1fr] md:pt-16">
+        <div className="container-x grid grid-cols-1 items-center gap-12 pb-20 pt-10 md:grid-cols-[1.1fr_1fr] md:pt-16">
           <div>
             <p className="eyebrow">Nail bar · ΑΘΗΝΑ</p>
-            <h1 className="mt-5 font-display text-6xl font-medium leading-[.95] tracking-tight sm:text-7xl lg:text-8xl">
+            <h1 className="mt-5 font-display text-[3.4rem] font-medium leading-[.95] tracking-tight sm:text-7xl lg:text-8xl">
               {settings.tagline.replace(/\.$/, "")}<span className="text-accent">.</span>
             </h1>
             <div className="meander mt-6 w-40" aria-hidden />
@@ -47,7 +52,7 @@ export default async function Home() {
               </div>
             )}
           </div>
-          {heroPhotos.length >= 2 ? <HeroPhotos files={heroPhotos.map((p) => p.file)} /> : <HeroArt />}
+          {heroPhotos.length >= 2 ? <HeroPhotos files={heroPhotos} /> : <HeroArt />}
         </div>
       </section>
 
@@ -71,14 +76,39 @@ export default async function Home() {
               </div>
             ))}
           </div>
+          <p className="mt-12 text-center text-sm text-muted">
+            Also at the studio: <b className="font-medium text-ink">Hair studio · Lash lift · Brow lamination</b>.{" "}
+            {settings.phone ? <a href={`tel:${settings.phone.replace(/[^0-9+]/g, "")}`} className="font-medium text-accent underline underline-offset-4">Call {settings.phone}</a> : "Call us"} to book these.
+          </p>
           </div>
         </div>
       </section>
+
+      {/* STUDIO */}
+      {studio.length > 0 && (
+        <section id="studio" className="scroll-mt-20 pb-4">
+          <div className="container-x">
+            <SectionTitle eyebrow="The studio" title="Freshly renovated, made for you" sub="Comfortable pedicure thrones, bright manicure tables and a calm space to switch off for an hour." />
+            <div className="mt-10 -mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-4 sm:mx-0 sm:grid sm:grid-cols-4 sm:overflow-visible sm:px-0">
+              {studio.map((src, i) => (
+                <div key={src} className={`arch w-[70%] shrink-0 snap-center overflow-hidden border border-gold/40 p-1.5 sm:w-auto ${i % 2 ? "sm:mt-10" : ""}`}>
+                  <img src={src} alt="Inside Emily Nail Bar" loading="lazy" className="arch aspect-[3/4] w-full object-cover" />
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* TEAM */}
       <section id="team" className="scroll-mt-20 py-20">
         <div className="container-x">
           <SectionTitle eyebrow="The team" title="Meet the hands behind the nails" sub="Choose your favourite when you book, or let us match you with whoever is free first." />
+          {teamPhoto && (
+            <figure className="mt-10 overflow-hidden rounded-[2rem] border border-gold/30 p-2">
+              <img src={teamPhoto} alt="The Emily Nail Bar team" className="max-h-[560px] w-full rounded-[1.6rem] object-cover object-top" />
+            </figure>
+          )}
           <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {staff.map((p) => (
               <Link key={p.id} href={`/team/${p.slug}`} className="card group p-6 transition hover:-translate-y-1 hover:border-accent">
@@ -90,7 +120,7 @@ export default async function Home() {
                 <div className="mt-4 flex flex-wrap gap-1.5">
                   {p.specialties.slice(0, 3).map((t) => <span key={t} className="chip">{t}</span>)}
                 </div>
-                <div className="mt-6 text-sm font-medium text-accent">View profile & book →</div>
+                <div className="mt-6 text-sm font-medium text-accent"><span className="inline-flex items-center gap-1.5">View profile & book <ArrowRightIcon size={15} /></span></div>
               </Link>
             ))}
           </div>

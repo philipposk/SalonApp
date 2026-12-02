@@ -3,9 +3,9 @@
 @tailwind utilities;
 
 :root {
-  --bg: 252 244 243; --surface: 255 251 250; --ink: 54 33 40; --muted: 130 101 108;
-  --line: 236 215 214; --accent: 201 111 140; --accent-ink: 255 255 255; --soft: 248 226 229;
-  --gold: 184 146 88;
+  --bg: 250 241 237; --surface: 255 251 248; --ink: 60 20 27; --muted: 128 92 94;
+  --line: 235 214 205; --accent: 96 23 29; --accent-ink: 255 247 244; --soft: 240 220 211;
+  --gold: 168 96 105; /* dusty rose ornament colour from their promo graphics */
 }
 
 html { scroll-behavior: smooth; }
@@ -38,3 +38,6 @@ body { background: rgb(var(--bg)); color: rgb(var(--ink)); -webkit-font-smoothin
 .meander { height: 14px; background-color: rgb(var(--gold)); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='14'%3E%3Cpath d='M0 13h4V1h20v8h-12V5h4v2h4V3H8v10h20' fill='none' stroke='black' stroke-width='1.6'/%3E%3C/svg%3E") repeat-x left center / 28px 14px; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='14'%3E%3Cpath d='M0 13h4V1h20v8h-12V5h4v2h4V3H8v10h20' fill='none' stroke='black' stroke-width='1.6'/%3E%3C/svg%3E") repeat-x left center / 28px 14px; opacity: .55; }
 .gold-text { background: linear-gradient(100deg, #9c7440, #e2c48a 45%, #a9813f 70%, #d9b778); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .arch { border-radius: 999px 999px 1.25rem 1.25rem; }
+
+/* Grid children must be allowed to shrink so nothing clips on small phones. */
+@layer base { .grid > * { min-width: 0; } }

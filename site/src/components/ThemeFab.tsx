@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { usePathname } from "next/navigation";
 import { ThemeCards } from "./ThemeCards";
+import { CloseIcon } from "./Icons";
 
 export function ThemeFab() {
   const [open, setOpen] = useState(false);
@@ -13,7 +14,7 @@ export function ThemeFab() {
         <div className="card mb-3 w-[300px] p-4 shadow-2xl">
           <div className="mb-3 flex items-center justify-between">
             <span className="text-sm font-semibold">Pick your colours</span>
-            <button onClick={() => setOpen(false)} className="text-muted hover:text-ink" aria-label="Close">✕</button>
+            <button onClick={() => setOpen(false)} className="text-muted hover:text-ink" aria-label="Close"><CloseIcon size={16} /></button>
           </div>
           <ThemeCards compact />
         </div>
