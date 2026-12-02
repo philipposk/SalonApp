@@ -13,10 +13,12 @@ const config: Config = {
         accent: "rgb(var(--accent) / <alpha-value>)",
         "accent-ink": "rgb(var(--accent-ink) / <alpha-value>)",
         soft: "rgb(var(--soft) / <alpha-value>)",
+        gold: "rgb(var(--gold, 168 96 105) / <alpha-value>)",
       },
       fontFamily: {
         display: ["var(--font-display)", "Georgia", "serif"],
         sans: ["var(--font-sans)", "system-ui", "sans-serif"],
+        script: ["var(--font-script)", "cursive"],
       },
       borderRadius: { xl2: "1.25rem" },
     },

@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { NailTryOn } from "./NailTryOn";
 import { HairTryOn } from "./HairTryOn";
+import { HandIcon, ScissorsIcon } from "./Icons";
 
 export function TryOnTabs({ initial }: { initial: "nails" | "hair" }) {
   const [tab, setTab] = useState(initial);
@@ -9,10 +10,10 @@ export function TryOnTabs({ initial }: { initial: "nails" | "hair" }) {
   return (
     <>
       <div role="tablist" className="mt-8 inline-flex rounded-full border border-line bg-surface p-1">
-        {([["nails", "💅 Nails"], ["hair", "💇‍♀️ Hair"]] as const).map(([id, label]) => (
+        {([["nails", "Nails"], ["hair", "Hair"]] as const).map(([id, label]) => (
           <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
-            className={`rounded-full px-5 py-2 text-sm font-medium transition ${tab === id ? "bg-accent text-accent-ink" : "text-muted hover:text-ink"}`}>
-            {label}
+            className={`inline-flex items-center gap-2 rounded-full px-5 py-2 text-sm font-medium transition ${tab === id ? "bg-accent text-accent-ink" : "text-muted hover:text-ink"}`}>
+            {id === "nails" ? <HandIcon size={16} /> : <ScissorsIcon size={16} />}{label}
           </button>
         ))}
       </div>

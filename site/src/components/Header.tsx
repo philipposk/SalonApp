@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { CloseIcon, MenuIcon, PhoneIcon } from "./Icons";
 
 const links = [
   { href: "/#services", label: "Services" },
@@ -26,19 +27,20 @@ export function Header({ name, phone }: { name: string; phone?: string }) {
   return (
     <header className={`sticky top-0 z-30 transition ${scrolled ? "border-b border-line bg-bg/85 backdrop-blur" : "bg-transparent"}`}>
       <div className="container-x flex h-16 items-center justify-between">
-        <Link href="/" className="font-display text-xl font-semibold tracking-tight">
-          {name.split(" ")[0]}<span className="text-accent">.</span> <span className="font-normal italic text-muted">{name.split(" ").slice(1).join(" ")}</span>
+        <Link href="/" aria-label={name} className="flex flex-col items-center leading-none text-accent">
+          <span className="font-script text-[2.1rem] leading-[.8]">{name.split(" ")[0]}</span>
+          <span className="mt-1 text-[9px] font-medium uppercase tracking-[.42em]">{name.split(" ").slice(1).join(" ")}</span>
         </Link>
         <nav className="hidden items-center gap-7 text-sm md:flex">
           {links.map((l) => <Link key={l.href} href={l.href} className="text-muted hover:text-ink">{l.label}</Link>)}
-          {tel && <a href={tel} className="font-medium text-ink hover:text-accent">☎ {phone}</a>}
+          {tel && <a href={tel} className="inline-flex items-center gap-1.5 font-medium text-ink hover:text-accent"><PhoneIcon size={16} />{phone}</a>}
           {!onBook && <Link href="/book" className="btn-primary !py-2.5">Book now</Link>}
         </nav>
         <div className="flex items-center gap-2 md:hidden">
-          {tel && <a href={tel} aria-label={`Call ${phone}`} className="grid h-10 w-10 place-items-center rounded-full border border-line text-lg">☎</a>}
+          {tel && <a href={tel} aria-label={`Call ${phone}`} className="grid h-10 w-10 place-items-center rounded-full border border-line "><PhoneIcon size={18} /></a>}
           {!onBook && <Link href="/book" className="btn-primary !px-4 !py-2">Book</Link>}
           <button onClick={() => setOpen((o) => !o)} className="grid h-10 w-10 place-items-center rounded-full border border-line" aria-label="Menu">
-            <span className="text-lg leading-none">{open ? "✕" : "☰"}</span>
+            {open ? <CloseIcon size={20} /> : <MenuIcon size={20} />}
           </button>
         </div>
       </div>

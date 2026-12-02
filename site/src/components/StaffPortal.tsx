@@ -7,6 +7,7 @@ import { dayKey, fmtDay, fmtTime } from "@/lib/slots";
 import { themes } from "@/lib/themes";
 import type { SalonSettings, Service, Staff, WeekHours } from "@/lib/types";
 import { Avatar } from "./Avatar";
+import { ArrowUpRightIcon, CloseIcon } from "./Icons";
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const ORDER = [1, 2, 3, 4, 5, 6, 0];
@@ -196,7 +197,7 @@ export function ProfileEditor({ staff, services, uid, onSave }: { staff: Staff; 
           <L label="Your Instagram (optional)"><input className="input" placeholder="https://instagram.com/…" value={d.instagram ?? ""} onChange={(e) => set({ instagram: e.target.value || null })} /></L>
           <L label="What you're great at">
             <div className="flex flex-wrap gap-2">
-              {d.specialties.map((t) => <button key={t} onClick={() => set({ specialties: d.specialties.filter((x) => x !== t) })} className="chip hover:border-accent">{t} ✕</button>)}
+              {d.specialties.map((t) => <button key={t} onClick={() => set({ specialties: d.specialties.filter((x) => x !== t) })} className="chip gap-1 hover:border-accent">{t} <CloseIcon size={12} /></button>)}
               <form onSubmit={(e) => { e.preventDefault(); if (tag.trim()) { set({ specialties: [...d.specialties, tag.trim()] }); setTag(""); } }}>
                 <input className="rounded-full border border-dashed border-line bg-transparent px-3 py-1 text-xs outline-none focus:border-accent" placeholder="+ add (press Enter)" value={tag} onChange={(e) => setTag(e.target.value)} />
               </form>
@@ -215,7 +216,7 @@ export function ProfileEditor({ staff, services, uid, onSave }: { staff: Staff; 
               {d.gallery.map((src, i) => (
                 <div key={src + i} className="group relative">
                   <img src={src} alt="" className="aspect-square w-full rounded-xl object-cover" />
-                  <button onClick={() => set({ gallery: d.gallery.filter((_, j) => j !== i) })} className="absolute right-1 top-1 grid h-7 w-7 place-items-center rounded-full bg-black/60 text-xs text-white">✕</button>
+                  <button onClick={() => set({ gallery: d.gallery.filter((_, j) => j !== i) })} className="absolute right-1 top-1 grid h-7 w-7 place-items-center rounded-full bg-black/60 text-white"><CloseIcon size={14} /></button>
                 </div>
               ))}
             </div>
@@ -261,7 +262,7 @@ export function ProfileEditor({ staff, services, uid, onSave }: { staff: Staff; 
           <button onClick={save} disabled={state === "saving"} className="btn-primary mt-6 w-full !py-4">{state === "saving" ? "Saving…" : "Save changes"}</button>
           {state === "saved" && <p className="mt-3 text-center text-sm text-accent">Saved. Your page updates within a minute.</p>}
           {state && state !== "saved" && state !== "saving" && <p className="mt-3 text-center text-sm text-accent">{state}</p>}
-          <a href={`/team/${d.slug}`} target="_blank" className="mt-3 block text-center text-sm text-muted hover:text-ink">View my public page ↗</a>
+          <a href={`/team/${d.slug}`} target="_blank" className="mt-3 flex items-center justify-center gap-1 text-sm text-muted hover:text-ink">View my public page <ArrowUpRightIcon size={14} /></a>
         </div>
       </div>
     </div>
