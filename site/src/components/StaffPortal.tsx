@@ -397,7 +397,12 @@ type OrderRow = { id: string; items: { id: string; name: string; brand: string; 
 function OrdersAdmin() {
   const c = sb()!;
   const [rows, setRows] = useState<OrderRow[] | null>(null);
-  const load = useCallback(async () => { const { data } = await c.from("site_orders").select("*").order("created_at", { ascending: false }).limit(100); setRows((data as OrderRow[]) ?? []); }, [c]);
+  const load = useCallback(async () => { const [open, recent] = await Promise.all([
+      c.from("site_orders").select("*").in("status", ["new", "ready"]).order("created_at", { ascending: false }),
+      c.from("site_orders").select("*").order("created_at", { ascending: false }).limit(100),
+    ]);
+    const all = [...((open.data as OrderRow[]) ?? []), ...((recent.data as OrderRow[]) ?? [])];
+    setRows(all.filter((r, i) => all.findIndex((x) => x.id === r.id) === i).sort((a, b) => b.created_at.localeCompare(a.created_at))); }, [c]);
   useEffect(() => { load(); }, [load]);
   async function setStatus(id: string, status: string) { await c.from("site_orders").update({ status }).eq("id", id); load(); }
   if (!rows) return <p className="text-muted">Loading…</p>;
@@ -437,7 +442,7 @@ function ProductsAdmin({ uid }: { uid: string }) {
   async function patch(id: string, p: Partial<Product>) { const { error } = await c.from("site_products").update(p).eq("id", id); if (error) setMsg("Couldn't save. Please try again."); load(); }
   async function add() {
     const id = "p-" + Math.random().toString(36).slice(2, 8);
-    await c.from("site_products").insert({ id, name: "New product", brand: "", category: rows[0]?.category ?? "Νύχια", price: 10, sort: rows.length + 1 });
+    await c.from("site_products").insert({ id, name: "New product", brand: "", category: rows[0]?.category ?? "Νύχια", price: 10, sort: rows.length + 1, active: false });
     load();
   }
   async function photo(id: string, files: FileList | null) {

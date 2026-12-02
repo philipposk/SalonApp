@@ -54,9 +54,9 @@ export function BagView({ products, address, phone }: { products: Product[]; add
                   <div className="text-[11px] font-medium uppercase tracking-[.2em] text-gold">{p.brand}</div>
                   <div className="text-sm leading-snug">{pick(lang, p.name, p.name_en)}</div>
                   <div className="mt-2 inline-flex items-center rounded-full border border-line">
-                    <button onClick={() => setQty(id, qty - 1)} aria-label={sh.less} className="grid h-9 w-9 place-items-center"><MinusIcon size={16} /></button>
+                    <button disabled={sending} onClick={() => setQty(id, qty - 1)} aria-label={sh.less} className="grid h-9 w-9 place-items-center"><MinusIcon size={16} /></button>
                     <span className="w-6 text-center text-sm tabular-nums">{qty}</span>
-                    <button onClick={() => setQty(id, qty + 1)} aria-label={sh.more} className="grid h-9 w-9 place-items-center"><PlusIcon size={16} /></button>
+                    <button disabled={sending} onClick={() => setQty(id, qty + 1)} aria-label={sh.more} className="grid h-9 w-9 place-items-center"><PlusIcon size={16} /></button>
                   </div>
                 </div>
                 <div className="font-semibold tabular-nums">{eur(Number(p.price) * qty)}</div>

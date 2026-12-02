@@ -44,7 +44,7 @@ export async function getProducts(): Promise<Product[]> {
   const c = sb();
   if (!c) return seedProducts;
   const { data, error } = await c.from("site_products").select("*").eq("active", true).order("sort");
-  if (error) return seedProducts;
+  if (error) return [];
   return (data ?? []) as Product[];
 }
 

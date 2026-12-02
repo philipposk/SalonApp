@@ -68,11 +68,11 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
 
   // Load busy times for the whole booking window once we reach the time step.
   useEffect(() => {
-    if (step !== 2 || busy) return;
+    if (step !== 2 || busy || (rid && !moving)) return;
     const from = new Date(days[0].getTime() - 86400000); const to = new Date(days[days.length - 1].getTime() + 86400000);
     setBusyErr(false);
     getBusy(from.toISOString(), to.toISOString()).then((b) => (b ? setBusy(moving ? b.filter((x) => !(x.staff_id === moving.staff_id && new Date(x.starts_at).getTime() === new Date(moving.starts_at).getTime())) : b) : setBusyErr(true)));
-  }, [step, busy, days, busyErr, moving]);
+  }, [step, busy, days, busyErr, moving, rid]);
 
   const slotsByDay = useMemo(() => {
     if (!busy || !duration) return new Map<number, Slot[]>();
