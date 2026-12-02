@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { hairStyles, type HairStyle } from "@/lib/tryon";
 import { PhotoPicker, loadImage } from "./PhotoPicker";
+import { CheckIcon } from "./Icons";
 
 export function HairTryOn() {
   const [info, setInfo] = useState<{ enabled: boolean; left: number } | null>(null);
@@ -116,7 +117,7 @@ export function HairTryOn() {
               <button key={s.id} onClick={() => tryStyle(s)} disabled={disabled}
                 className={`card w-36 shrink-0 snap-start overflow-hidden text-left transition sm:w-auto disabled:opacity-50 ${active === s.id ? "!border-accent ring-4 ring-accent/15" : "hover:border-accent"}`}>
                 <div className="relative h-16" style={{ background: done ? `center/cover url(${results[s.id]})` : s.swatch }}>
-                  {done && <span className="absolute right-1.5 top-1.5 rounded-full bg-white/85 px-1.5 text-[10px] text-ink">✓</span>}
+                  {done && <span className="absolute right-1.5 top-1.5 rounded-full bg-white/85 p-0.5 text-ink"><CheckIcon size={12} /></span>}
                 </div>
                 <div className="p-2.5">
                   <div className="text-sm font-medium leading-tight">{s.name}</div>

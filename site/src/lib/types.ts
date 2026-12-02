@@ -1,6 +1,6 @@
 export type Service = {
   id: string;
-  category: "Hands" | "Feet" | "Extensions" | "Men" | "Hair" | "At home";
+  category: string;
   name: string;
   description: string;
   duration: number; // minutes

@@ -3,8 +3,9 @@
 @tailwind utilities;
 
 :root {
-  --bg: 253 248 245; --surface: 255 255 255; --ink: 43 31 33; --muted: 120 99 101;
-  --line: 236 223 219; --accent: 183 110 121; --accent-ink: 255 255 255; --soft: 248 232 230;
+  --bg: 250 241 237; --surface: 255 251 248; --ink: 60 20 27; --muted: 128 92 94;
+  --line: 235 214 205; --accent: 96 23 29; --accent-ink: 255 247 244; --soft: 240 220 211;
+  --gold: 168 96 105; /* dusty rose ornament colour from their promo graphics */
 }
 
 html { scroll-behavior: smooth; }
@@ -16,7 +17,7 @@ body { background: rgb(var(--bg)); color: rgb(var(--ink)); -webkit-font-smoothin
   .btn-primary { @apply btn bg-accent text-accent-ink hover:brightness-110 shadow-[0_8px_24px_-12px_rgb(var(--accent))]; }
   .btn-ghost { @apply btn border border-line bg-surface hover:border-accent hover:text-accent; }
   .card { @apply rounded-xl2 border border-line bg-surface; }
-  .eyebrow { @apply text-xs font-semibold uppercase tracking-[.2em] text-accent; }
+  .eyebrow { @apply text-xs font-semibold uppercase tracking-[.3em] text-gold; }
   .input { @apply w-full rounded-xl border border-line bg-surface px-4 py-3 text-ink placeholder:text-muted/70 outline-none focus:border-accent focus:ring-4 focus:ring-accent/15; }
   .chip { @apply inline-flex items-center rounded-full border border-line px-3 py-1 text-xs text-muted; }
   .container-x { @apply mx-auto w-full max-w-6xl px-4 sm:px-6; }
@@ -30,3 +31,13 @@ body { background: rgb(var(--bg)); color: rgb(var(--ink)); -webkit-font-smoothin
 /* Desktop app (Electron) on macOS: room for the traffic-light buttons, drag by the header */
 .is-desktop.is-darwin header { padding-top: 18px; -webkit-app-region: drag; }
 .is-desktop header a, .is-desktop header button { -webkit-app-region: no-drag; }
+
+/* Marble: soft pink veins over the theme background (public/marble.svg). Works on every theme. */
+.marble { background-image: url(/marble.svg), radial-gradient(120% 80% at 80% 0%, rgb(var(--soft)) 0%, transparent 60%); background-size: 1200px 1200px, 100% 100%; background-color: rgb(var(--bg)); }
+/* Thin divider line */
+.rule { height: 1px; background-color: rgb(var(--gold) / .55); }
+.gold-text { background: linear-gradient(100deg, #9c7440, #e2c48a 45%, #a9813f 70%, #d9b778); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.arch { border-radius: 999px 999px 1.25rem 1.25rem; }
+
+/* Grid children must be allowed to shrink so nothing clips on small phones. */
+@layer base { .grid > * { min-width: 0; } }

@@ -1,5 +1,6 @@
 "use client";
 import { useRef, useState } from "react";
+import { CameraIcon } from "./Icons";
 
 /** Reads a photo into a canvas, scaled so the longest side is at most `max` px. */
 export async function loadImage(file: File, max: number): Promise<HTMLCanvasElement> {
@@ -38,7 +39,7 @@ export function PhotoPicker({ onFile, title, tip, compact }: { onFile: (f: File)
     >
       {field}
       <div>
-        <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-soft text-3xl" aria-hidden>📷</div>
+        <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-soft text-accent" aria-hidden><CameraIcon size={28} /></div>
         <div className="mt-4 font-display text-2xl">{title}</div>
         {tip && <p className="mx-auto mt-2 max-w-sm text-sm text-muted">{tip}</p>}
         <button onClick={() => input.current?.click()} className="btn-primary mt-6">Take or choose a photo</button>

@@ -1,0 +1,22 @@
+// Thin-line icons in the style of Apple's SF Symbols (1.5px strokes, rounded ends).
+type P = { className?: string; size?: number };
+const base = (size = 18) => ({ width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.5, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true });
+
+export const PhoneIcon = ({ className, size }: P) => (
+  <svg {...base(size)} className={className}><path d="M6.6 3.5h-1.2A1.9 1.9 0 0 0 3.5 5.6c.6 8 6.9 14.3 14.9 14.9a1.9 1.9 0 0 0 2.1-1.9v-1.2a1.5 1.5 0 0 0-1.1-1.4l-2.9-.8a1.5 1.5 0 0 0-1.5.4l-1 1a11.6 11.6 0 0 1-5.1-5.1l1-1a1.5 1.5 0 0 0 .4-1.5l-.8-2.9A1.5 1.5 0 0 0 6.6 3.5Z" /></svg>
+);
+export const MenuIcon = ({ className, size }: P) => (<svg {...base(size)} className={className}><path d="M4 8h16M4 16h16" /></svg>);
+export const CloseIcon = ({ className, size }: P) => (<svg {...base(size)} className={className}><path d="M6 6l12 12M18 6 6 18" /></svg>);
+export const CheckIcon = ({ className, size }: P) => (<svg {...base(size)} className={className}><path d="m5 12.5 4.2 4.2L19 7" /></svg>);
+export const ArrowLeftIcon = ({ className, size }: P) => (<svg {...base(size)} className={className}><path d="M19 12H5m6-6-6 6 6 6" /></svg>);
+export const ArrowRightIcon = ({ className, size }: P) => (<svg {...base(size)} className={className}><path d="M5 12h14m-6-6 6 6-6 6" /></svg>);
+export const ArrowUpRightIcon = ({ className, size }: P) => (<svg {...base(size)} className={className}><path d="M7 17 17 7M9 7h8v8" /></svg>);
+export const CameraIcon = ({ className, size }: P) => (
+  <svg {...base(size)} className={className}><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2l1.4-2h6.2L16.5 7h2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5Z" /><circle cx="12" cy="13" r="3.4" /></svg>
+);
+export const HandIcon = ({ className, size }: P) => (
+  <svg {...base(size)} className={className}><path d="M8 13V6.5a1.5 1.5 0 0 1 3 0V12m0-6.5V4.5a1.5 1.5 0 0 1 3 0V12m0-6a1.5 1.5 0 0 1 3 0v6m0-3.5a1.5 1.5 0 0 1 3 0V14a7 7 0 0 1-7 7h-.6a6 6 0 0 1-4.6-2.2L5 15.4a1.5 1.5 0 0 1 2.3-1.9L8 14.4" /></svg>
+);
+export const ScissorsIcon = ({ className, size }: P) => (
+  <svg {...base(size)} className={className}><circle cx="6.5" cy="6.5" r="2.5" /><circle cx="6.5" cy="17.5" r="2.5" /><path d="M8.6 8 20 18M8.6 16 20 6" /></svg>
+);
