@@ -101,6 +101,24 @@ export async function createBooking(req: BookingRequest): Promise<BookingResult>
   return { ok: true, ...row };
 }
 
+export type BookingInfo = { id: string; starts_at: string; status: string; staff_id: string; staff_name: string; services: string; service_ids: string[] };
+
+export async function lookupBooking(id: string, token: string): Promise<BookingInfo | null> {
+  const c = sb(); if (!c) return null;
+  const { data } = await c.rpc("site_lookup_full", { p_id: id, p_token: token });
+  return ((Array.isArray(data) ? data[0] : data) as BookingInfo) ?? null;
+}
+
+// Moves a booking to a new time (same services). The old slot is freed only if the new one works.
+export async function rescheduleBooking(id: string, token: string, staffId: string | null, startsAt: string): Promise<BookingResult> {
+  const c = sb(); if (!c) return { ok: false, error: "generic" };
+  const { data, error } = await c.rpc("site_reschedule", { p_id: id, p_token: token, p_staff_id: staffId, p_starts_at: startsAt });
+  if (error) return { ok: false, error: friendly(error.message) };
+  const row = Array.isArray(data) ? data[0] : data;
+  if (!row?.id) return { ok: false, error: "generic" };
+  return { ok: true, ...row };
+}
+
 export async function cancelBooking(id: string, token: string) {
   const c = sb();
   if (!c) return { ok: true };
