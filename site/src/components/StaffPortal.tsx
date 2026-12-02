@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { hasBackend, sb } from "@/lib/supabase";
-import { fmtTime } from "@/lib/slots";
+import { dayKey, fmtDay, fmtTime } from "@/lib/slots";
 import { themes } from "@/lib/themes";
 import type { SalonSettings, Service, Staff, WeekHours } from "@/lib/types";
 import { Avatar } from "./Avatar";
@@ -129,17 +129,18 @@ export function ProfileEditor({ staff, services, uid, onSave }: { staff: Staff; 
   async function upload(files: FileList | null, kind: "photo" | "gallery") {
     if (!files?.length) return;
     setUploading(true);
-    const urls: string[] = [];
+    const urls: string[] = []; let failed = 0;
     for (const f of Array.from(files)) {
       const blob = await shrink(f, kind === "photo" ? 600 : 1600);
       const c = sb();
       if (c && uid) {
         const path = `${uid}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.jpg`;
         const { error } = await c.storage.from("site-media").upload(path, blob, { contentType: "image/jpeg" });
-        if (!error) urls.push(c.storage.from("site-media").getPublicUrl(path).data.publicUrl);
+        if (!error) urls.push(c.storage.from("site-media").getPublicUrl(path).data.publicUrl); else failed++;
       } else urls.push(await toDataUrl(blob));
     }
     setUploading(false);
+    if (failed) setState(`${failed} photo${failed > 1 ? "s" : ""} didn't upload. Please try again.`);
     if (kind === "photo" && urls[0]) set({ photo_url: urls[0] });
     if (kind === "gallery") set({ gallery: [...urls, ...d.gallery] });
   }
@@ -259,12 +260,12 @@ function Bookings({ filter }: { filter?: string }) {
   async function setStatus(id: string, status: string) { await c.from("site_bookings").update({ status }).eq("id", id); load(); }
   if (!rows) return <p className="text-muted">Loading…</p>;
   if (!rows.length) return <p className="text-muted">No upcoming bookings.</p>;
-  const byDay = rows.reduce<Record<string, BookingRow[]>>((m, r) => { const k = new Date(r.starts_at).toDateString(); (m[k] ||= []).push(r); return m; }, {});
+  const byDay = rows.reduce<Record<string, BookingRow[]>>((m, r) => { const k = dayKey(new Date(r.starts_at)); (m[k] ||= []).push(r); return m; }, {});
   return (
     <div className="grid gap-8">
       {Object.entries(byDay).map(([k, list]) => (
         <div key={k}>
-          <div className="mb-3 font-display text-xl">{new Date(k).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</div>
+          <div className="mb-3 font-display text-xl">{fmtDay(new Date(list[0].starts_at))}</div>
           <div className="grid gap-2">
             {list.map((r) => (
               <div key={r.id} className={`card flex flex-wrap items-center gap-4 p-4 ${r.status !== "confirmed" ? "opacity-50" : ""}`}>
@@ -352,7 +353,16 @@ function ServicesAdmin() {
 function SalonAdmin() {
   const c = sb()!;
   const [s, setS] = useState<Partial<SalonSettings> | null>(null); const [saved, setSaved] = useState(false);
-  useEffect(() => { c.from("site_settings").select("data").eq("id", 1).maybeSingle().then(({ data }) => setS((data?.data as Partial<SalonSettings>) ?? {})); }, [c]);
+  const [loadErr, setLoadErr] = useState(false); const [saveErr, setSaveErr] = useState("");
+  const load = useCallback(() => {
+    setLoadErr(false);
+    c.from("site_settings").select("data").eq("id", 1).single().then(({ data, error }) => {
+      if (error || !data) { setS(null); setLoadErr(true); return; }
+      setS((data.data as Partial<SalonSettings>) ?? {});
+    });
+  }, [c]);
+  useEffect(() => { load(); }, [load]);
+  if (loadErr) return <div><p className="text-muted">Couldn't load the salon info.</p><button onClick={load} className="btn-ghost mt-3">Try again</button></div>;
   if (!s) return <p className="text-muted">Loading…</p>;
   const f = (k: keyof SalonSettings, label: string) => (
     <L label={label}><input className="input" value={(s[k] as string) ?? ""} onChange={(e) => { setS({ ...s, [k]: e.target.value }); setSaved(false); }} /></L>
@@ -367,8 +377,16 @@ function SalonAdmin() {
       <L label="Default colour theme for new visitors">
         <select className="input" value={s.default_theme ?? "rose-gold"} onChange={(e) => setS({ ...s, default_theme: e.target.value })}>{themes.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
       </L>
-      <button onClick={async () => { await c.from("site_settings").update({ data: s }).eq("id", 1); setSaved(true); }} className="btn-primary justify-self-start">Save</button>
+      <button onClick={async () => {
+        setSaveErr("");
+        // Merge onto the latest stored copy so keys not on this form (hours, booking window...) are kept.
+        const { data: cur, error } = await c.from("site_settings").select("data").eq("id", 1).single();
+        if (error || !cur) { setSaveErr("Couldn't save. Please try again."); return; }
+        const { error: e2 } = await c.from("site_settings").update({ data: { ...(cur.data as object), ...s } }).eq("id", 1);
+        if (e2) setSaveErr("Couldn't save. Please try again."); else setSaved(true);
+      }} className="btn-primary justify-self-start">Save</button>
       {saved && <p className="text-sm text-accent">Saved. The site updates within a minute.</p>}
+      {saveErr && <p className="text-sm text-accent">{saveErr}</p>}
     </div>
   );
 }

@@ -1,7 +1,35 @@
 import type { Busy, DayHours, Staff, WeekHours } from "./types";
 
-// Times are handled in the salon's local time (Europe/Athens) on the client,
-// which is where customers book from in practice.
+// All salon times are Europe/Athens wall-clock times, whatever timezone the
+// visitor's browser is in. Helpers below convert between the two.
+export const TZ = "Europe/Athens";
+const partsFmt = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", weekday: "short", hourCycle: "h23" });
+const DOW: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+
+export function tzParts(date: Date) {
+  const o: Record<string, string> = {};
+  for (const p of partsFmt.formatToParts(date)) o[p.type] = p.value;
+  return { y: +o.year, m: +o.month, d: +o.day, h: +o.hour % 24, min: +o.minute, dow: DOW[o.weekday] };
+}
+
+/** The instant when the Athens wall clock shows y-m-d h:min. */
+export function athens(y: number, m: number, d: number, h = 0, min = 0): Date {
+  const wall = Date.UTC(y, m - 1, d, h, min);
+  let t = wall;
+  for (let i = 0; i < 2; i++) {
+    const p = tzParts(new Date(t));
+    const shown = Date.UTC(p.y, p.m - 1, p.d, p.h, p.min);
+    t += wall - shown;
+  }
+  return new Date(t);
+}
+
+/** Salon calendar days starting today (each as noon Athens time). */
+export function salonDays(count: number, now = new Date()): Date[] {
+  const t = tzParts(now);
+  return Array.from({ length: count }, (_, i) => athens(t.y, t.m, t.d + i, 12));
+}
+export const dayKey = (d: Date) => { const p = tzParts(d); return `${p.y}-${p.m}-${p.d}`; };
 
 const toMin = (hhmm: string) => { const [h, m] = hhmm.split(":").map(Number); return h * 60 + m; };
 
@@ -25,7 +53,8 @@ export function slotsForDay(opts: {
 }): Slot[] {
   const { day, duration, step, salonHours, staff, busy } = opts;
   const now = opts.now ?? new Date();
-  const dow = day.getDay();
+  if (!(step > 0) || !(duration > 0)) return [];
+  const { y, m: mo, d, dow } = tzParts(day);
   const map = new Map<number, string[]>();
   for (const s of staff) {
     const hours = intersect(salonHours[dow], s.hours?.[dow] ?? null);
@@ -34,7 +63,7 @@ export function slotsForDay(opts: {
       .filter((b) => b.staff_id === s.id)
       .map((b) => [new Date(b.starts_at).getTime(), new Date(b.ends_at).getTime()]);
     for (let m = toMin(hours.open); m + duration <= toMin(hours.close); m += step) {
-      const start = new Date(day.getFullYear(), day.getMonth(), day.getDate(), Math.floor(m / 60), m % 60);
+      const start = athens(y, mo, d, Math.floor(m / 60), m % 60);
       const st = start.getTime();
       const en = st + duration * 60000;
       if (st < now.getTime() + 30 * 60000) continue; // at least 30 min notice
@@ -45,13 +74,16 @@ export function slotsForDay(opts: {
     }
   }
   return [...map.entries()].sort((a, b) => a[0] - b[0]).map(([m, ids]) => ({
-    start: new Date(day.getFullYear(), day.getMonth(), day.getDate(), Math.floor(m / 60), m % 60),
+    start: athens(y, mo, d, Math.floor(m / 60), m % 60),
     staffIds: ids,
   }));
 }
 
-export const fmtTime = (d: Date) => d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-export const fmtDay = (d: Date) => d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+export const fmtTime = (d: Date) => d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: TZ });
+export const fmtDay = (d: Date) => d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: TZ });
+export const fmtDate = (d: Date, o: Intl.DateTimeFormatOptions) => d.toLocaleDateString("en-GB", { ...o, timeZone: TZ });
+
+const icsText = (v: string) => v.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
 
 export function icsFor(o: { title: string; start: Date; end: Date; location: string; description: string }) {
   const f = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
@@ -59,7 +91,7 @@ export function icsFor(o: { title: string; start: Date; end: Date; location: str
     "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Emily Nail Bar//Booking//EN", "BEGIN:VEVENT",
     `UID:${f(o.start)}-${Math.random().toString(36).slice(2)}@emilysnailbar`,
     `DTSTAMP:${f(new Date())}`, `DTSTART:${f(o.start)}`, `DTEND:${f(o.end)}`,
-    `SUMMARY:${o.title}`, `LOCATION:${o.location}`, `DESCRIPTION:${o.description.replace(/\n/g, "\\n")}`,
+    `SUMMARY:${icsText(o.title)}`, `LOCATION:${icsText(o.location)}`, `DESCRIPTION:${icsText(o.description)}`,
     "BEGIN:VALARM", "TRIGGER:-PT2H", "ACTION:DISPLAY", "DESCRIPTION:Reminder", "END:VALARM",
     "END:VEVENT", "END:VCALENDAR",
   ].join("\r\n");

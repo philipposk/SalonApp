@@ -15,11 +15,15 @@ export function ManageBooking() {
   const [msg, setMsg] = useState("");
   useEffect(() => {
     const c = sb();
+    let current = true;
+    setB(undefined); setMsg("");
     if (!c || !id || !token) { setB(null); return; }
-    c.rpc("site_lookup", { p_id: id, p_token: token }).then(({ data }) => setB((Array.isArray(data) ? data[0] : data) ?? null));
+    c.rpc("site_lookup", { p_id: id, p_token: token }).then(({ data }) => { if (current) setB((Array.isArray(data) ? data[0] : data) ?? null); });
+    return () => { current = false; };
   }, [id, token]);
   async function cancel() {
-    const r = await cancelBooking(id, token);
+    if (!b || b.id !== id) return;
+    const r = await cancelBooking(b.id, token);
     if (r.ok) { setB((x) => (x ? { ...x, status: "cancelled" } : x)); setMsg("Your booking is cancelled and the time is free for someone else. Hope to see you soon!"); }
     else setMsg(r.error ?? "Could not cancel.");
   }

@@ -1,7 +1,7 @@
 // Emily Nail Bar desktop wrapper.
 // Loads the live website (staff area by default), keeps window size, opens
 // outside links in the normal browser, and shows a friendly offline screen.
-const { app, BrowserWindow, Menu, shell, nativeTheme } = require("electron");
+const { app, BrowserWindow, Menu, shell, nativeTheme, screen } = require("electron");
 const path = require("path");
 const fs = require("fs");
 
@@ -14,7 +14,17 @@ const stateFile = () => path.join(app.getPath("userData"), "window.json");
 let win;
 
 function loadState() {
-  try { return JSON.parse(fs.readFileSync(stateFile(), "utf8")); } catch { return { width: 1280, height: 860 }; }
+  const fallback = { width: 1280, height: 860 };
+  let s;
+  try { s = JSON.parse(fs.readFileSync(stateFile(), "utf8")); } catch { return fallback; }
+  if (!(s.width > 0 && s.height > 0)) return fallback;
+  // Only reuse the saved position if it is still (mostly) on a connected display.
+  if (Number.isFinite(s.x) && Number.isFinite(s.y)) {
+    const visible = screen.getAllDisplays().some(({ workArea: a }) =>
+      s.x + 100 > a.x && s.y + 50 > a.y && s.x + 100 < a.x + a.width && s.y + 50 < a.y + a.height);
+    if (!visible) { delete s.x; delete s.y; }
+  }
+  return s;
 }
 function saveState() {
   if (!win || win.isDestroyed()) return;

@@ -102,10 +102,11 @@ drop policy if exists "staff admin insert" on public.site_staff;
 create policy "staff admin insert" on public.site_staff for insert with check (site_is_admin());
 
 -- Non-admins cannot promote themselves or change their own email
-create or replace function public.site_staff_guard() returns trigger language plpgsql security definer set search_path = public as $$
+-- (Not security definer: current_user is the API role, so SQL editor / service role edits are unaffected.)
+create or replace function public.site_staff_guard() returns trigger language plpgsql set search_path = public as $$
 begin
-  if not site_is_admin() then
-    new.is_admin := old.is_admin; new.email := old.email; new.active := old.active; new.listed := old.listed; new.slug := old.slug; new.sort := old.sort;
+  if current_user in ('anon', 'authenticated') and not site_is_admin() then
+    new.id := old.id; new.is_admin := old.is_admin; new.email := old.email; new.active := old.active; new.listed := old.listed; new.slug := old.slug; new.sort := old.sort;
   end if;
   return new;
 end $$;
@@ -136,7 +137,7 @@ language plpgsql security definer set search_path = public as $$
 #variable_conflict use_column
 declare
   v_dur int; v_price numeric; v_names text; v_end timestamptz; v_staff site_staff; v_dow int; v_local timestamp;
-  v_day jsonb; v_salon jsonb; v_row site_bookings;
+  v_day jsonb; v_salon jsonb; v_row site_bookings; v_open_found boolean := false;
 begin
   if p_starts_at < now() then raise exception 'past'; end if;
   if coalesce(trim(p_name), '') = '' or coalesce(trim(p_phone), '') = '' then raise exception 'missing_details'; end if;
@@ -159,6 +160,7 @@ begin
     continue when v_local::time < (v_day ->> 'open')::time or (v_local + make_interval(mins => v_dur))::time > (v_day ->> 'close')::time;
     continue when v_salon is not null and jsonb_typeof(v_salon) = 'object' and (v_local::time < (v_salon ->> 'open')::time or (v_local + make_interval(mins => v_dur))::time > (v_salon ->> 'close')::time);
     continue when v_salon is not null and jsonb_typeof(v_salon) = 'null';
+    v_open_found := true;
     begin
       insert into site_bookings (staff_id, service_ids, service_names, starts_at, ends_at, customer_name, customer_phone, customer_email, notes, price)
       values (v_staff.id, p_service_ids, v_names, p_starts_at, v_end, trim(p_name), trim(p_phone), nullif(trim(p_email), ''), nullif(trim(p_notes), ''), v_price)
@@ -169,7 +171,7 @@ begin
       continue;
     end;
   end loop;
-  if p_staff_id is not null then raise exception 'slot_taken'; end if;
+  if not v_open_found then raise exception 'outside_hours'; end if;
   raise exception 'slot_taken';
 end $$;
 

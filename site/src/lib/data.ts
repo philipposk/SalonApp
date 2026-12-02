@@ -8,8 +8,13 @@ import type { Busy, BookingRequest, BookingResult, SalonSettings, Service, Staff
 export async function getSettings(): Promise<SalonSettings> {
   const c = sb();
   if (!c) return seedSettings;
-  const { data } = await c.from("site_settings").select("data").eq("id", 1).maybeSingle();
-  return { ...seedSettings, ...((data?.data as Partial<SalonSettings>) ?? {}) };
+  const { data, error } = await c.from("site_settings").select("data").eq("id", 1).maybeSingle();
+  if (error || !data?.data) return seedSettings;
+  const stored = Object.fromEntries(Object.entries(data.data as Record<string, unknown>).filter(([, v]) => v !== null && v !== undefined));
+  const merged = { ...seedSettings, ...stored } as SalonSettings;
+  if (!(merged.slot_step_minutes > 0)) merged.slot_step_minutes = seedSettings.slot_step_minutes;
+  if (!(merged.booking_window_days > 0)) merged.booking_window_days = seedSettings.booking_window_days;
+  return merged;
 }
 
 export async function getServices(): Promise<Service[]> {
@@ -35,11 +40,11 @@ export async function getStaffBySlug(slug: string) {
   return (await getStaff()).find((s) => s.slug === slug) ?? null;
 }
 
-export async function getBusy(fromISO: string, toISO: string): Promise<Busy[]> {
+export async function getBusy(fromISO: string, toISO: string): Promise<Busy[] | null> {
   const c = sb();
   if (!c) return demoBusy();
   const { data, error } = await c.rpc("site_busy", { range_start: fromISO, range_end: toISO });
-  if (error) return [];
+  if (error) return null; // caller shows "couldn't load times"
   return (data ?? []) as Busy[];
 }
 
@@ -65,6 +70,7 @@ export async function createBooking(req: BookingRequest): Promise<BookingResult>
   });
   if (error) return { ok: false, error: friendly(error.message) };
   const row = Array.isArray(data) ? data[0] : data;
+  if (!row?.id || !row?.starts_at) return { ok: false, error: friendly("") };
   return { ok: true, ...row };
 }
 

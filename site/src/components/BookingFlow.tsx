@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { createBooking, getBusy } from "@/lib/data";
-import { canDo, fmtDay, fmtTime, icsFor, slotsForDay, type Slot } from "@/lib/slots";
+import { canDo, fmtDate, fmtDay, fmtTime, icsFor, salonDays, slotsForDay, tzParts, type Slot } from "@/lib/slots";
 import type { BookingResult, Busy, SalonSettings, Service, Staff } from "@/lib/types";
 import { Avatar } from "./Avatar";
 
@@ -26,6 +26,7 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
   const [day, setDay] = useState<Date | null>(null);
   const [slot, setSlot] = useState<Slot | null>(null);
   const [busy, setBusy] = useState<Busy[] | null>(null);
+  const [busyErr, setBusyErr] = useState(false);
   const [form, setForm] = useState({ name: "", phone: "", email: "", notes: "" });
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<BookingResult | null>(null);
@@ -45,18 +46,15 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
   // Reset staff if the chosen person can't do the new selection.
   useEffect(() => { if (staffId !== "any" && !eligible.some((s) => s.id === staffId)) setStaffId("any"); }, [eligible, staffId]);
 
-  const days = useMemo(() => {
-    const out: Date[] = []; const t = new Date();
-    for (let i = 0; i < settings.booking_window_days; i++) out.push(new Date(t.getFullYear(), t.getMonth(), t.getDate() + i));
-    return out;
-  }, [settings.booking_window_days]);
+  const days = useMemo(() => salonDays(settings.booking_window_days), [settings.booking_window_days]);
 
   // Load busy times for the whole booking window once we reach the time step.
   useEffect(() => {
     if (step !== 2 || busy) return;
-    const from = days[0]; const to = new Date(days[days.length - 1].getTime() + 86400000);
-    getBusy(from.toISOString(), to.toISOString()).then(setBusy);
-  }, [step, busy, days]);
+    const from = new Date(days[0].getTime() - 86400000); const to = new Date(days[days.length - 1].getTime() + 86400000);
+    setBusyErr(false);
+    getBusy(from.toISOString(), to.toISOString()).then((b) => (b ? setBusy(b) : setBusyErr(true)));
+  }, [step, busy, days, busyErr]);
 
   const slotsByDay = useMemo(() => {
     if (!busy || !duration) return new Map<number, Slot[]>();
@@ -75,9 +73,9 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
 
   const daySlots = day ? slotsByDay.get(day.getTime()) ?? [] : [];
   const groups = [
-    { label: "Morning", list: daySlots.filter((s) => s.start.getHours() < 12) },
-    { label: "Afternoon", list: daySlots.filter((s) => s.start.getHours() >= 12 && s.start.getHours() < 17) },
-    { label: "Evening", list: daySlots.filter((s) => s.start.getHours() >= 17) },
+    { label: "Morning", list: daySlots.filter((s) => tzParts(s.start).h < 12) },
+    { label: "Afternoon", list: daySlots.filter((s) => tzParts(s.start).h >= 12 && tzParts(s.start).h < 17) },
+    { label: "Evening", list: daySlots.filter((s) => tzParts(s.start).h >= 17) },
   ].filter((g) => g.list.length);
 
   const toggle = (id: string) => { setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id])); setSlot(null); };
@@ -172,8 +170,10 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
         {step === 2 && (
           <section>
             <h1 className="font-display text-4xl">Pick a time</h1>
-            <p className="mt-2 text-muted">{duration} min with {person ? person.name : "anyone available"}.</p>
-            {!busy ? (
+            <p className="mt-2 text-muted">{duration} min with {person ? person.name : "anyone available"}. Times are Athens time.</p>
+            {busyErr ? (
+              <div className="mt-8"><p className="text-muted">We couldn't load free times right now.</p><button onClick={() => setBusyErr(false)} className="btn-ghost mt-3">Try again</button></div>
+            ) : !busy ? (
               <div className="mt-8 grid grid-cols-4 gap-2 sm:grid-cols-6">{Array.from({ length: 12 }).map((_, i) => <div key={i} className="h-11 animate-pulse rounded-xl bg-soft" />)}</div>
             ) : (
               <>
@@ -184,9 +184,9 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
                     return (
                       <button key={d.getTime()} disabled={!n} onClick={() => { setDay(d); setSlot(null); }}
                         className={`flex w-16 shrink-0 flex-col items-center rounded-2xl border py-3 transition ${on ? "border-accent bg-accent text-accent-ink" : "border-line bg-surface"} disabled:opacity-35`}>
-                        <span className="text-[11px] uppercase tracking-wider opacity-80">{d.toLocaleDateString("en-GB", { weekday: "short" })}</span>
-                        <span className="font-display text-xl">{d.getDate()}</span>
-                        <span className="text-[10px] opacity-80">{d.toLocaleDateString("en-GB", { month: "short" })}</span>
+                        <span className="text-[11px] uppercase tracking-wider opacity-80">{fmtDate(d, { weekday: "short" })}</span>
+                        <span className="font-display text-xl">{tzParts(d).d}</span>
+                        <span className="text-[10px] opacity-80">{fmtDate(d, { month: "short" })}</span>
                         <span className={`mt-1 h-1.5 w-1.5 rounded-full ${n ? (on ? "bg-accent-ink" : "bg-accent") : "bg-transparent"}`} />
                       </button>
                     );
@@ -241,7 +241,7 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
         <div className="mx-auto flex max-w-6xl items-center gap-4">
           <div className="min-w-0 flex-1 text-sm">
             <div className="truncate font-medium">{chosen.length ? chosen.map((c) => c.name).join(" + ") : "Choose a service"}</div>
-            <div className="text-muted">{duration ? `${duration} min · €${price}` : " "}{slot ? ` · ${slot.start.toLocaleDateString("en-GB", { day: "numeric", month: "short" })} ${fmtTime(slot.start)}` : ""}</div>
+            <div className="text-muted">{duration ? `${duration} min · €${price}` : " "}{slot ? ` · ${fmtDate(slot.start, { day: "numeric", month: "short" })} ${fmtTime(slot.start)}` : ""}</div>
           </div>
           <div className="w-40"><NextButton step={step} canNext={canNext} sending={sending} onNext={() => setStep((step + 1) as Step)} /></div>
         </div>
@@ -268,7 +268,7 @@ function Summary({ chosen, duration, price, person, slot }: { chosen: Service[];
       ) : <p className="mt-4 text-sm text-muted">Nothing selected yet.</p>}
       <div className="mt-4 space-y-2 border-t border-line pt-4 text-sm">
         <Row k="With" v={person ? person.name : "Anyone available"} />
-        <Row k="When" v={slot ? `${slot.start.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}, ${fmtTime(slot.start)}` : "—"} />
+        <Row k="When" v={slot ? `${fmtDate(slot.start, { weekday: "short", day: "numeric", month: "short" })}, ${fmtTime(slot.start)}` : "—"} />
         <Row k="Duration" v={duration ? `${duration} min` : "—"} />
       </div>
       <div className="mt-4 flex items-baseline justify-between border-t border-line pt-4">
