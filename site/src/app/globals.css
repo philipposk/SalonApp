@@ -44,3 +44,14 @@ body { background: rgb(var(--bg)); color: rgb(var(--ink)); -webkit-font-smoothin
 
 /* Grid children must be allowed to shrink so nothing clips on small phones. */
 @layer base { .grid > * { min-width: 0; } .font-display { font-weight: 300; letter-spacing: -.01em; } }
+
+/* ---- Immersive layer (components/immersive). Everything below only applies when the
+   boot script has marked the page as motion-friendly (html.fx); otherwise the site
+   keeps its static look. ---- */
+.fx-canvas { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; height: 100lvh; z-index: -1; display: block; pointer-events: none; opacity: 0; transition: opacity 1.6s ease; }
+html:not(.fx) .fx-canvas { display: none; }
+html.fx-gl .fx-canvas { opacity: 1; }
+/* The live marble replaces the tiled one */
+html.fx-wait .marble, html.fx-gl .marble { background-image: none; background-color: transparent; }
+html.fx-wait #services .marble, html.fx-gl #services .marble { background-color: rgb(var(--surface) / .78); }
+@media (min-width: 768px) { html.fx-gl #services .marble { background-color: rgb(var(--surface) / .62); -webkit-backdrop-filter: blur(18px) saturate(1.1); backdrop-filter: blur(18px) saturate(1.1); } }

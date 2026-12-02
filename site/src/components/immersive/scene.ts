@@ -1,4 +1,4 @@
-// The living backdrop: flowing blush marble, a drop of lacquer and a few pearls.
+// The living backdrop: flowing blush marble, lacquered nail tips and a few pearls.
 // Loaded on demand by Backdrop.tsx so three.js never blocks the first paint.
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
@@ -22,6 +22,7 @@ const MARBLE_FRAG = /* glsl */ `
 precision highp float;
 uniform vec2 uRes; uniform float uTime, uScroll, uDark, uVel; uniform vec2 uPointer;
 uniform vec3 uBase, uSoft, uVein, uVein2;
+uniform vec3 uBlob[NB]; uniform float uUnit;
 ${NOISE2}
 // One family of veins: thin dark lines that follow a warped field and break up along their length.
 float veins(vec2 p, float f, float freq, float sharp){
@@ -29,8 +30,8 @@ float veins(vec2 p, float f, float freq, float sharp){
   return pow(1. - v, sharp);
 }
 void main(){
-  vec2 uv = gl_FragCoord.xy / uRes.y;
-  vec2 pt = uPointer * vec2(uRes.x / uRes.y, 1.);
+  vec2 uv = gl_FragCoord.xy / uUnit;
+  vec2 pt = uPointer * uRes / uUnit;
   vec2 d = uv - pt; float near = exp(-dot(d, d) * 9.);
   vec2 p = uv * 1.35; p.y -= uScroll; p += d * near * .06;
   float t = uTime * .018;
@@ -52,40 +53,19 @@ void main(){
   float halo = veins(p, f, 2.3, 5.) * mask1 * .22;
   col = mix(col, uVein2, clamp(halo, 0., 1.) * .5);
   col = mix(col, uVein, clamp(v1 * .62 + v2 * .4, 0., 1.));
+  // Soft shadows the nail tips and pearls cast on the stone
+  float sh = 0.;
+  for (int i = 0; i < NB; i++){
+    float r = uBlob[i].z; vec2 dd = gl_FragCoord.xy - uBlob[i].xy - vec2(.3, -.42) * r;
+    sh += (1. - smoothstep(.35 * r, 1.75 * r, length(dd))) * step(.5, r);
+  }
+  col *= mix(vec3(1.), vec3(.8, .68, .68) + uDark * .1, min(sh * .62, .7));
   // Soft light following the pointer and a gentle vignette
   col += (1. - uDark * 2.) * near * .035;
   vec2 c = gl_FragCoord.xy / uRes - .5;
   col *= 1. - dot(c, c) * .14;
   col += (hash(gl_FragCoord.xy + fract(uTime)) - .5) * .012;
   gl_FragColor = vec4(col, 1.);
-}`;
-
-const SNOISE3 = /* glsl */ `
-vec4 permute(vec4 x){ return mod(((x * 34.) + 1.) * x, 289.); }
-vec4 taylorInvSqrt(vec4 r){ return 1.79284291400159 - .85373472095314 * r; }
-float snoise(vec3 v){
-  const vec2 C = vec2(1. / 6., 1. / 3.); const vec4 D = vec4(0., .5, 1., 2.);
-  vec3 i = floor(v + dot(v, C.yyy)); vec3 x0 = v - i + dot(i, C.xxx);
-  vec3 g = step(x0.yzx, x0.xyz); vec3 l = 1. - g; vec3 i1 = min(g.xyz, l.zxy); vec3 i2 = max(g.xyz, l.zxy);
-  vec3 x1 = x0 - i1 + C.xxx; vec3 x2 = x0 - i2 + C.yyy; vec3 x3 = x0 - D.yyy;
-  i = mod(i, 289.);
-  vec4 p = permute(permute(permute(i.z + vec4(0., i1.z, i2.z, 1.)) + i.y + vec4(0., i1.y, i2.y, 1.)) + i.x + vec4(0., i1.x, i2.x, 1.));
-  float n_ = 1. / 7.; vec3 ns = n_ * D.wyz - D.xzx;
-  vec4 j = p - 49. * floor(p * ns.z * ns.z); vec4 x_ = floor(j * ns.z); vec4 y_ = floor(j - 7. * x_);
-  vec4 x = x_ * ns.x + ns.yyyy; vec4 y = y_ * ns.x + ns.yyyy; vec4 h = 1. - abs(x) - abs(y);
-  vec4 b0 = vec4(x.xy, y.xy); vec4 b1 = vec4(x.zw, y.zw);
-  vec4 s0 = floor(b0) * 2. + 1.; vec4 s1 = floor(b1) * 2. + 1.; vec4 sh = -step(h, vec4(0.));
-  vec4 a0 = b0.xzyw + s0.xzyw * sh.xxyy; vec4 a1 = b1.xzyw + s1.xzyw * sh.zzww;
-  vec3 p0 = vec3(a0.xy, h.x); vec3 p1 = vec3(a0.zw, h.y); vec3 p2 = vec3(a1.xy, h.z); vec3 p3 = vec3(a1.zw, h.w);
-  vec4 norm = taylorInvSqrt(vec4(dot(p0, p0), dot(p1, p1), dot(p2, p2), dot(p3, p3)));
-  p0 *= norm.x; p1 *= norm.y; p2 *= norm.z; p3 *= norm.w;
-  vec4 m = max(.6 - vec4(dot(x0, x0), dot(x1, x1), dot(x2, x2), dot(x3, x3)), 0.); m = m * m;
-  return 42. * dot(m * m, vec4(dot(p0, x0), dot(p1, x1), dot(p2, x2), dot(p3, x3)));
-}
-uniform float uT, uAmp;
-vec3 liquid(vec3 p){
-  float n = snoise(p * .95 + vec3(0., uT * .22, uT * .13)) * .16 + snoise(p * 2.1 - vec3(uT * .18, 0., uT * .1)) * .045;
-  return p * (1. + n * uAmp);
 }`;
 
 function cssColor(name: string, fallback: string) {
@@ -98,10 +78,41 @@ const raw = (c: THREE.Color) => { const o = new THREE.Color(); o.copy(c).convert
 const wrap = (v: number, lo: number, hi: number) => { const n = hi - lo; return ((((v - lo) % n) + n) % n) + lo; };
 const ease = (t: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 4);
 
+// An almond nail tip: a sphere reshaped into a thin, arched shell (cuticle at the bottom, point at the top).
+function nailGeometry(seg: number, french: boolean) {
+  const g = new THREE.SphereGeometry(1, seg, seg);
+  const pos = g.attributes.position as THREE.BufferAttribute;
+  const W = 0.4, T = 0.075, col = french ? new Float32Array(pos.count * 3) : null;
+  for (let i = 0; i < pos.count; i++) {
+    const sx = pos.getX(i), sy = pos.getY(i), sz = pos.getZ(i);
+    const t = Math.acos(THREE.MathUtils.clamp(-sy, -1, 1)) / Math.PI; // 0 cuticle, 1 tip
+    const phi = Math.atan2(sz, sx);
+    const prof = Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(t, 0.6))), 0.85);
+    const cs = Math.cos(phi), sn = Math.sin(phi);
+    const x = W * prof * Math.sign(cs) * Math.pow(Math.abs(cs), 0.8);
+    let z = T * Math.pow(prof, 0.4) * Math.sign(sn) * Math.pow(Math.abs(sn), 0.55);
+    z -= 0.75 * x * x / W;            // C-curve across the nail
+    z -= 0.55 * (t - 0.35) * (t - 0.35); // gentle arch along its length
+    pos.setXYZ(i, x, (t - 0.5) * 2, z + 0.12);
+    if (col) col[i * 3] = t - 0.2 * (x / W) * (x / W); // smile-line coordinate, painted later
+  }
+  g.deleteAttribute("uv");
+  if (col) g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  return g;
+}
+function paintFrench(g: THREE.BufferGeometry, base: THREE.Color, tip: THREE.Color) {
+  const c = g.attributes.color as THREE.BufferAttribute & { smile?: Float32Array };
+  if (!c.smile) { c.smile = new Float32Array(c.count); for (let i = 0; i < c.count; i++) c.smile[i] = c.getX(i); }
+  const o = new THREE.Color();
+  for (let i = 0; i < c.count; i++) { o.copy(base).lerp(tip, THREE.MathUtils.smoothstep(c.smile[i], 0.6, 0.64)); c.setXYZ(i, o.r, o.g, o.b); }
+  c.needsUpdate = true;
+}
+
 export function createScene({ canvas, lite, force, onFail }: SceneOpts): SceneHandle | null {
   let renderer: THREE.WebGLRenderer;
   try {
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: !lite, alpha: false, powerPreference: "high-performance", stencil: false });
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: "high-performance", stencil: false });
   } catch { return null; }
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -121,51 +132,46 @@ export function createScene({ canvas, lite, force, onFail }: SceneOpts): SceneHa
   // Marble
   const mu = {
     uRes: { value: new THREE.Vector2(1, 1) }, uTime: { value: 0 }, uScroll: { value: 0 }, uVel: { value: 0 }, uDark: { value: 0 },
-    uPointer: { value: new THREE.Vector2(0.7, 0.6) },
+    uPointer: { value: new THREE.Vector2(0.7, 0.6) }, uUnit: { value: 1 },
+    uBlob: { value: Array.from({ length: 13 }, () => new THREE.Vector3()) },
     uBase: { value: new THREE.Vector3() }, uSoft: { value: new THREE.Vector3() }, uVein: { value: new THREE.Vector3() }, uVein2: { value: new THREE.Vector3() },
   };
   const marble = new THREE.Mesh(
     new THREE.PlaneGeometry(2, 2),
     new THREE.ShaderMaterial({
       uniforms: mu, depthTest: false, depthWrite: false,
-      defines: lite ? { OCT: 4 } : { OCT: 5, RICH: 1 },
+      defines: lite ? { OCT: 4, NB: 13 } : { OCT: 5, RICH: 1, NB: 13 },
       vertexShader: "void main(){ gl_Position = vec4(position.xy, 1., 1.); }",
       fragmentShader: MARBLE_FRAG,
     }),
   );
   marble.frustumCulled = false; marble.renderOrder = -10; scene.add(marble);
 
-  // Lacquer drop
-  const lu = { uT: { value: 0 }, uAmp: { value: 1 } };
-  const dropMat = new THREE.MeshPhysicalMaterial({ color: 0x60171d, roughness: 0.2, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.15 });
-  dropMat.onBeforeCompile = (sh) => {
-    sh.uniforms.uT = lu.uT; sh.uniforms.uAmp = lu.uAmp;
-    sh.vertexShader = sh.vertexShader
-      .replace("#include <common>", `#include <common>\n${SNOISE3}`)
-      .replace("#include <beginnormal_vertex>", /* glsl */ `
-        vec3 lp0 = liquid(position);
-        vec3 lup = abs(normal.y) > .99 ? vec3(1., 0., 0.) : vec3(0., 1., 0.);
-        vec3 ltg = normalize(cross(normal, lup)); vec3 lbt = normalize(cross(normal, ltg));
-        vec3 lp1 = liquid(normalize(position + ltg * .02)); vec3 lp2 = liquid(normalize(position + lbt * .02));
-        vec3 objectNormal = normalize(cross(lp1 - lp0, lp2 - lp0));`)
-      .replace("#include <begin_vertex>", "vec3 transformed = lp0;");
-  };
-  const drop = new THREE.Mesh(new THREE.IcosahedronGeometry(1, lite ? 18 : 40), dropMat);
-  const group = new THREE.Group(); group.add(drop); scene.add(group);
+  // Lacquered nail tips: almond shells, built by reshaping a sphere.
+  const TIPS = 5;
+  const tipGeo = nailGeometry(lite ? 28 : 44, false), frenchGeo = nailGeometry(lite ? 28 : 44, true);
+  const tipMats = Array.from({ length: TIPS }, (_, i) => new THREE.MeshPhysicalMaterial({ roughness: 0.16, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.2, vertexColors: i === 2 }));
+  const tips = tipMats.map((m) => new THREE.Mesh(i2geo(m), m));
+  function i2geo(m: THREE.MeshPhysicalMaterial) { return m.vertexColors ? frenchGeo : tipGeo; }
+  const group = new THREE.Group(); tips.forEach((t) => group.add(t)); scene.add(group);
+  // x, y in view fractions for wide and tall screens, depth, length, phase, scroll factor
+  const tipSeeds = [
+    [0.0, 0.3, 0.42, 0.37, 0.6, 0.15, 0.3, 0.62], [0.03, 0.06, 0.44, 0.0, -0.6, 0.125, 1.9, 0.5], [-0.015, -0.17, 0.4, -0.17, 1.2, 0.16, 3.3, 0.74],
+    [0.035, -0.38, 0.45, -0.33, -1.4, 0.13, 4.6, 0.44], [0.455, 0.41, -0.45, -0.4, -2.4, 0.16, 5.7, 0.36],
+  ];
 
   // Pearls
-  const N = lite ? 6 : 10;
+  const N = lite ? 5 : 8;
   const pearlMat = new THREE.MeshPhysicalMaterial({ roughness: 0.24, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.1, envMapIntensity: 1 });
   const pearls = new THREE.InstancedMesh(new THREE.SphereGeometry(1, lite ? 24 : 40, lite ? 16 : 28), pearlMat, N);
   pearls.instanceMatrix.setUsage(THREE.DynamicDrawUsage); pearls.frustumCulled = false; group.add(pearls);
   // x, y in view fractions (-.5 to .5), depth, radius, drift phase, scroll factor
   const seeds = [
-    [0.34, 0.33, -1.5, 0.11, 0.0, 0.5], [-0.06, -0.36, 1.2, 0.07, 1.7, 0.85], [0.47, -0.22, 0.4, 0.085, 3.1, 0.7],
-    [-0.44, 0.3, -3.0, 0.12, 4.4, 0.4], [0.08, 0.42, -2.2, 0.06, 2.4, 0.45], [-0.3, -0.05, -4.0, 0.09, 5.5, 0.32],
-    [0.22, -0.44, -0.6, 0.05, 0.9, 0.62], [-0.48, -0.4, 0.8, 0.06, 3.8, 0.8], [0.4, 0.05, -5.0, 0.14, 1.2, 0.28], [-0.16, 0.24, -6.0, 0.1, 4.9, 0.24],
+    [0.37, 0.36, -1.5, 0.036, 0.0, 0.5], [0.02, -0.4, 1.0, 0.02, 1.7, 0.85], [0.465, -0.3, 0.4, 0.027, 3.1, 0.7],
+    [-0.455, 0.2, -3.0, 0.042, 4.4, 0.4], [0.1, 0.44, -2.2, 0.017, 2.4, 0.45], [-0.47, -0.36, -1.0, 0.024, 5.5, 0.6],
+    [0.3, -0.46, -4.5, 0.03, 0.9, 0.3], [-0.05, 0.3, -6.0, 0.034, 3.8, 0.24],
   ].slice(0, N);
   const dummy = new THREE.Object3D();
-  let palette: THREE.Color[] = [];
 
   function readTheme() {
     const bg = cssColor("--bg", "250 241 237"), soft = cssColor("--soft", "240 220 211"), accent = cssColor("--accent", "96 23 29");
@@ -176,8 +182,11 @@ export function createScene({ canvas, lite, force, onFail }: SceneOpts): SceneHa
     mu.uSoft.value.copy(raw(dark ? soft : soft.clone().lerp(rose, 0.1)));
     mu.uVein.value.copy(raw(dark ? accent.clone().lerp(bg, 0.45) : accent.clone().lerp(rose, 0.55).lerp(bg, 0.28)));
     mu.uVein2.value.copy(raw(dark ? soft : rose.clone().lerp(bg, 0.45)));
-    palette = [accent.clone(), rose.clone(), dark ? surface.clone() : accent.clone().lerp(ink, 0.5)];
-    const shades = [soft.clone().lerp(surface, 0.4), rose.clone(), surface.clone(), accent.clone(), soft.clone().lerp(rose, 0.35)];
+    const nude = soft.clone().lerp(rose, 0.5);
+    const tipShades = [accent, rose.clone().lerp(accent, 0.15), new THREE.Color(1, 1, 1), dark ? surface : accent.clone().lerp(ink, 0.45), soft.clone().lerp(rose, 0.3)];
+    tipMats.forEach((m, i) => m.color.copy(tipShades[i]));
+    paintFrench(frenchGeo, nude, surface.clone().lerp(new THREE.Color(1, 1, 1), 0.6));
+    const shades = [soft.clone().lerp(surface, 0.35), rose.clone().lerp(soft, 0.25), accent.clone(), soft.clone().lerp(rose, 0.3), surface.clone().lerp(soft, 0.5)];
     for (let i = 0; i < N; i++) pearls.setColorAt(i, shades[i % shades.length]);
     if (pearls.instanceColor) pearls.instanceColor.needsUpdate = true;
   }
@@ -195,6 +204,7 @@ export function createScene({ canvas, lite, force, onFail }: SceneOpts): SceneHa
     camera.aspect = w / h; camera.updateProjectionMatrix();
     viewH = 2 * CAM_Z * Math.tan(THREE.MathUtils.degToRad(FOV / 2)); viewW = viewH * camera.aspect;
     renderer.getDrawingBufferSize(mu.uRes.value);
+    mu.uUnit.value = Math.max(mu.uRes.value.y * 0.62, mu.uRes.value.x * 0.5);
   }
   resize(true);
   const onResize = () => resize();
@@ -210,7 +220,15 @@ export function createScene({ canvas, lite, force, onFail }: SceneOpts): SceneHa
 
   let objects = 1, objectsT = 1, active = true, raf = 0, last = performance.now(), time = 0, born = -1, frame = 0;
   let slow = 0, measured = 0, acc = 0, lost = false;
-  const tmp = new THREE.Color();
+  const v3 = new THREE.Vector3();
+  const dprNow = () => mu.uRes.value.y / Math.max(1, H);
+  const blobs = mu.uBlob.value;
+  // Where an object lands on screen, in buffer pixels, for its shadow on the marble.
+  function blob(i: number, x: number, y: number, z: number, r: number) {
+    v3.set(x, y, z).project(camera);
+    const vh = 2 * (CAM_Z - z) * Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+    blobs[i].set((v3.x * 0.5 + 0.5) * mu.uRes.value.x, (v3.y * 0.5 + 0.5) * mu.uRes.value.y, (r / vh) * mu.uRes.value.y);
+  }
 
   function tick(now: number) {
     raf = requestAnimationFrame(tick);
@@ -228,7 +246,7 @@ export function createScene({ canvas, lite, force, onFail }: SceneOpts): SceneHa
     objects += (objectsT - objects) * k * 0.6;
 
     const s = scroll / window.innerHeight; // screens scrolled
-    mu.uTime.value = time; mu.uScroll.value = s * 0.38 * 1.35; mu.uPointer.value.copy(pointer); mu.uVel.value = vel;
+    mu.uTime.value = time; mu.uScroll.value = (scroll * dprNow() / mu.uUnit.value) * 0.38 * 1.35; mu.uPointer.value.copy(pointer); mu.uVel.value = vel;
 
     // Camera leans a little towards the pointer
     camera.position.x += ((pointer.x - 0.5) * 0.5 - camera.position.x) * k;
@@ -236,27 +254,30 @@ export function createScene({ canvas, lite, force, onFail }: SceneOpts): SceneHa
     camera.lookAt(0, 0, 0);
 
     const wide = camera.aspect > 1;
-    const intro = ease((now - born - 250) / 1900);
     group.visible = objects > 0.01;
+    if (!group.visible) for (const b of blobs) b.z = 0;
     if (group.visible) {
-      // The drop glides up more slowly than the page and comes back on alternate sides.
-      const r0 = wide ? viewH * 0.2 : viewW * 0.2;
-      const span = viewH / 2 + r0 * 1.6;
-      const y0 = (wide ? -0.1 : -0.13) * viewH;
-      const travel = y0 + s * viewH * 0.55;
-      const lap = Math.floor((travel + span) / (2 * span));
-      const y = wrap(travel, -span, span);
-      const heroX = wide ? viewW * 0.085 : viewW * 0.42;
-      const side = lap % 2 ? -1 : 1;
-      const x = lap === 0 ? heroX : side * (viewW / 2 - r0 * 0.12);
-      const sc = r0 * (lap === 0 ? 1 : 0.78) * (0.2 + 0.8 * intro) * objects;
-      drop.position.set(x, y + Math.sin(time * 0.5) * 0.06, 0);
-      drop.scale.setScalar(Math.max(sc, 0.0001));
-      drop.rotation.set(time * 0.07, time * 0.11 + s * 0.8, 0);
-      lu.uT.value = time + s * 1.5; lu.uAmp.value = 1 + Math.min(1.6, vel * 1.4) + (1 - intro) * 1.5;
-      const pa = palette[((lap % palette.length) + palette.length) % palette.length];
-      dropMat.color.lerp(tmp.copy(pa), k * 0.5);
-
+      camera.updateMatrixWorld();
+      const half = THREE.MathUtils.degToRad(FOV / 2);
+      // Nail tips hang in a loose cascade beside the hero, then drift and tumble apart as the page scrolls.
+      for (let i = 0; i < TIPS; i++) {
+        const [wx, wy, tx, ty, z, fl, ph, sf] = tipSeeds[i];
+        const vh = 2 * (CAM_Z - z) * Math.tan(half), vw = vh * camera.aspect;
+        const len = fl * (wide ? vh : vw * 1.9);
+        const sp = vh / 2 + len;
+        const travel = (wide ? wy : ty) * vh + s * vh * sf;
+        const lap = Math.floor((travel + sp) / (2 * sp));
+        const lane = lap === 0 ? (wide ? wx : tx) : ((((i * 2 + lap) % 5) / 4) - 0.5) * 0.96;
+        const px = lane * vw + Math.cos(time * 0.3 + ph) * 0.07;
+        const py = wrap(travel, -sp, sp) + Math.sin(time * 0.42 + ph) * 0.09;
+        const pop = ease((now - born - 300 - i * 140) / 1700);
+        const t = tips[i];
+        t.position.set(px, py, z);
+        t.scale.setScalar(Math.max((len / 2) * pop * objects, 0.0001));
+        const spin = s * (1.1 + i * 0.23) * (i % 2 ? -1 : 1);
+        t.rotation.set(-0.3 + Math.sin(time * 0.31 + ph) * 0.2 + spin * 0.7 + (1 - pop) * 2, Math.sin(time * 0.24 + ph * 2) * 0.3 + (i % 2 ? 0.25 : -0.2) + spin + (pointer.x - 0.5) * 0.5, (i % 2 ? -1 : 1) * (0.25 + i * 0.11) + Math.sin(time * 0.2 + ph) * 0.12 + spin * 0.35);
+        blob(i, px, py, z, len * 0.34 * pop * objects);
+      }
       for (let i = 0; i < N; i++) {
         const [fx, fy, z, fr, ph, sf] = seeds[i];
         const vh = (2 * (CAM_Z - z) * Math.tan(THREE.MathUtils.degToRad(FOV / 2))), vw = vh * camera.aspect;
@@ -267,6 +288,7 @@ export function createScene({ canvas, lite, force, onFail }: SceneOpts): SceneHa
         const pop = ease((now - born - 500 - i * 110) / 1500);
         dummy.position.set(px, py, z); dummy.scale.setScalar(Math.max(rr * pop * objects, 0.0001)); dummy.updateMatrix();
         pearls.setMatrixAt(i, dummy.matrix);
+        blob(i + TIPS, px, py, z, rr * pop * objects);
       }
       pearls.instanceMatrix.needsUpdate = true;
     }
@@ -292,7 +314,7 @@ export function createScene({ canvas, lite, force, onFail }: SceneOpts): SceneHa
     window.removeEventListener("resize", onResize); window.removeEventListener("pointermove", onMove); window.removeEventListener("scroll", onScroll);
     canvas.removeEventListener("webglcontextlost", onLost);
     themeWatch.disconnect();
-    marble.geometry.dispose(); (marble.material as THREE.Material).dispose(); drop.geometry.dispose(); dropMat.dispose(); pearls.geometry.dispose(); pearlMat.dispose(); envRT.dispose();
+    marble.geometry.dispose(); (marble.material as THREE.Material).dispose(); tipGeo.dispose(); frenchGeo.dispose(); tipMats.forEach((m) => m.dispose()); pearls.geometry.dispose(); pearlMat.dispose(); envRT.dispose();
     renderer.dispose();
   }
   return {

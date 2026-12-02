@@ -40,13 +40,8 @@ export function Backdrop() {
       } catch { fail(); }
     };
     // Let the page paint and become interactive first.
-    const idle = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
-    const id = idle ? idle(start, { timeout: 1200 }) : window.setTimeout(start, 300);
-    return () => {
-      dead = true;
-      if (idle) (window as Window & { cancelIdleCallback?: (n: number) => void }).cancelIdleCallback?.(id); else clearTimeout(id);
-      handle.current?.dispose(); handle.current = null;
-    };
+    const id = window.setTimeout(start, 250);
+    return () => { dead = true; clearTimeout(id); handle.current?.dispose(); handle.current = null; };
   }, []);
 
   useEffect(() => {
