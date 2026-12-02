@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { sb } from "@/lib/supabase";
-import { hairPrompt, hairStyles, TRYON_DAILY_CAP, TRYON_PER_VISITOR_DAY } from "@/lib/tryon";
+import { hairPrompt, hairStyles, nailDesigns, nailLengths, nailPrompt, nailShapes, TRYON_DAILY_CAP, TRYON_PER_VISITOR_DAY } from "@/lib/tryon";
 import { editImage, imageEditConfigured } from "@/lib/imageEdit";
 
-// AI hairstyle preview. The photo is sent to the image model and the result returned;
+// AI nail and hairstyle previews. The photo is sent to the image model and the result returned;
 // nothing is stored. Spend is capped per visitor and per day (see site_tryon_take).
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -63,11 +63,22 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   if (!enabled()) return NextResponse.json({ error: "AI previews aren't switched on yet." }, { status: 503 });
-  let body: { style?: string; image?: string };
+  let body: { kind?: string; style?: string; design?: string; shape?: string; length?: string; image?: string };
   try { body = await req.json(); } catch { return NextResponse.json({ error: "Bad request." }, { status: 400 }); }
-  const style = hairStyles.find((s) => s.id === body.style);
+  const nails = body.kind === "nails";
+  // The prompt is always built here from known ids; no visitor text reaches the model.
+  let prompt = "";
+  if (nails) {
+    const design = nailDesigns.find((d) => d.id === body.design);
+    const shape = nailShapes.find((s) => s.id === (body.shape || "natural"));
+    const length = nailLengths.find((l) => l.id === (body.length || "natural"));
+    if (design && shape && length) prompt = nailPrompt(design, shape.id, length.id);
+  } else {
+    const style = hairStyles.find((s) => s.id === body.style);
+    if (style) prompt = hairPrompt(style);
+  }
   const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(body.image || "");
-  if (!style || !m) return NextResponse.json({ error: "Please choose a photo and a style." }, { status: 400 });
+  if (!prompt || !m) return NextResponse.json({ error: nails ? "Please choose a photo and a design." : "Please choose a photo and a style." }, { status: 400 });
   if (m[2].length > MAX_B64) return NextResponse.json({ error: "That photo is too large." }, { status: 413 });
 
   const visitor = visitorId(req);
@@ -75,16 +86,16 @@ export async function POST(req: NextRequest) {
   if (!q.ok) {
     if (q.reason === "unavailable") return NextResponse.json({ error: "AI previews are taking a break. Please try again later.", left: 0 }, { status: 503 });
     const msg = q.reason === "cap"
-      ? "We've hit today's limit for AI previews. Please try again tomorrow, or try nail designs, which are unlimited."
-      : "You've used today's AI previews. Come back tomorrow for more!";
+      ? "We've hit today's limit for previews. Please try again tomorrow."
+      : "You've used today's previews. Come back tomorrow for more!";
     return NextResponse.json({ error: msg, left: 0 }, { status: 429 });
   }
 
-  const res = await editImage(m[1], m[2], hairPrompt(style));
+  const res = await editImage(m[1], m[2], prompt);
   if (res.ok) return NextResponse.json({ image: res.image, left: q.left });
   console.error("[try-on] failed", res.kind, res.detail);
   const back = await quota(visitor, -1);
   return res.kind === "refused"
-    ? NextResponse.json({ error: "We couldn't restyle this photo. Try a clear, front-facing selfie with your hair visible.", left: back.left }, { status: 422 })
+    ? NextResponse.json({ error: nails ? "We couldn't paint the nails in this photo. Try the back of your hand in good light, with all your nails showing." : "We couldn't restyle this photo. Try a clear, front-facing selfie with your hair visible.", left: back.left }, { status: 422 })
     : NextResponse.json({ error: "The preview couldn't be made right now. Please try again later.", left: back.left }, { status: 502 });
 }

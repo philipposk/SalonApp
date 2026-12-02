@@ -1,23 +1,18 @@
 "use client";
+/* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { HandLandmarker, NormalizedLandmark } from "@mediapipe/tasks-vision";
-import { nailDesigns, type NailDesign, type NailShape } from "@/lib/tryon";
+import type { HandLandmarker } from "@mediapipe/tasks-vision";
+import { nailDesigns, nailLengths, nailShapes, type NailDesign, type NailLength, type NailShape } from "@/lib/tryon";
 import { PhotoPicker, loadImage } from "./PhotoPicker";
+
+// The manicure is painted onto the visitor's own photo by the image model behind
+// /api/try-on. Hand tracking runs in the browser first, only to check that a hand
+// is visible and to frame the photo around it so the nails get as much detail as possible.
 
 const MODEL_LOCAL = "/mediapipe/hand_landmarker.task";
 const MODEL_REMOTE = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
-
-// fingertip, previous joint, and how wide/long the nail is relative to that bone
-const FINGERS = [
-  { tip: 4, joint: 3, w: 0.66, l: 0.66, at: 0.58 }, // thumb
-  { tip: 8, joint: 7, w: 0.64, l: 0.84, at: 0.56 },
-  { tip: 12, joint: 11, w: 0.64, l: 0.84, at: 0.56 },
-  { tip: 16, joint: 15, w: 0.64, l: 0.84, at: 0.56 },
-  { tip: 20, joint: 19, w: 0.64, l: 0.86, at: 0.56 },
-];
-
-type Nail = { x: number; y: number; angle: number; w: number; h: number; seed: number };
+const SEND_MAX = 1024; // longest side sent to the model
 
 let detectorPromise: Promise<HandLandmarker> | null = null;
 function getDetector() {
@@ -37,236 +32,181 @@ function getDetector() {
   return detectorPromise;
 }
 
-function nailsFromHands(hands: NormalizedLandmark[][], W: number, H: number): Nail[] {
-  const nails: Nail[] = [];
-  hands.forEach((lm, hi) => {
-    const P = (i: number) => ({ x: lm[i].x * W, y: lm[i].y * H });
-    FINGERS.forEach((f, fi) => {
-      const t = P(f.tip), j = P(f.joint);
-      const dx = t.x - j.x, dy = t.y - j.y;
-      const L = Math.hypot(dx, dy);
-      if (L < 4) return;
-      nails.push({
-        x: j.x + dx * f.at, y: j.y + dy * f.at,
-        angle: Math.atan2(dy, dx) - Math.PI / 2,
-        w: L * f.w, h: L * f.l, seed: hi * 10 + fi + 1,
-      });
-    });
-  });
-  return nails;
-}
-
-function nailPath(ctx: CanvasRenderingContext2D, w: number, h: number, shape: NailShape) {
-  // local space: x across the nail (-w/2..w/2), y from cuticle (-h/2) to free edge (+h/2)
-  const a = w / 2, b = h / 2;
-  ctx.beginPath();
-  ctx.moveTo(-a, -b * 0.35);
-  // cuticle: gentle curve
-  ctx.bezierCurveTo(-a, -b * 1.05, a, -b * 1.05, a, -b * 0.35);
-  if (shape === "square") {
-    ctx.lineTo(a, b - a * 0.35);
-    ctx.quadraticCurveTo(a, b, a - a * 0.35, b);
-    ctx.lineTo(-a + a * 0.35, b);
-    ctx.quadraticCurveTo(-a, b, -a, b - a * 0.35);
-  } else if (shape === "almond") {
-    ctx.bezierCurveTo(a, b * 0.55, a * 0.35, b * 1.05, 0, b * 1.25);
-    ctx.bezierCurveTo(-a * 0.35, b * 1.05, -a, b * 0.55, -a, -b * 0.35);
-  } else {
-    ctx.lineTo(a, b * 0.35);
-    ctx.bezierCurveTo(a, b * 1.15, -a, b * 1.15, -a, b * 0.35);
-  }
-  ctx.closePath();
-}
-
-function rand(seed: number) {
-  let s = seed * 9301 + 49297;
-  return () => ((s = (s * 9301 + 49297) % 233280) / 233280);
-}
-
-function drawNail(ctx: CanvasRenderingContext2D, n: Nail, d: NailDesign, shape: NailShape, scale: number) {
-  const w = n.w * scale, h = n.h * scale * (shape === "almond" ? 1.05 : 1);
-  ctx.save();
-  ctx.translate(n.x, n.y);
-  ctx.rotate(n.angle);
-  // soft contact shadow
-  ctx.save();
-  ctx.shadowColor = "rgba(0,0,0,.28)";
-  ctx.shadowBlur = Math.max(2, w * 0.12);
-  ctx.shadowOffsetY = w * 0.03;
-  nailPath(ctx, w, h, shape);
-  ctx.fillStyle = d.base;
-  ctx.fill();
-  ctx.restore();
-
-  nailPath(ctx, w, h, shape);
-  ctx.save();
-  ctx.clip();
-  const top = -h / 2, bot = h / 2 * (shape === "almond" ? 1.25 : 1.1);
-
-  if (d.finish === "ombre" || d.finish === "french") {
-    if (d.finish === "ombre") {
-      const g = ctx.createLinearGradient(0, top, 0, bot);
-      g.addColorStop(0, d.base); g.addColorStop(0.45, d.base); g.addColorStop(1, d.accent!);
-      ctx.fillStyle = g; ctx.fillRect(-w, top, w * 2, bot - top);
-    } else {
-      ctx.fillStyle = d.accent!;
-      ctx.beginPath();
-      const s = h * 0.2;
-      ctx.moveTo(-w, bot);
-      ctx.lineTo(-w / 2, h * 0.08);
-      ctx.quadraticCurveTo(0, h * 0.08 + s, w / 2, h * 0.08);
-      ctx.lineTo(w, bot);
-      ctx.closePath();
-      ctx.fill();
+/** Finds the hands and returns the photo framed around them. `found` is null when tracking is unavailable. */
+async function frameHands(src: HTMLCanvasElement): Promise<{ canvas: HTMLCanvasElement; found: boolean | null }> {
+  let box: { x0: number; y0: number; x1: number; y1: number } | null = null;
+  let found: boolean | null = null;
+  try {
+    const det = await Promise.race([
+      getDetector(),
+      new Promise<never>((_, no) => setTimeout(() => no(new Error("slow")), 12000)),
+    ]);
+    const hands = det.detect(src).landmarks;
+    found = hands.length > 0;
+    for (const lm of hands) for (const p of lm) {
+      const x = p.x * src.width, y = p.y * src.height;
+      box = box ? { x0: Math.min(box.x0, x), y0: Math.min(box.y0, y), x1: Math.max(box.x1, x), y1: Math.max(box.y1, y) } : { x0: x, y0: y, x1: x, y1: y };
     }
-  } else if (d.finish === "chrome") {
-    const g = ctx.createLinearGradient(-w / 2, 0, w / 2, 0);
-    g.addColorStop(0, "#7c818a"); g.addColorStop(0.22, "#f4f6f8"); g.addColorStop(0.45, "#a3a8b0");
-    g.addColorStop(0.7, "#ffffff"); g.addColorStop(1, "#6f747c");
-    ctx.fillStyle = g; ctx.fillRect(-w, top, w * 2, bot - top);
-  } else if (d.finish === "cateye") {
-    const g = ctx.createLinearGradient(-w / 2, top, w / 2, bot);
-    g.addColorStop(0, d.base); g.addColorStop(0.42, d.base); g.addColorStop(0.55, d.accent!);
-    g.addColorStop(0.68, d.base); g.addColorStop(1, d.base);
-    ctx.fillStyle = g; ctx.fillRect(-w, top, w * 2, bot - top);
-  } else if (d.finish === "glitter") {
-    const r = rand(n.seed);
-    const count = Math.round(w * h * 0.12);
-    for (let i = 0; i < count; i++) {
-      ctx.fillStyle = r() > 0.5 ? d.accent! : (r() > 0.5 ? "#ffffff" : "#a8802f");
-      ctx.globalAlpha = 0.5 + r() * 0.5;
-      const sz = Math.max(0.6, w * (0.02 + r() * 0.04));
-      ctx.fillRect((r() - 0.5) * w, top + r() * (bot - top), sz, sz);
-    }
-    ctx.globalAlpha = 1;
+  } catch { /* no tracking on this device: send the whole photo */ }
+
+  let sx = 0, sy = 0, sw = src.width, sh = src.height;
+  if (box) {
+    // generous margin: fingertips and long extensions need room beyond the landmarks
+    const pad = Math.max(box.x1 - box.x0, box.y1 - box.y0) * 0.32;
+    const x0 = Math.max(0, box.x0 - pad), y0 = Math.max(0, box.y0 - pad);
+    const x1 = Math.min(src.width, box.x1 + pad), y1 = Math.min(src.height, box.y1 + pad);
+    if ((x1 - x0) * (y1 - y0) < src.width * src.height * 0.72) { sx = x0; sy = y0; sw = x1 - x0; sh = y1 - y0; }
   }
-
-  // depth: darker towards the sides
-  const side = ctx.createLinearGradient(-w / 2, 0, w / 2, 0);
-  side.addColorStop(0, "rgba(0,0,0,.22)"); side.addColorStop(0.25, "rgba(0,0,0,0)");
-  side.addColorStop(0.75, "rgba(0,0,0,0)"); side.addColorStop(1, "rgba(0,0,0,.22)");
-  ctx.fillStyle = side; ctx.fillRect(-w, top, w * 2, bot - top);
-
-  // gloss highlight
-  if (d.finish !== "matte") {
-    ctx.globalAlpha = d.finish === "chrome" ? 0.35 : 0.55;
-    const hl = ctx.createLinearGradient(-w * 0.3, 0, -w * 0.05, 0);
-    hl.addColorStop(0, "rgba(255,255,255,0)"); hl.addColorStop(0.5, "rgba(255,255,255,.9)"); hl.addColorStop(1, "rgba(255,255,255,0)");
-    ctx.fillStyle = hl;
-    ctx.beginPath();
-    ctx.ellipse(-w * 0.17, -h * 0.05, w * 0.09, h * 0.34, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.globalAlpha = 1;
-  } else {
-    ctx.fillStyle = "rgba(255,255,255,.06)"; ctx.fillRect(-w, top, w * 2, bot - top);
-  }
-  ctx.restore();
-
-  // thin edge
-  nailPath(ctx, w, h, shape);
-  ctx.lineWidth = Math.max(0.6, w * 0.025);
-  ctx.strokeStyle = "rgba(60,20,20,.25)";
-  ctx.stroke();
-  ctx.restore();
+  const k = Math.min(1, SEND_MAX / Math.max(sw, sh));
+  const out = document.createElement("canvas");
+  out.width = Math.round(sw * k); out.height = Math.round(sh * k);
+  const ctx = out.getContext("2d")!;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(src, sx, sy, sw, sh, 0, 0, out.width, out.height);
+  return { canvas: out, found };
 }
+
+type Info = { enabled: boolean; left: number };
 
 export function NailTryOn() {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [img, setImg] = useState<HTMLCanvasElement | null>(null);
-  const [nails, setNails] = useState<Nail[]>([]);
+  const [info, setInfo] = useState<Info | null>(null);
+  const [photo, setPhoto] = useState("");
+  const [handFound, setHandFound] = useState<boolean | null>(null);
+  const [preparing, setPreparing] = useState(false);
   const [design, setDesign] = useState<NailDesign>(nailDesigns[0]);
-  const [shape, setShape] = useState<NailShape>("round");
-  const [scale, setScale] = useState(1);
-  const [status, setStatus] = useState<"idle" | "loading" | "ready" | "nohand" | "error">("idle");
+  const [shape, setShape] = useState<NailShape>("natural");
+  const [length, setLength] = useState<NailLength>("natural");
+  const [results, setResults] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
-
-  // warm up the detector as soon as the tab opens
-  useEffect(() => { getDetector().catch(() => {}); }, []);
-
-  const uploadId = useRef(0);
-  const onFile = useCallback(async (file: File) => {
-    const id = ++uploadId.current; // ignore slower, older uploads
-    setStatus("loading"); setError(""); setNails([]);
-    try {
-      const c = await loadImage(file, 1400);
-      if (id !== uploadId.current) return;
-      setImg(c);
-      const det = await getDetector();
-      if (id !== uploadId.current) return;
-      const res = det.detect(c);
-      const nails = nailsFromHands(res.landmarks, c.width, c.height);
-      setNails(nails);
-      setStatus(nails.length ? "ready" : "nohand");
-    } catch (e) {
-      if (id !== uploadId.current) return;
-      setError(e instanceof Error ? e.message : "Something went wrong."); setStatus("error");
-    }
-  }, []);
+  const [showOriginal, setShowOriginal] = useState(false);
+  const photoGen = useRef(0); // bumps on every new photo so late answers for an old photo are dropped
 
   useEffect(() => {
-    const cv = canvasRef.current;
-    if (!cv || !img) return;
-    cv.width = img.width; cv.height = img.height;
-    const ctx = cv.getContext("2d")!;
-    ctx.drawImage(img, 0, 0);
-    nails.forEach((n) => drawNail(ctx, n, design, shape, scale));
-  }, [img, nails, design, shape, scale]);
+    fetch("/api/try-on").then((r) => r.json()).then(setInfo).catch(() => setInfo({ enabled: false, left: 0 }));
+    getDetector().catch(() => {}); // warm up
+  }, []);
 
-  const save = () => {
-    const cv = canvasRef.current; if (!cv) return;
-    const a = document.createElement("a");
-    a.download = `emily-nails-${design.id}.jpg`;
-    a.href = cv.toDataURL("image/jpeg", 0.92);
-    a.click();
+  const onFile = useCallback(async (f: File) => {
+    const gen = ++photoGen.current;
+    setError(""); setPreparing(true);
+    try {
+      const full = await loadImage(f, 2000);
+      const { canvas, found } = await frameHands(full);
+      if (gen !== photoGen.current) return;
+      setPhoto(canvas.toDataURL("image/jpeg", 0.9));
+      setHandFound(found); setResults({}); setBusy(""); setShowOriginal(false);
+    } catch (e) {
+      if (gen === photoGen.current) setError(e instanceof Error ? e.message : "Couldn't read that photo.");
+    } finally { if (gen === photoGen.current) setPreparing(false); }
+  }, []);
+
+  const key = `${design.id}|${shape}|${length}`;
+  const result = results[key];
+  const outOfTries = Boolean(info?.enabled && info.left <= 0);
+
+  const paint = async () => {
+    if (!photo || busy || result) return;
+    const gen = photoGen.current, k = key;
+    setError(""); setBusy(k);
+    try {
+      const r = await fetch("/api/try-on", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ kind: "nails", design: design.id, shape, length, image: photo }),
+      });
+      const j = await r.json();
+      if (typeof j.left === "number") setInfo((i) => (i ? { ...i, left: j.left } : i));
+      if (gen !== photoGen.current) return;
+      if (!r.ok || !j.image) throw new Error(j.error || "Something went wrong.");
+      setResults((x) => ({ ...x, [k]: j.image }));
+    } catch (e) {
+      if (gen === photoGen.current) setError(e instanceof Error ? e.message : "Something went wrong.");
+    } finally { if (gen === photoGen.current) setBusy(""); }
+  };
+
+  if (info && !info.enabled) {
+    return (
+      <div className="card p-8 text-center">
+        <div className="font-display text-2xl">Nail previews are taking a short break</div>
+        <p className="mx-auto mt-2 max-w-md text-muted">Browse our designs below in the meantime, or book and choose your look in the salon.</p>
+        <Link href="/book?service=gel-nails" className="btn-primary mt-6">Book your nails</Link>
+      </div>
+    );
+  }
+
+  const shown = result && !showOriginal ? result : photo;
+  const hold = {
+    onPointerDown: () => setShowOriginal(true), onPointerUp: () => setShowOriginal(false), onPointerLeave: () => setShowOriginal(false),
+    onKeyDown: (e: React.KeyboardEvent) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); setShowOriginal(true); } },
+    onKeyUp: (e: React.KeyboardEvent) => { if (e.key === " " || e.key === "Enter") setShowOriginal(false); },
+    onBlur: () => setShowOriginal(false),
   };
 
   return (
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1.2fr_1fr] [&>*]:min-w-0">
       <div>
-        {!img ? (
-          <PhotoPicker onFile={onFile} title="Add a photo of your hand" tip="Back of the hand, fingers relaxed and slightly apart, good light. Your photo stays on your phone: nothing is uploaded." />
+        {!photo ? (
+          <div className="relative">
+            <PhotoPicker onFile={onFile} title="Add a photo of your hand" tip="Back of your hand, fingers relaxed and slightly apart, in daylight, with all your nails showing. Your photo is only used to make the preview and is never saved." />
+            {preparing && <Veil title="Getting your photo ready…" />}
+          </div>
         ) : (
           <div className="relative overflow-hidden rounded-xl2 border border-line bg-soft">
-            <canvas ref={canvasRef} className="mx-auto block h-auto max-h-[70vh] w-auto max-w-full" aria-label={`Your hand with ${design.name} nails`} />
-            {status === "loading" && <Overlay>Finding your nails…</Overlay>}
+            <img src={shown} alt={result && !showOriginal ? `Your hand with ${design.name} nails` : "Your hand"} className="mx-auto block h-auto max-h-[70vh] w-auto max-w-full" />
+            {(busy || preparing) && <Veil title={preparing ? "Getting your photo ready…" : `Painting ${design.name.toLowerCase()} on your nails…`} sub={preparing ? undefined : "Takes about 10 seconds"} />}
+            {result && !busy && (
+              <>
+                <button {...hold} aria-pressed={showOriginal} className="absolute bottom-3 left-3 select-none rounded-full bg-black/55 px-3 py-1.5 text-xs text-white backdrop-blur">Hold to see before</button>
+                <span className="absolute right-3 top-3 rounded-full bg-black/45 px-2.5 py-1 text-[10px] uppercase tracking-wider text-white/90">Preview</span>
+              </>
+            )}
           </div>
         )}
-        {img && (
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <PhotoPicker compact onFile={onFile} title="New photo" />
-            {status === "ready" && <button onClick={save} className="btn-ghost !py-2">Save picture</button>}
-          </div>
+
+        {photo && (
+          <>
+            {/* the main action sits right under the photo so it is always in reach on a phone */}
+            {!result && (
+              <button onClick={paint} disabled={Boolean(busy) || preparing || outOfTries} className="btn-primary mt-4 w-full disabled:opacity-50">
+                {busy ? "Painting…" : `See ${design.name.toLowerCase()} on my hand`}
+              </button>
+            )}
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <PhotoPicker compact onFile={onFile} title="New photo" />
+              {result && <a href={result} download={`emily-nails-${design.id}.png`} className="btn-ghost !py-2">Save picture</a>}
+              {info?.enabled && <span className="ml-auto text-xs text-muted">{info.left > 0 ? `${info.left} preview${info.left === 1 ? "" : "s"} left today` : "No previews left today"}</span>}
+            </div>
+          </>
         )}
-        {status === "nohand" && <p className="mt-3 text-sm text-accent">We couldn&apos;t spot a hand in that photo. Try the back of your hand, closer to the camera, on a plain background.</p>}
-        {status === "ready" && <p className="mt-3 text-sm text-muted">Nails look off? Use the size slider, or retake with the back of your hand facing the camera.</p>}
-        {status === "error" && <p className="mt-3 text-sm text-accent">{error}</p>}
+        {photo && handFound === false && !result && !error && (
+          <p className="mt-3 text-sm text-muted">We couldn&apos;t clearly see a hand in this photo. For the best result, retake it with the back of your hand facing the camera, close up, on a plain background.</p>
+        )}
+        {outOfTries && photo && !result && !error && <p className="mt-3 text-sm text-muted">You&apos;ve used today&apos;s previews. Come back tomorrow for more.</p>}
+        {error && <p className="mt-3 text-sm text-accent">{error}</p>}
       </div>
 
       <div>
         <div className="mb-3 text-sm font-semibold">Pick a design</div>
         <div className="-mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-4 sm:overflow-visible sm:px-0 sm:pb-0">
-          {nailDesigns.map((d) => (
-            <button key={d.id} onClick={() => setDesign(d)}
-              className={`card flex w-24 shrink-0 snap-start flex-col items-center gap-2 p-3 text-center text-xs transition sm:w-auto ${design.id === d.id ? "!border-accent ring-4 ring-accent/15" : "hover:border-accent"}`}>
-              <NailSwatch d={d} />
-              <span className="leading-tight">{d.name}</span>
-            </button>
-          ))}
+          {nailDesigns.map((d) => {
+            const done = Boolean(results[`${d.id}|${shape}|${length}`]);
+            return (
+              <button key={d.id} onClick={() => { setDesign(d); setError(""); }} disabled={Boolean(busy)} aria-pressed={design.id === d.id}
+                className={`card relative flex w-24 shrink-0 snap-start flex-col items-center gap-2 p-3 text-center text-xs transition sm:w-auto ${design.id === d.id ? "!border-accent ring-4 ring-accent/15" : "hover:border-accent"}`}>
+                <NailSwatch d={d} />
+                <span className="leading-tight">{d.name}</span>
+                {done && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-accent" title="Preview ready" />}
+              </button>
+            );
+          })}
         </div>
-        <div className="mt-6 grid gap-5 sm:grid-cols-2">
-          <div>
-            <div className="mb-2 text-sm font-semibold">Shape</div>
-            <div className="flex gap-2">
-              {(["round", "square", "almond"] as const).map((s) => (
-                <button key={s} onClick={() => setShape(s)} className={`chip !px-3.5 !py-1.5 capitalize ${shape === s ? "!border-accent !text-accent" : ""}`}>{s}</button>
-              ))}
-            </div>
-          </div>
-          <label className="block">
-            <div className="mb-2 text-sm font-semibold">Size</div>
-            <input type="range" min={0.7} max={1.4} step={0.02} value={scale} onChange={(e) => setScale(+e.target.value)} className="w-full accent-[rgb(var(--accent))]" />
-          </label>
+
+        <div className="mt-6 grid gap-5">
+          <Choice label="Shape" value={shape} options={nailShapes} onChange={setShape} disabled={Boolean(busy)} />
+          <Choice label="Length" value={length} options={nailLengths} onChange={setLength} disabled={Boolean(busy)} />
         </div>
+        {!photo && <p className="mt-4 text-xs text-muted">Add a photo of your hand first, then choose a look and see it on your own nails.</p>}
+
         <div className="card mt-6 flex items-center justify-between gap-4 p-5">
           <div>
             <div className="font-display text-xl">Love {design.name.toLowerCase()}?</div>
@@ -274,6 +214,21 @@ export function NailTryOn() {
           </div>
           <Link href={`/book?service=${design.service}`} className="btn-primary shrink-0">Book</Link>
         </div>
+        <p className="mt-4 text-xs text-muted">Previews are made by AI and are a guide only: the real result depends on your natural nails.</p>
+      </div>
+    </div>
+  );
+}
+
+function Choice<T extends string>({ label, value, options, onChange, disabled }: { label: string; value: T; options: { id: T; name: string }[]; onChange: (v: T) => void; disabled?: boolean }) {
+  return (
+    <div>
+      <div className="mb-2 text-sm font-semibold">{label}</div>
+      <div className="flex flex-wrap gap-2">
+        {options.map((o) => (
+          <button key={o.id} onClick={() => onChange(o.id)} disabled={disabled} aria-pressed={value === o.id}
+            className={`chip !px-3.5 !py-1.5 ${value === o.id ? "!border-accent !text-accent" : ""}`}>{o.name}</button>
+        ))}
       </div>
     </div>
   );
@@ -281,19 +236,27 @@ export function NailTryOn() {
 
 function NailSwatch({ d }: { d: NailDesign }) {
   const bg =
-    d.finish === "french" ? `linear-gradient(180deg, ${d.base} 62%, ${d.accent} 63%)` :
-    d.finish === "ombre" ? `linear-gradient(180deg, ${d.base} 30%, ${d.accent})` :
-    d.finish === "chrome" ? "linear-gradient(90deg,#7c818a,#f4f6f8 25%,#a3a8b0 50%,#fff 72%,#6f747c)" :
-    d.finish === "cateye" ? `linear-gradient(135deg, ${d.base} 40%, ${d.accent} 55%, ${d.base} 70%)` :
+    d.finish === "french" ? `linear-gradient(180deg, ${d.accent} 0 16%, ${d.base} 24%)` :
+    d.finish === "ombre" ? `linear-gradient(180deg, ${d.accent}, ${d.base} 70%)` :
+    d.finish === "chrome" ? "linear-gradient(100deg,#7c818a,#f4f6f8 25%,#a3a8b0 50%,#fff 72%,#6f747c)" :
+    d.finish === "cateye" ? `linear-gradient(125deg, ${d.base} 38%, ${d.accent} 52%, ${d.base} 66%)` :
     d.finish === "glitter" ? `radial-gradient(${d.accent} 1px, transparent 1.5px) 0 0/5px 5px, radial-gradient(#fff 1px, transparent 1.5px) 2px 3px/6px 6px, ${d.base}` :
     d.base;
   return (
-    <span className="relative block h-10 w-7 overflow-hidden rounded-t-[14px] rounded-b-[10px] shadow-md" style={{ background: bg }}>
-      {d.finish !== "matte" && <span className="absolute left-1.5 top-1.5 h-5 w-1 rounded-full bg-white/50" />}
+    <span className="relative block h-11 w-7 overflow-hidden rounded-t-[14px] rounded-b-[9px] shadow-md ring-1 ring-black/5" style={{ background: bg }}>
+      {d.finish !== "matte" && <span className="absolute left-1.5 top-2 h-5 w-[3px] rounded-full bg-white/45 blur-[0.5px]" />}
     </span>
   );
 }
 
-function Overlay({ children }: { children: React.ReactNode }) {
-  return <div className="absolute inset-0 grid place-items-center bg-bg/60 text-sm font-medium backdrop-blur-sm">{children}</div>;
+function Veil({ title, sub }: { title: string; sub?: string }) {
+  return (
+    <div className="absolute inset-0 grid place-items-center rounded-xl2 bg-bg/55 backdrop-blur-sm" role="status">
+      <div className="px-6 text-center">
+        <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-accent/25 border-t-accent" />
+        <div className="mt-3 text-sm font-medium">{title}</div>
+        {sub && <div className="text-xs text-muted">{sub}</div>}
+      </div>
+    </div>
+  );
 }

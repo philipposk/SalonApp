@@ -58,7 +58,7 @@ export function HairTryOn() {
     return (
       <div className="card p-8 text-center">
         <div className="font-display text-2xl">Hairstyle previews are coming soon</div>
-        <p className="mx-auto mt-2 max-w-md text-muted">In the meantime, try our nail designs on your own hand, or book a consultation with our stylist.</p>
+        <p className="mx-auto mt-2 max-w-md text-muted">In the meantime, book a consultation with our stylist.</p>
         <Link href="/book?service=haircut" className="btn-primary mt-6">Book a haircut</Link>
       </div>
     );
