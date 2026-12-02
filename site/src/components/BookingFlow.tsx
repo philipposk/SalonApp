@@ -244,13 +244,12 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
 
         {step === 3 && slot && (
           <section>
-            <h1 className="title text-2xl sm:text-3xl">{b.detailsTitle}</h1>
-            <p className="mt-2 text-muted">{b.detailsSub}</p>
+            <p className="text-muted">{b.detailsSub}</p>
             <form id="details" onSubmit={submit} className="mt-6 grid max-w-lg gap-4">
-              <Field label={b.name}><input required autoComplete="name" className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
-              <Field label={b.mobile}><input required type="tel" autoComplete="tel" inputMode="tel" placeholder="+30 69…" className="input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></Field>
-              <Field label={b.email}><input type="email" autoComplete="email" className="input" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></Field>
-              <Field label={b.notes}><textarea rows={3} placeholder={b.notesPh} className="input" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></Field>
+              <Field label={b.name}><input required autoComplete="name" placeholder={b.name} className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
+              <Field label={b.mobile}><input required type="tel" autoComplete="tel" inputMode="tel" placeholder={b.mobile} pattern="[+0-9 ()-]{10,20}" title={t.errors.bad_phone} className="input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></Field>
+              <Field label={b.email}><input type="email" autoComplete="email" placeholder={b.email} className="input" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></Field>
+              <Field label={b.notes}><textarea rows={3} placeholder={b.notes} className="input" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></Field>
               <button disabled={sending} className="btn-primary mt-2 hidden !py-4 lg:inline-flex">{sending ? b.booking : b.confirmBooking}</button>
               <p className="text-xs text-muted">{b.policy}</p>
             </form>
@@ -310,7 +309,8 @@ function Summary({ chosen, duration, price, person, slot }: { chosen: Service[];
   );
 }
 const Row = ({ k, v }: { k: string; v: string }) => <div className="flex justify-between gap-3"><span className="text-muted">{k}</span><span className="text-right">{v}</span></div>;
-const Field = ({ label, children }: { label: string; children: React.ReactNode }) => <label className="grid gap-1.5 text-sm font-medium">{label}{children}</label>;
+// Placeholder-style fields: the label is read by screen readers only.
+const Field = ({ label, children }: { label: string; children: React.ReactNode }) => <label className="grid"><span className="sr-only">{label}</span>{children}</label>;
 
 function StaffChoice({ active, onClick, title, sub, icon }: { active: boolean; onClick: () => void; title: string; sub: string; icon: React.ReactNode }) {
   return (
@@ -325,10 +325,11 @@ function Confirmed({ r, services, settings, moved }: { r: Extract<BookingResult,
   const lang = useLang(); const t = useT(); const b = t.book; const loc = locale(lang);
   const start = new Date(r.starts_at); const end = new Date(r.ends_at);
   const title = b.calTitle(services.map((s) => pick(lang, s.name, s.name_en)).join(" + "), settings.name);
-  const desc = b.calDesc(r.staff_name, settings.phone);
+  const manage = r.token ? `/book/manage?id=${r.id}&token=${r.token}` : null;
+  const origin = typeof window !== "undefined" ? window.location.origin : "";
+  const desc = b.calDesc(r.staff_name, settings.phone) + (manage ? `\n${b.needCancel} ${b.manage}: ${origin}${manage}` : "");
   const ics = `/api/ics?${new URLSearchParams({ title, start: start.toISOString(), end: end.toISOString(), loc: settings.address, desc })}`;
   const gcal = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${[start, end].map((d) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "")).join("/")}&location=${encodeURIComponent(settings.address)}&details=${encodeURIComponent(desc)}`;
-  const manage = r.token ? `/book/manage?id=${r.id}&token=${r.token}` : null;
   return (
     <div className="container-x max-w-2xl py-16 text-center">
       <div className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-accent text-accent-ink"><CheckIcon size={34} /></div>

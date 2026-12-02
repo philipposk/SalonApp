@@ -68,10 +68,10 @@ export function BagView({ products, address, phone }: { products: Product[]; add
 
           <form onSubmit={submit} className="card mt-10 grid gap-4 p-6">
             <h2 className="title text-lg">{sh.reserveTitle}</h2>
-            <label className="grid gap-1.5 text-sm font-medium">{b.name}<input required className="input" value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} autoComplete="name" /></label>
-            <label className="grid gap-1.5 text-sm font-medium">{b.mobile}<input required type="tel" className="input" placeholder="+30 69…" value={d.phone} onChange={(e) => setD({ ...d, phone: e.target.value })} autoComplete="tel" /></label>
-            <label className="grid gap-1.5 text-sm font-medium">{b.email}<input type="email" className="input" value={d.email} onChange={(e) => setD({ ...d, email: e.target.value })} autoComplete="email" /></label>
-            <label className="grid gap-1.5 text-sm font-medium">{sh.notes}<textarea rows={2} className="input" placeholder={sh.notesPh} value={d.notes} onChange={(e) => setD({ ...d, notes: e.target.value })} /></label>
+            <label className="grid"><span className="sr-only">{b.name}</span><input required placeholder={b.name} className="input" value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} autoComplete="name" /></label>
+            <label className="grid"><span className="sr-only">{b.mobile}</span><input required type="tel" className="input" placeholder={b.mobile} pattern="[+0-9 ()-]{10,20}" title={t.errors.bad_phone} value={d.phone} onChange={(e) => setD({ ...d, phone: e.target.value })} autoComplete="tel" /></label>
+            <label className="grid"><span className="sr-only">{b.email}</span><input type="email" placeholder={b.email} className="input" value={d.email} onChange={(e) => setD({ ...d, email: e.target.value })} autoComplete="email" /></label>
+            <label className="grid"><span className="sr-only">{sh.notes}</span><textarea rows={2} className="input" placeholder={sh.notes} value={d.notes} onChange={(e) => setD({ ...d, notes: e.target.value })} /></label>
             {done && !done.ok && <p className="text-sm text-accent">{(t.errors as Record<string, string>)[done.error] ?? t.errors.generic}</p>}
             <button disabled={sending} className="btn-primary justify-center !py-4 text-base">{sending ? sh.reserving : sh.reserve(eur(Math.round(total * 100) / 100))}</button>
           </form>

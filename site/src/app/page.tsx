@@ -33,10 +33,8 @@ export default async function Home() {
       <section className="marble relative -mt-16 overflow-hidden pt-16">
         <div className="container-x grid grid-cols-1 items-center gap-12 pb-20 pt-10 md:grid-cols-[1.1fr_1fr] md:pt-16">
           <div>
-            <span className="script-accent">{h.heroScript}</span>
-            <h1 className="title mt-4 text-2xl sm:text-3xl lg:text-[2.6rem]">{h.heroTitle}</h1>
-            <div className="rule mt-7 w-16" aria-hidden />
-            <p className="mt-6 max-w-md text-lg text-muted">{h.heroText}</p>
+            <span className="script-accent !text-[2.6rem] sm:!text-[3.4rem]">{h.heroScript}</span>
+            <h1 className="sr-only">{settings.name}</h1>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link href="/book" className="btn-primary !px-8 !py-4 text-base">{h.book}</Link>
               <a href="#services" className="btn-ghost !py-4">{h.prices}</a>
@@ -64,9 +62,8 @@ export default async function Home() {
           <div className="marble relative overflow-hidden rounded-[2rem] border border-gold/30 px-6 py-12 shadow-[0_30px_80px_-40px_rgb(var(--accent)/.45)] sm:px-12">
           <div className="text-center">
             <span className="script-accent">{h.pricesScript}</span>
-            <h2 className="title mt-3 text-2xl sm:text-4xl">{h.pricesTitle}</h2>
+            <h2 className="sr-only">{h.pricesTitle}</h2>
             <div className="rule mx-auto mt-6 w-16" aria-hidden />
-            <p className="mx-auto mt-5 max-w-lg text-muted">{h.pricesSub}</p>
           </div>
           <div className="mt-12 grid gap-x-14 gap-y-12 md:grid-cols-2 lg:grid-cols-3">
             {categories.map((cat) => (
@@ -95,7 +92,8 @@ export default async function Home() {
               </div>
             ))}
           </div>
-          <p className="mt-8 text-center text-sm text-muted">{h.extraNote}{" "}
+          <p className="mt-8 text-center text-xs text-muted">{h.pricesSub}</p>
+          <p className="mt-2 text-center text-sm text-muted">{h.extraNote}{" "}
             {settings.phone && <a href={`tel:${settings.phone.replace(/[^0-9+]/g, "")}`} className="font-medium text-accent underline underline-offset-4">{settings.phone}</a>}
           </p>
           </div>
