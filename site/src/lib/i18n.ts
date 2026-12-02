@@ -64,7 +64,7 @@ const en = {
     at: "at", with: "with", cancel: "Cancel booking", another: "Book another time", change: "Change time",
     changeServices: "Want different services? Cancel this booking and book again.",
     cancelled: "Your booking is cancelled and the time is free for someone else. Hope to see you soon!", cantCancel: "Could not cancel.",
-    status: { confirmed: "Confirmed", cancelled: "Cancelled", completed: "Completed", no_show: "Missed" } as Record<string, string>,
+    status: { confirmed: "Confirmed", cancelled: "Cancelled", done: "Completed", no_show: "Missed" } as Record<string, string>,
   },
   team: { back: "The team", bookWith: (n: string) => `Book with ${n}`, worksOn: "Works on", bookService: (n: string) => `Book a service with ${n}`, recent: "Recent work", soon: "Photos coming soon.", workBy: (n: string) => `Work by ${n}` },
   shop: {
@@ -148,7 +148,7 @@ const el: Dict = {
     at: "στις", with: "με", cancel: "Ακύρωση ραντεβού", another: "Κλείστε άλλη ώρα", change: "Αλλαγή ώρας",
     changeServices: "Θέλετε άλλες υπηρεσίες; Ακυρώστε αυτό το ραντεβού και κλείστε νέο.",
     cancelled: "Το ραντεβού σας ακυρώθηκε και η ώρα ελευθερώθηκε. Ελπίζουμε να σας δούμε σύντομα!", cantCancel: "Η ακύρωση δεν έγινε.",
-    status: { confirmed: "Επιβεβαιωμένο", cancelled: "Ακυρωμένο", completed: "Ολοκληρώθηκε", no_show: "Δεν ήρθε" },
+    status: { confirmed: "Επιβεβαιωμένο", cancelled: "Ακυρωμένο", done: "Ολοκληρώθηκε", no_show: "Δεν ήρθε" },
   },
   team: { back: "Η ομάδα", bookWith: (n: string) => `Ραντεβού με ${n}`, worksOn: "Ημέρες εργασίας", bookService: (n: string) => `Ραντεβού με ${n}`, recent: "Πρόσφατες δουλειές", soon: "Φωτογραφίες σύντομα.", workBy: (n: string) => `Δουλειά της ${n}` },
   shop: {

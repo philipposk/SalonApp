@@ -475,7 +475,7 @@ function ProductsAdmin({ uid }: { uid: string }) {
           <select className="input !py-2 text-sm" defaultValue={p.category} onChange={(e) => patch(p.id, { category: e.target.value })}>
             {cats.map((x) => <option key={x}>{x}</option>)}
           </select>
-          <label className="text-xs text-muted">€<input type="number" step="0.1" className="input !py-2" defaultValue={p.price} onBlur={(e) => Number(e.target.value) !== Number(p.price) && patch(p.id, { price: Number(e.target.value) })} /></label>
+          <label className="text-xs text-muted">€<input type="number" step="0.1" className="input !py-2" defaultValue={p.price} onBlur={(e) => { const v = e.target.value.trim(); const n = Number(v); if (!v || !(n > 0)) { e.target.value = String(p.price); return; } if (n !== Number(p.price)) patch(p.id, { price: n }); }} /></label>
           <div className="flex gap-3 text-sm sm:flex-col sm:gap-1">
             <label className="flex items-center gap-1"><input type="checkbox" checked={p.in_stock} onChange={(e) => patch(p.id, { in_stock: e.target.checked })} />In stock</label>
             <label className="flex items-center gap-1"><input type="checkbox" checked={p.active !== false} onChange={(e) => patch(p.id, { active: e.target.checked })} />Shown</label>
