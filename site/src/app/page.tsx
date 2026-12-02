@@ -8,6 +8,7 @@ import { HoursTable } from "@/components/HoursTable";
 import type { Service } from "@/lib/types";
 import { salonPhotos } from "@/lib/photos";
 import { ArrowRightIcon } from "@/components/Icons";
+import { WorkRing } from "@/components/immersive/WorkRing";
 import { getLang } from "@/lib/lang";
 import { dicts, pick, type Dict, type Lang } from "@/lib/i18n";
 
@@ -30,7 +31,7 @@ export default async function Home() {
   return (
     <>
       {/* HERO */}
-      <section className="marble relative -mt-16 overflow-hidden pt-16">
+      <section data-hero className="marble relative -mt-16 overflow-hidden pt-16">
         <div className="container-x grid grid-cols-1 items-center gap-12 pb-20 pt-10 md:grid-cols-[1.1fr_1fr] md:pt-16">
           <div>
             <span className="script-accent !text-[2.6rem] sm:!text-[3.4rem]">{h.heroScript}</span>
@@ -144,18 +145,11 @@ export default async function Home() {
       </section>
 
       {/* GALLERY */}
-      <section id="gallery" className="marble scroll-mt-20 border-y border-gold/20 py-20">
+      <section id="gallery" className="marble scroll-mt-20 overflow-hidden border-y border-gold/20 py-20">
         <div className="container-x">
           <SectionTitle script={h.galleryScript} title={h.galleryTitle} sub={h.gallerySub} />
           {gallery.length ? (
-            <div className="mt-12 columns-2 gap-3 sm:columns-3 lg:columns-4">
-              {gallery.map((g, i) => (
-                <Link key={i} href={g.slug ? `/team/${g.slug}` : "/book"} className="group relative mb-3 block overflow-hidden rounded-2xl">
-                  <img src={g.src} alt={h.nailsAlt} className="w-full transition duration-500 group-hover:scale-105" loading="lazy" />
-                  {g.by && <span className="absolute bottom-2 left-2 rounded-full bg-black/50 px-2.5 py-1 text-xs text-white backdrop-blur">{h.by} {g.by}</span>}
-                </Link>
-              ))}
-            </div>
+            <WorkRing items={gallery} alt={h.nailsAlt} by={h.by} lang={lang} />
           ) : (
             <div className="mt-12 grid grid-cols-3 gap-3 sm:grid-cols-6">
               {["#e8a0a8", "#b76e79", "#f6d5c8", "#c9a0dc", "#d9b76a", "#e2654a", "#9c2f45", "#f2e6df", "#2b1f21", "#7c5cc4", "#248058", "#f4c2c2"].map((c, i) => (

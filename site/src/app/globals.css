@@ -44,3 +44,50 @@ body { background: rgb(var(--bg)); color: rgb(var(--ink)); -webkit-font-smoothin
 
 /* Grid children must be allowed to shrink so nothing clips on small phones. */
 @layer base { .grid > * { min-width: 0; } .font-display { font-weight: 300; letter-spacing: -.01em; } }
+
+/* ---- Immersive layer (components/immersive). Everything below only applies when the
+   boot script has marked the page as motion-friendly (html.fx); otherwise the site
+   keeps its static look. ---- */
+.fx-canvas { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; height: 100lvh; z-index: -1; display: block; pointer-events: none; opacity: 0; transition: opacity 1.6s ease; }
+html:not(.fx) .fx-canvas { display: none; }
+html.fx-gl .fx-canvas { opacity: 1; }
+/* The live marble replaces the tiled one */
+html.fx-wait .marble, html.fx-gl .marble { background-image: none; background-color: transparent; }
+html.fx-wait .marble:not(section), html.fx-gl .marble:not(section) { background-color: rgb(var(--surface) / .93); }
+@media (min-width: 768px) { html.fx-gl #services .marble { background-color: rgb(var(--surface) / .64); -webkit-backdrop-filter: blur(18px) saturate(1.1); backdrop-filter: blur(18px) saturate(1.1); } }
+
+/* Work ring: photos standing on a turning cylinder */
+.fx-ring { --card: 220px; position: relative; height: calc(var(--card) * 1.38 + 56px); perspective: 1250px; perspective-origin: 50% 46%; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; outline: none; }
+.fx-ring.is-drag { cursor: grabbing; }
+.fx-ring-stage { position: absolute; left: 50%; top: 28px; width: 0; height: 0; transform-style: preserve-3d; will-change: transform; }
+.fx-ring-card { position: absolute; left: calc(var(--card) / -2); top: 0; width: var(--card); aspect-ratio: 3 / 4; border-radius: 999px 999px 1.1rem 1.1rem; overflow: hidden; padding: 5px; border: 1px solid rgb(var(--gold) / .45); background: rgb(var(--surface) / .7); backface-visibility: hidden; -webkit-backface-visibility: hidden; box-shadow: 0 30px 50px -30px rgb(var(--accent) / .55); -webkit-touch-callout: none; }
+.fx-ring-card img { width: 100%; height: 100%; object-fit: cover; border-radius: 999px 999px .85rem .85rem; pointer-events: none; }
+.fx-ring-card:focus-visible { outline: 2px solid rgb(var(--accent)); outline-offset: 3px; }
+
+/* Scroll reveals (classes are added and removed by Motion.tsx) */
+.rv { opacity: 0; transform: translate3d(0, 26px, 0); transition: opacity .9s cubic-bezier(.2,.7,.2,1), transform 1.1s cubic-bezier(.2,.7,.2,1) !important; will-change: opacity, transform; }
+.rv.rv-in { opacity: 1; transform: none; }
+.rule.rv { transform: scaleX(0); transform-origin: left center; }
+.rule.mx-auto.rv { transform-origin: center; }
+.rule.rv.rv-in { transform: none; }
+
+/* Hero entrance and depth */
+@keyframes fx-rise { from { opacity: 0; transform: translate3d(0, 24px, 0); } }
+@keyframes fx-arch { from { opacity: 0; transform: translate3d(0, 46px, 0) scale(.94); } }
+html.fx [data-hero] .container-x > div:first-child > * { animation: fx-rise .95s cubic-bezier(.2,.7,.2,1) both; }
+html.fx [data-hero] .container-x > div:first-child > :nth-child(2) { animation-delay: .08s; }
+html.fx [data-hero] .container-x > div:first-child > :nth-child(3) { animation-delay: .16s; }
+html.fx [data-hero] .container-x > div:first-child > :nth-child(4) { animation-delay: .24s; }
+html.fx [data-hero] .container-x > div:first-child > :nth-child(5) { animation-delay: .32s; }
+html.fx [data-hero] .container-x > div:first-child > :nth-child(n+6) { animation-delay: .42s; }
+html.fx [data-hero] [aria-hidden] > .arch { animation: fx-arch 1.2s cubic-bezier(.2,.7,.2,1) both; translate: calc(var(--px, 0) * var(--k, 10px)) calc(var(--py, 0) * var(--k, 10px)); transition: translate .5s cubic-bezier(.2,.7,.2,1), transform .35s ease; }
+html.fx [data-hero] [aria-hidden] > .arch:nth-child(1) { animation-delay: .15s; --k: -14px; }
+html.fx [data-hero] [aria-hidden] > .arch:nth-child(2) { animation-delay: .3s; --k: 22px; }
+html.fx [data-hero] [aria-hidden] > .arch:nth-child(3) { animation-delay: .42s; --k: 34px; }
+.fx-tilt { transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) !important; transition: transform .35s ease, border-color .2s, box-shadow .3s !important; }
+
+/* Photos glide inside their frames as they cross the screen (browsers with scroll timelines) */
+@keyframes fx-glide { from { transform: scale(1.12) translate3d(0, -4%, 0); } to { transform: scale(1.12) translate3d(0, 4%, 0); } }
+@supports (animation-timeline: view()) {
+  html.fx #studio img { animation: fx-glide linear both; animation-timeline: view(); }
+}
