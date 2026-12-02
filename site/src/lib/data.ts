@@ -1,0 +1,100 @@
+import { seedServices, seedSettings, seedStaff } from "./seed";
+import { sb } from "./supabase";
+import type { Busy, BookingRequest, BookingResult, SalonSettings, Service, Staff } from "./types";
+
+// Every reader falls back to the built-in content when the database is
+// unreachable or empty, so the site never shows a blank page.
+
+export async function getSettings(): Promise<SalonSettings> {
+  const c = sb();
+  if (!c) return seedSettings;
+  const { data } = await c.from("site_settings").select("data").eq("id", 1).maybeSingle();
+  return { ...seedSettings, ...((data?.data as Partial<SalonSettings>) ?? {}) };
+}
+
+export async function getServices(): Promise<Service[]> {
+  const c = sb();
+  if (!c) return seedServices;
+  const { data, error } = await c.from("site_services").select("*").eq("active", true).order("sort");
+  if (error || !data?.length) return seedServices;
+  return data as Service[];
+}
+
+export async function getStaff(): Promise<Staff[]> {
+  const c = sb();
+  if (!c) return seedStaff;
+  const { data, error } = await c
+    .from("site_staff_public")
+    .select("*")
+    .order("sort");
+  if (error || !data?.length) return seedStaff;
+  return data as Staff[];
+}
+
+export async function getStaffBySlug(slug: string) {
+  return (await getStaff()).find((s) => s.slug === slug) ?? null;
+}
+
+export async function getBusy(fromISO: string, toISO: string): Promise<Busy[]> {
+  const c = sb();
+  if (!c) return demoBusy();
+  const { data, error } = await c.rpc("site_busy", { range_start: fromISO, range_end: toISO });
+  if (error) return [];
+  return (data ?? []) as Busy[];
+}
+
+export async function createBooking(req: BookingRequest): Promise<BookingResult> {
+  const c = sb();
+  if (!c) {
+    const staff = req.staff_id === "any" ? seedStaff[0] : seedStaff.find((s) => s.id === req.staff_id) ?? seedStaff[0];
+    const dur = seedServices.filter((s) => req.service_ids.includes(s.id)).reduce((a, s) => a + s.duration, 0);
+    return {
+      ok: true, demo: true, id: "demo-" + Math.random().toString(36).slice(2, 8),
+      staff_id: staff.id, staff_name: staff.name, starts_at: req.starts_at,
+      ends_at: new Date(new Date(req.starts_at).getTime() + dur * 60000).toISOString(),
+    };
+  }
+  const { data, error } = await c.rpc("site_book", {
+    p_service_ids: req.service_ids,
+    p_staff_id: req.staff_id === "any" ? null : req.staff_id,
+    p_starts_at: req.starts_at,
+    p_name: req.name,
+    p_phone: req.phone,
+    p_email: req.email,
+    p_notes: req.notes,
+  });
+  if (error) return { ok: false, error: friendly(error.message) };
+  const row = Array.isArray(data) ? data[0] : data;
+  return { ok: true, ...row };
+}
+
+export async function cancelBooking(id: string, token: string) {
+  const c = sb();
+  if (!c) return { ok: true };
+  const { error } = await c.rpc("site_cancel", { p_id: id, p_token: token });
+  return error ? { ok: false, error: friendly(error.message) } : { ok: true };
+}
+
+function friendly(msg: string) {
+  if (msg.includes("slot_taken")) return "Someone just booked that time. Please pick another slot.";
+  if (msg.includes("outside_hours")) return "That time is outside working hours. Please pick another slot.";
+  if (msg.includes("past")) return "That time has already passed.";
+  if (msg.includes("not_found")) return "We couldn't find that booking.";
+  return "Something went wrong. Please try again or call us.";
+}
+
+// A few fake busy blocks so the demo calendar looks realistic.
+function demoBusy(): Busy[] {
+  const out: Busy[] = [];
+  const now = new Date();
+  for (let d = 0; d < 14; d++) {
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d);
+    seedStaff.forEach((s, i) => {
+      const h = 10 + ((d * 3 + i * 2) % 8);
+      const start = new Date(day); start.setHours(h, 0, 0, 0);
+      const end = new Date(start.getTime() + (60 + ((d + i) % 3) * 30) * 60000);
+      out.push({ staff_id: s.id, starts_at: start.toISOString(), ends_at: end.toISOString() });
+    });
+  }
+  return out;
+}
