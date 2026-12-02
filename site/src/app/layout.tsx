@@ -11,6 +11,7 @@ import { getLang } from "@/lib/lang";
 import { dicts } from "@/lib/i18n";
 import { LangProvider } from "@/components/Lang";
 import { Backdrop, fxBootScript } from "@/components/immersive/Backdrop";
+import { Motion } from "@/components/immersive/Motion";
 
 const script = Great_Vibes({ subsets: ["latin", "latin-ext"], weight: "400", variable: "--font-script", display: "swap" });
 const sans = Inter({ subsets: ["latin", "latin-ext", "greek"], weight: ["300", "400", "500", "600"], variable: "--font-sans", display: "swap" });
@@ -36,6 +37,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="min-h-screen font-sans">
         <script dangerouslySetInnerHTML={{ __html: fxBootScript }} />
         <Backdrop />
+        <Motion />
         <LangProvider lang={lang}>
         <ThemeProvider defaultTheme={settings.default_theme}>
           <Header name={settings.name} phone={settings.phone} />
