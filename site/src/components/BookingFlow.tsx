@@ -2,8 +2,8 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { createBooking, getBusy } from "@/lib/data";
-import { canDo, fmtDate, fmtDay, fmtTime, icsFor, salonDays, slotsForDay, tzParts, type Slot } from "@/lib/slots";
+import { createBooking, getBusy, lookupBooking, rescheduleBooking, type BookingInfo } from "@/lib/data";
+import { canDo, fmtDate, fmtDay, fmtTime, salonDays, slotsForDay, tzParts, type Slot } from "@/lib/slots";
 import type { BookingResult, Busy, SalonSettings, Service, Staff } from "@/lib/types";
 import { Avatar } from "./Avatar";
 import { ArrowLeftIcon, CheckIcon } from "./Icons";
@@ -26,7 +26,9 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
     const p = params.get("staff");
     return p && staff.some((x) => x.id === p) ? p : "any";
   });
-  const [step, setStep] = useState<Step>(() => (params.get("service") ? (params.get("staff") ? 2 : 1) : 0));
+  const rid = params.get("reschedule"); const rtoken = params.get("token") ?? "";
+  const [moving, setMoving] = useState<BookingInfo | null>(null);
+  const [step, setStep] = useState<Step>(() => (rid ? 2 : params.get("service") ? (params.get("staff") ? 2 : 1) : 0));
   const [day, setDay] = useState<Date | null>(null);
   const [slot, setSlot] = useState<Slot | null>(null);
   const [busy, setBusy] = useState<Busy[] | null>(null);
@@ -35,6 +37,15 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<BookingResult | null>(null);
   const [cat, setCat] = useState<string>("*");
+
+  // Changing the time of an existing booking: same services and person, straight to the times.
+  useEffect(() => {
+    if (!rid) return;
+    lookupBooking(rid, rtoken).then((bk) => {
+      if (!bk || bk.status !== "confirmed") { router.replace(`/book/manage?id=${rid}&token=${encodeURIComponent(rtoken)}`); return; }
+      setMoving(bk); setPicked(bk.service_ids); setStaffId(bk.staff_id); setStep(2);
+    });
+  }, [rid, rtoken, router]);
 
   useEffect(() => {
     try { const saved = JSON.parse(localStorage.getItem("emily-details") || "null"); if (saved) setForm((f) => ({ ...f, ...saved, notes: "" })); } catch {}
@@ -59,8 +70,8 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
     if (step !== 2 || busy) return;
     const from = new Date(days[0].getTime() - 86400000); const to = new Date(days[days.length - 1].getTime() + 86400000);
     setBusyErr(false);
-    getBusy(from.toISOString(), to.toISOString()).then((b) => (b ? setBusy(b) : setBusyErr(true)));
-  }, [step, busy, days, busyErr]);
+    getBusy(from.toISOString(), to.toISOString()).then((b) => (b ? setBusy(moving ? b.filter((x) => !(x.staff_id === moving.staff_id && new Date(x.starts_at).getTime() === new Date(moving.starts_at).getTime())) : b) : setBusyErr(true)));
+  }, [step, busy, days, busyErr, moving]);
 
   const slotsByDay = useMemo(() => {
     if (!busy || !duration) return new Map<number, Slot[]>();
@@ -86,6 +97,15 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
 
   const toggle = (id: string) => { setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id])); setSlot(null); };
 
+  async function move() {
+    if (!slot || !rid) return;
+    setSending(true);
+    const r = await rescheduleBooking(rid, rtoken, staffId === "any" ? (slot.staffIds.length === 1 ? slot.staffIds[0] : null) : staffId, slot.start.toISOString());
+    setSending(false);
+    if (!r.ok) { setBusy(null); setSlot(null); }
+    setResult(r);
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!slot) return;
@@ -101,7 +121,8 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
     setResult(r);
   }
 
-  if (result?.ok) return <Confirmed r={result} services={chosen} settings={settings} />;
+  if (result?.ok) return <Confirmed r={result} services={chosen} settings={settings} moved={!!moving} />;
+  if (rid && !moving) return <div className="container-x py-16 text-muted">{t.manage.loading}</div>;
   const errText = result && !result.ok ? (t.errors as Record<string, string>)[result.error] ?? t.errors.generic : "";
 
   const canNext = [picked.length > 0, true, !!slot, false][step];
@@ -110,7 +131,7 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
     <div className="container-x grid gap-8 pb-40 pt-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:pb-16">
       <div className="min-w-0">
         {/* Stepper */}
-        <ol className="mb-8 flex gap-2 overflow-x-auto text-sm">
+        <ol className={`mb-8 flex gap-2 overflow-x-auto text-sm ${moving ? "hidden" : ""}`}>
           {b.steps.map((label, i) => (
             <li key={label}>
               <button
@@ -176,8 +197,8 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
 
         {step === 2 && (
           <section>
-            <h1 className="title text-2xl sm:text-3xl">{b.timeTitle}</h1>
-            <p className="mt-2 text-muted">{b.timeSub(duration, person ? person.name : b.anyoneLower)}</p>
+            <h1 className="title text-2xl sm:text-3xl">{moving ? b.moving : b.timeTitle}</h1>
+            <p className="mt-2 text-muted">{moving ? b.movingSub(`${chosen.map(nm).join(" + ")}, ${fmtDay(new Date(moving.starts_at), loc)} ${fmtTime(new Date(moving.starts_at))}`) : b.timeSub(duration, person ? person.name : b.anyoneLower)}</p>
             {busyErr ? (
               <div className="mt-8"><p className="text-muted">{b.loadErr}</p><button onClick={() => setBusyErr(false)} className="btn-ghost mt-3">{b.tryAgain}</button></div>
             ) : !busy ? (
@@ -241,7 +262,7 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
       <aside className="hidden lg:block">
         <div className="card sticky top-24 p-6">
           <Summary chosen={chosen} duration={duration} price={price} person={person} slot={slot} />
-          <NextButton step={step} canNext={canNext} sending={sending} onNext={() => setStep((step + 1) as Step)} />
+          <NextButton step={step} canNext={canNext} sending={sending} onNext={() => setStep((step + 1) as Step)} onMove={moving ? move : undefined} />
         </div>
       </aside>
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg/95 p-4 backdrop-blur lg:hidden">
@@ -251,16 +272,17 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
             <div className="text-muted">{duration ? <><span className="font-medium text-ink">€{price}</span>, {duration} {t.home.min}</> : " "}</div>
             {slot && <div className="truncate text-muted">{fmtDate(slot.start, { weekday: "short", day: "numeric", month: "short" }, loc)}, {fmtTime(slot.start)}</div>}
           </div>
-          <div className="w-40"><NextButton step={step} canNext={canNext} sending={sending} onNext={() => setStep((step + 1) as Step)} /></div>
+          <div className="w-40"><NextButton step={step} canNext={canNext} sending={sending} onNext={() => setStep((step + 1) as Step)} onMove={moving ? move : undefined} /></div>
         </div>
       </div>
-      <button onClick={() => (step > 0 ? setStep((step - 1) as Step) : router.push("/"))} className="text-sm text-muted hover:text-ink lg:col-span-2 lg:justify-self-start inline-flex items-center gap-1.5"><ArrowLeftIcon size={15} />{b.back}</button>
+      <button onClick={() => (moving ? router.back() : step > 0 ? setStep((step - 1) as Step) : router.push("/"))} className="text-sm text-muted hover:text-ink lg:col-span-2 lg:justify-self-start inline-flex items-center gap-1.5"><ArrowLeftIcon size={15} />{b.back}</button>
     </div>
   );
 }
 
-function NextButton({ step, canNext, sending, onNext }: { step: Step; canNext: boolean; sending: boolean; onNext: () => void }) {
+function NextButton({ step, canNext, sending, onNext, onMove }: { step: Step; canNext: boolean; sending: boolean; onNext: () => void; onMove?: () => void }) {
   const b = useT().book;
+  if (onMove) return <button onClick={onMove} disabled={!canNext || sending} className="btn-primary w-full lg:mt-6">{sending ? b.booking : b.confirmMove}</button>;
   if (step === 3) return <button form="details" disabled={sending} className="btn-primary mt-0 w-full lg:mt-6">{sending ? b.booking : b.confirm}</button>;
   if (step === 1) return <button onClick={onNext} className="btn-ghost w-full lg:mt-6">{b.skip}</button>;
   return <button onClick={onNext} disabled={!canNext} className="btn-primary w-full lg:mt-6">{b.next}</button>;
@@ -299,18 +321,18 @@ function StaffChoice({ active, onClick, title, sub, icon }: { active: boolean; o
   );
 }
 
-function Confirmed({ r, services, settings }: { r: Extract<BookingResult, { ok: true }>; services: Service[]; settings: SalonSettings }) {
+function Confirmed({ r, services, settings, moved }: { r: Extract<BookingResult, { ok: true }>; services: Service[]; settings: SalonSettings; moved?: boolean }) {
   const lang = useLang(); const t = useT(); const b = t.book; const loc = locale(lang);
   const start = new Date(r.starts_at); const end = new Date(r.ends_at);
   const title = b.calTitle(services.map((s) => pick(lang, s.name, s.name_en)).join(" + "), settings.name);
   const desc = b.calDesc(r.staff_name, settings.phone);
-  const ics = icsFor({ title, start, end, location: settings.address, description: desc });
+  const ics = `/api/ics?${new URLSearchParams({ title, start: start.toISOString(), end: end.toISOString(), loc: settings.address, desc })}`;
   const gcal = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${[start, end].map((d) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "")).join("/")}&location=${encodeURIComponent(settings.address)}&details=${encodeURIComponent(desc)}`;
   const manage = r.token ? `/book/manage?id=${r.id}&token=${r.token}` : null;
   return (
     <div className="container-x max-w-2xl py-16 text-center">
       <div className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-accent text-accent-ink"><CheckIcon size={34} /></div>
-      <h1 className="title mt-6 text-3xl">{b.booked}</h1>
+      <h1 className="title mt-6 text-3xl">{moved ? b.moved : b.booked}</h1>
       <p className="mt-3 text-lg text-muted">{b.bookedSub(fmtDay(start, loc), fmtTime(start), r.staff_name)}</p>
       {r.demo && <p className="mx-auto mt-4 max-w-md rounded-xl bg-soft p-3 text-sm">{b.demo}</p>}
       <div className="card mx-auto mt-8 max-w-md p-6 text-left text-sm">
@@ -318,7 +340,7 @@ function Confirmed({ r, services, settings }: { r: Extract<BookingResult, { ok: 
         <div className="mt-2 border-t border-line pt-3 text-muted">{settings.address}</div>
       </div>
       <div className="mt-8 flex flex-wrap justify-center gap-3">
-        <a className="btn-primary" href={`data:text/calendar;charset=utf-8,${encodeURIComponent(ics)}`} download="emily-nail-bar.ics">{b.addApple}</a>
+        <a className="btn-primary" href={ics}>{b.addApple}</a>
         <a className="btn-ghost" href={gcal} target="_blank" rel="noreferrer">{b.addGoogle}</a>
       </div>
       {manage && <p className="mt-8 text-sm text-muted">{b.needCancel} <Link className="text-accent underline" href={manage}>{b.manage}</Link> {b.saveLink}</p>}

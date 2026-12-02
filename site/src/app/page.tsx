@@ -34,7 +34,7 @@ export default async function Home() {
         <div className="container-x grid grid-cols-1 items-center gap-12 pb-20 pt-10 md:grid-cols-[1.1fr_1fr] md:pt-16">
           <div>
             <span className="script-accent">{h.heroScript}</span>
-            <h1 className="title mt-4 text-[1.9rem] sm:text-5xl lg:text-[3.4rem]">{h.heroTitle}</h1>
+            <h1 className="title mt-4 text-2xl sm:text-3xl lg:text-[2.6rem]">{h.heroTitle}</h1>
             <div className="rule mt-7 w-16" aria-hidden />
             <p className="mt-6 max-w-md text-lg text-muted">{h.heroText}</p>
             <div className="mt-8 flex flex-wrap gap-3">
@@ -78,9 +78,25 @@ export default async function Home() {
               </div>
             ))}
           </div>
-          <p className="mt-12 text-center text-sm text-muted">
-            {h.alsoA}<b className="font-medium text-ink">{h.alsoB}</b>.{" "}
-            {settings.phone ? <a href={`tel:${settings.phone.replace(/[^0-9+]/g, "")}`} className="font-medium text-accent underline underline-offset-4">{h.callN(settings.phone)}</a> : h.callUs}{h.alsoC}
+          <div className="mt-12 grid gap-x-14 gap-y-12 border-t border-gold/30 pt-12 md:grid-cols-2">
+            {h.extraCats.map((c) => (
+              <div key={c.title}>
+                <h3 className="title border-b border-gold/40 pb-3 text-center text-lg">{c.title}</h3>
+                <ul className="mt-4 divide-y divide-line">
+                  {c.items.map((i) => (
+                    <li key={i.name}>
+                      <a href={settings.phone ? `tel:${settings.phone.replace(/[^0-9+]/g, "")}` : "#visit"} className="group flex items-start justify-between gap-6 py-4">
+                        <div><div className="font-medium group-hover:text-accent">{i.name}</div><div className="mt-1 text-sm text-muted">{i.desc}</div></div>
+                        <div className="shrink-0 text-right text-sm font-medium text-accent">{h.askPrice}</div>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+          <p className="mt-8 text-center text-sm text-muted">{h.extraNote}{" "}
+            {settings.phone && <a href={`tel:${settings.phone.replace(/[^0-9+]/g, "")}`} className="font-medium text-accent underline underline-offset-4">{settings.phone}</a>}
           </p>
           </div>
         </div>
@@ -108,7 +124,7 @@ export default async function Home() {
           <SectionTitle script={h.teamScript} title={h.teamTitle} sub={h.teamSub} quote={h.teamQuote} />
           {teamPhoto && (
             <figure className="mt-10 overflow-hidden rounded-[2rem] border border-gold/30 p-2">
-              <img src={teamPhoto} alt={h.teamAlt} className="aspect-[16/10] w-full rounded-[1.6rem] object-cover object-[50%_35%] sm:aspect-[16/9]" />
+              <img src={teamPhoto} alt={h.teamAlt} className="h-auto w-full rounded-[1.6rem]" />
             </figure>
           )}
           <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
