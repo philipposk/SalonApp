@@ -5,6 +5,7 @@ import { ThemeProvider } from "@/components/ThemeProvider";
 import { ThemeFab } from "@/components/ThemeFab";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
+import { MobileBar } from "@/components/MobileBar";
 import { getSettings } from "@/lib/data";
 
 const display = Fraunces({ subsets: ["latin", "latin-ext"], variable: "--font-display", display: "swap" });
@@ -29,9 +30,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="en" className={`${display.variable} ${sans.variable}`}>
       <body className="min-h-screen font-sans">
         <ThemeProvider defaultTheme={settings.default_theme}>
-          <Header name={settings.name} />
+          <Header name={settings.name} phone={settings.phone} />
           <main>{children}</main>
           <Footer settings={settings} />
+          <MobileBar phone={settings.phone} />
           <ThemeFab />
         </ThemeProvider>
       </body>

@@ -18,7 +18,7 @@ export function Footer({ settings: s }: { settings: SalonSettings }) {
         <div className="text-sm">
           <div className="mb-3 font-semibold">Contact</div>
           <ul className="space-y-1.5 text-muted">
-            {s.phone && <li><a href={`tel:${s.phone.replace(/[^0-9+]/g, "")}`} className="hover:text-ink">{s.phone}</a></li>}
+            {s.phone && <li><a href={`tel:${s.phone.replace(/[^0-9+]/g, "")}`} className="text-base font-semibold text-ink hover:text-accent">☎ {s.phone}</a></li>}
             {s.email && <li><a href={`mailto:${s.email}`} className="hover:text-ink">{s.email}</a></li>}
             <li><a href={s.map_url} target="_blank" rel="noreferrer" className="hover:text-ink">{s.address}</a></li>
           </ul>
@@ -30,7 +30,7 @@ export function Footer({ settings: s }: { settings: SalonSettings }) {
       </div>
       <div className="container-x flex flex-wrap justify-between gap-2 border-t border-line py-6 text-xs text-muted">
         <span>© {new Date().getFullYear()} {s.name}</span>
-        <span className="flex gap-4"><Link href="/book/manage" className="hover:text-ink">Manage a booking</Link><Link href="/staff" className="hover:text-ink">Staff login</Link></span>
+        <span className="flex gap-4"><Link href="/book/manage" className="hover:text-ink">Manage a booking</Link></span>
       </div>
     </footer>
   );

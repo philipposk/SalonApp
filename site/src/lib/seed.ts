@@ -19,7 +19,7 @@ export const seedSettings: SalonSettings = {
   about:
     "A calm, bright little studio for hands and feet. We use professional-grade products, sterilise every tool, and take the time to get the shape, colour and finish exactly right.",
   phone: "",
-  email: "info@emilysnailbar.gr",
+  email: "",
   address: "Athens, Greece",
   map_url: "https://www.google.com/maps/search/?api=1&query=Emily+Nail+Bar",
   instagram: "https://www.instagram.com/emily_nail_bar/",
