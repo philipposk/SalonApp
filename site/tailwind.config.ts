@@ -13,6 +13,7 @@ const config: Config = {
         accent: "rgb(var(--accent) / <alpha-value>)",
         "accent-ink": "rgb(var(--accent-ink) / <alpha-value>)",
         soft: "rgb(var(--soft) / <alpha-value>)",
+        gold: "rgb(var(--gold, 184 146 88) / <alpha-value>)",
       },
       fontFamily: {
         display: ["var(--font-display)", "Georgia", "serif"],

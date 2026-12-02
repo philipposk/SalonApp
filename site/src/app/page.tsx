@@ -1,10 +1,10 @@
 /* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
 import { getServices, getSettings, getStaff } from "@/lib/data";
-import { Avatar } from "@/components/Avatar";
 import { ThemeCards } from "@/components/ThemeCards";
 import { HoursTable } from "@/components/HoursTable";
 import type { Service } from "@/lib/types";
+import { salonPhotos } from "@/lib/photos";
 
 export const revalidate = 60;
 
@@ -12,18 +12,23 @@ export default async function Home() {
   const [settings, services, staff] = await Promise.all([getSettings(), getServices(), getStaff()]);
   const popular = services.filter((s) => s.popular).slice(0, 4);
   const categories = Array.from(new Set(services.map((s) => s.category)));
-  const gallery = staff.flatMap((s) => s.gallery.map((src) => ({ src, by: s.name, slug: s.slug }))).slice(0, 12);
+  const photos = salonPhotos();
+  const work = photos.filter((p) => p.kind === "work" || p.kind === "interior");
+  const heroPhotos = work.slice(0, 3);
+  const staffGallery = staff.flatMap((s) => s.gallery.map((src) => ({ src, by: s.name as string | null, slug: s.slug as string | null })));
+  const gallery = [...staffGallery, ...work.slice(3).map((p) => ({ src: p.file, by: p.person ?? null, slug: null as string | null }))].slice(0, 16);
 
   return (
     <>
       {/* HERO */}
-      <section className="relative overflow-hidden">
-        <div className="container-x grid items-center gap-12 pb-20 pt-10 md:grid-cols-[1.15fr_1fr] md:pt-16">
+      <section className="marble relative -mt-16 overflow-hidden pt-16">
+        <div className="container-x grid items-center gap-12 pb-20 pt-10 md:grid-cols-[1.1fr_1fr] md:pt-16">
           <div>
-            <p className="eyebrow">Nail bar · Athens</p>
-            <h1 className="mt-4 font-display text-5xl leading-[1.02] tracking-tight sm:text-6xl lg:text-7xl">
+            <p className="eyebrow">Nail bar · ΑΘΗΝΑ</p>
+            <h1 className="mt-5 font-display text-6xl font-medium leading-[.95] tracking-tight sm:text-7xl lg:text-8xl">
               {settings.tagline.replace(/\.$/, "")}<span className="text-accent">.</span>
             </h1>
+            <div className="meander mt-6 w-40" aria-hidden />
             <p className="mt-6 max-w-md text-lg text-muted">{settings.about}</p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link href="/book" className="btn-primary !px-8 !py-4 text-base">Book an appointment</Link>
@@ -42,23 +47,30 @@ export default async function Home() {
               </div>
             )}
           </div>
-          <HeroArt />
+          {heroPhotos.length >= 2 ? <HeroPhotos files={heroPhotos.map((p) => p.file)} /> : <HeroArt />}
         </div>
       </section>
 
       {/* SERVICES */}
-      <section id="services" className="scroll-mt-20 border-y border-line bg-surface/60 py-20">
+      <section id="services" className="scroll-mt-20 py-20">
         <div className="container-x">
-          <SectionTitle eyebrow="Menu" title="Services & prices" sub="Pick one or several. Durations are added up automatically when you book." />
-          <div className="mt-12 grid gap-x-14 gap-y-12 md:grid-cols-2">
+          <div className="marble relative overflow-hidden rounded-[2rem] border border-gold/30 px-6 py-12 shadow-[0_30px_80px_-40px_rgb(var(--accent)/.45)] sm:px-12">
+          <div className="text-center">
+            <p className="eyebrow">Τιμοκατάλογος · Price list</p>
+            <h2 className="mt-3 font-display text-5xl font-medium tracking-tight sm:text-6xl">Services & prices</h2>
+            <div className="meander mx-auto mt-5 w-48" aria-hidden />
+            <p className="mx-auto mt-5 max-w-lg text-muted">Pick one or several. Extras add on to any service, and the time is added up for you when you book.</p>
+          </div>
+          <div className="mt-12 grid gap-x-14 gap-y-12 md:grid-cols-2 lg:grid-cols-3">
             {categories.map((cat) => (
               <div key={cat}>
-                <h3 className="font-display text-2xl">{cat}</h3>
+                <h3 className="border-b border-gold/40 pb-2 text-center font-display text-3xl italic">{cat}</h3>
                 <ul className="mt-4 divide-y divide-line">
                   {services.filter((s) => s.category === cat).map((s) => <ServiceRow key={s.id} s={s} />)}
                 </ul>
               </div>
             ))}
+          </div>
           </div>
         </div>
       </section>
@@ -70,8 +82,10 @@ export default async function Home() {
           <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {staff.map((p) => (
               <Link key={p.id} href={`/team/${p.slug}`} className="card group p-6 transition hover:-translate-y-1 hover:border-accent">
-                <Avatar name={p.name} src={p.photo_url} size={88} />
-                <div className="mt-5 font-display text-2xl">{p.name}</div>
+                <div className="arch mx-auto aspect-[4/5] w-full overflow-hidden border border-gold/40 bg-soft">
+                  {p.photo_url ? <img src={p.photo_url} alt={p.name} className="h-full w-full object-cover transition duration-500 group-hover:scale-105" /> : <div className="grid h-full place-items-center font-display text-6xl italic text-accent/70">{p.name.slice(0, 1)}</div>}
+                </div>
+                <div className="mt-5 font-display text-3xl">{p.name}</div>
                 <div className="text-sm text-muted">{p.title}</div>
                 <div className="mt-4 flex flex-wrap gap-1.5">
                   {p.specialties.slice(0, 3).map((t) => <span key={t} className="chip">{t}</span>)}
@@ -84,15 +98,15 @@ export default async function Home() {
       </section>
 
       {/* GALLERY */}
-      <section id="gallery" className="scroll-mt-20 border-y border-line bg-surface/60 py-20">
+      <section id="gallery" className="marble scroll-mt-20 border-y border-gold/20 py-20">
         <div className="container-x">
           <SectionTitle eyebrow="Gallery" title="Fresh from the studio" sub="Recent work from our team. Follow us for new sets every week." />
           {gallery.length ? (
             <div className="mt-12 columns-2 gap-3 sm:columns-3 lg:columns-4">
               {gallery.map((g, i) => (
-                <Link key={i} href={`/team/${g.slug}`} className="group relative mb-3 block overflow-hidden rounded-2xl">
-                  <img src={g.src} alt={`Nails by ${g.by}`} className="w-full transition duration-500 group-hover:scale-105" loading="lazy" />
-                  <span className="absolute bottom-2 left-2 rounded-full bg-black/50 px-2.5 py-1 text-xs text-white backdrop-blur">by {g.by}</span>
+                <Link key={i} href={g.slug ? `/team/${g.slug}` : "/book"} className="group relative mb-3 block overflow-hidden rounded-2xl">
+                  <img src={g.src} alt={g.by ? `Nails by ${g.by}` : "Nails at Emily Nail Bar"} className="w-full transition duration-500 group-hover:scale-105" loading="lazy" />
+                  {g.by && <span className="absolute bottom-2 left-2 rounded-full bg-black/50 px-2.5 py-1 text-xs text-white backdrop-blur">by {g.by}</span>}
                 </Link>
               ))}
             </div>
@@ -170,7 +184,8 @@ function SectionTitle({ eyebrow, title, sub }: { eyebrow: string; title: string;
   return (
     <div className="max-w-2xl">
       <p className="eyebrow">{eyebrow}</p>
-      <h2 className="mt-3 font-display text-4xl tracking-tight sm:text-5xl">{title}</h2>
+      <h2 className="mt-3 font-display text-5xl font-medium tracking-tight sm:text-6xl">{title}</h2>
+      <div className="meander mt-4 w-32" aria-hidden />
       {sub && <p className="mt-4 text-muted">{sub}</p>}
     </div>
   );
@@ -187,11 +202,22 @@ function ServiceRow({ s }: { s: Service }) {
           <div className="mt-1 text-sm text-muted">{s.description}</div>
         </div>
         <div className="shrink-0 text-right">
-          <div className="font-display text-lg">€{s.price}</div>
+          <div className="text-lg font-semibold tabular-nums text-accent">{["french-ombre", "nail-art"].includes(s.id) ? "+" : ""}€{s.price}</div>
           <div className="text-xs text-muted">{s.duration} min</div>
         </div>
       </Link>
     </li>
+  );
+}
+
+function HeroPhotos({ files }: { files: string[] }) {
+  const [a, b, c] = files;
+  return (
+    <div className="relative mx-auto grid w-full max-w-[480px] grid-cols-2 gap-4" aria-hidden>
+      <div className="arch row-span-2 overflow-hidden border border-gold/50 p-1.5 shadow-2xl"><img src={a} alt="" className="arch h-full w-full object-cover" /></div>
+      <div className="arch mt-10 overflow-hidden border border-gold/50 p-1.5 shadow-xl"><img src={b} alt="" className="arch aspect-[3/4] w-full object-cover" /></div>
+      {c && <div className="arch overflow-hidden border border-gold/50 p-1.5 shadow-xl"><img src={c} alt="" className="arch aspect-[3/4] w-full object-cover" /></div>}
+    </div>
   );
 }
 

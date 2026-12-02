@@ -8,7 +8,7 @@ export function ThemeFab() {
   const path = usePathname();
   if (path?.startsWith("/book") || path?.startsWith("/staff") || path?.startsWith("/admin")) return null;
   return (
-    <div className="fixed bottom-24 left-5 z-40 md:bottom-5">
+    <div className="fixed bottom-5 left-5 z-40 hidden md:block">
       {open && (
         <div className="card mb-3 w-[300px] p-4 shadow-2xl">
           <div className="mb-3 flex items-center justify-between">

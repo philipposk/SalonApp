@@ -1,7 +1,7 @@
 import type { SalonSettings, Service, Staff, WeekHours } from "./types";
 
 // Default content used until the Supabase tables are filled (and as demo data).
-// Prices are starting points: the salon edits them from the staff page.
+// Prices from the salon's own price list (Dec 2026). Durations are estimates; edit them from /admin.
 
 const salonHours: WeekHours = [
   null,
@@ -28,22 +28,25 @@ export const seedSettings: SalonSettings = {
   hours: salonHours,
   booking_window_days: 60,
   slot_step_minutes: 15,
-  default_theme: "rose-gold",
+  default_theme: "marble",
 };
 
 export const seedServices: Service[] = [
-  { id: "manicure", category: "Hands", name: "Classic manicure", description: "Shaping, cuticle care and polish. The perfect regular refresh.", duration: 45, price: 15, sort: 1 },
-  { id: "gel-nails", category: "Hands", name: "Gel manicure", description: "Long-lasting gel colour with a glossy finish that holds 2–3 weeks.", duration: 60, price: 22, popular: true, sort: 2 },
-  { id: "russian-manicure", category: "Hands", name: "Russian manicure", description: "Precision dry cuticle work for the cleanest, longest-lasting result.", duration: 120, price: 30, popular: true, sort: 3 },
-  { id: "acrylic-nails", category: "Extensions", name: "Acrylic extensions", description: "Strong, durable length and shape, finished in the colour of your choice.", duration: 90, price: 40, sort: 4 },
-  { id: "dip-powder", category: "Extensions", name: "Dip powder", description: "Vibrant, chip-resistant colour that strengthens natural nails.", duration: 75, price: 30, sort: 5 },
-  { id: "pedicure", category: "Feet", name: "Pedicure", description: "Exfoliation, shaping, cuticle care, polish and a relaxing foot massage.", duration: 60, price: 25, popular: true, sort: 6 },
-  { id: "mani-pedi", category: "Feet", name: "Manicure & pedicure", description: "The full treat: complete hand and foot care in one visit.", duration: 105, price: 38, sort: 7 },
-  { id: "mens-manicure", category: "Men", name: "Men's manicure", description: "Tidy shape, cuticle care and an optional matte or clear finish.", duration: 40, price: 15, sort: 8 },
-  { id: "mens-pedicure", category: "Men", name: "Men's pedicure", description: "Foot care, nail shaping and massage.", duration: 55, price: 22, sort: 9 },
-  { id: "haircut", category: "Hair", name: "Haircut & styling", description: "Consultation, cut and finish to get the look you want.", duration: 60, price: 25, sort: 10 },
-  { id: "coiffure", category: "Hair", name: "Event hair styling", description: "Styling and finishing for weddings, parties and special days.", duration: 90, price: 40, sort: 11 },
-  { id: "home-visit", category: "At home", name: "Home visit", description: "Any of our services at your place. Travel time included.", duration: 90, price: 50, sort: 12 },
+  { id: "mani-care", category: "Μανικιούρ", name: "Μανικιούρ μόνο περιποίηση", description: "Manicure, care only: shaping, cuticles and hand cream. No colour.", duration: 30, price: 10, sort: 1 },
+  { id: "manicure", category: "Μανικιούρ", name: "Μανικιούρ απλή βαφή", description: "Manicure with classic polish.", duration: 40, price: 15, sort: 2 },
+  { id: "gel-nails", category: "Μανικιούρ", name: "Μανικιούρ ημιμόνιμο", description: "Gel polish manicure that lasts 2–3 weeks.", duration: 60, price: 17, popular: true, sort: 3 },
+  { id: "gel-reinforced", category: "Μανικιούρ", name: "Μανικιούρ ενισχυμένο ημιμόνιμο", description: "Gel manicure with a strengthening base for weak or short nails.", duration: 75, price: 20, popular: true, sort: 4 },
+  { id: "builder", category: "Μανικιούρ", name: "Φυσική ενίσχυση", description: "Builder gel on your natural nails for strength and a perfect shape.", duration: 75, price: 25, sort: 5 },
+  { id: "extensions-fill", category: "Μανικιούρ", name: "Συντήρηση τεχνητών", description: "Fill and rebalance of your existing extensions.", duration: 90, price: 30, sort: 6 },
+  { id: "acrylic-nails", category: "Μανικιούρ", name: "Τοποθέτηση τεχνητών", description: "New set of extensions, shaped and finished in the colour you want.", duration: 120, price: 40, popular: true, sort: 7 },
+  { id: "pedi-care", category: "Πεντικιούρ", name: "Πεντικιούρ μόνο περιποίηση", description: "Pedicure, care only: soak, shaping, cuticles and exfoliation.", duration: 40, price: 17, sort: 8 },
+  { id: "pedicure", category: "Πεντικιούρ", name: "Πεντικιούρ απλή βαφή", description: "Pedicure with classic polish.", duration: 50, price: 19, sort: 9 },
+  { id: "pedi-gel", category: "Πεντικιούρ", name: "Πεντικιούρ ημιμόνιμο", description: "Pedicure with gel polish that lasts for weeks.", duration: 60, price: 22, popular: true, sort: 10 },
+  { id: "french-ombre", category: "Extra", name: "Γαλλικό ή ombré", description: "French tips or ombré, added to any manicure.", duration: 10, price: 2, sort: 11 },
+  { id: "nail-art", category: "Extra", name: "Χτιστά σχέδια", description: "Built-up 3D designs, added to any manicure.", duration: 15, price: 5, sort: 12 },
+  { id: "gel-removal", category: "Extra", name: "Αφαίρεση ημιμόνιμου", description: "Gentle removal of gel polish.", duration: 10, price: 5, sort: 13 },
+  { id: "gel-removal-cut", category: "Extra", name: "Αφαίρεση ημιμόνιμου & κόψιμο νυχιών", description: "Gel removal plus trimming and shaping.", duration: 15, price: 10, sort: 14 },
+  { id: "extensions-removal", category: "Extra", name: "Αφαίρεση τεχνητών νυχιών", description: "Safe removal of extensions.", duration: 20, price: 10, sort: 15 },
 ];
 
 const staffHours: WeekHours = salonHours;
@@ -58,22 +61,15 @@ export const seedStaff: Staff[] = [
   {
     id: "maria", slug: "maria", name: "Maria", title: "Senior nail technician",
     bio: "Maria is our extensions expert: sculpted acrylics, perfect apexes and long-lasting shape.",
-    specialties: ["Acrylic", "Dip powder", "French"], service_ids: ["manicure", "gel-nails", "acrylic-nails", "dip-powder", "mens-manicure", "home-visit"],
+    specialties: ["Acrylic", "Dip powder", "French"], service_ids: [],
     photo_url: null, gallery: [], instagram: null,
     hours: [null, null, staffHours[2], staffHours[3], staffHours[4], staffHours[5], staffHours[6]], sort: 2,
   },
   {
     id: "eleni", slug: "eleni", name: "Eleni", title: "Pedicure & care specialist",
     bio: "Eleni's pedicures are the most relaxing hour of the week. Ask her about seasonal colours.",
-    specialties: ["Pedicure", "Spa care", "Men's care"], service_ids: ["manicure", "gel-nails", "pedicure", "mani-pedi", "mens-manicure", "mens-pedicure", "home-visit"],
+    specialties: ["Pedicure", "Spa care", "Men's care"], service_ids: [],
     photo_url: null, gallery: [], instagram: null,
     hours: [null, staffHours[1], staffHours[2], staffHours[3], null, staffHours[5], staffHours[6]], sort: 3,
-  },
-  {
-    id: "sofia", slug: "sofia", name: "Sofia", title: "Hair stylist",
-    bio: "Sofia handles cuts and event styling, from everyday polish to wedding-day updos.",
-    specialties: ["Cuts", "Updos", "Blow-dry"], service_ids: ["haircut", "coiffure"],
-    photo_url: null, gallery: [], instagram: null,
-    hours: [null, null, staffHours[2], staffHours[3], staffHours[4], staffHours[5], null], sort: 4,
   },
 ];

@@ -9,6 +9,7 @@ export type Theme = {
 };
 
 export const themes: Theme[] = [
+  { id: "marble", name: "Pink Marble", mood: "The studio look: blush marble and gold", vars: { bg: "252 244 243", surface: "255 251 250", ink: "54 33 40", muted: "130 101 108", line: "236 215 214", accent: "201 111 140", "accent-ink": "255 255 255", soft: "248 226 229" } },
   { id: "rose-gold", name: "Rose Gold", mood: "Warm, soft and classic", vars: { bg: "253 248 245", surface: "255 255 255", ink: "43 31 33", muted: "120 99 101", line: "236 223 219", accent: "183 110 121", "accent-ink": "255 255 255", soft: "248 232 230" } },
   { id: "blush", name: "Pastel Pink", mood: "Sweet and playful", vars: { bg: "255 246 249", surface: "255 255 255", ink: "58 30 44", muted: "128 92 110", line: "245 220 232", accent: "219 92 146", "accent-ink": "255 255 255", soft: "255 226 238" } },
   { id: "lavender", name: "Lavender", mood: "Calm and dreamy", vars: { bg: "248 246 255", surface: "255 255 255", ink: "37 31 60", muted: "102 94 130", line: "228 222 245", accent: "124 92 196", "accent-ink": "255 255 255", soft: "236 230 255" } },

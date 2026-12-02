@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces, Inter } from "next/font/google";
+import { Noto_Serif_Display, Inter } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { ThemeFab } from "@/components/ThemeFab";
@@ -8,7 +8,7 @@ import { Footer } from "@/components/Footer";
 import { MobileBar } from "@/components/MobileBar";
 import { getSettings } from "@/lib/data";
 
-const display = Fraunces({ subsets: ["latin", "latin-ext"], variable: "--font-display", display: "swap" });
+const display = Noto_Serif_Display({ subsets: ["latin", "latin-ext", "greek"], weight: ["300", "400", "500", "600"], style: ["normal", "italic"], variable: "--font-display", display: "swap" });
 const sans = Inter({ subsets: ["latin", "latin-ext", "greek"], variable: "--font-sans", display: "swap" });
 
 export const revalidate = 60;
@@ -22,7 +22,7 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#b76e79" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#c96f8c" };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const settings = await getSettings();
