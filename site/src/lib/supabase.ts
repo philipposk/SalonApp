@@ -8,6 +8,6 @@ export const hasBackend = Boolean(url && key);
 let client: SupabaseClient | null = null;
 export function sb(): SupabaseClient | null {
   if (!hasBackend) return null;
-  if (!client) client = createClient(url!, key!, { auth: { persistSession: typeof window !== "undefined" } });
+  if (!client) client = createClient(url!, key!, { db: { schema: "salon" }, auth: { persistSession: typeof window !== "undefined" } });
   return client;
 }

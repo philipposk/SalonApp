@@ -1,5 +1,5 @@
 -- Starter content (edit later from the website's Staff area). Safe to re-run.
-update public.site_settings set data = '{
+update salon.site_settings set data = '{
   "name":"Emily Nail Bar","tagline":"Nails, done beautifully.",
   "about":"A calm, bright little studio for hands and feet. We use professional-grade products, sterilise every tool, and take the time to get the shape, colour and finish exactly right.",
   "phone":"","email":"info@emilysnailbar.gr","address":"Athens, Greece",
@@ -9,7 +9,7 @@ update public.site_settings set data = '{
   "booking_window_days":60,"slot_step_minutes":15,"default_theme":"rose-gold"}'::jsonb
 where id = 1 and data = '{}'::jsonb;
 
-insert into public.site_services (id, category, name, description, duration, price, popular, sort) values
+insert into salon.site_services (id, category, name, description, duration, price, popular, sort) values
  ('manicure','Hands','Classic manicure','Shaping, cuticle care and polish. The perfect regular refresh.',45,15,false,1),
  ('gel-nails','Hands','Gel manicure','Long-lasting gel colour with a glossy finish that holds 2–3 weeks.',60,22,true,2),
  ('russian-manicure','Hands','Russian manicure','Precision dry cuticle work for the cleanest, longest-lasting result.',120,30,true,3),
@@ -24,7 +24,7 @@ insert into public.site_services (id, category, name, description, duration, pri
  ('home-visit','At home','Home visit','Any of our services at your place. Travel time included.',90,50,false,12)
 on conflict (id) do nothing;
 
-insert into public.site_staff (id, slug, name, title, bio, specialties, service_ids, instagram, email, is_admin, sort) values
+insert into salon.site_staff (id, slug, name, title, bio, specialties, service_ids, instagram, email, is_admin, sort) values
  ('emily','emily','Emily','Founder & nail artist','Emily opened the studio to create a place where every detail matters. She loves clean Russian manicures and soft, natural shapes.','{Russian manicure,Gel,Nail art}','{}','https://www.instagram.com/emily_nail_bar/',null,true,1),
  ('maria','maria','Maria','Senior nail technician','Maria is our extensions expert: sculpted acrylics, perfect apexes and long-lasting shape.','{Acrylic,Dip powder,French}','{manicure,gel-nails,acrylic-nails,dip-powder,mens-manicure,home-visit}',null,null,false,2),
  ('eleni','eleni','Eleni','Pedicure & care specialist','Eleni''s pedicures are the most relaxing hour of the week. Ask her about seasonal colours.','{Pedicure,Spa care,Men''s care}','{manicure,gel-nails,pedicure,mani-pedi,mens-manicure,mens-pedicure,home-visit}',null,null,false,3),
@@ -32,4 +32,4 @@ insert into public.site_staff (id, slug, name, title, bio, specialties, service_
 on conflict (id) do nothing;
 
 -- Owner/admin accounts are added directly in the database (not committed here):
--- insert into public.site_staff (id, slug, name, title, email, is_admin, listed) values ('owner','owner','Owner','Owner','<email>',true,false);
+-- insert into salon.site_staff (id, slug, name, title, email, is_admin, listed) values ('owner','owner','Owner','Owner','<email>',true,false);

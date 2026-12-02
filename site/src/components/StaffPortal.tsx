@@ -135,8 +135,8 @@ export function ProfileEditor({ staff, services, uid, onSave }: { staff: Staff; 
       const c = sb();
       if (c && uid) {
         const path = `${uid}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.jpg`;
-        const { error } = await c.storage.from("site-media").upload(path, blob, { contentType: "image/jpeg" });
-        if (!error) urls.push(c.storage.from("site-media").getPublicUrl(path).data.publicUrl); else failed++;
+        const { error } = await c.storage.from("salon-media").upload(path, blob, { contentType: "image/jpeg" });
+        if (!error) urls.push(c.storage.from("salon-media").getPublicUrl(path).data.publicUrl); else failed++;
       } else urls.push(await toDataUrl(blob));
     }
     setUploading(false);
