@@ -9,9 +9,8 @@ import { ArrowLeftIcon } from "@/components/Icons";
 import { getLang } from "@/lib/lang";
 import { salonInspirationByStaff } from "@/lib/photos";
 import { getPublicStaffSocials } from "@/lib/staffSocials";
-import { isStaffAvatarPreset } from "@/lib/staff-avatar-presets";
 import { staffTitle } from "@/lib/staff-title";
-import { dicts, pick } from "@/lib/i18n";
+import { visitorDict, pick } from "@/lib/i18n";
 
 
 export async function generateMetadata({ params }: { params: { slug: string } }) {
@@ -22,7 +21,7 @@ export async function generateMetadata({ params }: { params: { slug: string } })
 export default async function Profile({ params }: { params: { slug: string } }) {
   const [p, services, visibleTeam, settings] = await Promise.all([getStaffBySlug(params.slug), getServices(), getStaff(), getSettings()]);
   if (!p) notFound();
-  const lang = getLang(); const t = dicts[lang]; const tm = t.team;
+  const lang = getLang(); const t = visitorDict(lang, settings.greek_address); const tm = t.team;
   const socials = getPublicStaffSocials(p, settings);
   const bookable = visibleTeam.some((staff) => staff.id === p.id);
   const ownWork = p.gallery.length > 0;
@@ -37,7 +36,6 @@ export default async function Profile({ params }: { params: { slug: string } }) 
       <div className="mt-8 grid gap-12 md:grid-cols-[320px_minmax(0,1fr)]">
         <aside>
           <Avatar name={p.name} src={p.photo_url} size={160} illustrated={bookable} seed={p.slug} decorative />
-          {bookable && (!p.photo_url?.trim() || isStaffAvatarPreset(p.photo_url)) && <p className="mt-2 text-xs text-muted">{lang === "el" ? "Ενδεικτική εικονογράφηση" : "Illustrated placeholder"}</p>}
           <h1 className="title mt-6 text-3xl">{p.name}</h1>
           <p className="mt-1 text-muted">{staffTitle(p.title, lang)}</p>
           <div className="mt-4 flex flex-wrap gap-1.5">{p.specialties.map((t) => <span key={t} className="chip">{t}</span>)}</div>
@@ -49,8 +47,8 @@ export default async function Profile({ params }: { params: { slug: string } }) 
         </aside>
         <div className="min-w-0">
           <p className="max-w-2xl text-xl font-light leading-relaxed">{p.bio}</p>
-          {bookable && <><h2 className="mt-12 eyebrow">{tm.bookService(p.name)}</h2>
-          <ul className="mt-4 grid gap-2 sm:grid-cols-2">
+          {bookable && <><h2 className="sr-only">{t.nav.services}</h2>
+          <ul className="mt-8 grid gap-2 sm:grid-cols-2">
             {offers.map((s) => (
               <li key={s.id}>
                 <Link href={`/book?service=${s.id}&staff=${p.id}`} className="card flex items-center justify-between p-4 transition hover:border-accent">
@@ -60,13 +58,12 @@ export default async function Profile({ params }: { params: { slug: string } }) 
               </li>
             ))}
           </ul></>}
-          <div className="mt-12 flex items-center gap-1">
-            <h2 className="eyebrow">{tm.recent}</h2>
-            {!ownWork && inspiration.length > 0 && <SampleWorkDisclosure lang={lang} />}
-          </div>
-          {galleryItems.length > 0 ? (
-            <WorkGallery layout={settings.gallery_layouts?.staff} items={galleryItems} alt={galleryAlt} by={t.home.by} lang={lang} openUncreditedPhoto />
-          ) : <p className="mt-4 text-muted">{tm.soon}</p>}
+          {galleryItems.length > 0 && (
+            <section className="mt-12" aria-label={tm.recent}>
+              <WorkGallery layout={settings.gallery_layouts?.staff} items={galleryItems} alt={galleryAlt} by={t.home.by} lang={lang} openUncreditedPhoto />
+              {!ownWork && <div className="flex justify-center"><SampleWorkDisclosure lang={lang} /></div>}
+            </section>
+          )}
         </div>
       </div>
     </div>
