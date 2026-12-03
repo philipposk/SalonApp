@@ -8,7 +8,7 @@ import { useT } from "./Lang";
 export function MobileBar({ phone }: { phone?: string }) {
   const path = usePathname();
   const t = useT();
-  if (path?.startsWith("/book") || path?.startsWith("/admin") || path?.startsWith("/staff") || path === "/shop/bag") return null;
+  if (path === "/" || path === "/visit" || path?.startsWith("/book") || path?.startsWith("/admin") || path?.startsWith("/staff") || path === "/shop/bag") return null;
   const tel = phone ? `tel:${phone.replace(/[^0-9+]/g, "")}` : "";
   return (
     <>

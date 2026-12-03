@@ -13,7 +13,7 @@ export function ThemeFab() {
   const t = useT();
   // Only when the salon lets visitors browse every theme; otherwise the header switch is enough.
   if (!allowAll || themes.length < 2) return null;
-  if (path?.startsWith("/book") || path?.startsWith("/staff") || path?.startsWith("/admin")) return null;
+  if (path === "/" || path?.startsWith("/book") || path?.startsWith("/staff") || path?.startsWith("/admin")) return null;
   return (
     <div className="fixed bottom-5 left-5 z-40 hidden md:block">
       {open && (
