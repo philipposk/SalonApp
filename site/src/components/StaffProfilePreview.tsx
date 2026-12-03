@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef } from "react";
 import type { MouseEvent, PointerEvent, ReactNode } from "react";
 import type { Staff } from "@/lib/types";
+import { isStaffAvatarPreset } from "@/lib/staff-avatar-presets";
 import { staffTitle } from "@/lib/staff-title";
 import { Avatar } from "./Avatar";
 import { CloseIcon } from "./Icons";
@@ -102,7 +103,7 @@ export function StaffProfilePreview({ person, children, className, onChoose, ins
           <Avatar name={person.name} src={person.photo_url} size={72} illustrated seed={person.slug} decorative />
           <div className="min-w-0">
             <p className="font-medium">{staffTitle(person.title, greek ? "el" : "en")}</p>
-            {!person.photo_url?.trim() && <p className="mt-1 text-[11px] text-muted">{greek ? "Ενδεικτική εικονογράφηση" : "Illustrated placeholder"}</p>}
+            {(!person.photo_url?.trim() || isStaffAvatarPreset(person.photo_url)) && <p className="mt-1 text-[11px] text-muted">{greek ? "Ενδεικτική εικονογράφηση" : "Illustrated placeholder"}</p>}
           </div>
         </div>
         {person.bio?.trim() && <p className="break-words text-sm leading-relaxed text-muted">{person.bio}</p>}

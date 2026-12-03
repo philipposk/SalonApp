@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { sb } from "@/lib/supabase";
 import { FX_KINDS, FX_PALETTES, FX_SHAPES, cleanHomeFx, defaultHomeFx, fxPreviewUrl, type FxKind, type FxShape, type HomeFx } from "@/lib/homeFx";
+import { useLang } from "./Lang";
 import { useA } from "@/lib/i18n-admin";
 import type { SceneHandle } from "./immersive/scene";
 
@@ -20,6 +21,7 @@ const chip = (on: boolean) => `rounded-full border px-4 py-2 text-sm ${on ? "bor
 // mode: "closed" is a one-line card, "open" the controls (a bottom sheet on phones, so the page above stays in view), "hidden" keeps only the objects.
 export function EffectsAdmin({ mode, onOpen, onClose }: { mode: "closed" | "open" | "hidden"; onOpen: () => void; onClose: () => void }) {
   const c = sb()!; const a = useA();
+  const lang = useLang(); const el = lang === "el";
   const [v, setV] = useState<Fx | null>(null);
   const [note, setNote] = useState<"" | "saving" | "saved" | "error">("");
   const canvas = useRef<HTMLCanvasElement>(null), handle = useRef<SceneHandle | null>(null);
@@ -61,6 +63,7 @@ export function EffectsAdmin({ mode, onOpen, onClose }: { mode: "closed" | "open
   const set = (p: HomeFx) => {
     const next = cleanHomeFx({ ...v, ...p });
     latest.current = next; setV(next); handle.current?.setFx(next);
+    document.documentElement.dataset.marble = next.marble_intensity;
     dirty.current = true; setNote("");
     window.clearTimeout(timer.current); timer.current = window.setTimeout(save, 700);
   };
@@ -84,7 +87,14 @@ export function EffectsAdmin({ mode, onOpen, onClose }: { mode: "closed" | "open
           <div className="flex flex-wrap gap-2">
             {FX_KINDS.map((k) => <button key={k} aria-pressed={v[k]} onClick={() => set({ [k]: !v[k] })} className={chip(v[k])}>{a(KIND[k])}</button>)}
           </div>
-          {none && <p className="-mt-2 text-sm text-muted">{a("Nothing is on: visitors see just the moving stone.")}</p>}
+          <fieldset>
+            <legend className="mb-2 text-sm font-medium">{el ? "Μάρμαρο φόντου" : "Marble background"}</legend>
+            <div className="flex flex-wrap gap-2">
+              {(["normal", "subtle", "off"] as const).map((level, i) => <button key={level} type="button" aria-pressed={v.marble_intensity === level} onClick={() => set({ marble_intensity: level })} className={chip(v.marble_intensity === level)}>
+                {(el ? ["Κανονικό", "Διακριτικό", "Χωρίς μάρμαρο"] : ["Normal", "Subtle", "Off"])[i]}
+              </button>)}
+            </div>
+          </fieldset>
           <label className="flex items-start gap-3 text-sm">
             <input type="checkbox" className="mt-1" checked={v.hero_nails} onChange={(e) => set({ hero_nails: e.target.checked })} />
             <span><span className="font-medium">{a("Big 3D nails at the top")}</span><br /><span className="text-muted">{a("Two glossy nails floating at the top of the home page. Off leaves just the two nail photos there.")}</span></span>

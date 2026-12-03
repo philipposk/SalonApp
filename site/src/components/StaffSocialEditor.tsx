@@ -69,7 +69,7 @@ export function StaffSocialFields({ editor, disabled = false }: { editor: Return
     <div className="grid gap-3 sm:grid-cols-2">
       {fields.map(([id, name, placeholder]) => (
         <label className="grid min-w-0 gap-1.5 text-sm font-medium" key={id}>
-          {name}
+          <span className="sr-only">{name}</span>
           <input type="text" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} disabled={disabled}
             aria-label={name} aria-invalid={editor.invalid === id || undefined} aria-describedby={editor.invalid === id ? feedbackId : undefined} placeholder={placeholder} className="input min-w-0"
             value={editor.values[id]} onChange={(event) => editor.update(id, event.target.value)} />

@@ -80,7 +80,7 @@ export function ThemesAdmin() {
 
   return (
     <div className="grid gap-6">
-      <div className="pointer-events-none fixed inset-0 -z-10" aria-hidden><StoneCanvas vars={shown.vars} marble={cleanMarble(shown.marble)} maxDpr={1.25} /></div>
+      <div className="salon-stone-preview pointer-events-none fixed inset-0 -z-10" aria-hidden><StoneCanvas vars={shown.vars} marble={cleanMarble(shown.marble)} maxDpr={1.25} /></div>
       <EffectsAdmin mode={draft ? "hidden" : fxOpen ? "open" : "closed"} onOpen={() => { setNote(""); setFxOpen(true); }} onClose={() => setFxOpen(false)} />
       {fxOpen && !draft ? null : draft ? <><Editor key={draft.id} draft={draft} onChange={setDraft} onCancel={() => setDraft(null)} onSave={saveTheme} />{err && <p className="text-center text-sm font-medium text-accent" role="alert">{err}</p>}</> : (
         <>
