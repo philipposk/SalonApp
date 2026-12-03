@@ -1,12 +1,11 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
-import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { allowedWorkMedia } from "./workMedia";
 import { ArrowLeftIcon, ArrowRightIcon } from "@/components/Icons";
 
 export type WorkItem = { src: string; by: string | null; slug: string | null };
-type Props = { items: WorkItem[]; alt: string; by: string; lang: string; defaultHref?: string; openUncreditedPhoto?: boolean };
+type Props = { items: WorkItem[]; alt: string; by: string; lang: string; onOpen: (index: number, opener: HTMLElement) => void; paused?: boolean };
 
 // The salon's work. Without motion it is the plain photo wall; with motion the same
 // photos stand on a slowly turning ring that can be dragged, swiped or stepped through.
@@ -18,18 +17,16 @@ export function WorkRing(props: Props) {
   return ring && items.length >= 8 ? <Ring {...props} items={items} /> : <Wall {...props} items={items} />;
 }
 
-const href = (g: WorkItem, destination: string, openUncreditedPhoto: boolean) => (g.slug ? `/team/${encodeURIComponent(g.slug)}` : openUncreditedPhoto ? g.src : destination);
-
-function Wall({ items, alt, by, lang, defaultHref = "/book", openUncreditedPhoto = false }: Props) {
+function Wall({ items, alt, by, lang, onOpen }: Props) {
   const [shown, setShown] = useState(24);
   return (
     <>
     <div className="mt-12 columns-2 gap-3 sm:columns-3 lg:columns-4">
       {items.slice(0, shown).map((g, i) => (
-        <Link key={i} href={href(g, defaultHref, openUncreditedPhoto)} prefetch={openUncreditedPhoto && !g.slug ? false : undefined} className="group relative mb-3 block overflow-hidden rounded-2xl">
+        <button key={i} type="button" aria-haspopup="dialog" onClick={(event) => onOpen(i, event.currentTarget)} className="group relative mb-3 block w-full overflow-hidden rounded-2xl">
           <img src={g.src} alt={alt} className="w-full transition duration-500 group-hover:scale-105" loading="lazy" />
           {g.by && <span className="sr-only">{by} {g.by}</span>}
-        </Link>
+        </button>
       ))}
     </div>
     {shown < items.length && (
@@ -39,10 +36,12 @@ function Wall({ items, alt, by, lang, defaultHref = "/book", openUncreditedPhoto
   );
 }
 
-function Ring({ items, alt, by, lang, defaultHref = "/book", openUncreditedPhoto = false }: Props) {
+function Ring({ items, alt, by, lang, onOpen, paused = false }: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
-  const cards = useRef<(HTMLAnchorElement | null)[]>([]);
+  const cards = useRef<(HTMLButtonElement | null)[]>([]);
+  const hold = useRef(false);
+  useEffect(() => { hold.current = paused; }, [paused]);
   const api = useRef<{ step: (d: number) => void }>({ step: () => {} });
   const ringId = useId();
   // The ring has a fixed number of cards; with more photos than cards, each card swaps to the
@@ -85,7 +84,7 @@ function Ring({ items, alt, by, lang, defaultHref = "/book", openUncreditedPhoto
     };
     const tick = () => {
       raf = requestAnimationFrame(tick);
-      if (!visible) return;
+      if (!visible || hold.current) return;
       if (!dragging) {
         if (target !== null) {
           angle += (target - angle) * 0.09;
@@ -116,7 +115,7 @@ function Ring({ items, alt, by, lang, defaultHref = "/book", openUncreditedPhoto
       if (Math.abs(vel) <= 0.02) target = Math.round(angle / stepDeg) * stepDeg;
     };
     const click = (e: MouseEvent) => { if (moved) { e.preventDefault(); e.stopPropagation(); moved = false; } };
-    const scroll = () => { const y = window.scrollY; if (visible && !dragging && target === null) angle -= (y - lastScroll) * 0.035; lastScroll = y; };
+    const scroll = () => { const y = window.scrollY; if (visible && !hold.current && !dragging && target === null) angle -= (y - lastScroll) * 0.035; lastScroll = y; };
     const key = (e: KeyboardEvent) => { if (e.key === "ArrowLeft") api.current.step(1); if (e.key === "ArrowRight") api.current.step(-1); };
     api.current.step = (d) => { const base = target ?? Math.round(angle / stepDeg) * stepDeg; target = base + d * stepDeg; vel = 0; };
 
@@ -138,19 +137,19 @@ function Ring({ items, alt, by, lang, defaultHref = "/book", openUncreditedPhoto
   }, [n, slots, stepDeg]);
 
   return (
-    <div className="mt-10">
+    <div className="portfolio-wheel-clip mt-10 w-full min-w-0 max-w-full">
       <div ref={wrap} id={ringId} className="fx-ring" role="group" aria-roledescription="carousel" aria-label={alt}>
         <div ref={stage} className="fx-ring-stage">
           {slotItem.map((idx, i) => { const g = items[idx] ?? items[0]; return (
-            <Link key={i} href={href(g, defaultHref, openUncreditedPhoto)} prefetch={openUncreditedPhoto && !g.slug ? false : undefined} ref={(c) => { cards.current[i] = c; }} className="fx-ring-card" draggable={false} aria-label={`${alt}, ${idx + 1}/${n}${g.by ? `, ${by} ${g.by}` : ""}`}>
+            <button key={i} type="button" aria-haspopup="dialog" onClick={(event) => onOpen(idx, event.currentTarget)} ref={(c) => { cards.current[i] = c; }} className="fx-ring-card" draggable={false} aria-label={`${alt}, ${idx + 1}/${n}${g.by ? `, ${by} ${g.by}` : ""}`}>
               <img src={g.src} alt="" draggable={false} loading={i < 4 || i > slots - 4 ? "eager" : "lazy"} decoding="async" />
-            </Link>
+            </button>
           ); })}
         </div>
       </div>
       <div className="mt-2 flex items-center justify-center gap-5">
-        <button type="button" onClick={() => api.current.step(1)} aria-label={el ? "Προηγούμενη φωτογραφία" : "Previous photo"} aria-controls={ringId} className="grid h-11 w-11 place-items-center rounded-full border border-line bg-surface text-ink transition hover:border-accent hover:text-accent"><ArrowLeftIcon size={18} /></button>
-        <button type="button" onClick={() => api.current.step(-1)} aria-label={el ? "Επόμενη φωτογραφία" : "Next photo"} aria-controls={ringId} className="grid h-11 w-11 place-items-center rounded-full border border-line bg-surface text-ink transition hover:border-accent hover:text-accent"><ArrowRightIcon size={18} /></button>
+        <button type="button" onClick={() => api.current.step(1)} aria-label={el ? "Προηγούμενη φωτογραφία" : "Previous photo"} aria-controls={ringId} className="grid h-11 w-11 place-items-center text-ink transition hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"><ArrowLeftIcon size={18} /></button>
+        <button type="button" onClick={() => api.current.step(-1)} aria-label={el ? "Επόμενη φωτογραφία" : "Next photo"} aria-controls={ringId} className="grid h-11 w-11 place-items-center text-ink transition hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"><ArrowRightIcon size={18} /></button>
       </div>
     </div>
   );
