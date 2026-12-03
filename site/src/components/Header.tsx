@@ -15,7 +15,7 @@ export function Header({ name, phone, club, simple }: { name: string; phone?: st
   const path = usePathname();
   const t = useT();
   const links = [
-    { href: "/#about", label: t.nav.about },
+    { href: "/about", label: t.nav.about },
     { href: "/#team", label: t.nav.team },
     { href: "/#gallery", label: t.nav.gallery },
     { href: "/#services", label: t.nav.services },
