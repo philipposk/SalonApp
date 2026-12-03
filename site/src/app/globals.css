@@ -187,3 +187,20 @@ html.fx [data-hero] [data-hero-photos] > *:nth-child(3) { animation-delay: .42s;
   .salon-about__heading { grid-template-columns: 1fr; gap: .65rem; }
 }
 @media (prefers-reduced-motion: reduce) { .salon-hero a, .theme-menu button { transition: none; } }
+
+/* The landing page opens on one action. Colours come from the selected theme. */
+.salon-landing {
+  display: grid;
+  min-height: calc(100svh - 4rem);
+  place-items: center;
+  position: relative;
+  padding: 2rem 1rem;
+  background: radial-gradient(ellipse at 50% 54%, rgb(var(--soft) / .46), transparent 67%), rgb(var(--bg));
+}
+.salon-landing__center { display: grid; place-items: center; }
+.salon-landing__book { min-height: 3.75rem; padding: .8rem 1.65rem; font-size: 1rem; font-weight: 600; }
+.salon-header__about { display: inline-flex; min-height: 2.75rem; align-items: center; padding-inline: .5rem; font-size: .88rem; }
+.salon-header__about:hover { color: rgb(var(--accent)); }
+.salon-landing__book:focus-visible, .salon-header__about:focus-visible { outline: 2px solid rgb(var(--accent)); outline-offset: 4px; }
+.salon-footer { margin-top: 3rem; border-top: 1px solid rgb(var(--line)); }
+body:has(.salon-landing) .salon-footer { margin-top: 0; }
