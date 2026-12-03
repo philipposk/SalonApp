@@ -50,7 +50,18 @@ export type SalonSettings = {
   default_theme: string;
   club?: Partial<import("./club").ClubCfg>;
   verify_email?: boolean; // admin switch: email code before a website booking counts
+  home_fx?: HomeFx; // admin switch: what floats and falls over the home page
 };
+
+// Home page effects. Any mix can be on; all off leaves only the marble.
+export type HomeFx = {
+  nails?: boolean; // floating nail tips
+  pearls?: boolean; // floating pearls
+  glitter?: boolean; // falling glitter (sticks to the nails it lands on)
+  snow?: boolean; // falling snow
+  nail_shape?: "natural" | "pointy"; // pointy almond tips are the Halloween look
+};
+export const defaultHomeFx: Required<HomeFx> = { nails: true, pearls: false, glitter: true, snow: false, nail_shape: "natural" };
 
 export type Busy = { staff_id: string; starts_at: string; ends_at: string };
 

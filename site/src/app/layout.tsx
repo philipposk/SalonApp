@@ -36,7 +36,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang={lang} className={`${sans.variable} ${script.variable}`} suppressHydrationWarning>
       <body className="min-h-screen font-sans">
         <script dangerouslySetInnerHTML={{ __html: fxBootScript }} />
-        <Backdrop />
+        <Backdrop fx={settings.home_fx} />
         <Motion />
         <LangProvider lang={lang}>
         <ThemeProvider defaultTheme={settings.default_theme}>
