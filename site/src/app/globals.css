@@ -37,7 +37,7 @@ body { background: rgb(var(--bg)); color: rgb(var(--ink)); -webkit-font-smoothin
 .is-desktop header a, .is-desktop header button { -webkit-app-region: no-drag; }
 
 /* Marble: soft pink veins over the theme background (public/marble.svg). Works on every theme. */
-.marble { background-image: url(/marble.svg), radial-gradient(120% 80% at 80% 0%, rgb(var(--soft)) 0%, transparent 60%); background-size: 1200px 1200px, 100% 100%; background-color: rgb(var(--bg)); }
+.marble { background-image: var(--mb-static, url(/marble.svg)), radial-gradient(120% 80% at 80% 0%, rgb(var(--soft)) 0%, transparent 60%); background-size: 1200px 1200px, 100% 100%; background-color: rgb(var(--bg)); }
 /* Thin divider line */
 .rule { height: 1px; background-color: rgb(var(--gold) / .55); }
 .gold-text { background: linear-gradient(100deg, #9c7440, #e2c48a 45%, #a9813f 70%, #d9b778); -webkit-background-clip: text; background-clip: text; color: transparent; }
@@ -206,9 +206,16 @@ body:has(.salon-landing) .salon-footer { margin-top: 0; }
 /* Keep marble visible even when the optional 3D backdrop cannot render. */
 .salon-home-marble {
   background-color: rgb(var(--bg));
-  background-image: url(/marble.svg), radial-gradient(ellipse at 50% 55%, rgb(var(--soft) / .43), transparent 70%);
+  background-image: var(--mb-static, url(/marble.svg)), radial-gradient(ellipse at 50% 55%, rgb(var(--soft) / .43), transparent 70%);
   background-size: min(1200px, 185vw) auto, 100% 100%;
   background-position: center top;
 }
 .salon-home-gallery { overflow: hidden; padding-block: 1.5rem clamp(2.5rem, 6vw, 5rem); }
 .salon-home-gallery .fx-ring { margin-top: -.5rem; }
+
+/* Booking stays static: use the studio-dark stone without enabling the live effects. */
+body:has(.salon-book-marble) {
+  background-image: var(--mb-static, none);
+  background-size: clamp(42rem, 108vw, 70rem) auto;
+  background-position: center top;
+}
