@@ -47,7 +47,7 @@ export default async function Home({ searchParams }: { searchParams?: { effects?
             </figure>
             <div className="salon-hero__copy">
               <nav className="salon-hero__nav" aria-label={h.homeNav}>
-                <a href="#about">{t.nav.about}</a><a href="#team">{t.nav.team}</a><a href="#gallery">{t.nav.gallery}</a>
+                <Link href="/about">{t.nav.about}</Link><a href="#team">{t.nav.team}</a><a href="#gallery">{t.nav.gallery}</a>
               </nav>
               <p className="salon-eyebrow">{h.heroKicker}</p>
               <h1 id="salon-home-title">{h.heroTitle}</h1>
