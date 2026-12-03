@@ -15,6 +15,25 @@ import { LangProvider } from "@/components/Lang";
 import { SITE_URL } from "@/lib/site";
 import { Backdrop, fxBootScript } from "@/components/immersive/Backdrop";
 import { Motion } from "@/components/immersive/Motion";
+import { Analytics } from "@vercel/analytics/next";
+import { SpeedInsights } from "@vercel/speed-insights/next";
+import { Track } from "@/components/Track";
+import type { SalonSettings } from "@/lib/types";
+
+// Google reads this to show the salon (hours, phone, address) in search and on Maps.
+function businessLd(s: SalonSettings) {
+  const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  return {
+    "@context": "https://schema.org", "@type": "NailSalon", "@id": `${SITE_URL}/#salon`,
+    name: s.name, url: SITE_URL, image: `${SITE_URL}/opengraph-image.jpg`, logo: `${SITE_URL}/logo.png`,
+    telephone: s.phone || undefined, email: s.email || undefined, priceRange: "€€",
+    address: { "@type": "PostalAddress", streetAddress: "Λεωφόρος Κύπρου 6", postalCode: "162 32", addressLocality: "Βύρωνας, Αθήνα", addressCountry: "GR" },
+    hasMap: s.map_url || undefined,
+    sameAs: [s.instagram, s.facebook, s.tiktok].filter(Boolean),
+    openingHoursSpecification: (s.hours || []).flatMap((h, i) => (h ? [{ "@type": "OpeningHoursSpecification", dayOfWeek: days[i], opens: h.open, closes: h.close }] : [])),
+    potentialAction: { "@type": "ReserveAction", target: `${SITE_URL}/book` },
+  };
+}
 
 const script = Great_Vibes({ subsets: ["latin", "latin-ext"], weight: "400", variable: "--font-script", display: "swap" });
 const sans = Inter({ subsets: ["latin", "latin-ext", "greek"], weight: ["300", "400", "500", "600"], variable: "--font-sans", display: "swap" });
@@ -28,6 +47,7 @@ export async function generateMetadata(): Promise<Metadata> {
     metadataBase: new URL(SITE_URL),
     title: { default: `${s.name} | ${t.meta.title}`, template: `%s | ${s.name}` },
     description: t.meta.desc,
+    verification: process.env.NEXT_PUBLIC_GOOGLE_VERIFICATION ? { google: process.env.NEXT_PUBLIC_GOOGLE_VERIFICATION } : undefined,
     openGraph: { title: s.name, description: t.meta.desc, type: "website", siteName: s.name, locale: getLang() === "el" ? "el_GR" : "en_GB" },
   };
 }
@@ -50,6 +70,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <head>
         <style id="theme-sheet" dangerouslySetInnerHTML={{ __html: themeSheet(su) }} />
         <script dangerouslySetInnerHTML={{ __html: themeBootScript(su) }} />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(businessLd(settings)).replace(/</g, "\\u003c") }} />
       </head>
       <body className="min-h-screen font-sans">
         <script dangerouslySetInnerHTML={{ __html: fxBootScript }} />
@@ -64,6 +85,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <ThemeFab />
         </ThemeProvider>
         </LangProvider>
+        <Track />
+        <Analytics />
+        <SpeedInsights />
       </body>
     </html>
   );

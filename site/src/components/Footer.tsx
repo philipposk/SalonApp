@@ -34,7 +34,7 @@ export function Footer({ settings: s, simple }: { settings: SalonSettings; simpl
       </div>
       <div className="container-x flex flex-wrap justify-between gap-2 border-t border-line py-6 text-xs text-muted">
         <span>© {new Date().getFullYear()} {s.name}</span>
-        <span className="flex gap-4">{!simple && <Link href="/shop" className="hover:text-ink">{t.footer.shop}</Link>}<Link href="/book/manage" className="hover:text-ink">{t.footer.manage}</Link></span>
+        <span className="flex flex-wrap gap-x-4 gap-y-2">{!simple && <Link href="/shop" className="hover:text-ink">{t.footer.shop}</Link>}<Link href="/book/manage" className="hover:text-ink">{t.footer.manage}</Link><Link href="/terms" className="hover:text-ink">{t.footer.terms}</Link><Link href="/privacy" className="hover:text-ink">{t.footer.privacy}</Link></span>
       </div>
     </footer>
   );

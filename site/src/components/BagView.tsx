@@ -1,4 +1,6 @@
 "use client";
+import { LegalNote } from "./LegalNote";
+import { track } from "@/lib/track";
 import Link from "next/link";
 import { useState } from "react";
 import { useBag } from "@/lib/cart";
@@ -35,7 +37,7 @@ export function BagView({ products, address, phone }: { products: Product[]; add
     e.preventDefault(); setSending(true);
     const r = await reserveProducts(items.map(({ id, qty }) => ({ id, qty })), d);
     setSending(false); setDone(r);
-    if (r.ok) clear();
+    if (r.ok) { clear(); track("order"); }
   }
 
   return (
@@ -72,6 +74,7 @@ export function BagView({ products, address, phone }: { products: Product[]; add
             <label className="grid"><span className="sr-only">{b.mobile}</span><input required type="tel" className="input" placeholder={b.mobile} pattern="[+0-9 ()-]{10,20}" title={t.errors.bad_phone} value={d.phone} onChange={(e) => setD({ ...d, phone: e.target.value })} autoComplete="tel" /></label>
             <label className="grid"><span className="sr-only">{b.email}</span><input type="email" placeholder={b.email} className="input" value={d.email} onChange={(e) => setD({ ...d, email: e.target.value })} autoComplete="email" /></label>
             <label className="grid"><span className="sr-only">{sh.notes}</span><textarea rows={2} className="input" placeholder={sh.notes} value={d.notes} onChange={(e) => setD({ ...d, notes: e.target.value })} /></label>
+            <LegalNote kind="order" />
             {done && !done.ok && <p className="text-sm text-accent">{(t.errors as Record<string, string>)[done.error] ?? t.errors.generic}</p>}
             <button disabled={sending} className="btn-primary justify-center !py-4 text-base">{sending ? sh.reserving : sh.reserve(eur(Math.round(total * 100) / 100))}</button>
           </form>

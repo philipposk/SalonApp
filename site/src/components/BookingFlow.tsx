@@ -1,4 +1,6 @@
 "use client";
+import { track } from "@/lib/track";
+import { LegalNote } from "./LegalNote";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -161,6 +163,7 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
     });
     setSending(false);
     if (!r.ok) { setBusy(null); setSlot(null); setStep(2); }
+    else if (!moving) track("book", chosen.map((s) => s.name).join(", "));
     setResult(r);
   }
 
@@ -310,7 +313,7 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
               {codeErr && <p className="text-sm text-accent">{codeErr}</p>}
               <Field label={b.notes}><textarea rows={3} placeholder={b.notes} className="input" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></Field>
               <button disabled={sending} className="btn-primary mt-2 hidden !py-4 lg:inline-flex">{sending ? b.booking : codeFor && codeFor === form.email.trim().toLowerCase() ? b.codeConfirm : b.confirmBooking}</button>
-              <p className="text-xs text-muted">{b.policy}</p>
+              <LegalNote kind="book" />
             </form>
           </section>
         )}

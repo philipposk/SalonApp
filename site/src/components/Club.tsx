@@ -1,4 +1,6 @@
 "use client";
+import { LegalNote } from "./LegalNote";
+import { track } from "@/lib/track";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
@@ -84,7 +86,7 @@ function DetailsForm({ me, onDone, first }: { me: Member | null; onDone: () => v
   async function save(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setErr("");
     const r = await joinClub({ name: f.name, phone: f.phone, day: f.day ? Number(f.day) : null, month: f.month ? Number(f.month) : null, marketing: f.marketing, ref: f.ref });
-    setBusy(false); if (r) setErr(t.errors[r] ?? t.errors.generic); else onDone();
+    setBusy(false); if (r) setErr(t.errors[r] ?? t.errors.generic); else { if (!me) track("club"); onDone(); }
   }
   const fixedBday = !!me?.birth_month;
   return (
@@ -101,6 +103,7 @@ function DetailsForm({ me, onDone, first }: { me: Member | null; onDone: () => v
       </div>
       {first && <input className="input uppercase" aria-label={t.refCode} placeholder={t.refCode} value={f.ref} onChange={(e) => setF({ ...f, ref: e.target.value })} />}
       <label className="flex items-start gap-3 text-sm text-muted"><input type="checkbox" className="mt-1 accent-[rgb(var(--accent))]" checked={f.marketing} onChange={(e) => setF({ ...f, marketing: e.target.checked })} />{t.marketing}</label>
+      {first && <LegalNote kind="club" />}
       <button disabled={busy} className="btn-primary mt-1 justify-self-start">{busy ? t.saving : first ? t.create : t.save}</button>
       {err && <p className="text-sm text-accent">{err}</p>}
     </form>

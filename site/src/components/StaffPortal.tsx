@@ -1,5 +1,6 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
+import { TrafficAdmin } from "./TrafficAdmin";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { hasBackend, sb } from "@/lib/supabase";
@@ -128,7 +129,7 @@ function Portal({ session, services }: { session: Session; services: Service[] }
     </Shell>
   );
 
-  const tabs = [["profile", "My profile"], ["bookings", "My bookings"], ...(me.is_admin ? [["all", "All bookings"], ["members", "Members"], ["deals", "Deals"], ["club", "Club"], ["team", "Team"], ["services", "Services"], ["orders", "Shop orders"], ["products", "Products"], ["salon", "Salon info"], ["themes", "Themes and effects"], ["whatsapp", "WhatsApp"]] : [])].map(([k, l]) => [k, a(l)]);
+  const tabs = [["profile", "My profile"], ["bookings", "My bookings"], ...(me.is_admin ? [["all", "All bookings"], ["traffic", "Traffic"], ["members", "Members"], ["deals", "Deals"], ["club", "Club"], ["team", "Team"], ["services", "Services"], ["orders", "Shop orders"], ["products", "Products"], ["salon", "Salon info"], ["themes", "Themes and effects"], ["whatsapp", "WhatsApp"]] : [])].map(([k, l]) => [k, a(l)]);
   return (
     <Shell wide>
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -150,6 +151,7 @@ function Portal({ session, services }: { session: Session; services: Service[] }
         }} />}
         {tab === "bookings" && <Bookings filter={me.id} />}
         {tab === "all" && <Bookings />}
+        {me.is_admin && tab === "traffic" && <TrafficAdmin />}
         {me.is_admin && tab === "members" && <MembersAdmin isAdmin />}
         {me.is_admin && tab === "deals" && <DealsAdmin />}
         {me.is_admin && tab === "club" && <ClubSettingsAdmin />}
@@ -579,6 +581,15 @@ function SalonAdmin() {
       <div className="grid gap-4 sm:grid-cols-2">{f("phone", a("Phone"))}{f("email", "Email")}</div>
       {f("address", a("Address"))}{f("map_url", a("Google Maps link"))}
       <div className="grid gap-4 sm:grid-cols-3">{f("instagram", "Instagram")}{f("facebook", "Facebook")}{f("tiktok", "TikTok")}</div>
+      <fieldset className="grid gap-4 rounded-xl border border-line p-4 text-sm">
+        <legend className="px-1 font-medium">{a("Legal details (shown on the Terms and Privacy pages)")}</legend>
+        <p className="text-muted">{a("Fill these in as they appear on your receipts. Empty lines are left out of the pages.")}</p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {(([["company", "Company name (as registered)"], ["afm", "Tax number (ΑΦΜ)"], ["doy", "Tax office (ΔΟΥ)"], ["gemi", "GEMI number (ΓΕΜΗ)"], ["email", "Email for privacy requests"]]) as const).map(([k, l]) => (
+            <L key={k} label={a(l)}><input className="input" value={s.legal?.[k] ?? ""} onChange={(e) => { setS({ ...s, legal: { ...(s.legal ?? {}), [k]: e.target.value } }); setSaved(false); }} /></L>
+          ))}
+        </div>
+      </fieldset>
       <label className="flex items-start gap-3 rounded-xl border border-accent/40 bg-soft/50 p-4 text-sm">
         <input type="checkbox" className="mt-1" checked={isSimple(s)} onChange={(e) => { setS({ ...s, simple: e.target.checked }); setSaved(false); }} />
         <span><span className="font-medium">{a("Simple mode")}</span><br /><span className="text-muted">{a("Keeps the site to booking, prices, the team, your work and the nail try-on. The shop, Emily Club, gift cards and hair try-on are hidden until you switch this off. Nothing is deleted.")}</span></span>

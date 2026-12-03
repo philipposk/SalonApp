@@ -201,6 +201,23 @@ const el: Record<string, string> = {
   "Falling speed": "Ταχύτητα πτώσης", "Slow": "Αργά", "Fast": "Γρήγορα",
   "My own nail colours": "Δικά μου χρώματα νυχιών", "Nail colour": "Χρώμα νυχιού",
   "See it on the home page": "Δείτε το στην αρχική σελίδα", "Back to the usual": "Επαναφορά στα συνηθισμένα",
+  // traffic
+  "Traffic": "Επισκεψιμότητα", "Visits to the website, counted without cookies. Team pages are not counted.": "Επισκέψεις στον ιστότοπο, χωρίς cookies. Οι σελίδες της ομάδας δεν μετράνε.",
+  "Period": "Περίοδος", "{0} days": "{0} ημέρες", "1 year": "1 χρόνος", "Couldn't load the numbers.": "Δεν φόρτωσαν τα στοιχεία.",
+  "Visitors": "Επισκέπτες", "Pages viewed": "Προβολές σελίδων", "Bookings from the site": "Ραντεβού από το site", "Visitors who booked": "Επισκέπτες που έκλεισαν",
+  "No visits counted yet in this period. Numbers appear within a minute of the first visit.": "Δεν υπάρχουν ακόμα επισκέψεις σε αυτή την περίοδο. Τα νούμερα εμφανίζονται μέσα σε ένα λεπτό από την πρώτη επίσκεψη.",
+  "Where visitors come from": "Από πού έρχονται", "Most viewed pages": "Σελίδες με τις περισσότερες προβολές", "Countries": "Χώρες", "Devices": "Συσκευές",
+  "Campaigns (links with utm_campaign)": "Καμπάνιες (σύνδεσμοι με utm_campaign)", "Other actions": "Άλλες ενέργειες", "Shop reservations": "Κρατήσεις προϊόντων",
+  "New Club cards": "Νέες κάρτες Club", "Hair try-on previews": "Δοκιμές μαλλιών",
+  "Tip: on posters and posts, link to the site with ?src=qr or ?src=instagram so those visits show by name.": "Συμβουλή: σε αφίσες και αναρτήσεις βάλτε σύνδεσμο με ?src=qr ή ?src=instagram για να φαίνονται αυτές οι επισκέψεις με το όνομά τους.",
+  "Page errors": "Σφάλματα σελίδας", "No errors reported. Good.": "Κανένα σφάλμα. Όλα καλά.", "Unknown": "Άγνωστο",
+  "Direct (typed, saved link, apps)": "Απευθείας (πληκτρολόγηση, αποθηκευμένος σύνδεσμος, εφαρμογές)", "{0} booked": "{0} ραντεβού",
+  "Mobile phone": "Κινητό", "Tablet": "Tablet", "Computer": "Υπολογιστής", "Visitors per day": "Επισκέπτες ανά ημέρα", "{0} visitors": "{0} επισκέπτες", "{0} pages": "{0} σελίδες",
+  "Home": "Αρχική", "Book": "Κράτηση", "Manage a booking": "Διαχείριση ραντεβού", "Try-on": "Δοκιμή", "Shop": "Κατάστημα", "Shop bag": "Καλάθι", "My card": "Η κάρτα μου", "Terms": "Όροι χρήσης", "Privacy": "Απόρρητο",
+  // legal details
+  "Legal details (shown on the Terms and Privacy pages)": "Νομικά στοιχεία (εμφανίζονται στους Όρους χρήσης και στο Απόρρητο)",
+  "Fill these in as they appear on your receipts. Empty lines are left out of the pages.": "Συμπληρώστε τα όπως εμφανίζονται στις αποδείξεις σας. Ό,τι μένει κενό δεν εμφανίζεται.",
+  "Company name (as registered)": "Επωνυμία επιχείρησης", "Tax number (ΑΦΜ)": "ΑΦΜ", "Tax office (ΔΟΥ)": "ΔΟΥ", "GEMI number (ΓΕΜΗ)": "Αριθμός ΓΕΜΗ", "Email for privacy requests": "Email για θέματα δεδομένων",
   // simple mode, desk, new clients, poster
   "Simple mode": "Απλή λειτουργία",
   "Keeps the site to booking, prices, the team, your work and the nail try-on. The shop, Emily Club, gift cards and hair try-on are hidden until you switch this off. Nothing is deleted.":

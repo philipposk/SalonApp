@@ -1,0 +1,241 @@
+// Terms of use and privacy notice, in Greek and English.
+// Business details (company name, tax number...) come from Admin > Salon info > Legal details;
+// a line is left out until it is filled in, so the pages never show blanks.
+import type { SalonSettings } from "./types";
+import type { Lang } from "./i18n";
+
+export const LEGAL_UPDATED = "2026-12-03";
+
+export type LegalInfo = { company?: string; afm?: string; doy?: string; gemi?: string; email?: string };
+type Block = string | string[]; // a paragraph, or a bullet list
+export type LegalSection = { h: string; b: Block[] };
+export type LegalDoc = { title: string; intro: string; updated: string; sections: LegalSection[] };
+
+const DPA_EL = "Αρχή Προστασίας Δεδομένων Προσωπικού Χαρακτήρα, Κηφισίας 1-3, 115 23 Αθήνα, τηλ. 210 6475600, www.dpa.gr";
+const DPA_EN = "Hellenic Data Protection Authority, Kifisias 1-3, 115 23 Athens, tel. +30 210 6475600, www.dpa.gr";
+
+function who(s: SalonSettings, lang: Lang) {
+  const l = s.legal ?? {};
+  const el = lang === "el";
+  const parts = [l.company?.trim() ? `${l.company.trim()} (${s.name})` : s.name, s.address];
+  if (l.afm?.trim()) parts.push(`${el ? "ΑΦΜ" : "VAT no."} ${l.afm.trim()}${l.doy?.trim() ? `, ${el ? "ΔΟΥ" : "tax office"} ${l.doy.trim()}` : ""}`);
+  if (l.gemi?.trim()) parts.push(`${el ? "ΓΕΜΗ" : "GEMI no."} ${l.gemi.trim()}`);
+  return parts.join(", ");
+}
+function contact(s: SalonSettings, lang: Lang) {
+  const mail = s.legal?.email?.trim() || s.email?.trim();
+  const el = lang === "el";
+  const bits = [mail ? `email ${mail}` : "", s.phone ? `${el ? "τηλέφωνο" : "phone"} ${s.phone}` : "", el ? `ή στο κατάστημα (${s.address})` : `or in person at the salon (${s.address})`].filter(Boolean);
+  return bits.join(", ");
+}
+const fmtDate = (lang: Lang) => new Date(LEGAL_UPDATED + "T12:00:00Z").toLocaleDateString(lang === "el" ? "el-GR" : "en-GB", { day: "numeric", month: "long", year: "numeric" });
+
+export function privacyDoc(s: SalonSettings, lang: Lang): LegalDoc {
+  const W = who(s, lang), C = contact(s, lang), U = fmtDate(lang);
+  if (lang === "el") return {
+    title: "Πολιτική απορρήτου", updated: `Τελευταία ενημέρωση: ${U}`,
+    intro: `Η σελίδα αυτή εξηγεί ποια προσωπικά δεδομένα συλλέγουμε όταν χρησιμοποιείτε τον ιστότοπο ή κλείνετε ραντεβού, γιατί, πόσο τα κρατάμε και ποια δικαιώματα έχετε, σύμφωνα με τον Γενικό Κανονισμό Προστασίας Δεδομένων (ΕΕ) 2016/679 (ΓΚΠΔ) και τον ν. 4624/2019.`,
+    sections: [
+      { h: "Ποιοι είμαστε", b: [`Υπεύθυνος επεξεργασίας: ${W}.`, `Για οτιδήποτε αφορά τα δεδομένα σας επικοινωνήστε μαζί μας: ${C}.`] },
+      { h: "Τι δεδομένα συλλέγουμε και γιατί", b: [[
+        "Ραντεβού: όνομα, κινητό, email (προαιρετικό, ή υποχρεωτικό όταν ζητάμε κωδικό επιβεβαίωσης), υπηρεσίες, ημέρα και ώρα, σημειώσεις που γράφετε. Τα χρειαζόμαστε για να κλείσουμε και να εξυπηρετήσουμε το ραντεβού σας (εκτέλεση σύμβασης, άρθρο 6(1)(β) ΓΚΠΔ).",
+        "Email για το ραντεβού: επιβεβαίωση και υπενθυμίσεις (24 ώρες και 2 ώρες πριν) στο email που δίνετε, και ειδοποίηση στο κατάστημα. Είναι μέρος της εξυπηρέτησης του ραντεβού.",
+        "Προστασία από ψεύτικες κρατήσεις: ελέγχουμε ότι ο αριθμός κινητού είναι έγκυρος και περιορίζουμε πόσα ανοιχτά ραντεβού μπορεί να έχει ένας αριθμός (έννομο συμφέρον, άρθρο 6(1)(στ)).",
+        "Κρατήσεις προϊόντων από το κατάστημα: όνομα, κινητό, email, σημειώσεις και τα προϊόντα που κρατήσατε, για να τα ετοιμάσουμε για παραλαβή. Η πληρωμή γίνεται στο κατάστημα.",
+        "Emily Club: email (για σύνδεση με κωδικό), όνομα, κινητό, ημέρα και μήνας γενεθλίων (προαιρετικά), σφραγίδες, υπόλοιπο, Παρέα, κωδικός φίλου που σας σύστησε, ιστορικό κινήσεων της κάρτας. Τα χρειαζόμαστε για να λειτουργεί η κάρτα (εκτέλεση σύμβασης).",
+        "Προσφορές με email: μόνο αν το επιλέξετε (συγκατάθεση, άρθρο 6(1)(α)). Μπορείτε να την ανακαλέσετε όποτε θέλετε από τον λογαριασμό σας ή ζητώντας το από εμάς.",
+        "Δωροκάρτες και ηλεκτρονικές πληρωμές: ποσό, όνομα παραλήπτη και μήνυμα που γράφετε, κωδικός κάρτας. Οι πληρωμές με κάρτα γίνονται από τη Stripe· εμείς δεν βλέπουμε ούτε κρατάμε τα στοιχεία της κάρτας σας. Κρατάμε τα στοιχεία της συναλλαγής όσο απαιτεί η φορολογική νομοθεσία (νομική υποχρέωση, άρθρο 6(1)(γ)).",
+        "Δοκιμή νυχιών (virtual try-on): η κάμερα και οι φωτογραφίες σας επεξεργάζονται μόνο μέσα στη συσκευή σας. Δεν στέλνονται πουθενά και δεν αποθηκεύονται από εμάς.",
+        "Δοκιμή μαλλιών: αν επιλέξετε να ανεβάσετε φωτογραφία, αυτή στέλνεται στο Gemini API της Google μόνο για να δημιουργηθεί η εικόνα που βλέπετε. Δεν την αποθηκεύουμε. Η Google μπορεί να την κρατήσει για λίγο για έλεγχο κατάχρησης, σύμφωνα με τους όρους της. Για να μην ξοδεύεται το όριο, μετράμε πόσες δοκιμές έγιναν ανά ημέρα με ένα κωδικοποιημένο αναγνωριστικό (όχι τη διεύθυνση IP σας).",
+        "Στατιστικά επισκεψιμότητας: μετράμε επισκέψεις, σελίδες, από πού ήρθατε (π.χ. Google, Instagram, QR), χώρα, τύπο συσκευής και γλώσσα, και καταγράφουμε τεχνικά σφάλματα της σελίδας. Δεν χρησιμοποιούμε cookies γι' αυτό και δεν αποθηκεύουμε τη διεύθυνση IP: το αναγνωριστικό επισκέπτη αλλάζει κάθε μέρα και δεν μπορεί να σας ακολουθήσει από μέρα σε μέρα. Χρησιμοποιούμε επίσης τα ανώνυμα στατιστικά Vercel Web Analytics και Speed Insights, που επίσης λειτουργούν χωρίς cookies (έννομο συμφέρον να βελτιώνουμε τον ιστότοπο).",
+        "Βοηθός WhatsApp για το προσωπικό: οι διαχειριστές του καταστήματος μπορούν να βλέπουν και να αλλάζουν ραντεβού μέσω WhatsApp. Τα μηνύματά τους και τα στοιχεία ραντεβού που χρειάζονται για την απάντηση περνούν από τη Meta (WhatsApp) και την Anthropic (το μοντέλο τεχνητής νοημοσύνης Claude). Δεν στέλνουμε μηνύματα WhatsApp σε πελάτες από αυτό το σύστημα.",
+      ]] },
+      { h: "Ποιοι επεξεργάζονται δεδομένα για λογαριασμό μας", b: [
+        "Χρησιμοποιούμε αξιόπιστους παρόχους που επεξεργάζονται δεδομένα μόνο με τις οδηγίες μας και με σύμβαση επεξεργασίας:",
+        [
+          "Supabase (βάση δεδομένων και σύνδεση με κωδικό). Τα δεδομένα αποθηκεύονται στη Φρανκφούρτη, Γερμανία (ΕΕ).",
+          "Vercel (φιλοξενία του ιστότοπου και ανώνυμα στατιστικά).",
+          "Resend (αποστολή email).",
+          "Stripe (ηλεκτρονικές πληρωμές, όταν είναι ενεργές).",
+          "Google, Gemini API (μόνο για τη δοκιμή μαλλιών, αν τη χρησιμοποιήσετε). Αν η Google δεν είναι διαθέσιμη, η ίδια λειτουργία μπορεί να περάσει από το OpenRouter.",
+          "Meta / WhatsApp και Anthropic (μόνο για τον βοηθό του προσωπικού).",
+        ],
+        "Κάποιοι από αυτούς τους παρόχους βρίσκονται στις ΗΠΑ. Οι διαβιβάσεις γίνονται με βάση το Πλαίσιο Προστασίας Δεδομένων ΕΕ-ΗΠΑ ή τις Τυποποιημένες Συμβατικές Ρήτρες της Ευρωπαϊκής Επιτροπής. Δεν πουλάμε και δεν δίνουμε τα δεδομένα σας σε κανέναν για διαφήμιση.",
+      ] },
+      { h: "Cookies και αποθήκευση στη συσκευή σας", b: [
+        "Δεν χρησιμοποιούμε cookies διαφήμισης ή παρακολούθησης, γι' αυτό δεν εμφανίζουμε μήνυμα συγκατάθεσης για cookies. Χρησιμοποιούμε μόνο ό,τι χρειάζεται για να λειτουργεί η σελίδα όπως τη ζητήσατε:",
+        [
+          "lang (cookie): η γλώσσα που επιλέξατε, για 1 χρόνο.",
+          "Σύνδεση στο Emily Club ή στη σελίδα της ομάδας (τοπική αποθήκευση): για να παραμένετε συνδεδεμένοι.",
+          "Τα στοιχεία σας από το τελευταίο ραντεβού (τοπική αποθήκευση): για να συμπληρώνεται η φόρμα την επόμενη φορά. Μένουν μόνο στη συσκευή σας.",
+          "Το καλάθι του καταστήματος και το θέμα εμφάνισης (τοπική αποθήκευση).",
+          "Από πού ήρθατε (αποθήκευση καρτέλας): σβήνεται όταν κλείσετε την καρτέλα.",
+        ],
+        "Μπορείτε να τα σβήσετε όποτε θέλετε από τις ρυθμίσεις του browser σας.",
+      ] },
+      { h: "Πόσο καιρό κρατάμε τα δεδομένα", b: [[
+        "Ραντεβού και κρατήσεις προϊόντων: όνομα, τηλέφωνο, email και σημειώσεις διαγράφονται 3 χρόνια μετά την ημερομηνία τους. Μένουν μόνο ανώνυμα στοιχεία (υπηρεσία, ημέρα, τιμή).",
+        "Email που στάλθηκαν: 90 ημέρες.",
+        "Emily Club: όσο έχετε κάρτα. Μπορείτε να τη διαγράψετε όποτε θέλετε από τον λογαριασμό σας.",
+        "Στοιχεία πληρωμών και αποδείξεων: όσο ορίζει η φορολογική νομοθεσία (συνήθως 5 χρόνια).",
+        "Στατιστικά επισκεψιμότητας: 13 μήνες.",
+        "Μηνύματα του βοηθού WhatsApp: 90 ημέρες.",
+        "Φωτογραφίες δοκιμής: δεν αποθηκεύονται.",
+      ]] },
+      { h: "Τα δικαιώματά σας", b: [
+        "Έχετε δικαίωμα πρόσβασης, διόρθωσης, διαγραφής, περιορισμού της επεξεργασίας, φορητότητας και εναντίωσης, καθώς και δικαίωμα να ανακαλέσετε τη συγκατάθεσή σας όποτε θέλετε, χωρίς να επηρεάζεται ό,τι έγινε πριν. Για να τα ασκήσετε επικοινωνήστε μαζί μας (" + C + "). Απαντάμε μέσα σε έναν μήνα.",
+        "Αν θεωρείτε ότι δεν σεβαστήκαμε τα δεδομένα σας, μπορείτε να υποβάλετε καταγγελία στην " + DPA_EL + ".",
+      ] },
+      { h: "Ασφάλεια", b: ["Η σύνδεση με τον ιστότοπο είναι κρυπτογραφημένη (HTTPS). Η πρόσβαση στα ραντεβού και στα στοιχεία πελατών επιτρέπεται μόνο στο προσωπικό του καταστήματος με προσωπικό λογαριασμό, και τα στοιχεία διαχείρισης μόνο στους διαχειριστές. Η βάση δεδομένων κρατά καθημερινά αντίγραφα ασφαλείας."] },
+      { h: "Παιδιά", b: ["Ο ιστότοπος απευθύνεται σε ενήλικες. Για ανήλικους κάτω των 15 ετών το ραντεβού το κλείνει ο γονέας ή κηδεμόνας."] },
+      { h: "Αλλαγές", b: ["Αν αλλάξει κάτι σημαντικό σε αυτή την πολιτική, θα το ενημερώσουμε εδώ με νέα ημερομηνία."] },
+    ],
+  };
+  return {
+    title: "Privacy policy", updated: `Last updated: ${U}`,
+    intro: "This page explains what personal data we collect when you use this website or book with us, why, how long we keep it and what your rights are, under the EU General Data Protection Regulation 2016/679 (GDPR) and Greek law 4624/2019.",
+    sections: [
+      { h: "Who we are", b: [`Data controller: ${W}.`, `For anything about your data, contact us: ${C}.`] },
+      { h: "What we collect and why", b: [[
+        "Bookings: name, mobile number, email (optional, or required when we ask for a confirmation code), services, date and time, and any notes you write. We need these to book and look after your appointment (performance of a contract, GDPR Art. 6(1)(b)).",
+        "Booking emails: a confirmation and reminders (24 hours and 2 hours before) to the email you give, and an alert to the salon. They are part of handling your appointment.",
+        "Protection against fake bookings: we check that the mobile number is real and limit how many open bookings one number can hold (legitimate interest, Art. 6(1)(f)).",
+        "Shop reservations: name, mobile, email, notes and the products you reserve, so we can have them ready for pickup. You pay at the salon.",
+        "Emily Club: email (to sign in with a code), name, mobile, birthday day and month (optional), stamps, balance, group, the friend's code that referred you, and your card history. We need these to run your card (performance of a contract).",
+        "Offers by email: only if you tick the box (consent, Art. 6(1)(a)). You can withdraw it at any time from your account or by asking us.",
+        "Gift cards and online payments: amount, the recipient name and message you write, and the card code. Card payments are handled by Stripe; we never see or keep your card details. We keep transaction records as long as tax law requires (legal obligation, Art. 6(1)(c)).",
+        "Nail try-on: the camera and your photos are processed only on your own device. Nothing is sent anywhere or stored by us.",
+        "Hair try-on: if you choose to upload a photo, it is sent to Google's Gemini API only to create the preview you see. We don't store it. Google may keep it briefly for abuse monitoring under its terms. To keep within the daily limit we count previews per day with a hashed id (not your IP address).",
+        "Website statistics: we count visits, pages, where visitors came from (for example Google, Instagram, a QR code), country, device type and language, and we log technical page errors. This uses no cookies and does not store your IP address: the visitor id changes every day and can't follow you from one day to the next. We also use Vercel Web Analytics and Speed Insights, which are anonymous and cookie-free too (legitimate interest in improving the site).",
+        "WhatsApp assistant for staff: salon admins can view and change bookings over WhatsApp. Their messages, and the booking details needed to answer, pass through Meta (WhatsApp) and Anthropic (the Claude AI model). This system does not send WhatsApp messages to clients.",
+      ]] },
+      { h: "Who processes data for us", b: [
+        "We use trusted providers who process data only on our instructions, under a data processing agreement:",
+        [
+          "Supabase (database and code sign-in). Data is stored in Frankfurt, Germany (EU).",
+          "Vercel (website hosting and anonymous statistics).",
+          "Resend (sending emails).",
+          "Stripe (online payments, when switched on).",
+          "Google, Gemini API (hair try-on only, if you use it). If Google is unavailable, the same feature may go through OpenRouter.",
+          "Meta / WhatsApp and Anthropic (staff assistant only).",
+        ],
+        "Some of these providers are in the USA. Transfers rely on the EU-US Data Privacy Framework or the European Commission's Standard Contractual Clauses. We never sell your data or share it for advertising.",
+      ] },
+      { h: "Cookies and storage on your device", b: [
+        "We use no advertising or tracking cookies, which is why there is no cookie consent banner. We only store what the site needs to work the way you asked:",
+        [
+          "lang (cookie): the language you chose, for 1 year.",
+          "Sign-in to Emily Club or the team page (local storage): keeps you signed in.",
+          "Your details from your last booking (local storage): fills in the form next time. They stay on your device only.",
+          "Your shop bag and display theme (local storage).",
+          "Where your visit came from (tab storage): cleared when you close the tab.",
+        ],
+        "You can clear these at any time in your browser settings.",
+      ] },
+      { h: "How long we keep data", b: [[
+        "Bookings and shop reservations: name, phone, email and notes are removed 3 years after the date. Only anonymous details (service, date, price) remain.",
+        "Sent emails: 90 days.",
+        "Emily Club: as long as you have a card. You can delete it at any time from your account.",
+        "Payment and receipt records: as long as tax law requires (usually 5 years).",
+        "Website statistics: 13 months.",
+        "WhatsApp assistant messages: 90 days.",
+        "Try-on photos: never stored.",
+      ]] },
+      { h: "Your rights", b: [
+        "You have the right to access, correct, delete, restrict, port and object to the processing of your data, and to withdraw consent at any time without affecting what happened before. To use them, contact us (" + C + "). We reply within one month.",
+        "If you think we have not respected your data, you can complain to the " + DPA_EN + ".",
+      ] },
+      { h: "Security", b: ["The connection to this site is encrypted (HTTPS). Bookings and client details are only open to salon staff with a personal account, and admin data only to admins. The database is backed up daily."] },
+      { h: "Children", b: ["This site is meant for adults. For children under 15, a parent or guardian makes the booking."] },
+      { h: "Changes", b: ["If anything important changes in this policy, we will update it here with a new date."] },
+    ],
+  };
+}
+
+export function termsDoc(s: SalonSettings, lang: Lang): LegalDoc {
+  const W = who(s, lang), C = contact(s, lang), U = fmtDate(lang);
+  if (lang === "el") return {
+    title: "Όροι χρήσης", updated: `Τελευταία ενημέρωση: ${U}`,
+    intro: `Οι όροι αυτοί ισχύουν για τη χρήση του ιστότοπου, τα ραντεβού, τις κρατήσεις προϊόντων, το Emily Club και τις δωροκάρτες του ${s.name}. Χρησιμοποιώντας τον ιστότοπο τους αποδέχεστε.`,
+    sections: [
+      { h: "Ποιοι είμαστε", b: [`${W}. Επικοινωνία: ${C}.`] },
+      { h: "Ραντεβού", b: [[
+        "Η κράτηση ραντεβού μέσω του ιστότοπου είναι δωρεάν. Λαμβάνετε επιβεβαίωση στην οθόνη και, αν δώσετε email, και με email.",
+        "Οι τιμές και οι διάρκειες είναι ενδεικτικές. Η τελική τιμή μπορεί να διαφέρει ανάλογα με τη δουλειά που θα χρειαστεί (π.χ. αφαίρεση, επιδιόρθωση, σχέδια), και θα σας ενημερώσουμε πριν ξεκινήσουμε.",
+        "Μπορείτε να αλλάξετε ή να ακυρώσετε δωρεάν το ραντεβού σας έως 24 ώρες πριν, από τον σύνδεσμο της επιβεβαίωσης ή τηλεφωνικά.",
+        "Αν αργήσετε πάνω από 15 λεπτά, μπορεί να χρειαστεί να συντομεύσουμε την υπηρεσία ή να ορίσουμε νέα ώρα, ώστε να μην καθυστερήσουν οι επόμενοι πελάτες.",
+        "Αν κάποιος αριθμός κάνει επανειλημμένα ακυρώσεις της τελευταίας στιγμής ή δεν εμφανίζεται, μπορούμε να ζητάμε να κλείνει ραντεβού τηλεφωνικά.",
+        "Ενημερώστε μας για αλλεργίες, ερεθισμούς, μυκητιάσεις ή άλλα θέματα υγείας νυχιών και δέρματος. Μπορούμε να αρνηθούμε ή να αλλάξουμε μια υπηρεσία αν δεν είναι ασφαλής για εσάς.",
+        "Η πληρωμή γίνεται στο κατάστημα, εκτός αν πληρώσατε ήδη με υπόλοιπο κάρτας ή δωροκάρτα.",
+      ]] },
+      { h: "Κρατήσεις προϊόντων", b: [[
+        "Τα προϊόντα του ηλεκτρονικού καταστήματος κρατούνται για παραλαβή από το κατάστημα. Πληρώνετε κατά την παραλαβή.",
+        "Θα σας ενημερώσουμε όταν είναι έτοιμα και για πόσο τα κρατάμε. Οι τιμές περιλαμβάνουν ΦΠΑ. Αν κάποιο προϊόν δεν είναι πλέον διαθέσιμο, θα σας ενημερώσουμε.",
+      ]] },
+      { h: "Emily Club", b: [[
+        "Η συμμετοχή είναι δωρεάν. Οι σφραγίδες, οι ανταμοιβές, οι προσφορές και οι κανόνες της Παρέας περιγράφονται στη σελίδα του Club.",
+        "Μπορούμε να αλλάξουμε τους κανόνες του Club για το μέλλον, με ενημέρωση στον ιστότοπο. Ό,τι έχετε ήδη κερδίσει (σφραγίδες, υπόλοιπο) παραμένει.",
+        "Το υπόλοιπο της προπληρωμένης κάρτας χρησιμοποιείται για υπηρεσίες και προϊόντα του καταστήματος, δεν έχει ημερομηνία λήξης και δεν εξαργυρώνεται σε μετρητά, εκτός αν το προβλέπει ο νόμος.",
+        "Το μηνιαίο πλάνο ανανεώνεται κάθε μήνα και μπορείτε να το ακυρώσετε όποτε θέλετε από τον λογαριασμό σας· η ακύρωση ισχύει από την επόμενη χρέωση.",
+        "Μπορείτε να διαγράψετε την κάρτα σας όποτε θέλετε. Το αχρησιμοποίητο υπόλοιπο χάνεται με τη διαγραφή, γι' αυτό χρησιμοποιήστε το πρώτα ή μιλήστε μαζί μας.",
+      ]] },
+      { h: "Δωροκάρτες", b: [[
+        "Οι δωροκάρτες ισχύουν 12 μήνες από την αγορά, για οποιαδήποτε υπηρεσία ή προϊόν του καταστήματος, και δεν εξαργυρώνονται σε μετρητά.",
+        "Όποιος έχει τον κωδικό μπορεί να τη χρησιμοποιήσει, οπότε φυλάξτε τον όπως τα μετρητά.",
+      ]] },
+      { h: "Ηλεκτρονικές αγορές και δικαίωμα υπαναχώρησης", b: [
+        "Για δωροκάρτες, προπληρωμένες κάρτες και το μηνιαίο πλάνο που αγοράζετε online έχετε δικαίωμα υπαναχώρησης μέσα σε 14 ημέρες από την αγορά, χωρίς αιτιολογία, σύμφωνα με τον ν. 2251/1994, εφόσον δεν έχουν χρησιμοποιηθεί. Επικοινωνήστε μαζί μας και θα σας επιστρέψουμε τα χρήματα με τον ίδιο τρόπο πληρωμής μέσα σε 14 ημέρες.",
+      ] },
+      { h: "Δοκιμή online (try-on)", b: ["Οι εικόνες της δοκιμής νυχιών και μαλλιών είναι ενδεικτικές, για να πάρετε μια ιδέα. Το αποτέλεσμα στο κατάστημα εξαρτάται από τα νύχια, τα μαλλιά και τα προϊόντα και μπορεί να διαφέρει."] },
+      { h: "Περιεχόμενο", b: ["Οι φωτογραφίες, τα κείμενα και το λογότυπο ανήκουν στο κατάστημα ή στους δημιουργούς τους. Μην τα αντιγράφετε για εμπορική χρήση χωρίς άδεια. Μην χρησιμοποιείτε τον ιστότοπο για ψεύτικες κρατήσεις ή για να τον επιβαρύνετε."] },
+      { h: "Ευθύνη", b: ["Προσπαθούμε ο ιστότοπος να λειτουργεί σωστά και οι πληροφορίες να είναι ακριβείς, αλλά μπορεί να υπάρξουν λάθη ή διακοπές. Αν δείτε κάτι λάθος, τηλεφωνήστε μας. Τίποτα σε αυτούς τους όρους δεν περιορίζει τα δικαιώματά σας ως καταναλωτή."] },
+      { h: "Παράπονα και εφαρμοστέο δίκαιο", b: [
+        `Για οποιοδήποτε παράπονο μιλήστε πρώτα μαζί μας (${C}) και θα προσπαθήσουμε να το λύσουμε. Μπορείτε επίσης να απευθυνθείτε στον Συνήγορο του Καταναλωτή (www.synigoroskatanaloti.gr) ή σε άλλο φορέα εναλλακτικής επίλυσης διαφορών.`,
+        "Ισχύει το ελληνικό δίκαιο. Αρμόδια είναι τα δικαστήρια της Αθήνας, με την επιφύλαξη των δικαιωμάτων που σας δίνει ο νόμος ως καταναλωτή.",
+      ] },
+      { h: "Δεδομένα", b: ["Το πώς χειριζόμαστε τα προσωπικά σας δεδομένα περιγράφεται στην Πολιτική απορρήτου."] },
+    ],
+  };
+  return {
+    title: "Terms of use", updated: `Last updated: ${U}`,
+    intro: `These terms cover the use of this website, bookings, shop reservations, Emily Club and gift cards of ${s.name}. By using the site you accept them.`,
+    sections: [
+      { h: "Who we are", b: [`${W}. Contact: ${C}.`] },
+      { h: "Bookings", b: [[
+        "Booking online is free. You get a confirmation on screen and, if you give an email, by email too.",
+        "Prices and durations are a guide. The final price can differ with the work needed (for example removal, repairs or nail art), and we will tell you before we start.",
+        "You can change or cancel your booking free of charge up to 24 hours before, from the link in your confirmation or by phone.",
+        "If you are more than 15 minutes late, we may need to shorten the service or find a new time, so the next clients aren't kept waiting.",
+        "If a number keeps cancelling at the last minute or not showing up, we may ask that it books by phone instead.",
+        "Please tell us about allergies, irritation, fungal infections or other nail and skin health issues. We may refuse or change a service if it isn't safe for you.",
+        "You pay at the salon, unless you already paid with card credit or a gift card.",
+      ]] },
+      { h: "Shop reservations", b: [[
+        "Products in the online shop are reserved for pickup at the salon. You pay when you collect them.",
+        "We will tell you when they are ready and how long we can hold them. Prices include VAT. If a product is no longer available, we will let you know.",
+      ]] },
+      { h: "Emily Club", b: [[
+        "Membership is free. Stamps, rewards, deals and group rules are described on the Club page.",
+        "We may change the Club rules going forward, with notice on the website. Anything you have already earned (stamps, balance) stays yours.",
+        "Prepaid card credit is for services and products at the salon, does not expire and cannot be exchanged for cash, unless the law requires it.",
+        "The monthly plan renews each month and you can cancel it at any time from your account; cancelling takes effect from the next charge.",
+        "You can delete your card at any time. Unused credit is lost when the card is deleted, so use it first or talk to us.",
+      ]] },
+      { h: "Gift cards", b: [[
+        "Gift cards are valid for 12 months from purchase, for any service or product at the salon, and cannot be exchanged for cash.",
+        "Anyone with the code can use it, so keep it safe like cash.",
+      ]] },
+      { h: "Online purchases and your right to cancel", b: [
+        "For gift cards, prepaid cards and the monthly plan bought online, you can cancel within 14 days of purchase without giving a reason, under Greek consumer law 2251/1994, as long as they have not been used. Contact us and we will refund you by the same payment method within 14 days.",
+      ] },
+      { h: "Online try-on", b: ["Nail and hair try-on images are a guide to give you an idea. The result at the salon depends on your nails, hair and the products, and can differ."] },
+      { h: "Content", b: ["Photos, texts and the logo belong to the salon or their creators. Please don't copy them for commercial use without permission. Don't use the site for fake bookings or to overload it."] },
+      { h: "Liability", b: ["We try to keep the site working and the information accurate, but mistakes or outages can happen. If something looks wrong, please call us. Nothing in these terms limits your rights as a consumer."] },
+      { h: "Complaints and governing law", b: [
+        `For any complaint, please talk to us first (${C}) and we will try to sort it out. You can also contact the Greek Consumer Ombudsman (www.synigoroskatanaloti.gr) or another alternative dispute resolution body.`,
+        "Greek law applies. The courts of Athens have jurisdiction, without affecting the rights the law gives you as a consumer.",
+      ] },
+      { h: "Your data", b: ["How we handle your personal data is described in the Privacy policy."] },
+    ],
+  };
+}

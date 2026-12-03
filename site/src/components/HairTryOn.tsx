@@ -1,5 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
+import { LegalNote } from "./LegalNote";
+import { track } from "@/lib/track";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { hairStyles, type HairStyle } from "@/lib/tryon";
@@ -47,6 +49,7 @@ export function HairTryOn() {
       if (typeof j.left === "number") setInfo((i) => (i ? { ...i, left: j.left } : i));
       if (gen !== photoGen.current) return;
       if (!r.ok || !j.image) throw new Error(j.error || t.wrong);
+      track("tryon", "hair");
       setResults((x) => ({ ...x, [s.id]: j.image }));
     } catch (e) {
       if (gen !== photoGen.current) return;
@@ -73,7 +76,8 @@ export function HairTryOn() {
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1.2fr_1fr] [&>*]:min-w-0">
       <div>
         {!photo ? (
-          <PhotoPicker onFile={onFile} title={t.addSelfie} tip={t.selfieTip} />
+          <><PhotoPicker onFile={onFile} title={t.addSelfie} tip={t.selfieTip} />
+          <LegalNote kind="photo" className="mt-3 text-center text-xs text-muted" /></>
         ) : (
           <div className="relative overflow-hidden rounded-xl2 border border-line bg-soft">
             <img src={shown} alt={current && !showOriginal ? t.youWith(hn(current)) : t.yourPhoto} className="mx-auto block h-auto max-h-[70vh] w-auto max-w-full" />
