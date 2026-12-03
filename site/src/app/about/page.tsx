@@ -1,6 +1,5 @@
 /* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
-import { ArrowRightIcon } from "@/components/Icons";
 import { getSettings, getStaff } from "@/lib/data";
 import { dicts } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
@@ -29,14 +28,15 @@ export default async function AboutPage() {
               <h1 id="salon-about-title" className="mt-4 text-balance font-serif text-4xl leading-[1.05] sm:text-6xl">{h.aboutTitle}</h1>
               <p className="mt-6 max-w-lg text-lg leading-relaxed text-muted">{h.aboutText}</p>
               <div className="mt-7 flex flex-wrap items-center gap-5">
-                <Link href="/book" className="btn-primary">{h.book}<ArrowRightIcon size={18} /></Link>
                 <a className="salon-text-link" href="#team">{nav.team}</a>
                 <a className="salon-text-link" href="#gallery">{nav.gallery}</a>
               </div>
             </div>
-            <figure className="overflow-hidden rounded-[1.5rem] border border-line">
-              <img src="/salon/interior-01.jpg" alt={h.studioAlt} width={1568} height={1040} className="aspect-[3/2] h-auto w-full object-cover" fetchPriority="high" />
-            </figure>
+            <div className="grid grid-cols-2 gap-3">
+              {["interior-08.jpg", "interior-13.jpg"].map((photo) => (
+                <img key={photo} src={`/salon/${photo}`} alt={h.studioAlt} width={1200} height={1600} className="aspect-[3/4] h-auto w-full rounded-xl object-cover" />
+              ))}
+            </div>
           </div>
         </div>
       </section>
