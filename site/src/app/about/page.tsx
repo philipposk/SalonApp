@@ -1,5 +1,5 @@
 /* eslint-disable @next/next/no-img-element */
-import Link from "next/link";
+import { StaffProfilePreview } from "@/components/StaffProfilePreview";
 import { Avatar } from "@/components/Avatar";
 import { staffTitle } from "@/lib/staff-title";
 import { getSettings, getStaff } from "@/lib/data";
@@ -45,12 +45,13 @@ export default async function AboutPage() {
         <h2 id="salon-about-team" className="font-serif text-3xl sm:text-5xl">{h.teamTitle}</h2>
         <p className="mt-3 max-w-prose text-muted">{h.teamSub}</p>
         <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {staff.map((person) => (
-            <li key={person.id}>
-              <Link href={`/team/${person.slug}`} className="flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-4 transition hover:border-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
-                <Avatar name={person.name} src={person.photo_url} size={48} illustrated seed={person.slug} decorative />
-                <span><span className="block font-medium">{person.name}</span><span className="block text-sm text-muted">{staffTitle(person.title, lang)}</span></span>
-              </Link>
+          {staff.map(({ id, name, title, slug, photo_url, bio, specialties, gallery }) => (
+            <li key={id}>
+              <StaffProfilePreview person={{ name, title, slug, photo_url, bio, specialties, gallery }}
+                className="flex min-h-20 items-center gap-3 rounded-xl border border-line bg-surface px-4 py-4 transition hover:border-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+                <Avatar name={name} src={photo_url} size={48} className="shrink-0" illustrated seed={slug} decorative />
+                <span><span className="block font-medium">{name}</span><span className="block text-sm text-muted">{staffTitle(title, lang)}</span></span>
+              </StaffProfilePreview>
             </li>
           ))}
         </ul>
