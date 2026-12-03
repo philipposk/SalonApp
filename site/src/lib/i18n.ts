@@ -6,6 +6,7 @@ export const isLang = (v: unknown): v is Lang => v === "el" || v === "en";
 export const locale = (l: Lang) => (l === "el" ? "el-GR" : "en-GB");
 
 const en = {
+  theme: { auto: "Automatic", autoSub: "Follows your device, light or dark", pick: "Pick your colours", close: "Close", toLight: "Switch to light colours", toDark: "Switch to dark colours" },
   nav: { services: "Services", team: "Team", gallery: "Our work", shop: "Shop", tryon: "Try on", visit: "Visit", book: "Book now", bookShort: "Book", call: "Call", menu: "Menu", other: "Ελληνικά", otherShort: "ΕΛ" },
   meta: { title: "Nail bar in Vyronas, Athens", desc: "Manicure, pedicure and acrygel, hair studio, lash lift and brow lamination in Vyronas, Athens. Book online in seconds." },
   home: {
@@ -90,6 +91,7 @@ const en = {
 export type Dict = typeof en;
 
 const el: Dict = {
+  theme: { auto: "Αυτόματο", autoSub: "Ακολουθεί τη συσκευή σας, φωτεινό ή σκούρο", pick: "Διαλέξτε χρώματα", close: "Κλείσιμο", toLight: "Φωτεινά χρώματα", toDark: "Σκούρα χρώματα" },
   nav: { services: "Υπηρεσίες", team: "Ομάδα", gallery: "Δουλειές μας", shop: "Κατάστημα", tryon: "Δοκιμή", visit: "Επικοινωνία", book: "Κλείστε ραντεβού", bookShort: "Ραντεβού", call: "Κλήση", menu: "Μενού", other: "English", otherShort: "EN" },
   meta: { title: "Nail bar στον Βύρωνα", desc: "Μανικιούρ, πεντικιούρ και acrygel, hair studio, lash lift και brow lamination στον Βύρωνα. Κλείστε ραντεβού online σε λίγα δευτερόλεπτα." },
   home: {

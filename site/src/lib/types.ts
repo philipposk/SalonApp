@@ -47,7 +47,8 @@ export type SalonSettings = {
   hours: WeekHours;
   booking_window_days: number;
   slot_step_minutes: number;
-  default_theme: string;
+  default_theme: string; // older single setting, still read as the light theme when `themes` is empty
+  themes?: import("./themes").ThemeSettings; // Admin > Themes
   club?: Partial<import("./club").ClubCfg>;
   verify_email?: boolean; // admin switch: email code before a website booking counts
 };
