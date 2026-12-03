@@ -1,4 +1,5 @@
 /* eslint-disable @next/next/no-img-element */
+import { MapLink } from "@/components/MapLink";
 import Link from "next/link";
 import { getProducts, getServices, getSettings, getStaff } from "@/lib/data";
 import { eur } from "@/lib/money";
@@ -256,7 +257,7 @@ export default async function Home() {
               <p className="mt-4 text-muted">{settings.address}</p>
               <div className="mt-6 flex flex-wrap gap-3">
                 <Link href="/book" className="btn-primary">{h.bookVisit}</Link>
-                <a href={settings.map_url} target="_blank" rel="noreferrer" className="btn-ghost">{h.directions}</a>
+                <MapLink href={settings.map_url} address={settings.address} name={settings.name} directions className="btn-ghost">{h.directions}</MapLink>
                 {settings.phone && <a href={`tel:${settings.phone.replace(/[^0-9+]/g, "")}`} className="btn-ghost">{t.nav.call}</a>}
               </div>
             </div>

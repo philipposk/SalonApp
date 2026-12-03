@@ -193,8 +193,8 @@ export function createScene({ canvas, lite, force, onFail, fx: cfgIn }: SceneOpt
 
   let speed = 1, stoneTime = 0;
   function readTheme() {
-    const bg = cssColor("--bg", "250 241 237"), soft = cssColor("--soft", "240 220 211"), accent = cssColor("--accent", "96 23 29");
-    const rose = cssColor("--gold", "160 88 98"), surface = cssColor("--surface", "255 251 248"), ink = cssColor("--ink", "60 20 27");
+    const bg = cssColor("--bg", "250 243 238"), soft = cssColor("--soft", "242 223 212"), accent = cssColor("--accent", "96 23 29");
+    const rose = cssColor("--gold", "160 88 76"), surface = cssColor("--surface", "255 252 249"), ink = cssColor("--ink", "60 20 27");
     // The stone: colours, pattern and pace all come from the theme (see marble.ts).
     const css = getComputedStyle(document.documentElement);
     const look = marbleLook((k) => css.getPropertyValue(k));

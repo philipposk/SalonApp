@@ -1,3 +1,4 @@
+import { MapLink } from "@/components/MapLink";
 import Link from "next/link";
 import type { SalonSettings } from "@/lib/types";
 import { HoursTable } from "./HoursTable";
@@ -23,7 +24,7 @@ export function Footer({ settings: s }: { settings: SalonSettings }) {
           <ul className="space-y-1.5 text-muted">
             {s.phone && <li><a href={`tel:${s.phone.replace(/[^0-9+]/g, "")}`} className="inline-flex items-center gap-2 text-base font-semibold text-ink hover:text-accent"><PhoneIcon size={16} />{s.phone}</a></li>}
             {s.email && <li><a href={`mailto:${s.email}`} className="hover:text-ink">{s.email}</a></li>}
-            <li><a href={s.map_url} target="_blank" rel="noreferrer" className="hover:text-ink">{s.address}</a></li>
+            <li><MapLink href={s.map_url} address={s.address} name={s.name} className="hover:text-ink">{s.address}</MapLink></li>
           </ul>
         </div>
         <div className="text-sm">

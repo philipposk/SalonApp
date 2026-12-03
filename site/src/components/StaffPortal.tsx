@@ -1,6 +1,6 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { hasBackend, sb } from "@/lib/supabase";
 import { dayKey, fmtDay, fmtTime } from "@/lib/slots";
@@ -129,9 +129,7 @@ function Portal({ session, services }: { session: Session; services: Service[] }
         </div>
         <button onClick={() => c.auth.signOut()} className="btn-ghost">Sign out</button>
       </div>
-      <div className="mt-8 flex gap-2 overflow-x-auto border-b border-line">
-        {tabs.map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={`whitespace-nowrap border-b-2 px-4 py-3 text-sm ${tab === k ? "border-accent text-ink" : "border-transparent text-muted"}`}>{l}</button>)}
-      </div>
+      <TabBar tabs={tabs} tab={tab} onPick={setTab} />
       <div className="mt-8">
         {tab === "profile" && <ProfileEditor staff={me} services={services} uid={session.user.id} onSave={async (patch) => {
           const { error } = await c.from("site_staff").update(patch).eq("id", me.id);
@@ -155,6 +153,35 @@ function Portal({ session, services }: { session: Session; services: Service[] }
 }
 
 // ---------- Profile editor (used by staff, and in demo mode) ----------
+// The tab row scrolls sideways when it doesn't fit. Small arrows at the edges show there is more.
+export function TabBar({ tabs, tab, onPick }: { tabs: string[][]; tab: string; onPick: (k: string) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState({ left: false, right: false });
+  useEffect(() => {
+    const el = ref.current; if (!el) return;
+    const check = () => setMore({ left: el.scrollLeft > 4, right: el.scrollLeft + el.clientWidth < el.scrollWidth - 4 });
+    check();
+    el.addEventListener("scroll", check, { passive: true }); window.addEventListener("resize", check);
+    return () => { el.removeEventListener("scroll", check); window.removeEventListener("resize", check); };
+  }, [tabs.length]);
+  const nudge = (dir: 1 | -1) => ref.current?.scrollBy({ left: dir * Math.max(160, ref.current.clientWidth * 0.6), behavior: "smooth" });
+  const arrow = (dir: 1 | -1) => (
+    <button type="button" onClick={() => nudge(dir)} aria-label={dir > 0 ? "More tabs" : "Earlier tabs"}
+      className={`absolute inset-y-0 z-10 flex w-12 items-center text-accent ${dir > 0 ? "right-0 justify-end bg-gradient-to-l" : "left-0 justify-start bg-gradient-to-r"} from-bg from-45% to-transparent`}>
+      <svg width="14" height="14" viewBox="0 0 12 12" aria-hidden><path d={dir > 0 ? "M3.5 1.5 9 6l-5.5 4.5Z" : "M8.5 1.5 3 6l5.5 4.5Z"} fill="currentColor" /></svg>
+    </button>
+  );
+  return (
+    <div className="relative mt-8 border-b border-line">
+      {more.left && arrow(-1)}
+      <div ref={ref} className="flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {tabs.map(([k, l]) => <button key={k} onClick={(e) => { onPick(k); e.currentTarget.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" }); }} className={`-mb-px whitespace-nowrap border-b-2 px-4 py-3 text-sm ${tab === k ? "border-accent text-ink" : "border-transparent text-muted"}`}>{l}</button>)}
+      </div>
+      {more.right && arrow(1)}
+    </div>
+  );
+}
+
 export function ProfileEditor({ staff, services, uid, onSave }: { staff: Staff; services: Service[]; uid?: string; onSave: (patch: Partial<Staff>) => Promise<string | undefined> }) {
   const [d, setD] = useState<Staff>(staff);
   const [tag, setTag] = useState(""); const [state, setState] = useState<"" | "saving" | "saved" | string>("");

@@ -5,14 +5,18 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 // The colours themselves arrive as a stylesheet from the server (see lib/themes.ts).
 export type ThemeLite = { id: string; name: string; mood: string; dark: boolean; bg: string; accent: string; soft: string; ink: string; muted: string };
 type Choice = "auto" | "light" | "dark" | string;
-type ThemeCtx = { themes: ThemeLite[]; lightId: string; darkId: string; allowAll: boolean; choice: Choice; active: ThemeLite; setChoice: (c: Choice) => void };
+export type ThemeOffer = { themes: ThemeLite[]; lightId: string; darkId: string; allowAll: boolean };
+type ThemeCtx = ThemeOffer & { choice: Choice; active: ThemeLite; setChoice: (c: Choice) => void; setOffer: (o: ThemeOffer) => void };
 
 const blank: ThemeLite = { id: "", name: "", mood: "", dark: false, bg: "255 255 255", accent: "0 0 0", soft: "240 240 240", ink: "0 0 0", muted: "90 90 90" };
-const Ctx = createContext<ThemeCtx>({ themes: [], lightId: "", darkId: "", allowAll: false, choice: "auto", active: blank, setChoice: () => {} });
+const Ctx = createContext<ThemeCtx>({ themes: [], lightId: "", darkId: "", allowAll: false, choice: "auto", active: blank, setChoice: () => {}, setOffer: () => {} });
 export const useTheme = () => useContext(Ctx);
 const KEY = "emily-theme";
 
-export function ThemeProvider({ themes, lightId, darkId, allowAll, children }: { themes: ThemeLite[]; lightId: string; darkId: string; allowAll: boolean; children: React.ReactNode }) {
+export function ThemeProvider({ children, ...fromServer }: ThemeOffer & { children: React.ReactNode }) {
+  // The admin's theme page swaps this in place after a save, so the change shows without a reload.
+  const [offer, setOffer] = useState<ThemeOffer>(fromServer);
+  const { themes, lightId, darkId, allowAll } = offer;
   const [choice, set] = useState<Choice>("auto");
   const [sysDark, setSysDark] = useState(false);
 
@@ -40,7 +44,7 @@ export function ThemeProvider({ themes, lightId, darkId, allowAll, children }: {
     try { if (c === "auto") localStorage.removeItem(KEY); else localStorage.setItem(KEY, c); } catch {}
   }, []);
 
-  const value = useMemo(() => ({ themes, lightId, darkId, allowAll, choice, active, setChoice }), [themes, lightId, darkId, allowAll, choice, active, setChoice]);
+  const value = useMemo(() => ({ themes, lightId, darkId, allowAll, choice, active, setChoice, setOffer }), [themes, lightId, darkId, allowAll, choice, active, setChoice]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
