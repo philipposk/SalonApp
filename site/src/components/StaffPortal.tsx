@@ -5,7 +5,7 @@ import type { Session } from "@supabase/supabase-js";
 import { hasBackend, sb } from "@/lib/supabase";
 import { dayKey, fmtDay, fmtTime } from "@/lib/slots";
 import dynamic from "next/dynamic";
-import { defaultHomeFx, type HomeFx, type Product, type SalonSettings, type Service, type Staff, type WeekHours } from "@/lib/types";
+import { defaultHomeFx, tryOnCfg, type HomeFx, type Product, type SalonSettings, type Service, type Staff, type TryOnCfg, type WeekHours } from "@/lib/types";
 import { eur } from "@/lib/money";
 import { ProductImage } from "./ProductImage";
 import { Avatar } from "./Avatar";
@@ -541,6 +541,8 @@ function SalonAdmin() {
   useEffect(() => { load(); }, [load]);
   if (loadErr) return <div><p className="text-muted">Couldn't load the salon info.</p><button onClick={load} className="btn-ghost mt-3">Try again</button></div>;
   if (!s) return <p className="text-muted">Loading…</p>;
+  const tc = tryOnCfg(s);
+  const setTry = (p: TryOnCfg) => { setS({ ...s, tryon: { ...tc, ...p } }); setSaved(false); };
   const f = (k: keyof SalonSettings, label: string) => (
     <L label={label}><input className="input" value={(s[k] as string) ?? ""} onChange={(e) => { setS({ ...s, [k]: e.target.value }); setSaved(false); }} /></L>
   );
@@ -555,6 +557,23 @@ function SalonAdmin() {
         <input type="checkbox" className="mt-1" checked={!!s.verify_email} onChange={(e) => { setS({ ...s, verify_email: e.target.checked }); setSaved(false); }} />
         <span><span className="font-medium">Email code for online bookings</span><br /><span className="text-muted">When on, customers must give an email and type the code we send them before the booking counts. Fake phone numbers and booking limits are always checked either way.</span></span>
       </label>
+      <fieldset className="grid gap-4 rounded-xl border border-line p-4 text-sm">
+        <legend className="px-1 font-medium">Nail try-on: beautify (hand retouch)</legend>
+        <L label="Beautify">
+          <select className="input" value={tc.beautify} onChange={(e) => setTry({ beautify: e.target.value as TryOnCfg["beautify"] })}>
+            <option value="on">Always on</option><option value="user">Let the visitor choose (starts on)</option><option value="off">Off</option>
+          </select>
+        </L>
+        {tc.beautify !== "off" && <>
+          <L label={`Strength: ${tc.level}${tc.level < 35 ? " (light)" : tc.level < 70 ? " (medium)" : " (strong)"}`}>
+            <input type="range" min={10} max={100} step={5} value={tc.level} onChange={(e) => setTry({ level: Number(e.target.value) })} />
+          </L>
+          <label className="flex items-start gap-3">
+            <input type="checkbox" className="mt-1" checked={tc.animated} onChange={(e) => setTry({ animated: e.target.checked })} />
+            <span><span className="font-medium">Animated glow</span><br /><span className="text-muted">Light moves over the nails and a soft glow drifts across the hand.</span></span>
+          </label>
+        </>}
+      </fieldset>
       {([["client", "Emails to clients", "Confirmation, a reminder the day before and 2 hours before, with a link to change or cancel."],
          ["salon", "Emails to the salon", "New, moved and cancelled bookings go to every admin, the booked team member and the salon email above. Bookings that look like a mistake are marked."]] as const).map(([k, title, sub]) => (
         <label key={k} className="flex items-start gap-3 rounded-xl border border-line p-4 text-sm">

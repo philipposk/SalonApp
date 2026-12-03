@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { nailDesigns, type NailDesign } from "@/lib/tryon";
 import type { Hint, NailEngine } from "@/lib/nailEngine";
+import type { tryOnCfg } from "@/lib/types";
 import { loadImage } from "./PhotoPicker";
 import { CameraIcon, CloseIcon, HandIcon } from "./Icons";
 
@@ -26,7 +27,7 @@ const icon = { width: 20, height: 20, viewBox: "0 0 24 24", fill: "none", stroke
 const FlipIcon = () => (<svg {...icon}><path d="M4 9a8 8 0 0 1 14.2-3.6L20 7.5M20 4v3.5h-3.5M20 15a8 8 0 0 1-14.2 3.6L4 16.5M4 20v-3.5h3.5" /></svg>);
 const PhotoIcon = () => (<svg {...icon}><rect x="3.5" y="4.5" width="17" height="15" rx="2.5" /><circle cx="9" cy="10" r="1.6" /><path d="m4.5 17 4.6-4.2 3.3 2.9 2.7-2.3 4.4 3.8" /></svg>);
 
-export function NailTryOn() {
+export function NailTryOn({ cfg }: { cfg: ReturnType<typeof tryOnCfg> }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -81,7 +82,9 @@ export function NailTryOn() {
   }, []);
 
   useEffect(() => { engineRef.current?.setDesign(design); }, [design, load]);
-  useEffect(() => { engineRef.current?.setBeautify(beautify); }, [beautify, load]);
+  // the salon decides: always on, off, or the visitor's choice; and how strong
+  const retouch = cfg.beautify === "on" || (cfg.beautify === "user" && beautify) ? cfg.level / 100 : 0;
+  useEffect(() => { engineRef.current?.setBeautify(retouch); engineRef.current?.setAnimated(cfg.animated && retouch > 0); }, [retouch, cfg.animated, load]);
 
   const startCamera = useCallback(async (want: "environment" | "user") => {
     const id = ++ticket.current;
@@ -92,7 +95,7 @@ export function NailTryOn() {
     const enginePending = getEngine(); // model download starts while the visitor answers the permission prompt
     enginePending.catch(() => {});
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: want }, width: { ideal: 1280 }, height: { ideal: 720 } } });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: want }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } });
       if (id !== ticket.current) { stream.getTracks().forEach((t) => t.stop()); return; }
       streamRef.current = stream;
       const settings = stream.getVideoTracks()[0]?.getSettings() || {};
@@ -242,10 +245,10 @@ export function NailTryOn() {
           ))}
         </div>
 
-        <label className="mt-5 flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-line bg-surface px-4 py-3 text-sm">
-          <span><span className="font-medium">Smooth skin</span><span className="block text-xs text-muted">A light touch-up on your hand</span></span>
+        {cfg.beautify === "user" && <label className="mt-5 flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-line bg-surface px-4 py-3 text-sm">
+          <span><span className="font-medium">Beautify</span><span className="block text-xs text-muted">Smoother, brighter skin on your hand</span></span>
           <input type="checkbox" checked={beautify} onChange={(e) => setBeautify(e.target.checked)} className="h-5 w-5 accent-[rgb(var(--accent))]" />
-        </label>
+        </label>}
 
         <div className="card mt-5 flex items-center justify-between gap-4 p-5">
           <div>

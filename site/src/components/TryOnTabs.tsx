@@ -2,9 +2,10 @@
 import { useEffect, useState } from "react";
 import { NailTryOn } from "./NailTryOn";
 import { HairTryOn } from "./HairTryOn";
+import type { tryOnCfg } from "@/lib/types";
 import { HandIcon, ScissorsIcon } from "./Icons";
 
-export function TryOnTabs({ initial }: { initial: "nails" | "hair" }) {
+export function TryOnTabs({ initial, cfg }: { initial: "nails" | "hair"; cfg: ReturnType<typeof tryOnCfg> }) {
   const [tab, setTab] = useState(initial);
   useEffect(() => { history.replaceState(null, "", `/try-on?for=${tab}`); }, [tab]);
   return (
@@ -18,7 +19,7 @@ export function TryOnTabs({ initial }: { initial: "nails" | "hair" }) {
         ))}
       </div>
       {/* both stay mounted so photos and previews survive switching tabs */}
-      <div className="mt-8" hidden={tab !== "nails"}><NailTryOn /></div>
+      <div className="mt-8" hidden={tab !== "nails"}><NailTryOn cfg={cfg} /></div>
       <div className="mt-8" hidden={tab !== "hair"}><HairTryOn /></div>
     </>
   );

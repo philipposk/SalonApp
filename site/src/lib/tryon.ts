@@ -10,15 +10,15 @@ export type NailDesign = {
   base: string; // main colour (swatch)
   accent?: string; // tip / glitter / second colour (swatch)
   service: string; // service id to book this look
-  sheer?: number; // how much of the natural nail shows through (opacity 0..1, default 0.96)
+  sheer?: number; // how much of the natural nail shows through (opacity 0..1, default 1 = fully opaque)
   look: string; // what the manicure looks like, for the image model
 };
 
 export const nailDesigns: NailDesign[] = [
   { id: "classic-red", name: "Classic red", finish: "gloss", base: "#b3121f", service: "gel-nails", look: "an opaque classic true-red gel polish (colour close to #b3121f) with a high-gloss top coat" },
-  { id: "milky-pink", name: "Milky pink", finish: "gloss", base: "#f0c4c6", sheer: 0.78, service: "gel-nails", look: "a sheer milky baby-pink gel polish (colour close to #f0c4c6), slightly translucent, with a glossy top coat" },
-  { id: "french", name: "French tips", finish: "french", base: "#f1cdc6", accent: "#fbfaf7", sheer: 0.8, service: "gel-nails", look: "a classic French manicure: a sheer natural pink base with a thin, crisp, soft-white smile line on the free edge of each nail, glossy top coat" },
-  { id: "babyboomer", name: "Baby boomer", finish: "ombre", base: "#efc2bb", accent: "#fbf6f2", sheer: 0.86, service: "acrylic-nails", look: "a baby boomer ombre: soft nude pink at the cuticle fading smoothly into milky white at the tip, with no hard line, glossy top coat" },
+  { id: "milky-pink", name: "Milky pink", finish: "gloss", base: "#f0c4c6", sheer: 0.9, service: "gel-nails", look: "a sheer milky baby-pink gel polish (colour close to #f0c4c6), slightly translucent, with a glossy top coat" },
+  { id: "french", name: "French tips", finish: "french", base: "#f1cdc6", accent: "#fbfaf7", sheer: 0.9, service: "gel-nails", look: "a classic French manicure: a sheer natural pink base with a thin, crisp, soft-white smile line on the free edge of each nail, glossy top coat" },
+  { id: "babyboomer", name: "Baby boomer", finish: "ombre", base: "#efc2bb", accent: "#fbf6f2", sheer: 0.93, service: "acrylic-nails", look: "a baby boomer ombre: soft nude pink at the cuticle fading smoothly into milky white at the tip, with no hard line, glossy top coat" },
   { id: "cherry-wine", name: "Cherry wine", finish: "gloss", base: "#5a0f1e", service: "gel-nails", look: "an opaque deep cherry-wine burgundy gel polish (colour close to #5a0f1e) with a high-gloss top coat" },
   { id: "chrome", name: "Silver chrome", finish: "chrome", base: "#c9ccd2", accent: "#ffffff", service: "gel-nails", look: "a mirror silver chrome powder finish that reflects the surroundings like polished metal" },
   { id: "gold-glitter", name: "Gold glitter", finish: "glitter", base: "#d8b35f", accent: "#fff3c4", service: "gel-nails", look: "a dense, fine champagne-gold glitter gel polish that sparkles in the light, sealed under a smooth glossy top coat" },
