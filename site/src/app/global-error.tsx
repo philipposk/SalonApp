@@ -12,7 +12,7 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
           <h1 style={{ fontWeight: 300, letterSpacing: ".2em", textTransform: "uppercase" }}>Emily Nail Bar</h1>
           <p>Κάτι πήγε στραβά. Something went wrong.</p>
           <p><a href="tel:+302130990353" style={{ color: "inherit" }}>+30 21 3099 0353</a></p>
-          <button onClick={reset} style={{ padding: "10px 20px", borderRadius: 999, border: "1px solid #60171D", background: "transparent", color: "inherit", cursor: "pointer" }}>Δοκιμάστε ξανά / Try again</button>
+          <button onClick={reset} style={{ padding: "10px 20px", borderRadius: 999, border: "1px solid #60171D", background: "transparent", color: "inherit", cursor: "pointer" }}>Νέα προσπάθεια / Try again</button>
         </div>
       </body>
     </html>

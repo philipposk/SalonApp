@@ -10,7 +10,7 @@ import { MobileBar } from "@/components/MobileBar";
 import { getSettings } from "@/lib/data";
 import { isSimple } from "@/lib/types";
 import { getLang } from "@/lib/lang";
-import { dicts } from "@/lib/i18n";
+import { visitorDict } from "@/lib/i18n";
 import { LangProvider } from "@/components/Lang";
 import { SITE_URL } from "@/lib/site";
 import { Backdrop, fxBootScript } from "@/components/immersive/Backdrop";
@@ -42,7 +42,7 @@ const sans = Inter({ subsets: ["latin", "latin-ext", "greek"], weight: ["300", "
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const s = await getSettings(); const t = dicts[getLang()];
+  const s = await getSettings(); const t = visitorDict(getLang(), s.greek_address);
   return {
     metadataBase: new URL(SITE_URL),
     title: { default: `${s.name} | ${t.meta.title}`, template: `%s | ${s.name}` },
@@ -76,7 +76,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <script dangerouslySetInnerHTML={{ __html: fxBootScript }} />
         <Backdrop fx={settings.home_fx} />
         <Motion />
-        <LangProvider lang={lang}>
+        <LangProvider lang={lang} address={settings.greek_address}>
         <ThemeProvider {...offer}>
           <Header name={settings.name} phone={settings.phone} club={settings.club?.enabled !== false && !isSimple(settings)} simple={isSimple(settings)} />
           <main>{children}</main>

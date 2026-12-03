@@ -15,7 +15,7 @@ export default function NotFound() {
           <p className="mx-auto mt-5 max-w-sm text-muted">{el ? "Ο σύνδεσμος ίσως άλλαξε ή δεν υπάρχει πια." : "The link may have changed or no longer exists."}</p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <Link href="/" className="btn-primary">{el ? "Αρχική σελίδα" : "Home page"}</Link>
-            <Link href="/book" className="btn-ghost">{el ? "Κλείστε ραντεβού" : "Book now"}</Link>
+            <Link href="/book" className="btn-ghost">{el ? "Κράτηση ραντεβού" : "Book now"}</Link>
           </div>
         </div>
       </div>
