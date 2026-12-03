@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { artColours, nailArts, nailCharms, nailDesigns, nailLengths, nailShapes, type NailArt, type NailCharm, type NailDesign, type NailLength, type NailLook, type NailShape } from "@/lib/tryon";
 import type { Hint, NailEngine } from "@/lib/nailEngine";
 import type { tryOnCfg } from "@/lib/types";
@@ -64,19 +64,48 @@ export function NailTryOn({ cfg, visible = true }: { cfg: ReturnType<typeof tryO
   const [tab, setTab] = useState<Tab>("shade");
   const [shapeId, setShapeId] = useState<NailShape>("natural");
   const [lengthId, setLengthId] = useState<NailLength>("natural");
+  const lengthControlId = useId();
+  const lengthRailRef = useRef<HTMLDivElement>(null);
+  const lengthScrollTimer = useRef<ReturnType<typeof setTimeout>>();
+  const lengthSync = useRef<{ tab: Tab; shapeId: NailShape } | null>(null);
   const [art, setArt] = useState<NailArt>("none");
   const [charm, setCharm] = useState<NailCharm>("none");
   const [colour, setColour] = useState(artColours[0].id);
   const [accent, setAccent] = useState(false);
 
   // what the salon offers (Admin > Salon info)
-  const lengths = nailLengths.map((l) => (l.id === "natural" ? l : { ...l, cm: cfg.lengths[l.id] ?? 0 })).filter((l) => l.id === "natural" || l.cm > 0);
+  const lengths = nailLengths
+    .map((l) => (l.id === "natural" ? l : { ...l, cm: cfg.lengths[l.id] ?? 0 }))
+    .filter((l) => l.id === "natural" || l.cm > 0)
+    .sort((a, b) => a.cm - b.cm);
   const longest = Math.max(...lengths.map((l) => l.cm));
   const shapes = nailShapes.filter((s) => s.id === "natural" || (!cfg.no_shapes.includes(s.id) && s.min <= longest));
   const arts = nailArts.filter((a) => a.id === "none" || !cfg.no_arts.includes(a.id));
   const charms = nailCharms.filter((c) => c.id === "none" || !cfg.no_charms.includes(c.id));
   const shape = shapes.find((s) => s.id === shapeId) ?? shapes[0];
-  const length = lengths.find((l) => l.id === lengthId) ?? lengths[0];
+  const firstAllowedLength = lengths.findIndex((l) => l.cm >= shape.min);
+  const lengthIndex = Math.max(firstAllowedLength, lengths.findIndex((l) => l.id === lengthId));
+  const length = lengths[lengthIndex] ?? lengths[0];
+  const centerLength = (id: NailLength) => {
+    const rail = lengthRailRef.current;
+    const stop = rail?.querySelector<HTMLElement>(`[data-length="${id}"]`);
+    if (rail && stop) rail.scrollLeft += stop.getBoundingClientRect().left + stop.offsetWidth / 2 -
+      rail.getBoundingClientRect().left - rail.clientWidth / 2;
+  };
+  useEffect(() => {
+    // When the shape or tab changes, center the effective selection. Normal
+    // swipe updates must not interfere with the browser's own snap scrolling.
+    if (lengthSync.current?.tab === tab && lengthSync.current.shapeId === shapeId) return;
+    lengthSync.current = { tab, shapeId };
+    if (tab === "shape") centerLength(length.id);
+  }, [tab, shapeId, length.id]);
+  useEffect(() => () => clearTimeout(lengthScrollTimer.current), []);
+
+  const setLengthStop = (index: number) => {
+    const next = lengths[Math.max(firstAllowedLength, Math.min(index, lengths.length - 1))];
+    setLengthId(next.id);
+    centerLength(next.id);
+  };
   const pickShape = (s: (typeof shapes)[number]) => {
     setShapeId(s.id);
     // a pointed or coffin tip needs some length to be filed from
@@ -410,20 +439,57 @@ export function NailTryOn({ cfg, visible = true }: { cfg: ReturnType<typeof tryO
               </div>
             )}
             {lengths.length > 1 && (
-              <div>
-                <div className="mb-2 text-xs font-medium text-muted">{t.length}</div>
-                <div className="flex flex-wrap gap-2">
-                  {lengths.map((l) => {
-                    const short = l.cm < shape.min;
-                    return (
-                      <button key={l.id} onClick={() => setLengthId(l.id)} aria-pressed={length.id === l.id} disabled={short} data-id={l.id}
-                        className={`${chip} ${length.id === l.id ? chipOn : chipOff} disabled:cursor-not-allowed disabled:opacity-40`}>
-                        {nm("length", l)}{l.cm > 0 && <span className="ml-1.5 text-xs opacity-70">+{l.cm.toLocaleString(lang === "el" ? "el-GR" : "en-GB")} cm</span>}
-                      </button>
-                    );
-                  })}
+              <div className="min-w-0">
+                <div className="flex items-center justify-between gap-2">
+                  <span id={`${lengthControlId}-label`} className="text-xs font-medium text-muted">{t.length}</span>
+                  <span className="text-xs font-medium tabular-nums text-ink">
+                    {length.cm === 0 ? nm("length", length) : `+${length.cm.toLocaleString(lang === "el" ? "el-GR" : "en-GB")} cm`}
+                  </span>
                 </div>
-                {shape.min > 0 && <p className="mt-2 text-xs text-muted">{t.needsLength(nm("shape", shape))}</p>}
+                <div ref={lengthRailRef} role="listbox" aria-labelledby={`${lengthControlId}-label`}
+                  aria-activedescendant={`${lengthControlId}-${length.id}`}
+                  aria-describedby={shape.min > 0 ? `${lengthControlId}-minimum` : undefined}
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    const next = e.key === "ArrowLeft" ? lengthIndex - 1 : e.key === "ArrowRight" ? lengthIndex + 1
+                      : e.key === "Home" ? firstAllowedLength : e.key === "End" ? lengths.length - 1 : null;
+                    if (next === null) return;
+                    e.preventDefault();
+                    setLengthStop(next);
+                  }}
+                  onScroll={() => {
+                    clearTimeout(lengthScrollTimer.current);
+                    lengthScrollTimer.current = setTimeout(() => {
+                      const rail = lengthRailRef.current;
+                      if (!rail) return;
+                      const bounds = rail.getBoundingClientRect();
+                      const center = bounds.left + rail.clientWidth / 2;
+                      const stops = Array.from(rail.querySelectorAll<HTMLElement>("[data-length]"));
+                      const nearest = stops.reduce<HTMLElement | null>((best, stop) => {
+                        const distance = (item: HTMLElement) => Math.abs(item.getBoundingClientRect().left + item.offsetWidth / 2 - center);
+                        return !best || distance(stop) < distance(best) ? stop : best;
+                      }, null);
+                      if (nearest?.dataset.length) setLengthId(nearest.dataset.length as NailLength);
+                    }, 120);
+                  }}
+                  className="my-1 flex min-w-0 snap-x snap-mandatory overflow-x-auto overscroll-x-contain rounded-lg border border-line bg-surface [scrollbar-width:none] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent [&::-webkit-scrollbar]:hidden">
+                  <div className="w-[calc(50%-2rem)] shrink-0" aria-hidden="true" />
+                  {lengths.slice(firstAllowedLength).map((stop, i) => (
+                    <div id={`${lengthControlId}-${stop.id}`} role="option" aria-selected={stop.id === length.id} key={stop.id} data-length={stop.id}
+                      aria-label={`${nm("length", stop)}, ${stop.cm.toLocaleString(lang === "el" ? "el-GR" : "en-GB")} cm`}
+                      onClick={() => setLengthStop(i + firstAllowedLength)}
+                      className="flex h-12 w-16 shrink-0 cursor-pointer snap-center select-none flex-col items-center justify-center gap-1 text-[11px] tabular-nums text-muted aria-selected:font-semibold aria-selected:text-accent">
+                      <span className={`w-px bg-current ${stop.id === length.id ? "h-3 opacity-100" : "h-2 opacity-50"}`} aria-hidden="true" />
+                      <span aria-hidden="true">{stop.cm.toLocaleString(lang === "el" ? "el-GR" : "en-GB")}</span>
+                    </div>
+                  ))}
+                  <div className="w-[calc(50%-2rem)] shrink-0" aria-hidden="true" />
+                </div>
+                <div aria-hidden="true" className="flex justify-between gap-2 text-xs tabular-nums text-muted">
+                  <span>{firstAllowedLength === 0 ? `0 · ${nm("length", lengths[0])}` : `+${lengths[firstAllowedLength].cm.toLocaleString(lang === "el" ? "el-GR" : "en-GB")} cm`}</span>
+                  <span>+{longest.toLocaleString(lang === "el" ? "el-GR" : "en-GB")} cm</span>
+                </div>
+                {shape.min > 0 && <p id={`${lengthControlId}-minimum`} className="mt-2 text-xs text-muted">{t.needsLength(nm("shape", shape))}</p>}
               </div>
             )}
           </div>
@@ -433,7 +499,11 @@ export function NailTryOn({ cfg, visible = true }: { cfg: ReturnType<typeof tryO
           <div className="grid gap-5">
             <div className="flex flex-wrap gap-2">
               {tab === "art"
-                ? arts.map((a) => <button key={a.id} onClick={() => setArt(a.id)} aria-pressed={look.art === a.id} data-id={a.id} className={`${chip} ${look.art === a.id ? chipOn : chipOff}`}>{nm("art", a)}</button>)
+                ? arts.map((a) => <button key={a.id} type="button" onClick={() => setArt(a.id)} aria-pressed={look.art === a.id}
+                  aria-label={nm("art", a)} title={nm("art", a)} data-id={a.id}
+                  className={`grid h-14 w-12 place-items-center rounded-lg border transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${look.art === a.id ? "border-accent bg-surface ring-2 ring-accent/20" : "border-transparent hover:border-line"}`}>
+                  <ArtSwatch art={a.id} ink={look.artColour} darkInk={colour === "black" || colour === "red"} />
+                </button>)
                 : charms.map((c) => <button key={c.id} onClick={() => setCharm(c.id)} aria-pressed={look.charm === c.id} data-id={c.id} className={`${chip} ${look.charm === c.id ? chipOn : chipOff}`}>{nm("charm", c)}</button>)}
             </div>
             {tab === "art" && look.art !== "none" && (
@@ -471,6 +541,35 @@ export function NailTryOn({ cfg, visible = true }: { cfg: ReturnType<typeof tryO
     </div>
   );
 }
+
+/** The nail engine uses WebGL; these lightweight SVGs mirror its motif choices. */
+function ArtSwatch({ art, ink, darkInk }: { art: NailArt; ink: string; darkInk: boolean }) {
+  const clip = useId();
+  const nail = "M3 15C3 7 8 3 14 3s11 4 11 12v18c0 5-4 8-11 8S3 38 3 33Z";
+  const heart = "M0 5C-3 3-7 0-7-3s4-5 7-1c3-4 7-2 7 1s-4 6-7 8Z";
+  const spark = "M0-6 1.5-1.5 5 0 1.5 1.5 0 6-1.5 1.5-5 0-1.5-1.5Z";
+  return (
+    <svg width="30" height="46" viewBox="0 0 28 44" aria-hidden="true" focusable="false">
+      <defs><clipPath id={clip}><path d={nail} /></clipPath></defs>
+      <path d={nail} fill={darkInk ? "#edbcc7" : "#805064"} stroke="rgba(0,0,0,.2)" />
+      <g fill={ink} clipPath={`url(#${clip})`}>
+        {art === "french" && <path d="M1 0h26v12C20 19 8 19 1 12Z" />}
+        {art === "dots" && [8, 15, 22, 29, 36].map((y, i) => <g key={y}>{(i % 2 ? [6, 14, 22] : [10, 18]).map((x) => <circle key={x} cx={x} cy={y} r={1.6} />)}</g>)}
+        {art === "hearts" && <><path d={heart} transform="translate(14 24)" /><path d={heart} transform="translate(19 13) scale(.5)" /></>}
+        {art === "lines" && <path d="M1 19l26 11M1 23l26 11M1 14l26 11" fill="none" stroke={ink} strokeWidth="1.25" />}
+        {art === "flowers" && [[16, 20, 1], [10, 30, .68]].map(([x, y, scale]) => (
+          <g key={x} transform={`translate(${x} ${y}) scale(${scale})`}>
+            {[0, 72, 144, 216, 288].map((angle) => <ellipse key={angle} cx={0} cy={-3} rx={1.7} ry={2.6} transform={`rotate(${angle})`} />)}
+            <circle r={1.65} fill="#edb833" />
+          </g>
+        ))}
+        {art === "stars" && <><path d={spark} transform="translate(13 23)" /><path d={spark} transform="translate(20 13) scale(.48)" /><path d={spark} transform="translate(9 33) scale(.52)" /></>}
+      </g>
+      <path d="M8 16v13" stroke="white" opacity=".27" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 
 function NailSwatch({ d }: { d: NailDesign }) {
   const bg =
