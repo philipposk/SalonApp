@@ -68,7 +68,7 @@ const el: typeof en = {
     "charm:none": "Χωρίς", "charm:gems": "Στρας", "charm:pearls": "Πέρλες", "charm:drops": "Σταγόνες",
     "colour:white": "Λευκό", "colour:black": "Μαύρο", "colour:gold": "Χρυσό", "colour:silver": "Ασημί", "colour:red": "Κόκκινο", "colour:pink": "Ροζ",
     // hairstyles
-    "hair:long-layers": "Μακριά φιλαριστά", "hair:curtain-bangs": "Αφέλειες κουρτίνα", "hair:bob": "Ίσιο καρέ", "hair:pixie": "Pixie", "hair:beach-waves": "Beach waves", "hair:curls": "Μεγάλες μπούκλες",
+    "hair:long-layers": "Μακριά φιλαριστά", "hair:curtain-bangs": "Αφέλειες κουρτίνα", "hair:bob": "Ίσιο καρέ", "hair:french-bob": "Γαλλικό καρέ", "hair:pixie": "Pixie", "hair:beach-waves": "Beach waves", "hair:curls": "Μεγάλες μπούκλες",
     "hair:balayage": "Balayage καραμέλα", "hair:copper": "Χάλκινο κόκκινο", "hair:platinum": "Πλατινέ ξανθό", "hair:updo": "Βραδινό updo",
   },
   hairSoonTitle: "Οι δοκιμές χτενισμάτων έρχονται σύντομα", hairSoonText: "Στο μεταξύ, κλείστε ένα ραντεβού με την κομμώτριά μας.", bookHaircut: "Κλείστε κούρεμα",
@@ -78,7 +78,7 @@ const el: typeof en = {
   pickStyle: "Διαλέξτε στυλ", left: (n) => (n > 0 ? (n === 1 ? "1 δοκιμή ακόμη σήμερα" : `${n} δοκιμές ακόμη σήμερα`) : "Δεν έμειναν δοκιμές για σήμερα"),
   selfieFirst: "Προσθέστε πρώτα μια selfie και μετά πατήστε ένα στυλ για να το δείτε πάνω σας.", loveThe: (n) => `Σας άρεσε το ${n};`, foundLook: "Βρήκατε το look σας;",
   showStylist: "Δείξτε την προεπισκόπηση στην κομμώτριά σας στο ραντεβού.", hairNote: "Οι προεπισκοπήσεις γίνονται με AI και είναι ενδεικτικές: το αποτέλεσμα εξαρτάται από τον τύπο και το μήκος των μαλλιών σας.", wrong: "Κάτι πήγε στραβά.",
-  hairHints: { "long-layers": "Απαλά, γύρω από το πρόσωπο", "curtain-bangs": "Αφέλειες με χωρίστρα", bob: "Στο ύψος του πιγουνιού", pixie: "Κοντό και κομψό", "beach-waves": "Χαλαροί κυματισμοί", curls: "Όγκος και κίνηση",
+  hairHints: { "long-layers": "Απαλά, γύρω από το πρόσωπο", "curtain-bangs": "Αφέλειες με χωρίστρα", bob: "Στο ύψος του πιγουνιού", "french-bob": "Γυριστές άκρες και ανάλαφρες αφέλειες", pixie: "Κοντό και κομψό", "beach-waves": "Χαλαροί κυματισμοί", curls: "Όγκος και κίνηση",
     balayage: "Ηλιόλουστο χρώμα", copper: "Ζεστό και τολμηρό", platinum: "Παγωμένο και φωτεινό", updo: "Κομψός κότσος" },
 };
 
