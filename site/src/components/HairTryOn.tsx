@@ -1,6 +1,6 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
-import { LegalNote } from "./LegalNote";
+import { HairColourPreview } from "./HairColourPreview";
 import { track } from "@/lib/track";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -10,8 +10,10 @@ import { CheckIcon } from "./Icons";
 import { useLang } from "./Lang";
 import { nameOf, tryonDicts } from "@/lib/tryonText";
 
-export function HairTryOn() {
-  const t = tryonDicts[useLang()];
+export function HairTryOn({ hairServices }: { hairServices: string[] }) {
+  const lang = useLang();
+  const t = tryonDicts[lang];
+  const [consent, setConsent] = useState(false);
   const hn = (s: HairStyle) => nameOf(t, `hair:${s.id}`, s.name);
   const [info, setInfo] = useState<{ enabled: boolean; left: number } | null>(null);
   const [photo, setPhoto] = useState<string>("");
@@ -27,28 +29,28 @@ export function HairTryOn() {
   }, []);
 
   const onFile = useCallback(async (f: File) => {
-    setError("");
+    setError(""); setPhoto(""); setResults({}); setActive(""); setBusy(""); setShowOriginal(false);
     const gen = ++photoGen.current;
     try {
       const c = await loadImage(f, 768);
       if (gen !== photoGen.current) return;
       setPhoto(c.toDataURL("image/jpeg", 0.85));
       setResults({}); setActive(""); setBusy("");
-    } catch (e) { if (gen === photoGen.current) setError(e instanceof Error ? e.message : t.errPhoto); }
+    } catch (e) { if (gen === photoGen.current) setError(t.errPhoto); }
   }, []);
 
   const tryStyle = async (s: HairStyle) => {
     setError("");
     if (results[s.id]) { setActive(s.id); return; }
-    if (!photo || busy) return;
+    if (!photo || busy || !consent) return;
     const gen = photoGen.current;
     setBusy(s.id); setActive(s.id);
     try {
-      const r = await fetch("/api/try-on", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ style: s.id, image: photo }) });
+      const r = await fetch("/api/try-on", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind: "hair", style: s.id, image: photo, consent: true }) });
       const j = await r.json();
       if (typeof j.left === "number") setInfo((i) => (i ? { ...i, left: j.left } : i));
       if (gen !== photoGen.current) return;
-      if (!r.ok || !j.image) throw new Error(j.error || t.wrong);
+      if (!r.ok || !j.image) throw new Error(r.status === 422 ? (lang === "el" ? "Δοκιμάστε μια καθαρή, φωτεινή selfie όπου φαίνονται τα μαλλιά σας." : "Try a clear, well-lit selfie with your hair visible.") : t.wrong);
       track("tryon", "hair");
       setResults((x) => ({ ...x, [s.id]: j.image }));
     } catch (e) {
@@ -59,25 +61,29 @@ export function HairTryOn() {
   };
 
   const current = hairStyles.find((s) => s.id === active);
+  const bookService = current?.id === "updo" && hairServices.includes("coiffure") ? "coiffure" : hairServices.includes("haircut") ? "haircut" : null;
   const shown = !showOriginal && active && results[active] ? results[active] : photo;
   const outOfTries = info?.enabled && info.left <= 0;
 
-  if (info && !info.enabled) {
-    return (
-      <div className="card p-8 text-center">
-        <div className="font-display text-2xl">{t.hairSoonTitle}</div>
-        <p className="mx-auto mt-2 max-w-md text-muted">{t.hairSoonText}</p>
-        <Link href="/book?service=haircut" className="btn-primary mt-6">{t.bookHaircut}</Link>
-      </div>
-    );
-  }
-
   return (
-    <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1.2fr_1fr] [&>*]:min-w-0">
-      <div>
+    <div className="space-y-8">
+      <HairColourPreview canBook={hairServices.includes("haircut")} />
+      {info?.enabled && <details className="card p-5 md:p-6">
+        <summary className="cursor-pointer font-display text-2xl">{lang === "el" ? "Δοκιμή κουρέματος με AI" : "Try a haircut with AI"}</summary>
+        <label className="my-4 flex max-w-2xl items-start gap-3 text-sm text-muted">
+          <input type="checkbox" checked={consent} onChange={(e) => {
+            setConsent(e.target.checked);
+            if (!e.target.checked) {
+              ++photoGen.current;
+              setPhoto(""); setResults({}); setActive(""); setBusy(""); setError(""); setShowOriginal(false);
+            }
+          }} className="mt-1 accent-accent" />
+          <span>{lang === "el" ? "Συμφωνώ να σταλεί η φωτογραφία μου σε εξωτερικό πάροχο AI όταν επιλέξω κούρεμα." : "I agree to send my photo to an external AI provider when I choose a haircut."}{" "}<Link href="/privacy" className="underline">{lang === "el" ? "Πολιτική απορρήτου" : "Privacy policy"}</Link></span>
+        </label>
+        {consent && <div className="grid gap-8 lg:grid-cols-[1.2fr_1fr] [&>*]:min-w-0">
+        <div>
         {!photo ? (
-          <><PhotoPicker onFile={onFile} title={t.addSelfie} tip={t.selfieTip} />
-          <LegalNote kind="photo" className="mt-3 text-center text-xs text-muted" /></>
+          <PhotoPicker onFile={onFile} title={t.addSelfie} tip={lang === "el" ? "Κοιτάξτε την κάμερα με καλό φωτισμό και τα μαλλιά σας ορατά." : "Face the camera in good light and keep your hair visible."} />
         ) : (
           <div className="relative overflow-hidden rounded-xl2 border border-line bg-soft">
             <img src={shown} alt={current && !showOriginal ? t.youWith(hn(current)) : t.yourPhoto} className="mx-auto block h-auto max-h-[70vh] w-auto max-w-full" />
@@ -136,15 +142,17 @@ export function HairTryOn() {
           })}
         </div>
         {!photo && <p className="mt-3 text-xs text-muted">{t.selfieFirst}</p>}
-        <div className="card mt-6 flex items-center justify-between gap-4 p-5">
+        {bookService && <div className="card mt-6 flex items-center justify-between gap-4 p-5">
           <div>
             <div className="font-display text-xl">{current ? t.loveThe(hn(current)) : t.foundLook}</div>
             <div className="text-sm text-muted">{t.showStylist}</div>
           </div>
-          <Link href={`/book?service=${current?.id === "updo" ? "coiffure" : "haircut"}`} className="btn-primary shrink-0">{t.book}</Link>
-        </div>
+          <Link href={`/book?service=${bookService}`} className="btn-primary shrink-0">{t.book}</Link>
+        </div>}
         <p className="mt-4 text-xs text-muted">{t.hairNote}</p>
       </div>
+        </div>}
+      </details>}
     </div>
   );
 }

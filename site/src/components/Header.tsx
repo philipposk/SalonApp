@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { CloseIcon, MenuIcon, PhoneIcon } from "./Icons";
 import { ThemeMenu } from "./ThemeMenu";
 import { BagButton } from "./AddToBag";
-import { LangSwitch, useT } from "./Lang";
+import { LangSwitch, useLang, useT } from "./Lang";
 import { AccountLink } from "./Club";
 
 
@@ -14,11 +14,13 @@ export function Header({ name, phone, club, simple }: { name: string; phone?: st
   const [open, setOpen] = useState(false);
   const path = usePathname();
   const t = useT();
+  const lang = useLang();
   const links = [
     { href: "/about", label: t.nav.about },
     { href: "/services", label: t.nav.services },
     ...(simple ? [] : [{ href: "/shop", label: t.nav.shop }]),
     { href: "/try-on", label: t.nav.tryon },
+    ...(simple ? [{ href: "/try-on?for=hair", label: lang === "el" ? "Δοκιμή χρώματος μαλλιών" : "Hair colour try-on" }] : []),
     { href: "/visit", label: t.nav.visit },
   ];
   useEffect(() => {
