@@ -15,7 +15,7 @@ export const MARBLE: Marble = { pattern: "marble", speed: 1, scale: 1, veins: 1,
 export const MARBLE_RANGE = { speed: [0, 3], scale: [0.4, 2.5], veins: [0, 2], flow: [0, 2] } as const;
 
 export type Theme = { id: string; name: string; mood: string; dark?: boolean; vars: ThemeVars; marble?: Partial<Marble>; custom?: boolean };
-export type ThemeSettings = { light?: string; dark?: string; allow_all?: boolean; custom?: Theme[] };
+export type ThemeSettings = { light?: string; dark?: string; allow_all?: boolean; custom?: Theme[]; dark_default_version?: 2 };
 
 const t = (id: string, name: string, mood: string, v: string, dark = false): Theme => {
   const p = v.split("|").map((s) => s.trim());
@@ -23,8 +23,8 @@ const t = (id: string, name: string, mood: string, v: string, dark = false): The
 };
 
 // bg | surface | ink | muted | line | accent | accent-ink | soft | gold (ornament and small labels)
-// Every pair that carries text is kept at 4.5:1 or better. The studio pair (marble, bordeaux)
-// stays on the warm side: nude and blush with red-brown wine, no mauve or violet cast.
+// The existing palettes stay unchanged. The new studio-dark palette uses an almost-black ground
+// with a wine surface and warm, readable blush text and controls.
 export const themes: Theme[] = [
   t("marble", "Blush Marble", "The studio look: blush marble and burgundy", "250 243 238 | 255 252 249 | 58 22 22 | 120 90 82 | 236 217 206 | 96 23 29 | 255 248 244 | 242 223 212 | 160 88 76"),
   t("rose-gold", "Rose Gold", "Warm, soft and classic", "253 248 245 | 255 255 255 | 43 31 33 | 120 99 101 | 236 223 219 | 158 84 97 | 255 255 255 | 248 232 230 | 160 96 84"),
@@ -37,10 +37,14 @@ export const themes: Theme[] = [
   t("bordeaux", "Burgundy Night", "The studio look after dark: deep wine and blush", "30 13 14 | 44 21 22 | 250 237 230 | 204 172 164 | 78 44 44 | 240 190 182 | 62 17 20 | 64 31 32 | 224 162 150", true),
   t("noir", "Charcoal", "Bold, after-dark", "22 20 22 | 34 31 34 | 244 238 236 | 176 164 164 | 62 55 58 | 226 160 170 | 34 20 24 | 52 42 46 | 208 150 158", true),
   t("midnight", "Navy", "Deep and polished", "14 21 38 | 22 31 52 | 236 240 250 | 160 172 200 | 44 56 86 | 232 196 120 | 28 24 12 | 34 46 74 | 208 178 112", true),
+  t("black-burgundy", "Black & Burgundy", "Near-black, oxblood and warm blush", "14 10 13 | 31 17 23 | 249 237 232 | 204 174 172 | 101 60 69 | 241 178 189 | 44 14 26 | 52 21 33 | 218 150 163", true),
 ];
 // The studio stone gets warm rose-brown veins of its own, so it never drifts towards mauve.
 themes[0].marble = { vein: "176 116 102" };
-export const DEFAULT_LIGHT = "marble", DEFAULT_DARK = "bordeaux", MAX_CUSTOM = 24;
+export const DEFAULT_LIGHT = "marble", DEFAULT_DARK = "black-burgundy", MAX_CUSTOM = 24;
+const LEGACY_DARK = "bordeaux";
+const studioDark = themes.find((theme) => theme.id === DEFAULT_DARK);
+if (studioDark) studioDark.marble = { pattern: "silk", vein: "101 38 55", veins: 0.35, speed: 0.55, flow: 0.65 };
 
 // ---- Reading what the admin saved. Everything here ends up inside a <style> tag, so each
 // value is checked and rebuilt rather than passed through.
@@ -85,7 +89,7 @@ export function cleanTheme(x: unknown): Theme | null {
   return { id, name: text(o.name, 40) || "My theme", mood: text(o.mood, 80), dark: luminance(vars.bg) < 0.2, vars, marble: cleanMarble(o.marble), custom: true };
 }
 
-export type ThemeSetup = { all: Theme[]; light: Theme; dark: Theme; allowAll: boolean; offered: Theme[] };
+export type ThemeSetup = { all: Theme[]; light: Theme; dark: Theme; legacyDark: Theme; allowAll: boolean; offered: Theme[] };
 
 // The full list (built-in themes, the admin's edits of them, and the admin's own), plus
 // which two visitors get. `fallbackLight` is the older single "default theme" setting.
@@ -96,10 +100,16 @@ export function themeSetup(s?: ThemeSettings | null, fallbackLight?: string): Th
   const find = (id?: string) => all.find((x) => x.id === id);
   const old = find(fallbackLight);
   const light = [find(s?.light), old, find(DEFAULT_LIGHT)].find((x) => x && !x.dark) ?? all.find((x) => !x.dark) ?? themes[0];
-  // An empty dark choice means "no dark theme": everyone gets the light one.
-  const dark = s?.dark === "" ? light : [find(s?.dark), old, find(DEFAULT_DARK)].find((x) => x && x.dark) ?? all.find((x) => x.dark) ?? light;
+  const configured = find(s?.dark);
+  const oldDark = [configured, old, find(LEGACY_DARK)].find((x) => x?.dark) ?? light;
+  const legacyDark = s?.dark === "" ? light : oldDark;
+  // Adopt the new studio default for unset or older factory configuration, without
+  // changing a device's explicit old choice or a different admin-selected dark palette.
+  const legacyDefault = s?.dark === LEGACY_DARK && s.dark_default_version !== 2;
+  const currentDefault = [legacyDefault ? undefined : configured, find(DEFAULT_DARK), oldDark].find((x) => x?.dark) ?? light;
+  const dark = s?.dark === "" ? light : currentDefault;
   const allowAll = !!s?.allow_all;
-  return { all, light, dark, allowAll, offered: allowAll ? all : light.id === dark.id ? [light] : [light, dark] };
+  return { all, light, dark, legacyDark, allowAll, offered: all };
 }
 
 export function themeCss(th: Theme) {
@@ -120,7 +130,7 @@ export function themeSheet(su: ThemeSetup) {
 // Runs before first paint: applies the visitor's own earlier choice, if it is still on offer.
 export function themeBootScript(su: ThemeSetup) {
   const ids = JSON.stringify(su.offered.map((x) => x.id));
-  return `(function(){try{var v=localStorage.getItem('emily-theme'),o=${ids};if(v==='light')v=${JSON.stringify(su.light.id)};if(v==='dark')v=${JSON.stringify(su.dark.id)};if(v&&o.indexOf(v)>-1)document.documentElement.setAttribute('data-theme',v);}catch(e){}})();`;
+  return `(function(){try{var v=localStorage.getItem('emily-theme'),o=${ids};if(v==='light')v=${JSON.stringify(su.light.id)};if(v==='dark')v=${JSON.stringify(su.legacyDark.id)};if(v&&o.indexOf(v)>-1)document.documentElement.setAttribute('data-theme',v);}catch(e){}})();`;
 }
 
 export const rgbToHex = (v: string) => "#" + v.split(" ").map((n) => Number(n).toString(16).padStart(2, "0")).join("");
@@ -129,5 +139,5 @@ export const hexToRgb = (h: string) => { const m = h.replace("#", "").match(/^([
 // The slice of a setup that the visitor-side provider needs (see components/ThemeProvider).
 export const themeOffer = (su: ThemeSetup) => ({
   themes: su.offered.map((x) => ({ id: x.id, name: x.name, mood: x.mood, dark: !!x.dark, bg: x.vars.bg, accent: x.vars.accent, soft: x.vars.soft, ink: x.vars.ink, muted: x.vars.muted })),
-  lightId: su.light.id, darkId: su.dark.id, allowAll: su.allowAll,
+  lightId: su.light.id, darkId: su.dark.id, legacyDarkId: su.legacyDark.id, allowAll: su.allowAll,
 });

@@ -15,9 +15,10 @@ export async function generateMetadata({ params }: { params: { slug: string } })
 }
 
 export default async function Profile({ params }: { params: { slug: string } }) {
-  const [p, services] = await Promise.all([getStaffBySlug(params.slug), getServices()]);
+  const [p, services, visibleTeam] = await Promise.all([getStaffBySlug(params.slug), getServices(), getStaff()]);
   if (!p) notFound();
   const lang = getLang(); const t = dicts[lang]; const tm = t.team;
+  const bookable = visibleTeam.some((staff) => staff.id === p.id);
   const offers = p.service_ids?.length ? services.filter((s) => p.service_ids.includes(s.id)) : services;
   return (
     <div className="container-x pb-10 pt-8">
@@ -28,13 +29,13 @@ export default async function Profile({ params }: { params: { slug: string } }) 
           <h1 className="title mt-6 text-3xl">{p.name}</h1>
           <p className="mt-1 text-muted">{p.title}</p>
           <div className="mt-4 flex flex-wrap gap-1.5">{p.specialties.map((t) => <span key={t} className="chip">{t}</span>)}</div>
-          <Link href={`/book?staff=${p.id}`} className="btn-primary mt-8 w-full !py-4">{tm.bookWith(p.name)}</Link>
+          {bookable && <Link href={`/book?staff=${p.id}`} className="btn-primary mt-8 w-full !py-4">{tm.bookWith(p.name)}</Link>}
           {p.instagram && <a href={p.instagram} target="_blank" rel="noreferrer" className="btn-ghost mt-3 w-full">Instagram</a>}
-          <div className="mt-8 text-sm"><div className="mb-2 font-semibold">{tm.worksOn}</div><HoursTable hours={p.hours} /></div>
+          {bookable && <div className="mt-8 text-sm"><div className="mb-2 font-semibold">{tm.worksOn}</div><HoursTable hours={p.hours} /></div>}
         </aside>
         <div>
           <p className="max-w-2xl text-xl font-light leading-relaxed">{p.bio}</p>
-          <h2 className="mt-12 eyebrow">{tm.bookService(p.name)}</h2>
+          {bookable && <><h2 className="mt-12 eyebrow">{tm.bookService(p.name)}</h2>
           <ul className="mt-4 grid gap-2 sm:grid-cols-2">
             {offers.map((s) => (
               <li key={s.id}>
@@ -44,7 +45,7 @@ export default async function Profile({ params }: { params: { slug: string } }) 
                 </Link>
               </li>
             ))}
-          </ul>
+          </ul></>}
           <h2 className="mt-12 eyebrow">{tm.recent}</h2>
           {p.gallery.length ? (
             <div className="mt-4 columns-2 gap-3 sm:columns-3">

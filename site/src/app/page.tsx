@@ -27,67 +27,70 @@ export default async function Home({ searchParams }: { searchParams?: { effects?
   const photos = salonPhotos();
   const byName = (f: string) => photos.find((p) => p.file.endsWith(f))?.file;
   const work = photos.filter((p) => p.kind === "work");
-  const interior = photos.filter((p) => p.kind === "interior");
   const teamPhoto = byName("team.jpg") ?? byName("team-wide.jpg"); // the whole photo, not the wide crop
-  // Two floating 3D nails (admin can switch them off), then two nail photos under them.
-  const preview = fxFromQuery(typeof searchParams?.effects === "string" ? searchParams.effects : null); // the admin's "See it on the home page" link
-  const heroNails = (preview ?? settings.home_fx)?.hero_nails ?? true;
-  const heroPhotos = [byName("work-Db0j5U2jC1w.jpg"), byName("work-Dcy_rtbRleK.jpg")].filter(Boolean) as string[];
-  // The two pictures the owner chose for the new space: the nail floor and The Loft upstairs (captions come from the door board groups).
-  const studio = ["/salon/space-nails.jpg", "/salon/space-loft.jpg"];
+  const preview = fxFromQuery(typeof searchParams?.effects === "string" ? searchParams.effects : null);
+  const heroNails = (preview ?? settings.home_fx)?.hero_nails === true;
+  const heroWork = byName("work-Db0j5U2jC1w.jpg") ?? "/salon/work-Db0j5U2jC1w.jpg";
+  const heroStudio = byName("interior-08.jpg") ?? "/salon/interior-08.jpg";
+  // The salon’s own renovation photos: the manicure floor and The Loft upstairs.
+  const studio = ["/salon/interior-01.jpg", "/salon/interior-13.jpg"];
   const staffGallery = staff.flatMap((s) => s.gallery.map((src) => ({ src, by: s.name as string | null, slug: s.slug as string | null })));
-  const gallery = [...staffGallery, ...work.filter((p) => !heroPhotos.includes(p.file)).map((p) => ({ src: p.file, by: null as string | null, slug: null as string | null }))]; // every photo; the ring shows a window of them at a time
+  const gallery = [...staffGallery, ...work.filter((p) => p.file !== heroWork).map((p) => ({ src: p.file, by: null as string | null, slug: null as string | null }))]; // every photo; the ring shows a window of them at a time
 
   return (
     <>
-      {/* HERO */}
-      <section data-hero className="marble relative -mt-16 overflow-hidden pt-16">
-        <div className="container-x grid grid-cols-1 items-center gap-12 pb-12 pt-10 md:grid-cols-[1.1fr_1fr] md:pt-16">
-          <div>
-            <span className="script-accent !text-[2.6rem] sm:!text-[3.4rem]">{h.heroScript}</span>
-            <h1 className="sr-only">{settings.name}</h1>
-            {/* The one thing most visitors came for: a big Book button, full width on phones */}
-            <div className="mt-8 flex flex-wrap items-center gap-3">
-              <Link href="/book" className="btn-primary w-full justify-center !px-12 !py-5 text-lg shadow-[0_18px_40px_-16px_rgb(var(--accent)/.7)] sm:w-auto sm:text-xl">{h.book}</Link>
-              <a href="#services" className="btn-ghost !py-4">{h.prices}</a>
-            </div>
-            {popular.length > 0 && (
-              <div className="mt-10">
-                <div className="mb-3 text-xs font-medium text-muted">{h.quick}</div>
-                <div className="flex flex-wrap gap-2">
-                  {popular.map((s) => (
-                    <Link key={s.id} href={`/book?service=${s.id}`} className="rounded-full border border-line bg-surface px-4 py-2 text-sm transition hover:border-accent hover:text-accent">
-                      {pick(lang, s.name, s.name_en)} <span className="ml-1.5 font-semibold text-accent">€{s.price}</span>
-                    </Link>
-                  ))}
-                </div>
+      <section data-hero className="salon-hero" aria-labelledby="salon-home-title">
+        <div className="container-x">
+          <div className="salon-hero__row">
+            <figure className="salon-hero__photo salon-hero__photo--space">
+              <img src={heroStudio} alt={h.studioAlt} width={1200} height={1600} fetchPriority="high" />
+            </figure>
+            <div className="salon-hero__copy">
+              <nav className="salon-hero__nav" aria-label={h.homeNav}>
+                <Link href="/about">{t.nav.about}</Link><a href="#team">{t.nav.team}</a><a href="#gallery">{t.nav.gallery}</a>
+              </nav>
+              <p className="salon-eyebrow">{h.heroKicker}</p>
+              <h1 id="salon-home-title">{h.heroTitle}</h1>
+              <p className="salon-hero__description">{h.heroText}</p>
+              <div className="salon-hero__actions">
+                <Link href="/book" className="btn-primary salon-hero__book">{h.book}<ArrowRightIcon size={18} /></Link>
+                <a href="#services" className="salon-text-link">{h.prices}</a>
               </div>
-            )}
+            </div>
+            <figure className="salon-hero__photo salon-hero__photo--work">
+              <img src={heroWork} alt={h.nailPhoto} width={1411} height={1600} />
+            </figure>
           </div>
-          {heroPhotos.length >= 1 ? <HeroPhotos files={heroPhotos} nails={heroNails} /> : <HeroArt />}
+          {heroNails && <div className="mx-auto hidden max-w-48 py-3 md:block"><HeroNails /></div>}
         </div>
-        {/* The service board by the door, as text: the photo of it was too dark and narrow to read */}
-        <div className="container-x pb-16">
-          <div className="hero-board rounded-[2rem] border border-gold/30 bg-surface/85 px-6 py-8 sm:px-10 sm:py-10">
-            <h2 className="title text-center text-xs text-muted">{h.signTitle}</h2>
-            <div className="mt-6 grid gap-8 md:grid-cols-2 md:gap-0 md:divide-x md:divide-gold/30">
-              {h.sign.map((g, gi) => (
-                <div key={g.script} className={gi === 0 ? "md:pr-10" : "border-t border-gold/30 pt-8 md:border-t-0 md:pl-10 md:pt-0"}>
-                  <div className="flex items-baseline gap-3">
-                    <span className="font-script text-[2.2rem] leading-none text-gold">{g.script}</span>
-                    <span className="title text-xs">{g.caps}</span>
+      </section>
+
+      {/* ABOUT / STUDIO */}
+      {studio.length > 0 && (
+        <section id="about" className="salon-about scroll-mt-20">
+          <div className="container-x">
+            <div className="salon-about__heading">
+              <div><p className="salon-eyebrow">{h.aboutKicker}</p><h2>{h.aboutTitle}</h2></div>
+              <p>{h.aboutText}</p>
+            </div>
+            <div id="studio" className="mt-8 grid scroll-mt-20 gap-8 md:grid-cols-2 md:gap-6">
+              {studio.map((src, i) => (
+                <figure key={src} className={i % 2 ? "md:mt-6" : ""}>
+                  <div className="overflow-hidden rounded-[1.75rem] border border-gold/40 p-1.5">
+                    <div className="overflow-hidden rounded-[1.4rem]"><img src={src} alt={`${h.studioAlt}: ${h.sign[i]?.script ?? ""} ${h.sign[i]?.caps ?? ""}`} loading="lazy" className="aspect-[16/9] w-full object-cover object-[50%_65%]" /></div>
                   </div>
-                  <ul className="mt-5 grid grid-cols-2 gap-x-6 gap-y-2.5">
-                    {g.items.map((i) => (
-                      <li key={i.name} className="leading-snug">{i.name}{i.note && <span className="block text-xs text-muted">{i.note}</span>}</li>
-                    ))}
-                  </ul>
-                </div>
+                  {h.sign[i] && (
+                    <figcaption className="mt-4 flex items-baseline gap-3 px-2">
+                      <span className="font-script text-[1.9rem] leading-none text-gold">{h.sign[i].script}</span>
+                      <span className="title text-xs">{h.sign[i].caps}</span>
+                    </figcaption>
+                  )}
+                </figure>
               ))}
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* SERVICES */}
       <section id="services" className="scroll-mt-20 py-20">
@@ -98,6 +101,14 @@ export default async function Home({ searchParams }: { searchParams?: { effects?
             <h2 className="sr-only">{h.pricesTitle}</h2>
             <div className="rule mx-auto mt-6 w-16" aria-hidden />
           </div>
+          {popular.length > 0 && (
+            <div className="mt-8 text-center">
+              <p className="mb-3 text-xs font-medium text-muted">{h.quick}</p>
+              <div className="flex flex-wrap justify-center gap-2">
+                {popular.map((s) => <Link key={s.id} href={`/book?service=${s.id}`} className="rounded-full border border-line bg-surface px-4 py-2 text-sm transition hover:border-accent hover:text-accent">{pick(lang, s.name, s.name_en)} <span className="ml-1.5 font-semibold text-accent">€{s.price}</span></Link>)}
+              </div>
+            </div>
+          )}
           <div className="mt-12 grid gap-x-14 gap-y-12 md:grid-cols-2 lg:grid-cols-3">
             {categories.map((cat) => (
               <div key={cat}>
@@ -133,29 +144,27 @@ export default async function Home({ searchParams }: { searchParams?: { effects?
         </div>
       </section>
 
-      {/* STUDIO */}
-      {studio.length > 0 && (
-        <section id="studio" className="scroll-mt-20 pb-4">
-          <div className="container-x">
-            <SectionTitle script={h.studioScript} title={h.studioTitle} sub={h.studioSub} />
-            <div className="mt-10 grid gap-8 md:grid-cols-2 md:gap-6">
-              {studio.map((src, i) => (
-                <figure key={src} className={i % 2 ? "md:mt-12" : ""}>
-                  <div className="overflow-hidden rounded-[1.75rem] border border-gold/40 p-1.5">
-                    <div className="overflow-hidden rounded-[1.4rem]"><img src={src} alt={`${h.studioAlt}: ${h.sign[i]?.script ?? ""} ${h.sign[i]?.caps ?? ""}`} loading="lazy" className="aspect-[16/9] w-full object-cover" /></div>
+      {/* SERVICE BOARD */}
+        <div className="container-x pb-8 pt-4">
+          <div className="hero-board rounded-[2rem] border border-gold/30 bg-surface/85 px-6 py-8 sm:px-10 sm:py-10">
+            <h2 className="title text-center text-xs text-muted">{h.signTitle}</h2>
+            <div className="mt-6 grid gap-8 md:grid-cols-2 md:gap-0 md:divide-x md:divide-gold/30">
+              {h.sign.map((g, gi) => (
+                <div key={g.script} className={gi === 0 ? "md:pr-10" : "border-t border-gold/30 pt-8 md:border-t-0 md:pl-10 md:pt-0"}>
+                  <div className="flex items-baseline gap-3">
+                    <span className="font-script text-[2.2rem] leading-none text-gold">{g.script}</span>
+                    <span className="title text-xs">{g.caps}</span>
                   </div>
-                  {h.sign[i] && (
-                    <figcaption className="mt-4 flex items-baseline gap-3 px-2">
-                      <span className="font-script text-[1.9rem] leading-none text-gold">{h.sign[i].script}</span>
-                      <span className="title text-xs">{h.sign[i].caps}</span>
-                    </figcaption>
-                  )}
-                </figure>
+                  <ul className="mt-5 grid grid-cols-2 gap-x-6 gap-y-2.5">
+                    {g.items.map((i) => (
+                      <li key={i.name} className="leading-snug">{i.name}{i.note && <span className="block text-xs text-muted">{i.note}</span>}</li>
+                    ))}
+                  </ul>
+                </div>
               ))}
             </div>
           </div>
-        </section>
-      )}
+        </div>
 
       {/* TEAM */}
       <section id="team" className="scroll-mt-20 py-20">
@@ -313,36 +322,5 @@ function ServiceRow({ s, lang, t }: { s: Service; lang: Lang; t: Dict }) {
         </div>
       </Link>
     </li>
-  );
-}
-
-function HeroPhotos({ files, nails }: { files: string[]; nails: boolean }) {
-  const [b, c] = files;
-  return (
-    <div data-hero-photos className="relative mx-auto grid w-full max-w-[480px] grid-cols-2 gap-4">
-      {nails && <HeroNails />}
-      <div className="arch self-start overflow-hidden border border-gold/50 p-1.5 shadow-xl" aria-hidden><img src={b} alt="" className="arch aspect-[3/4] w-full object-cover" /></div>
-      {c && <div className="arch mt-8 self-start overflow-hidden border border-gold/50 p-1.5 shadow-xl" aria-hidden><img src={c} alt="" className="arch aspect-[3/4] w-full object-cover" /></div>}
-    </div>
-  );
-}
-
-function HeroArt() {
-  return (
-    <div className="relative mx-auto aspect-square w-full max-w-[460px]" aria-hidden>
-      <div className="absolute inset-6 rounded-full bg-soft" />
-      <div className="absolute inset-0 rounded-full border border-line" />
-      {[
-        { l: "18%", t: "14%", r: "-12deg", c: "rgb(var(--accent))", d: "0s" },
-        { l: "52%", t: "8%", r: "8deg", c: "#e8a0a8", d: "1.2s" },
-        { l: "62%", t: "46%", r: "16deg", c: "rgb(var(--ink))", d: ".6s" },
-        { l: "26%", t: "50%", r: "-4deg", c: "#d9b76a", d: "1.8s" },
-      ].map((b, i) => (
-        <div key={i} className="floaty absolute" style={{ left: b.l, top: b.t, ["--r" as string]: b.r, animationDelay: b.d }}>
-          <div className="mx-auto h-10 w-7 rounded-t-md bg-ink/90" />
-          <div className="h-28 w-20 rounded-[18px] shadow-xl" style={{ background: `linear-gradient(135deg, ${b.c}, ${b.c} 55%, rgba(255,255,255,.35))` }} />
-        </div>
-      ))}
-    </div>
   );
 }

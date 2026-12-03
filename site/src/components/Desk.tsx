@@ -262,12 +262,20 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
   // Booked times we may not read in full (another person's client, for someone who is not an admin).
   const hidden = useMemo(() => busy.filter((b) => !(rows ?? []).some((r) => r.staff_id === b.staff_id && r.starts_at === b.starts_at)), [busy, rows]);
 
+  // The public roster is active AND listed in the database, independent of sign-in/admin rights.
+  // Keep old real appointments accessible, but do not grant new schedule hours to a hidden admin.
+  const listed = useMemo(() => team.filter((s) => staff.some((x) => x.id === s.id)), [team, staff]);
+  const bookableIds = useMemo(() => new Set(listed.map((s) => s.id)), [listed]);
+  const blockable = me?.is_admin || demo ? listed : listed.filter((s) => s.id === me?.id);
   const cols = useMemo(() => {
-    const ids = new Set([...shown.map((r) => r.staff_id), ...hidden.map((b) => b.staff_id)]);
-    const known = team.map((s) => ({ s, hours: intersect(settings.hours[dow], s.hours?.[dow] ?? null) })).filter((c) => c.hours || ids.has(c.s.id));
+    const ids = new Set([
+      ...shown.filter((r) => !isBlock(r) || bookableIds.has(r.staff_id)).map((r) => r.staff_id),
+      ...hidden.filter((b) => bookableIds.has(b.staff_id)).map((b) => b.staff_id),
+    ]);
+    const known = team.map((s) => ({ s, hours: bookableIds.has(s.id) ? intersect(settings.hours[dow], s.hours?.[dow] ?? null) : null })).filter((c) => c.hours || ids.has(c.s.id));
     const unknown = [...ids].filter((id) => !team.some((s) => s.id === id)).map((id) => ({ s: { id, name: a("Team member"), photo_url: null } as Staff, hours: null as DayHours }));
     return [...known, ...unknown];
-  }, [team, settings.hours, dow, shown, hidden]);
+  }, [team, settings.hours, dow, shown, hidden, bookableIds, a]);
 
   const [lo, hi] = useMemo(() => {
     const starts = [...cols.filter((c) => c.hours).map((c) => toMin(c.hours!.open)), ...shown.map((r) => minOf(new Date(r.starts_at)))];
@@ -285,7 +293,6 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
     ?? cols.find((c) => shown.some((r) => r.staff_id === c.s.id && r.status === "confirmed" && !isBlock(r) && new Date(r.ends_at) > now))?.s.id ?? cols[0]?.s.id;
   const open = openId ? (rows ?? []).find((r) => r.id === openId) ?? null : null;
   const nameOf = (id: string) => team.find((s) => s.id === id)?.name ?? a("the team");
-  const listed = useMemo(() => team.filter((s) => staff.some((x) => x.id === s.id)), [team, staff]);
 
   if (me === undefined) return <Notice title={a("Loading…")} />;
   if (!demo && me === null) return (
@@ -303,7 +310,7 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
             <a href="/admin" aria-label={a("Close the desk and go to admin")} className="btn-ghost h-11 w-11 shrink-0 !p-0"><CloseIcon size={20} /></a>
           </div>
           <div className="flex items-center gap-2">
-            <button onClick={() => setBlocking(true)} className="btn-ghost h-11 flex-1 justify-center !px-3 !text-base">{a("Block time")}</button>
+            <button onClick={() => setBlocking(true)} disabled={!blockable.length} className="btn-ghost h-11 flex-1 justify-center !px-3 !text-base">{a("Block time")}</button>
             <button onClick={() => setDraft({})} className="btn-primary h-11 flex-[1.3] justify-center !px-3 !text-base"><PlusIcon size={18} /> {a("New booking")}</button>
           </div>
           {cancelled.length > 0 && <button onClick={() => setShowCancelled(true)} className="justify-self-start text-sm text-muted underline underline-offset-4">{a("{0} cancelled", cancelled.length)}</button>}
@@ -312,7 +319,7 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
         <header className="flex items-center gap-2 border-b border-line bg-surface px-3 py-2">
           <DayNav compact day={day} isToday={isToday} today={today} onPick={(k) => setPicked(keyOf(k) === keyOf(today) ? null : k)} />
           {cancelled.length > 0 && <button onClick={() => setShowCancelled(true)} className="h-12 shrink-0 px-2 text-sm text-muted underline underline-offset-4">{a("{0} cancelled", cancelled.length)}</button>}
-          <button onClick={() => setBlocking(true)} className="btn-ghost h-12 shrink-0 !px-4 !text-base">{a("Block time")}</button>
+          <button onClick={() => setBlocking(true)} disabled={!blockable.length} className="btn-ghost h-12 shrink-0 !px-4 !text-base">{a("Block time")}</button>
           <button onClick={() => setDraft({})} className="btn-primary h-12 shrink-0 !px-5 !text-base"><PlusIcon size={20} /> {a("New booking")}</button>
           <a href="/admin" aria-label={a("Close the desk and go to admin")} className="btn-ghost h-12 w-12 shrink-0 !p-0"><CloseIcon size={20} /></a>
         </header>
@@ -322,7 +329,7 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
         <span className="flex-1" />
         {cancelled.length > 0 && <button onClick={() => setShowCancelled(true)} className="h-14 rounded-full px-4 text-base text-muted underline underline-offset-4">{a("{0} cancelled", cancelled.length)}</button>}
         <div className="hidden px-2 text-3xl font-light tabular-nums lg:block" aria-label={a("Time now")}>{fmtTime(now)}</div>
-        <button onClick={() => setBlocking(true)} className="btn-ghost h-14 !px-6 !text-lg">{a("Block time")}</button>
+        <button onClick={() => setBlocking(true)} disabled={!blockable.length} className="btn-ghost h-14 !px-6 !text-lg">{a("Block time")}</button>
         <button onClick={() => setDraft({})} className="btn-primary h-14 !px-7 !text-lg"><PlusIcon size={22} /> {a("New booking")}</button>
         <a href="/admin" aria-label={a("Close the desk and go to admin")} className="btn-ghost h-14 w-14 !p-0"><CloseIcon size={22} /></a>
       </header>
@@ -359,7 +366,7 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
         )}
 
       {open && isBlock(open) && <BlockDetails r={open} staffName={nameOf(open.staff_id)} onClose={() => setOpenId(null)} onRemove={() => setStatus(open, "cancelled")} />}
-      {blocking && <BlockTime day={day} today={today} isToday={isToday} staff={me && !me.is_admin ? team.filter((s) => s.id === me.id) : team} hours={settings.hours} step={settings.slot_step_minutes}
+      {blocking && <BlockTime day={day} today={today} isToday={isToday} staff={blockable} hours={settings.hours} step={settings.slot_step_minutes}
         onPickDay={(k) => setPicked(keyOf(k) === keyOf(today) ? null : k)} onClose={() => setBlocking(false)} onBlock={block} />}
       {open && !isBlock(open) && <Details r={open} staffName={nameOf(open.staff_id)} now={now} onClose={() => setOpenId(null)} onStatus={(s) => setStatus(open, s)} onCalled={() => calledOk(open)} />}
       {showCancelled && (

@@ -6,12 +6,18 @@ export const isLang = (v: unknown): v is Lang => v === "el" || v === "en";
 export const locale = (l: Lang) => (l === "el" ? "el-GR" : "en-GB");
 
 const en = {
-  theme: { auto: "Automatic", autoSub: "Follows your device, light or dark", pick: "Pick your colours", close: "Close", toLight: "Switch to light colours", toDark: "Switch to dark colours" },
-  nav: { services: "Services", team: "Team", gallery: "Our work", shop: "Shop", tryon: "Try on", visit: "Visit", book: "Book now", bookShort: "Book", call: "Call", menu: "Menu", other: "Ελληνικά", otherShort: "ΕΛ" },
+  theme: { more: "More themes", auto: "Automatic", autoSub: "Follows your device, light or dark", pick: "Pick your colours", close: "Close", toLight: "Switch to light colours", toDark: "Switch to dark colours" },
+  nav: { about: "About", services: "Services", team: "Team", gallery: "Our work", shop: "Shop", tryon: "Try on", visit: "Visit", book: "Book now", bookShort: "Book", call: "Call", menu: "Menu", other: "Ελληνικά", otherShort: "ΕΛ" },
   meta: { title: "Nail bar in Vyronas, Athens", desc: "Manicure, pedicure and acrygel, hair studio, lash lift and brow lamination in Vyronas, Athens. Book online in seconds." },
   home: {
     heroScript: "New look, same love",
-    heroTitle: "With love, care and meraki",
+    heroKicker: "Nail & beauty studio · Vyronas",
+    heroTitle: "A little time for you.",
+    homeNav: "Explore the studio",
+    aboutTitle: "Get to know our studio",
+    aboutText: "Manicure, pedicure and nail art downstairs. Upstairs, The Loft is home to our hair studio.",
+    aboutKicker: "The studio",
+    nailPhoto: "Burgundy nail art by Emily Nail Bar",
     heroText: "Manicure, pedicure and acrygel, hair studio, lash lift and brow lamination, at Kyprou 6 in Vyronas.",
     book: "Book an appointment", prices: "See prices", quick: "Quick book",
     pricesScript: "Price list", pricesTitle: "Services & prices",
@@ -99,12 +105,18 @@ const en = {
 export type Dict = typeof en;
 
 const el: Dict = {
-  theme: { auto: "Αυτόματο", autoSub: "Ακολουθεί τη συσκευή σας, φωτεινό ή σκούρο", pick: "Διαλέξτε χρώματα", close: "Κλείσιμο", toLight: "Φωτεινά χρώματα", toDark: "Σκούρα χρώματα" },
-  nav: { services: "Υπηρεσίες", team: "Ομάδα", gallery: "Δουλειές μας", shop: "Κατάστημα", tryon: "Δοκιμή", visit: "Επικοινωνία", book: "Κλείστε ραντεβού", bookShort: "Ραντεβού", call: "Κλήση", menu: "Μενού", other: "English", otherShort: "EN" },
+  theme: { more: "Περισσότερα θέματα", auto: "Αυτόματο", autoSub: "Ακολουθεί τη συσκευή σας, φωτεινό ή σκούρο", pick: "Διαλέξτε χρώματα", close: "Κλείσιμο", toLight: "Φωτεινά χρώματα", toDark: "Σκούρα χρώματα" },
+  nav: { about: "Σχετικά", services: "Υπηρεσίες", team: "Ομάδα", gallery: "Δουλειές μας", shop: "Κατάστημα", tryon: "Δοκιμή", visit: "Επικοινωνία", book: "Κλείστε ραντεβού", bookShort: "Ραντεβού", call: "Κλήση", menu: "Μενού", other: "English", otherShort: "EN" },
   meta: { title: "Nail bar στον Βύρωνα", desc: "Μανικιούρ, πεντικιούρ και acrygel, hair studio, lash lift και brow lamination στον Βύρωνα. Κλείστε ραντεβού online σε λίγα δευτερόλεπτα." },
   home: {
     heroScript: "New look, same love",
-    heroTitle: "Με αγάπη, φροντίδα και μεράκι",
+    heroKicker: "Περιποίηση νυχιών & ομορφιά · Βύρωνας",
+    heroTitle: "Λίγος χρόνος για εσάς.",
+    homeNav: "Γνωρίστε το στούντιο",
+    aboutTitle: "Γνωρίστε τον χώρο μας",
+    aboutText: "Μανικιούρ, πεντικιούρ και nail art στο ισόγειο. Στον πάνω όροφο θα βρείτε το κομμωτήριό μας, The Loft.",
+    aboutKicker: "Ο χώρος μας",
+    nailPhoto: "Σχέδιο νυχιών σε μπορντό από το Emily Nail Bar",
     heroText: "Μανικιούρ, πεντικιούρ και acrygel, hair studio, lash lift και brow lamination, στην Κύπρου 6 στον Βύρωνα.",
     book: "Κλείστε ραντεβού", prices: "Τιμοκατάλογος", quick: "Γρήγορο ραντεβού",
     pricesScript: "Price list", pricesTitle: "Υπηρεσίες και τιμές",
