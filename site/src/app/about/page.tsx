@@ -58,10 +58,9 @@ export default async function AboutPage() {
         </ul>
       </section>
       {work.length > 0 && (
-        <section id="gallery" aria-labelledby="salon-about-work" className="scroll-mt-24 overflow-hidden border-y border-line bg-surface py-16">
+        <section id="gallery" aria-labelledby="salon-about-work" className="scroll-mt-24 overflow-hidden pb-12 pt-5 sm:pb-16">
           <div className="container-x">
             <h2 id="salon-about-work" className="sr-only">{h.galleryTitle}</h2>
-            <p className="text-center font-serif text-2xl text-ink sm:text-3xl">{lang === "el" ? "Η λεπτομέρεια κάνει τη διαφορά." : "It’s all in the details."}</p>
             <WorkGallery layout={settings.gallery_layouts?.about} items={work} alt={h.nailsAlt} by={h.by} lang={lang} openUncreditedPhoto />
           </div>
         </section>
