@@ -191,6 +191,8 @@ const el: Record<string, string> = {
   "What falls and floats over the home page. Tap to switch on or off. You see it on this page straight away, and it saves by itself.": "Τι πέφτει και αιωρείται στην αρχική σελίδα. Πατήστε για άνοιγμα ή κλείσιμο. Το βλέπετε αμέσως σε αυτή τη σελίδα και αποθηκεύεται μόνο του.",
   "Nothing is on: visitors see just the moving stone.": "Όλα κλειστά: οι επισκέπτες βλέπουν μόνο το κινούμενο φόντο.",
   "Falling on the home page now:": "Στην αρχική σελίδα τώρα:", "nothing": "τίποτα", "Change effects": "Αλλαγή εφέ",
+  "Big 3D nails at the top": "Μεγάλα 3D νύχια στην κορυφή",
+  "Two glossy nails floating at the top of the home page. Off leaves just the two nail photos there.": "Δύο γυαλιστερά νύχια που αιωρούνται στην κορυφή της αρχικής. Κλειστό: μένουν μόνο οι δύο φωτογραφίες νυχιών.",
   "Nails": "Νύχια", "Pearls": "Πέρλες", "Glitter": "Glitter", "Snow": "Χιόνι", "Rain": "Βροχή", "Petals": "Πέταλα", "Hearts": "Καρδιές",
   "Nail shape": "Σχήμα νυχιών", "Natural": "Φυσικό", "Almond": "Αμύγδαλο", "Square": "Τετράγωνο", "Ballerina": "Μπαλαρίνα", "Stiletto": "Στιλέτο",
   "Nail colours": "Χρώματα νυχιών", "Theme colours": "Χρώματα θέματος", "Reds": "Κόκκινα", "Nudes": "Nude", "French": "Γαλλικό", "Pastels": "Παστέλ",

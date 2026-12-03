@@ -19,6 +19,7 @@ export const FX_PALETTES: Record<string, string[]> = {
 };
 
 export type HomeFx = Partial<Record<FxKind, boolean>> & {
+  hero_nails?: boolean; // two big 3D nails at the top of the home page (not part of what falls)
   nail_shape?: FxShape;
   nail_colors?: string; // a key of FX_PALETTES, or "custom"
   nail_custom?: string[]; // up to 5 hex colours, used when nail_colors is "custom"
@@ -29,7 +30,7 @@ export type HomeFx = Partial<Record<FxKind, boolean>> & {
 };
 
 export const defaultHomeFx: Required<HomeFx> = {
-  nails: true, pearls: false, glitter: true, snow: false, rain: false, petals: false, hearts: false,
+  hero_nails: true, nails: true, pearls: false, glitter: true, snow: false, rain: false, petals: false, hearts: false,
   nail_shape: "natural", nail_colors: "theme", nail_custom: [], pearl_size: 1, pearl_weight: 0, amount: 1, speed: 1,
 };
 
@@ -41,6 +42,7 @@ export function cleanHomeFx(v: unknown): Required<HomeFx> {
   const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>, d = defaultHomeFx;
   const out = { ...d };
   for (const k of FX_KINDS) if (typeof o[k] === "boolean") out[k] = o[k] as boolean;
+  if (typeof o.hero_nails === "boolean") out.hero_nails = o.hero_nails;
   if ((FX_SHAPES as readonly string[]).includes(o.nail_shape as string)) out.nail_shape = o.nail_shape as FxShape;
   out.nail_custom = Array.isArray(o.nail_custom) ? o.nail_custom.filter((x): x is string => typeof x === "string" && HEX.test(x)).slice(0, 5) : [];
   const pal = o.nail_colors;
@@ -57,7 +59,7 @@ export function fxFromQuery(q: string | null): HomeFx | null {
   if (q === null) return null;
   if (q.trim().startsWith("{")) { try { return cleanHomeFx(JSON.parse(q)); } catch { return null; } }
   const on = new Set(q.split(",").map((x) => x.trim()));
-  const out: HomeFx = { nail_shape: on.has("pointy") ? "pointy" : "natural" };
+  const out: HomeFx = { nail_shape: on.has("pointy") ? "pointy" : "natural", hero_nails: on.has("hero_nails") };
   for (const k of FX_KINDS) out[k] = on.has(k);
   return out;
 }

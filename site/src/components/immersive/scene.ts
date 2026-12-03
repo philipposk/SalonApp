@@ -85,7 +85,7 @@ void main(){
   gl_FragColor = vec4(mix(vColor, vColor * .86, smoothstep(.2, .85, r)), a * vAlpha);
 }`;
 
-function cssColor(name: string, fallback: string) {
+export function cssColor(name: string, fallback: string) {
   const raw = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   const [r, g, b] = (raw || fallback).split(/[\s,]+/).map(Number);
   return new THREE.Color().setRGB((r || 0) / 255, (g || 0) / 255, (b || 0) / 255, THREE.SRGBColorSpace);
@@ -99,7 +99,7 @@ const ease = (t: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 4);
 // Natural: rounded cuticle, nearly straight sides, a soft squoval free edge (an everyday manicure).
 // Almond, square and coffin (ballerina) are the other salon shapes; pointy is the long stiletto tip.
 // len: how long the nail is drawn; flat: how flat it lies across; smile and edge place the French tip.
-type Shape = FxShape;
+export type Shape = FxShape;
 const SHAPE: Record<Shape, { W: number; T: number; curve: number; arch: number; len: number; flat: number; smile: number; edge: number }> = {
   natural: { W: 0.52, T: 0.07, curve: 0.62, arch: 0.32, len: 0.8, flat: 0.55, smile: 0.28, edge: 0.78 },
   almond: { W: 0.47, T: 0.072, curve: 0.68, arch: 0.4, len: 0.92, flat: 0.65, smile: 0.26, edge: 0.7 },
@@ -123,7 +123,7 @@ function surfaceZ(shape: Shape, x: number, t: number) {
 }
 
 // A nail tip: a sphere reshaped into a thin, arched shell (cuticle at the bottom, free edge at the top).
-function nailGeometry(seg: number, french: boolean, shape: Shape) {
+export function nailGeometry(seg: number, french: boolean, shape: Shape) {
   const g = new THREE.SphereGeometry(1, seg, seg);
   const pos = g.attributes.position as THREE.BufferAttribute;
   const { W, T, curve, arch, flat, smile } = SHAPE[shape], col = french ? new Float32Array(pos.count * 3) : null;
@@ -145,7 +145,7 @@ function nailGeometry(seg: number, french: boolean, shape: Shape) {
   g.computeVertexNormals();
   return g;
 }
-function paintFrench(g: THREE.BufferGeometry, base: THREE.Color, tip: THREE.Color, edge: number) {
+export function paintFrench(g: THREE.BufferGeometry, base: THREE.Color, tip: THREE.Color, edge: number) {
   const c = g.attributes.color as THREE.BufferAttribute & { smile?: Float32Array };
   if (!c.smile) { c.smile = new Float32Array(c.count); for (let i = 0; i < c.count; i++) c.smile[i] = c.getX(i); }
   const o = new THREE.Color();

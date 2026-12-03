@@ -85,6 +85,10 @@ export function EffectsAdmin({ mode, onOpen, onClose }: { mode: "closed" | "open
             {FX_KINDS.map((k) => <button key={k} aria-pressed={v[k]} onClick={() => set({ [k]: !v[k] })} className={chip(v[k])}>{a(KIND[k])}</button>)}
           </div>
           {none && <p className="-mt-2 text-sm text-muted">{a("Nothing is on: visitors see just the moving stone.")}</p>}
+          <label className="flex items-start gap-3 text-sm">
+            <input type="checkbox" className="mt-1" checked={v.hero_nails} onChange={(e) => set({ hero_nails: e.target.checked })} />
+            <span><span className="font-medium">{a("Big 3D nails at the top")}</span><br /><span className="text-muted">{a("Two glossy nails floating at the top of the home page. Off leaves just the two nail photos there.")}</span></span>
+          </label>
 
           {v.nails && (
             <div className="grid gap-3">
