@@ -3,11 +3,12 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { hasBackend, sb } from "@/lib/supabase";
-import { cancelPlan, createCircle, getMe, getMyBookings, joinCircle, joinClub, leaveCircle, leaveClub, redeemGift, startCheckout, type ClubCfg, type Member, type MemberBooking, type Plan } from "@/lib/club";
+import { cancelPlan, createCircle, getMe, getMyBookings, joinCircle, joinClub, leaveCircle, leaveClub, redeemGift, startCheckout, type ClubCfg, type GiftExtras, type Member, type MemberBooking, type Plan } from "@/lib/club";
 import { clubDicts } from "@/lib/i18n-club";
 import { locale, pick } from "@/lib/i18n";
 import { eur } from "@/lib/money";
 import { fmtDay, fmtTime } from "@/lib/slots";
+import { GIFT_STYLES, GiftCardFace } from "./GiftCard";
 import { CheckIcon } from "./Icons";
 import { useLang } from "./Lang";
 
@@ -187,7 +188,7 @@ export function AccountView({ cfg, plans }: { cfg: ClubCfg; plans: Plan[] }) {
         )}
         {cfg.gift && <Box title={t.giftTitle}><GiftRedeem reload={reload} />
           {!!me.gifts.length && <div className="mt-5 border-t border-line pt-4 text-sm"><div className="text-xs uppercase tracking-wider text-muted">{t.giftYours}</div>
-            {me.gifts.map((g) => <div key={g.code} className="mt-2 flex justify-between gap-3"><span className={`tracking-widest ${g.used ? "text-muted line-through" : ""}`}>{g.code}</span><span className="text-muted">{eur(Number(g.amount))}{g.used ? `, ${t.giftUsed}` : ""}</span></div>)}</div>}
+            {me.gifts.map((g) => <div key={g.code} className="mt-2 flex justify-between gap-3"><span className={g.used ? "text-muted line-through" : ""}>{g.title ?? eur(Number(g.amount))}{g.recipient ? `, ${g.recipient}` : ""}</span>{g.used ? <span className="text-muted">{t.giftUsed}</span> : <Link href={`/gift/${g.code}`} className="text-accent underline">{t.giftOpen}</Link>}</div>)}</div>}
           <Link href="/gift" className="mt-4 inline-block text-sm text-accent underline">{t.giftPage}</Link>
         </Box>}
 
@@ -269,9 +270,9 @@ function PlanBox({ me, plan, online, reload }: { me: Member; plan: Plan; online:
   );
 }
 
-export function GiftRedeem({ reload }: { reload?: () => void }) {
+export function GiftRedeem({ reload, initial = "" }: { reload?: () => void; initial?: string }) {
   const t = useClubT();
-  const [giftCode, setGiftCode] = useState(""); const [msg, setMsg] = useState("");
+  const [giftCode, setGiftCode] = useState(initial); const [msg, setMsg] = useState("");
   return (
     <form className="grid gap-2 text-sm" onSubmit={async (e) => { e.preventDefault(); const r = await redeemGift(giftCode); setMsg(r.ok ? t.giftAdded(eur(r.amount)) : t.errors[r.error] ?? t.errors.generic); if (r.ok) { setGiftCode(""); reload?.(); } }}>
       <input className="input uppercase tracking-widest" required aria-label={t.giftCode} placeholder={t.giftCode} value={giftCode} onChange={(e) => setGiftCode(e.target.value)} />
@@ -287,43 +288,83 @@ export function ClubCta() {
   return <Link href="/account" className="btn-primary">{ready && me ? t.open : t.join}</Link>;
 }
 
-export function BuyButton({ plan, online, label, recipient }: { plan: Plan; online: boolean; label?: string; recipient?: string }) {
+export function BuyButton({ plan, online, label, gift }: { plan: Plan; online: boolean; label?: string; gift?: GiftExtras }) {
   const t = useClubT(); const { ready, me } = useMember();
   const [busy, setBusy] = useState(false); const [msg, setMsg] = useState("");
   if (!online) return <span className="text-sm text-muted">{t.atSalon}</span>;
   if (ready && !me) return <Link href="/account" className="btn-ghost !px-4 !py-2">{t.signInFirst}</Link>;
   return (
     <span>
-      <button disabled={busy || !ready} onClick={async () => { setBusy(true); const r = await startCheckout(plan.id, recipient); setBusy(false); if (r) setMsg(t.errors[r] ?? t.errors.generic); }} className="btn-primary !px-5 !py-2.5">{label ?? t.buy}</button>
+      <button disabled={busy || !ready} onClick={async () => { setBusy(true); const r = await startCheckout(plan.id, gift); setBusy(false); if (r) setMsg(t.errors[r] ?? t.errors.generic); }} className="btn-primary !px-5 !py-2.5">{label ?? t.buy}</button>
       {msg && <span className="mt-2 block text-sm text-accent">{msg}</span>}
     </span>
   );
 }
 
+const chip = (on: boolean) => `rounded-full border px-4 py-2 text-sm transition ${on ? "border-accent bg-accent text-white" : "border-line hover:border-accent"}`;
+
+// Gift cards: pick a look, a name and a few words, then an amount or a treat. The preview is the card the other person will open.
 export function GiftView({ plans, online }: { plans: Plan[]; online: boolean }) {
   const t = useClubT(); const lang = useLang(); const { ready, me, reload } = useMember();
-  const [recipient, setRecipient] = useState(""); const [paid, setPaid] = useState(false);
-  useEffect(() => { if (new URLSearchParams(window.location.search).get("paid")) { setPaid(true); const id = setTimeout(reload, 4000); return () => clearTimeout(id); } }, [reload]);
+  const [style, setStyle] = useState<string>("marble"); const [recipient, setRecipient] = useState(""); const [message, setMessage] = useState("");
+  const [planId, setPlanId] = useState(""); const [paid, setPaid] = useState(false); const [code, setCode] = useState("");
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search); setCode(q.get("code") ?? "");
+    if (q.get("paid")) { setPaid(true); const id = setTimeout(reload, 4000); return () => clearTimeout(id); }
+  }, [reload]);
+  const amounts = plans.filter((p) => !p.description); const treats = plans.filter((p) => p.description);
+  const plan = plans.find((p) => p.id === planId) ?? amounts[1] ?? plans[0];
+  const isTreat = !!plan?.description;
   return (
-    <div className="container-x max-w-3xl py-12">
+    <div className="container-x max-w-5xl py-12">
       <span className="script-accent">{t.giftScript}</span>
       <h1 className="title mt-2 text-2xl sm:text-3xl">{t.giftTitle}</h1>
       <p className="mt-3 text-muted">{t.giftSub}</p>
       {paid && <p className="mt-6 rounded-xl bg-soft p-4 text-sm">{t.paid}</p>}
-      {!!me?.gifts.length && <div className="card mt-6 p-6 text-sm"><div className="eyebrow">{t.giftYours}</div>
-        {me.gifts.map((g) => <div key={g.code} className="mt-3 flex justify-between gap-3"><span className={`text-lg tracking-[.25em] ${g.used ? "text-muted line-through" : ""}`}>{g.code}</span><span className="text-muted">{eur(Number(g.amount))}{g.recipient ? `, ${g.recipient}` : ""}</span></div>)}</div>}
-      {online && <input className="input mt-8 max-w-md" aria-label={t.giftFor} placeholder={t.giftFor} value={recipient} onChange={(e) => setRecipient(e.target.value)} />}
-      <div className="mt-5 grid gap-4 sm:grid-cols-3">
-        {plans.map((p) => (
-          <div key={p.id} className="card flex flex-col items-start gap-4 p-6">
-            <div className="text-3xl font-light">{eur(p.credit)}</div>
-            <div className="text-sm text-muted">{pick(lang, p.name, p.name_en)}</div>
-            <BuyButton plan={p} online={online} recipient={recipient} />
-          </div>
-        ))}
-      </div>
-      <div className="card mt-10 max-w-md p-6"><div className="eyebrow">{t.giftHave}</div>
-        <div className="mt-4">{ready && !me ? <Link href="/account" className="btn-ghost !px-4 !py-2">{t.signIn}</Link> : <GiftRedeem reload={reload} />}</div></div>
+      {!!me?.gifts.length && <div className="card mt-6 max-w-xl p-6 text-sm"><div className="eyebrow">{t.giftYours}</div>
+        {me.gifts.map((g) => <div key={g.code} className="mt-3 flex flex-wrap items-center justify-between gap-3">
+          <span className={g.used ? "text-muted line-through" : ""}>{g.title ?? eur(Number(g.amount))}{g.recipient ? `, ${g.recipient}` : ""}</span>
+          {g.used ? <span className="text-muted">{t.giftUsed}</span> : <Link href={`/gift/${g.code}`} className="text-accent underline">{t.giftOpen}</Link>}</div>)}</div>}
+
+      {plan && <div className="mt-10 grid items-start gap-10 lg:grid-cols-2">
+        <div className="lg:sticky lg:top-24">
+          <GiftCardFace style={style} amount={plan.credit} title={isTreat ? pick(lang, plan.name, plan.name_en) : null} to={recipient} lang={lang} />
+          {message.trim() && <p className="mt-5 whitespace-pre-line text-center text-sm italic text-muted">{message.trim()}</p>}
+        </div>
+        <div className="grid gap-7">
+          <div><div className="eyebrow">{t.giftStyle}</div>
+            <div className="mt-3 flex flex-wrap gap-2">{GIFT_STYLES.map((s) => <button key={s} type="button" aria-pressed={style === s} onClick={() => setStyle(s)} className={chip(style === s)}>{t.giftStyles[s]}</button>)}</div></div>
+          {!!amounts.length && <div><div className="eyebrow">{t.giftAmount}</div>
+            <div className="mt-3 flex flex-wrap gap-2">{amounts.map((p) => <button key={p.id} type="button" aria-pressed={plan.id === p.id} onClick={() => setPlanId(p.id)} className={chip(plan.id === p.id)}>{eur(p.credit)}</button>)}</div></div>}
+          {!!treats.length && <div><div className="eyebrow">{t.giftTreats}</div>
+            <div className="mt-3 grid gap-2">{treats.map((p) => (
+              <button key={p.id} type="button" aria-pressed={plan.id === p.id} onClick={() => setPlanId(p.id)} className={`flex items-start justify-between gap-4 rounded-2xl border p-4 text-left text-sm transition ${plan.id === p.id ? "border-accent bg-soft" : "border-line hover:border-accent"}`}>
+                <span><span className="block font-medium">{pick(lang, p.name, p.name_en)}</span><span className="mt-1 block text-muted">{pick(lang, p.description ?? "", p.description_en)}</span></span>
+                <span className="tabular-nums">{eur(p.price)}</span>
+              </button>))}</div></div>}
+          <label className="grid gap-2 text-sm"><span className="eyebrow">{t.giftTo}</span><input className="input" maxLength={40} value={recipient} onChange={(e) => setRecipient(e.target.value)} /></label>
+          <label className="grid gap-2 text-sm"><span className="eyebrow">{t.giftMsg}</span><textarea className="input min-h-[5.5rem]" maxLength={200} value={message} onChange={(e) => setMessage(e.target.value)} /></label>
+          {online
+            ? <div><BuyButton plan={plan} online label={t.giftBuy(eur(plan.price))} gift={{ recipient, style, message }} /><p className="mt-3 text-sm text-muted">{t.giftHow}</p></div>
+            : <p className="rounded-xl bg-soft p-4 text-sm">{t.giftTill}</p>}
+        </div>
+      </div>}
+
+      <div className="card mt-12 max-w-md p-6"><div className="eyebrow">{t.giftHave}</div>
+        <div className="mt-4">{ready && !me ? <Link href="/account" className="btn-ghost !px-4 !py-2">{t.signIn}</Link> : <GiftRedeem key={code} reload={reload} initial={code} />}</div></div>
+    </div>
+  );
+}
+
+// Buttons under a gift card opened from its link.
+export function GiftActions({ code, used }: { code: string; used: boolean }) {
+  const t = useClubT(); const [copied, setCopied] = useState(false);
+  return (
+    <div className="no-print mt-8 flex flex-wrap justify-center gap-3">
+      {!used && <Link href="/book" className="btn-primary !px-5 !py-2.5">{t.giftBook}</Link>}
+      {!used && <Link href={`/gift?code=${code}`} className="btn-ghost !px-4 !py-2">{t.giftAdd}</Link>}
+      <button type="button" className="btn-ghost !px-4 !py-2" onClick={async () => { try { await navigator.clipboard.writeText(window.location.href.split("?")[0]); setCopied(true); } catch {} }}>{copied ? t.giftCopied : t.giftShare}</button>
+      <button type="button" className="btn-ghost !px-4 !py-2" onClick={() => window.print()}>{t.giftPrint}</button>
     </div>
   );
 }
