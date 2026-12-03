@@ -1,4 +1,5 @@
 /* eslint-disable @next/next/no-img-element */
+import { MapLink } from "@/components/MapLink";
 import Link from "next/link";
 import { getProducts, getServices, getSettings, getStaff } from "@/lib/data";
 import { eur } from "@/lib/money";
@@ -22,11 +23,11 @@ export default async function Home() {
   const byName = (f: string) => photos.find((p) => p.file.endsWith(f))?.file;
   const work = photos.filter((p) => p.kind === "work");
   const interior = photos.filter((p) => p.kind === "interior");
-  const teamPhoto = byName("team-wide.jpg") ?? byName("team.jpg");
+  const teamPhoto = byName("team.jpg") ?? byName("team-wide.jpg"); // the whole photo, not the wide crop
   const heroPhotos = [byName("interior-10.jpg"), byName("work-Db0j5U2jC1w.jpg"), byName("work-Dcy_rtbRleK.jpg")].filter(Boolean) as string[];
   const studio = ["interior-11.jpg", "interior-00.jpg", "interior-09.jpg", "interior-14.jpg"].map(byName).filter(Boolean) as string[];
   const staffGallery = staff.flatMap((s) => s.gallery.map((src) => ({ src, by: s.name as string | null, slug: s.slug as string | null })));
-  const gallery = [...staffGallery, ...work.filter((p) => !heroPhotos.includes(p.file)).map((p) => ({ src: p.file, by: null as string | null, slug: null as string | null }))].slice(0, 16);
+  const gallery = [...staffGallery, ...work.filter((p) => !heroPhotos.includes(p.file)).map((p) => ({ src: p.file, by: null as string | null, slug: null as string | null }))]; // every photo; the ring shows a window of them at a time
 
   return (
     <>
@@ -122,7 +123,7 @@ export default async function Home() {
         <div className="container-x">
           <SectionTitle script={h.teamScript} title={h.teamTitle} sub={h.teamSub} quote={h.teamQuote} />
           {teamPhoto && (
-            <figure className="mt-10 overflow-hidden rounded-[2rem] border border-gold/30 p-2">
+            <figure className="mx-auto mt-10 max-w-3xl overflow-hidden rounded-[2rem] border border-gold/30 p-2">
               <img src={teamPhoto} alt={h.teamAlt} className="h-auto w-full rounded-[1.6rem]" />
             </figure>
           )}
@@ -234,7 +235,7 @@ export default async function Home() {
               <p className="mt-4 text-muted">{settings.address}</p>
               <div className="mt-6 flex flex-wrap gap-3">
                 <Link href="/book" className="btn-primary">{h.bookVisit}</Link>
-                <a href={settings.map_url} target="_blank" rel="noreferrer" className="btn-ghost">{h.directions}</a>
+                <MapLink href={settings.map_url} address={settings.address} name={settings.name} directions className="btn-ghost">{h.directions}</MapLink>
                 {settings.phone && <a href={`tel:${settings.phone.replace(/[^0-9+]/g, "")}`} className="btn-ghost">{t.nav.call}</a>}
               </div>
             </div>
