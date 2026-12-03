@@ -13,6 +13,7 @@ import { clubCfg, dealFor, getDeals, type Deal } from "@/lib/club";
 import { eur } from "@/lib/money";
 import { useClubT, useMember } from "./Club";
 import { sb } from "@/lib/supabase";
+import { emailFix, pickFlags } from "@/lib/checks";
 
 type Step = 0 | 1 | 2 | 3;
 
@@ -67,6 +68,11 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
   const team = staffId === "any" ? eligible : eligible.filter((s) => s.id === staffId);
   const person = staff.find((s) => s.id === staffId);
   const deal = club && slot && !moving ? dealFor(deals, !!me, slot.start, chosen) : null;
+  // Short hints for picks that are usually a mistake. They never block; the salon sees the same flags on the booking.
+  const hints = pickFlags(chosen).map((f) => b.flags[f]).filter(Boolean);
+  // Deal times (marked by the salon) get a small tag on the time button. Non-members see what they would save.
+  const slotDeal = (s: Slot) => (club && !moving ? dealFor(deals, true, s.start, chosen) : null);
+  const fixEmail = emailFix(form.email);
 
   // Reset staff if the chosen person can't do the new selection.
   // Each step starts at the top on phones, so the new choices are in view.
@@ -257,16 +263,19 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
                   })}
                 </div>
                 {day && <div className="mt-6 text-sm font-medium">{fmtDay(day, loc)}</div>}
+                {(() => { const p = daySlots.map(slotDeal).find(Boolean)?.deal.percent; return p && !me ? <p className="mt-1 text-sm text-accent">{b.memberOff(p)}. <Link href="/account" className="underline">{ct.signIn}</Link></p> : null; })()}
                 {groups.length ? groups.map((g) => (
                   <div key={g.label} className="mt-4">
                     <div className="mb-2 text-xs uppercase tracking-wider text-muted">{g.label}</div>
                     <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
                       {g.list.map((s) => {
                         const on = slot?.start.getTime() === s.start.getTime();
+                        const sd = slotDeal(s);
                         return (
                           <button key={s.start.getTime()} onClick={() => setSlot(s)}
-                            className={`rounded-xl border py-2.5 text-sm tabular-nums transition ${on ? "border-accent bg-accent text-accent-ink" : "border-line bg-surface hover:border-accent"}`}>
+                            className={`relative rounded-xl border py-2.5 text-sm tabular-nums transition ${on ? "border-accent bg-accent text-accent-ink" : sd ? "border-accent/60 bg-surface hover:border-accent" : "border-line bg-surface hover:border-accent"}`}>
                             {fmtTime(s.start)}
+                            {sd && <span className={`absolute -top-2 right-1 rounded-full px-1.5 text-[10px] leading-4 ${on ? "bg-accent-ink text-accent" : "bg-accent text-accent-ink"}`}>-{sd.deal.percent}%</span>}
                           </button>
                         );
                       })}
@@ -287,6 +296,7 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
               <Field label={b.name}><input required autoComplete="name" placeholder={b.name} className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
               <Field label={b.mobile}><input required type="tel" autoComplete="tel" inputMode="tel" placeholder={b.mobile} pattern="[+0-9 ()-]{10,20}" title={t.errors.bad_phone} className="input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></Field>
               <Field label={b.email}><input type="email" required={!!settings.verify_email} autoComplete="email" placeholder={settings.verify_email ? b.email.replace(/ \(.*\)$/, "") : b.email} className="input" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></Field>
+              {fixEmail && <button type="button" onClick={() => setForm({ ...form, email: fixEmail })} className="-mt-2 justify-self-start text-sm text-accent underline underline-offset-4">{b.didYouMean(fixEmail)}</button>}
               {settings.verify_email && codeFor && codeFor === form.email.trim().toLowerCase() && (
                 <div className="grid gap-3 rounded-2xl bg-soft p-4">
                   <p className="text-sm">{b.codeSent(codeFor)}</p>
@@ -309,6 +319,7 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
       <aside className="hidden lg:block">
         <div className="card sticky top-24 p-6">
           <Summary chosen={chosen} duration={duration} price={price} person={person} slot={slot} deal={deal} />
+          {hints.map((h) => <p key={h} className="mt-3 text-sm text-accent">{h}</p>)}
           <NextButton step={step} canNext={canNext} sending={sending} onNext={() => setStep((step + 1) as Step)} onMove={moving ? move : undefined} />
         </div>
       </aside>
@@ -318,6 +329,7 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
             <div className="truncate font-medium">{chosen.length ? chosen.map(nm).join(" + ") : b.choose}</div>
             <div className="text-muted">{duration ? <><span className="font-medium text-ink">{eur(price - (deal?.discount ?? 0))}</span>, {duration} {t.home.min}</> : " "}</div>
             {slot && <div className="truncate text-muted">{fmtDate(slot.start, { weekday: "short", day: "numeric", month: "short" }, loc)}, {fmtTime(slot.start)}</div>}
+            {hints.map((h) => <div key={h} className="truncate text-accent">{h}</div>)}
           </div>
           <div className="w-40"><NextButton step={step} canNext={canNext} sending={sending} onNext={() => setStep((step + 1) as Step)} onMove={moving ? move : undefined} /></div>
         </div>

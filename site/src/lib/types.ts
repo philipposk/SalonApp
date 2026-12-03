@@ -50,6 +50,7 @@ export type SalonSettings = {
   default_theme: string;
   club?: Partial<import("./club").ClubCfg>;
   verify_email?: boolean; // admin switch: email code before a website booking counts
+  mail?: { client?: boolean; salon?: boolean }; // booking emails (sent by the database); both on unless switched off
 };
 
 export type Busy = { staff_id: string; starts_at: string; ends_at: string };
