@@ -194,6 +194,8 @@ export async function answer(phone: string, staffName: string, history: HistoryI
 
   for (let round = 0; round < MAX_ROUNDS + 1; round++) {
     const last = round === MAX_ROUNDS || Date.now() > wrapUpAt || toolCalls >= MAX_TOOL_CALLS || toolChars >= MAX_TOOL_CHARS;
+    const left = deadline - Date.now();
+    if (left < 5_000) throw new Error("answer deadline passed"); // the route tells the admin; no work goes on after
     const res = await client.beta.messages.create({
       model: MODEL,
       max_tokens: 8000,
@@ -206,7 +208,7 @@ export async function answer(phone: string, staffName: string, history: HistoryI
       output_config: { effort: EFFORT },
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
-    });
+    }, { timeout: Math.min(45_000, left), maxRetries: left > 60_000 ? 1 : 0 });
     messages.push({ role: "assistant", content: res.content });
     console.log("[wa] usage", JSON.stringify({ round, model: res.model, stop: res.stop_reason, in: res.usage.input_tokens, cached: res.usage.cache_read_input_tokens, out: res.usage.output_tokens }));
 

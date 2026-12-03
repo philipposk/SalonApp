@@ -13,19 +13,27 @@ export function WhatsAppAdmin() {
   const c = sb()!;
   const [rows, setRows] = useState<Linked[] | null>(null);
   const [code, setCode] = useState("");
+  const [sentFrom, setSentFrom] = useState(""); // the number the code was made for
+  const [busy, setBusy] = useState(false);
   const [phone, setPhone] = useState("");
   const [err, setErr] = useState("");
   const load = useCallback(() => {
-    c.rpc("site_wa_admin_list").then(({ data, error }) => { if (error) setErr("Couldn't load the linked numbers."); setRows((data as Linked[]) ?? []); });
+    c.rpc("site_wa_admin_list").then(({ data, error }) => {
+      if (error) { setErr("Couldn't load the linked numbers."); return; } // keep what was shown
+      setRows((data as Linked[]) ?? []);
+    });
   }, [c]);
   useEffect(() => { load(); }, [load]);
 
   const newCode = async () => {
-    setErr("");
-    const { data, error } = await c.rpc("site_wa_link_code", { p_phone: phone });
+    if (busy) return;
+    setErr(""); setBusy(true);
+    const asked = phone;
+    const { data, error } = await c.rpc("site_wa_link_code", { p_phone: asked });
+    setBusy(false);
     if (error?.message?.includes("bad_phone")) { setErr("Type your WhatsApp number with the country code, e.g. +30 69…"); return; }
     if (error || !data) { setErr("Couldn't make a code. Are you signed in as an admin?"); return; }
-    setCode(String(data));
+    setSentFrom(asked); setCode(String(data));
   };
   const remove = async (phone: string) => {
     if (!confirm(`Unlink +${phone}? It will stop getting answers.`)) return;
@@ -46,11 +54,11 @@ export function WhatsAppAdmin() {
             <label className="grid gap-1.5 font-medium">Your WhatsApp number
               <input className="input" inputMode="tel" placeholder="+30 69…" value={phone} onChange={(e) => setPhone(e.target.value)} />
             </label>
-            <button onClick={newCode} disabled={phone.replace(/\D/g, "").length < 10} className="btn-primary w-fit disabled:opacity-50">Link my phone</button>
+            <button onClick={newCode} disabled={busy || phone.replace(/\D/g, "").length < 10} className="btn-primary w-fit disabled:opacity-50">Link my phone</button>
           </div>
         ) : (
           <div className="grid gap-2 rounded-xl border border-line p-4">
-            <p>Send this code from {phone}{BOT ? <> to <span className="font-medium">+{BOT}</span></> : " to the salon's WhatsApp number"} within 10 minutes. It works only from that number.</p>
+            <p>Send this code from {sentFrom}{BOT ? <> to <span className="font-medium">+{BOT}</span></> : " to the salon's WhatsApp number"} within 10 minutes. It works only from that number.</p>
             <p className="font-display text-3xl tracking-[0.3em]">{code}</p>
             {BOT && <a className="btn-primary w-fit" href={`https://wa.me/${BOT}?text=${encodeURIComponent(code)}`} target="_blank" rel="noreferrer">Open WhatsApp</a>}
             <button onClick={() => { setCode(""); load(); }} className="btn-ghost w-fit">Done, refresh the list</button>
@@ -60,7 +68,7 @@ export function WhatsAppAdmin() {
       </section>
       <section className="card grid gap-3 p-6">
         <h3 className="font-medium">Linked numbers</h3>
-        {rows === null ? <p className="text-muted">Loading…</p> : rows.length === 0 ? <p className="text-muted">None yet.</p> : (
+        {rows === null ? <p className="text-muted">{err ? "Couldn't load." : "Loading…"}</p> : rows.length === 0 ? <p className="text-muted">None yet.</p> : (
           <ul className="grid gap-2">
             {rows.map((r) => (
               <li key={r.phone} className="flex items-center justify-between gap-3 rounded-xl border border-line px-4 py-3">

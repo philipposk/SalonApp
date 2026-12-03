@@ -205,7 +205,7 @@ end $$;
 create or replace function salon_private.site_wa_day(p text, p_default date) returns date
 language plpgsql immutable as $$
 begin
-  return coalesce(nullif(trim(coalesce(p, '')), '')::date, p_default);
+  return coalesce((select d from (select nullif(trim(coalesce(p, '')), '')::date d) x where isfinite(d)), p_default);
 exception when others then return p_default;
 end $$;
 
@@ -282,11 +282,11 @@ begin
         'staff_id', s.id, 'name', s.name, 'hours', s.hours -> extract(dow from v_from)::int,
         'appointments', coalesce((select jsonb_agg(jsonb_build_object('id', b.id, 'from', to_char(b.starts_at at time zone 'Europe/Athens', 'HH24:MI'),
             'to', to_char(b.ends_at at time zone 'Europe/Athens', 'HH24:MI'), 'client', b.customer_name, 'services', b.service_names, 'status', b.status) order by b.starts_at)
-          from site_bookings b where b.staff_id = s.id and b.starts_at >= v_lo and b.starts_at < v_lo + interval '1 day'), '[]'::jsonb),
+          from site_bookings b where b.staff_id = s.id and b.starts_at >= v_lo and b.starts_at < (v_from + 1)::timestamp at time zone 'Europe/Athens'), '[]'::jsonb),
         'free', (
           with h as (select (s.hours -> extract(dow from v_from)::int ->> 'open')::time o, (s.hours -> extract(dow from v_from)::int ->> 'close')::time c),
           busy as (select (b.starts_at at time zone 'Europe/Athens')::time bs, (b.ends_at at time zone 'Europe/Athens')::time be
-                   from site_bookings b where b.staff_id = s.id and b.status in ('confirmed', 'done') and b.starts_at >= v_lo and b.starts_at < v_lo + interval '1 day'),
+                   from site_bookings b where b.staff_id = s.id and b.status in ('confirmed', 'done') and b.starts_at >= v_lo and b.starts_at < (v_from + 1)::timestamp at time zone 'Europe/Athens'),
           ord as (select greatest(bs, h.o) bs, least(be, h.c) be,
                          max(least(be, h.c)) over (order by bs, be rows between unbounded preceding and 1 preceding) pe
                   from busy, h where be > h.o and bs < h.c),
@@ -296,7 +296,7 @@ begin
           from gaps where g1 > g0
         )) t
       from site_staff s
-      where s.active and (s.listed or exists (select 1 from site_bookings b where b.staff_id = s.id and b.starts_at >= v_lo and b.starts_at < v_lo + interval '1 day'))
+      where s.active and (s.listed or exists (select 1 from site_bookings b where b.staff_id = s.id and b.starts_at >= v_lo and b.starts_at < (v_from + 1)::timestamp at time zone 'Europe/Athens'))
         and (s.hours -> extract(dow from v_from)::int) is not null and jsonb_typeof(s.hours -> extract(dow from v_from)::int) = 'object'
         and (v_staff is null or s.id = v_staff or s.name ilike v_staff || '%')
     ) z;
