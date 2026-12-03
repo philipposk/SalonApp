@@ -2,7 +2,7 @@
 /* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { detectHair, hairColours, paintHair, type HairColour } from "@/lib/hairColour";
+import { createHairColourSession, hairColours, type HairColour, type HairColourSession } from "@/lib/hairColour";
 import { CameraIcon } from "./Icons";
 import { loadImage, PhotoPicker } from "./PhotoPicker";
 import { useGreekAddress, useLang } from "./Lang";
@@ -31,7 +31,22 @@ const copy = {
     names: { copper: "Χάλκινο", chestnut: "Καστανό", honey: "Ξανθό μελί", platinum: "Πλατινέ", burgundy: "Βυσσινί", espresso: "Σκούρο καστανό" },
   },
 };
-type Source = { canvas: HTMLCanvasElement; mask: Promise<Awaited<ReturnType<typeof detectHair>>> | null };
+export function HairShadeButtons({ chosen, busy, disabled, onPick }: {
+  chosen?: HairColour["id"] | null; busy: boolean; disabled?: boolean; onPick: (colour: HairColour) => void;
+}) {
+  const lang = useLang();
+  return (
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="group" aria-label={copy[lang].shades} aria-busy={busy}>
+      {hairColours.map((colour) => (
+        <button key={colour.id} type="button" disabled={disabled || busy} aria-pressed={chosen === colour.id} onClick={() => onPick(colour)}
+          className={`card flex min-h-11 items-center gap-2 p-2 text-left text-xs sm:text-sm disabled:opacity-50 ${chosen === colour.id ? "!border-accent ring-2 ring-accent/20" : "hover:border-accent"}`}>
+          <span className="h-6 w-6 shrink-0 rounded-full border border-line sm:h-8 sm:w-8" aria-hidden style={{ background: colour.hex }} />
+          {copy[lang].names[colour.id]}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 export function HairColourPreview({ canBook }: { canBook: boolean }) {
   const lang = useLang(), address = useGreekAddress();
@@ -45,7 +60,7 @@ export function HairColourPreview({ canBook }: { canBook: boolean }) {
     badPhoto: "Δεν μπορέσαμε να ανοίξουμε τη φωτογραφία. Δοκίμασε JPG, PNG ή screenshot.",
     shades: "Διάλεξε απόχρωση",
   } : copy[lang];
-  const state = useRef<Source | null>(null);
+  const state = useRef<HairColourSession | null>(null);
   const seq = useRef(0);
   const [original, setOriginal] = useState("");
   const [preview, setPreview] = useState("");
@@ -76,7 +91,7 @@ export function HairColourPreview({ canBook }: { canBook: boolean }) {
       const canvas = await loadImage(file, 768);
       if (id !== seq.current) return;
       const original = canvas.toDataURL("image/png");
-      state.current = { canvas, mask: null };
+      state.current = createHairColourSession(canvas);
       setOriginal(original);
     } catch { if (id === seq.current) setError(t.badPhoto); }
   }
@@ -86,11 +101,9 @@ export function HairColourPreview({ canBook }: { canBook: boolean }) {
     const id = ++seq.current;
     setError(""); setBusy(true);
     try {
-      src.mask ??= detectHair(src.canvas).catch((e) => { src.mask = null; throw e; });
-      const mask = await src.mask;
+      const result = await src.paint(colour);
       if (id !== seq.current) return;
-      if (!mask) { setError(t.noHair); return; }
-      const result = paintHair(src.canvas, mask, colour);
+      if (!result) { setError(t.noHair); return; }
       setPreview(result); setChosen(colour.id); setBefore(false);
     } catch (e) { console.warn("[hair-colour] preview failed", e); if (id === seq.current) setError(t.failed); }
     finally { if (id === seq.current) setBusy(false); }
@@ -126,15 +139,7 @@ export function HairColourPreview({ canBook }: { canBook: boolean }) {
       </div>
       <div>
         <h2 id="hair-colour-title" className="sr-only">{t.title}</h2>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="group" aria-label={t.shades} aria-busy={busy}>
-          {hairColours.map((c) => (
-            <button key={c.id} type="button" disabled={!original || busy} aria-pressed={chosen === c.id} onClick={() => apply(c)}
-              className={`card flex items-center gap-2 p-2 text-left text-xs sm:text-sm disabled:opacity-50 ${chosen === c.id ? "!border-accent ring-2 ring-accent/20" : "hover:border-accent"}`}>
-              <span className="h-6 w-6 shrink-0 rounded-full border border-line sm:h-8 sm:w-8" aria-hidden style={{ background: c.hex }} />
-              {t.names[c.id]}
-            </button>
-          ))}
-        </div>
+        <HairShadeButtons chosen={chosen} busy={busy} disabled={!original} onPick={apply} />
         {busy && <p role="status" className="mt-3 text-sm text-muted">{t.detecting}</p>}
         {error && <p role="alert" className="mt-3 text-sm text-accent">{error}</p>}
         {canBook && <Link href="/book?service=haircut" className="btn-ghost mt-3">{t.booking}</Link>}
