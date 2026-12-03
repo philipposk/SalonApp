@@ -48,6 +48,24 @@ export function HairShadeButtons({ chosen, busy, disabled, onPick }: {
   );
 }
 
+export function HairPhotoStart({ onFile }: { onFile: (file: File) => void }) {
+  const label = copy[useLang()].add;
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <div className="grid min-h-52 place-items-center rounded-[1.65rem] border border-line bg-gradient-to-br from-surface to-soft px-4 py-8 shadow-sm sm:min-h-64">
+      <input ref={input} type="file" accept="image/*" className="hidden" onChange={(event) => {
+        const file = event.target.files?.[0];
+        event.target.value = "";
+        if (file) void onFile(file);
+      }} />
+      <div className="grid justify-items-center gap-4">
+        <span className="grid h-14 w-14 place-items-center rounded-full bg-soft text-accent" aria-hidden><CameraIcon size={24} /></span>
+        <button type="button" className="btn-primary min-h-11" onClick={() => input.current?.click()}>{label}</button>
+      </div>
+    </div>
+  );
+}
+
 export function HairColourPreview({ canBook }: { canBook: boolean }) {
   const lang = useLang(), address = useGreekAddress();
   const t = lang === "el" && address === "singular" ? {
@@ -68,7 +86,6 @@ export function HairColourPreview({ canBook }: { canBook: boolean }) {
   const [before, setBefore] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const inputRef = useRef<HTMLInputElement>(null);
   const [canShare, setCanShare] = useState(false);
   useEffect(() => {
     setCanShare(typeof navigator.share === "function" && typeof navigator.canShare === "function");
@@ -116,17 +133,7 @@ export function HairColourPreview({ canBook }: { canBook: boolean }) {
             <img src={(before ? "" : preview) || original} alt={preview && !before ? t.preview : t.original} className="mx-auto block h-auto max-h-[65vh] w-auto max-w-full" />
           </div>
         ) : (
-          <div className="grid min-h-52 place-items-center rounded-[1.65rem] border border-line bg-gradient-to-br from-surface to-soft px-4 py-8 shadow-sm sm:min-h-64">
-            <input ref={inputRef} type="file" accept="image/*" className="hidden" onChange={(event) => {
-              const file = event.target.files?.[0];
-              event.target.value = "";
-              if (file) void onFile(file);
-            }} />
-            <div className="grid justify-items-center gap-4">
-              <span className="grid h-14 w-14 place-items-center rounded-full bg-soft text-accent" aria-hidden><CameraIcon size={24} /></span>
-              <button type="button" className="btn-primary min-h-11" onClick={() => inputRef.current?.click()}>{t.add}</button>
-            </div>
-          </div>
+          <HairPhotoStart onFile={onFile} />
         )}
         {original && <div className="mt-3 flex flex-wrap items-center gap-2">
           <PhotoPicker compact onFile={onFile} title={t.photo} />
