@@ -7,5 +7,24 @@ export function generateMetadata() { return { title: getLang() === "el" ? "Όρ�
 
 export default async function Page() {
   const lang = getLang();
-  return <LegalPage doc={termsDoc(await getSettings(), lang)} other={{ href: "/privacy", label: lang === "el" ? "Πολιτική απορρήτου" : "Privacy policy" }} />;
+  const el = lang === "el";
+  return (
+    <>
+      <LegalPage doc={termsDoc(await getSettings(), lang)} other={{ href: "/privacy", label: el ? "Πολιτική απορρήτου" : "Privacy policy" }} />
+      <section id="try-on" className="container-x max-w-3xl scroll-mt-24 border-t border-line pb-12 pt-8 leading-relaxed">
+        <h2 className="text-lg font-semibold">{el ? "Εικονική δοκιμή και άδειες" : "Virtual try-on and credits"}</h2>
+        <p className="mt-3 text-sm text-muted">{el ? "Οι δοκιμές είναι ενδεικτικές. Οι αποχρώσεις διαφέρουν ανάλογα με την οθόνη και τον φωτισμό. Η δοκιμή νυχιών και η αλλαγή χρώματος μαλλιών γίνονται στη συσκευή σας, χωρίς μεταφόρτωση." : "Try-ons are a guide only. Colours vary by screen and lighting. Nail and hair-colour try-ons run on your device without uploading photos."}</p>
+        <p className="mt-3 text-sm text-muted">
+          {el ? "Εντοπισμός νυχιών: " : "Nail detection: "}
+          <a className="underline" href="https://huggingface.co/mnemic/nails_seg_yolov8">mnemic/nails_seg_yolov8</a>
+          {" · "}
+          <a className="underline" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>
+          {el ? ". Εξαγωγή σε ONNX και κβαντοποίηση 8 bit από το " : ". Converted to ONNX and quantized to 8 bits by "}
+          <a className="underline" href="https://github.com/talentJay-ux/nail-tryon">talentJay-ux/nail-tryon</a>
+          {". "}
+          <a className="underline" href="/models/ATTRIBUTION.md">{el ? "Πλήρεις αναφορές" : "Full model credits"}</a>
+        </p>
+      </section>
+    </>
+  );
 }
