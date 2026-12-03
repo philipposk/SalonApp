@@ -11,8 +11,10 @@
     "lint": "next lint"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.10.0",
     "@mediapipe/tasks-vision": "1.2.3",
     "@supabase/supabase-js": "2.45.4",
+    "@vercel/functions": "3.11.3",
     "next": "14.2.35",
     "onnxruntime-web": "1.19.2",
     "react": "18.3.1",

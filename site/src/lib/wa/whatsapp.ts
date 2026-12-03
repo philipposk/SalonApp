@@ -1,0 +1,112 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+// Server-only: the WhatsApp Cloud API (Meta). Plain HTTPS, no extra package.
+// WHATSAPP_TOKEN            a permanent System User token with whatsapp_business_messaging
+// WHATSAPP_PHONE_NUMBER_ID  the salon number's id (WhatsApp Manager > API setup)
+// WHATSAPP_APP_SECRET       the Meta app's secret, to check that a webhook call really comes from Meta
+// WHATSAPP_VERIFY_TOKEN     any string; typed once in the Meta webhook settings
+const TOKEN = (process.env.WHATSAPP_TOKEN || "").trim();
+const PHONE_ID = (process.env.WHATSAPP_PHONE_NUMBER_ID || "").trim();
+const APP_SECRET = (process.env.WHATSAPP_APP_SECRET || "").trim();
+export const VERIFY_TOKEN = (process.env.WHATSAPP_VERIFY_TOKEN || "").trim();
+const GRAPH = `${process.env.WHATSAPP_API_BASE || "https://graph.facebook.com"}/${process.env.WHATSAPP_GRAPH_VERSION || "v23.0"}`;
+
+export const waReady = Boolean(TOKEN && PHONE_ID && APP_SECRET);
+
+// Meta signs the raw body with the app secret (header X-Hub-Signature-256: sha256=<hex>).
+export function verifySignature(raw: string, header: string | null): boolean {
+  if (!APP_SECRET || !header?.startsWith("sha256=")) return false;
+  const want = createHmac("sha256", APP_SECRET).update(raw, "utf8").digest();
+  const got = Buffer.from(header.slice(7), "hex");
+  return got.length === want.length && timingSafeEqual(got, want);
+}
+
+export type Inbound = {
+  id: string;
+  from: string; // digits with country code
+  name?: string;
+  kind: "text" | "button" | "other";
+  text: string; // the text, or the id of the button pressed
+  mediaType?: string;
+  at: number; // when it was sent, unix seconds
+};
+
+// Pulls the messages out of a webhook body. Status updates (sent/delivered/read) are ignored.
+export function parseWebhook(body: unknown): Inbound[] {
+  const out: Inbound[] = [];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const b = body as any;
+  if (b?.object !== "whatsapp_business_account") return out;
+  for (const entry of b.entry ?? []) {
+    for (const change of entry.changes ?? []) {
+      const v = change.value ?? {};
+      if (v.metadata?.phone_number_id !== PHONE_ID) continue; // another number on the same Meta app
+      const names = new Map<string, string>((v.contacts ?? []).map((c: { wa_id: string; profile?: { name?: string } }) => [c.wa_id, c.profile?.name ?? ""]));
+      for (const m of v.messages ?? []) {
+        if (!m?.id || !m?.from) continue;
+        const base = { id: String(m.id), from: String(m.from), name: names.get(m.from), at: Number(m.timestamp) || Math.floor(Date.now() / 1000) };
+        if (m.type === "text") out.push({ ...base, kind: "text", text: String(m.text?.body ?? "") });
+        else if (m.type === "interactive" && m.interactive?.button_reply) out.push({ ...base, kind: "button", text: String(m.interactive.button_reply.id ?? "") });
+        else if (m.type === "button") out.push({ ...base, kind: "text", text: String(m.button?.text ?? "") });
+        else if (["audio", "voice", "image", "video", "document"].includes(m.type)) out.push({ ...base, kind: "other", text: "", mediaType: String(m.type) });
+        // reactions, stickers, system notices: nothing to answer
+      }
+    }
+  }
+  return out;
+}
+
+async function post(payload: Record<string, unknown>) {
+  const r = await fetch(`${GRAPH}/${PHONE_ID}/messages`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${TOKEN}`, "content-type": "application/json" },
+    body: JSON.stringify({ messaging_product: "whatsapp", ...payload }),
+    cache: "no-store",
+  });
+  if (!r.ok) console.error("[whatsapp] send failed", r.status, (await r.text().catch(() => "")).slice(0, 500));
+  return r.ok;
+}
+
+// WhatsApp takes at most 4096 characters per message; longer answers go in parts, split at line breaks.
+export function split(text: string, max = 3900): string[] {
+  const parts: string[] = [];
+  let rest = text.trim();
+  while (rest.length > max) {
+    let cut = rest.lastIndexOf("\n", max);
+    if (cut < max / 2) cut = rest.lastIndexOf(" ", max);
+    if (cut < max / 2) cut = max;
+    parts.push(rest.slice(0, cut).trim());
+    rest = rest.slice(cut).trim();
+  }
+  if (rest) parts.push(rest);
+  return parts;
+}
+
+// Returns true only if every part reached WhatsApp. A refused part (busy, rate limit) is tried once more.
+export async function sendText(to: string, text: string): Promise<boolean> {
+  for (const part of split(text)) {
+    const send = () => post({ to, type: "text", text: { body: part, preview_url: false } }).catch(() => false);
+    if (!(await send()) && !(await new Promise((r) => setTimeout(r, 1500)).then(send))) return false;
+  }
+  return true;
+}
+
+// A question with two reply buttons (Yes / No) tied to one waiting change. Button titles: max 20 characters.
+// Returns whether it reached WhatsApp.
+export async function sendConfirm(to: string, id: string, body: string, yes: string, no: string, fallback: string): Promise<boolean> {
+  const ok = await post({
+    to, type: "interactive",
+    interactive: {
+      type: "button",
+      body: { text: body.slice(0, 1024) },
+      action: { buttons: [{ type: "reply", reply: { id: `wa_yes:${id}`, title: yes.slice(0, 20) } }, { type: "reply", reply: { id: `wa_no:${id}`, title: no.slice(0, 20) } }] },
+    },
+  });
+  if (ok) return true;
+  return post({ to, type: "text", text: { body: `${body}\n\n${fallback}`, preview_url: false } });
+}
+
+// Blue ticks plus the "typing…" dots while the answer is being worked out.
+export async function markRead(messageId: string) {
+  await post({ status: "read", message_id: messageId, typing_indicator: { type: "text" } }).catch(() => false);
+}
