@@ -4,6 +4,7 @@
 // only ever reads the result as a small stylesheet.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { sb } from "@/lib/supabase";
+import { updateSiteSettings } from "@/lib/updateSiteSettings";
 import { MARBLE, MARBLE_RANGE, MAX_CUSTOM, PATTERNS, VAR_KEYS, cleanMarble, contrast, hexToRgb, luminance, rgbToHex, themeOffer, themeSetup, themeSheet, themes as builtIn, type Marble, type Pattern, type Theme, type ThemeSettings, type ThemeVars, type VarKey } from "@/lib/themes";
 import { CHECKS, HARMONIES, buildPalette, fixContrast, randomSeed, seedFromImage, type Harmony } from "@/lib/palette";
 import { MARBLE_FRAG, marbleLook, marbleVars, type MarbleLook } from "./immersive/marble";
@@ -47,9 +48,8 @@ export function ThemesAdmin() {
   async function save(next: ThemeSettings, done = a("Saved. Visitors see it on their next page."), show?: "light" | "dark") {
     setNote(""); setErr("");
     const prev = cfg; setCfg(next);
-    const { data: cur, error } = await c.from("site_settings").select("data").eq("id", 1).single();
-    const { error: e2 } = error || !cur ? { error: error ?? new Error("x") } : await c.from("site_settings").update({ data: { ...(cur.data as object), themes: next } }).eq("id", 1);
-    if (e2) { setCfg(prev); setErr(a("Couldn't save. Please try again.")); return false; }
+    try { await updateSiteSettings(c, (latest) => ({ ...latest, themes: next })); }
+    catch { setCfg(prev); setErr(a("Couldn't save. Please try again.")); return false; }
     // Apply it here and now: swap the page's theme stylesheet instead of reloading.
     const su2 = themeSetup(next, fallback), sheet = document.getElementById("theme-sheet");
     if (sheet) sheet.textContent = themeSheet(su2);

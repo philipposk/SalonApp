@@ -2,10 +2,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { useA } from "@/lib/i18n-admin";
 import { sb } from "@/lib/supabase";
+import { updateSiteSettings } from "@/lib/updateSiteSettings";
 import type { GalleryLayout, GalleryLocation, SalonSettings } from "@/lib/types";
 
 const locations = [
-  ["home", "Homepage gallery"],
   ["about", "About page gallery"],
   ["staff", "Staff profile galleries"],
 ] as const;
@@ -14,14 +14,14 @@ const layouts = [
   ["grid", "Photo grid"],
   ["filmstrip", "Filmstrip"],
 ] as const;
-type Choices = Record<GalleryLocation, GalleryLayout>;
+type Choices = Record<Exclude<GalleryLocation, "home">, GalleryLayout>;
 
 function read(settings: Partial<SalonSettings>): Choices {
   function one(location: GalleryLocation) {
     const value = settings.gallery_layouts?.[location];
     return layouts.find(([layout]) => layout === value)?.[0] ?? "wheel";
   }
-  return { home: one("home"), about: one("about"), staff: one("staff") };
+  return { about: one("about"), staff: one("staff") };
 }
 
 export function GalleryLayoutAdmin() {
@@ -51,16 +51,13 @@ export function GalleryLayoutAdmin() {
     if (!edited.length) return;
     setStatus("saving");
     try {
-      const { data: current, error } = await c.from("site_settings").select("data").eq("id", 1).single();
-      if (error || !current?.data) { setStatus("couldnt-save"); return; }
-      const settings = current.data as Partial<SalonSettings>;
-      // Merge into the server's latest settings and update only the selectors changed here.
-      const merged = { ...settings.gallery_layouts };
-      for (const [id] of edited) merged[id] = values[id];
-      const next = { ...settings, gallery_layouts: merged };
-      const { error: saveError } = await c.from("site_settings").update({ data: next }).eq("id", 1).select("id").single();
-      if (saveError) { setStatus("couldnt-save"); return; }
-      const choices = read(next);
+      const next = await updateSiteSettings(c, (latest) => {
+        const settings = latest as Partial<SalonSettings>;
+        const merged = { ...settings.gallery_layouts };
+        for (const [id] of edited) merged[id] = values[id];
+        return { ...latest, gallery_layouts: merged };
+      });
+      const choices = read(next as Partial<SalonSettings>);
       setValues(choices);
       setBaseline(choices);
       setStatus("saved");
@@ -75,7 +72,7 @@ export function GalleryLayoutAdmin() {
   return (
     <section className="card grid max-w-3xl gap-5 p-5 sm:p-6" aria-labelledby="gallery-styles-title">
       <h2 id="gallery-styles-title" className="font-display text-xl">{a("Gallery styles")}</h2>
-      <div className="grid gap-3 md:grid-cols-3">
+      <div className="grid gap-3 md:grid-cols-2">
         {locations.map(([id, label]) => (
           <label key={id} className="grid min-w-0 content-start gap-1.5 text-sm font-medium">
             {a(label)}

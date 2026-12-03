@@ -123,6 +123,7 @@ export function useStaffMedia(initial: Media) {
     choosePreset: (portrait: StaffAvatarPreset) => change((d) => ({ ...d, portrait })),
     removePortrait: () => change((d) => ({ ...d, portrait: null })),
     removeGallery: (index: number) => change((d) => ({ ...d, gallery: d.gallery.filter((_, n) => n !== index) })),
+    restoreGallery: (srcs: string[]) => change((d) => ({ ...d, gallery: [...d.gallery, ...srcs.filter((src) => !d.gallery.includes(src))] })),
   };
 }
 

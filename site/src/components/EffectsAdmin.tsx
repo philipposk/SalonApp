@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { sb } from "@/lib/supabase";
+import { updateSiteSettings } from "@/lib/updateSiteSettings";
 import { FX_KINDS, FX_PALETTES, FX_SHAPES, cleanHomeFx, defaultHomeFx, fxPreviewUrl, type FxKind, type FxShape, type HomeFx } from "@/lib/homeFx";
 import { useLang } from "./Lang";
 import { useA } from "@/lib/i18n-admin";
@@ -38,10 +39,8 @@ export function EffectsAdmin({ mode, onOpen, onClose }: { mode: "closed" | "open
   const save = useCallback(async () => {
     const fx = latest.current; if (!fx || !dirty.current) return;
     dirty.current = false; setNote("saving");
-    const { data: cur, error } = await c.from("site_settings").select("data").eq("id", 1).single();
-    const { error: e2 } = error || !cur ? { error: error ?? new Error("x") } : await c.from("site_settings").update({ data: { ...(cur.data as object), home_fx: fx } }).eq("id", 1);
-    if (e2) dirty.current = true;
-    setNote(e2 ? "error" : "saved");
+    try { await updateSiteSettings(c, (current) => ({ ...current, home_fx: fx })); setNote("saved"); }
+    catch { dirty.current = true; setNote("error"); }
   }, [c]);
 
   // The real scene, objects only, over the stone that Themes already shows behind this page.

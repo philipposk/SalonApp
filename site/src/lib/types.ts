@@ -38,6 +38,7 @@ export type GalleryLocation = "home" | "about" | "staff";
 export type GalleryLayout = "wheel" | "grid" | "filmstrip";
 
 export type SalonSettings = {
+  home_galleries?: unknown;
   gallery_layouts?: Partial<Record<GalleryLocation, GalleryLayout>>;
   name: string;
   tagline: string;
