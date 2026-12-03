@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { sb } from "@/lib/supabase";
-import { clubDefaults, type ClubCfg, type Deal, type Plan } from "@/lib/club";
+import { clubDefaults, type ClubCfg, type Deal, type DealSlot, type Plan } from "@/lib/club";
 import { eur } from "@/lib/money";
 import { GiftCardFace, giftCodeText } from "./GiftCard";
 
@@ -158,6 +158,7 @@ export function DealsAdmin() {
             <label>First day<input type="date" className="input !w-40 !py-2" defaultValue={d.valid_from ?? ""} onBlur={(e) => patch(d.id, { valid_from: e.target.value || null })} /></label>
             <label>Last day<input type="date" className="input !w-40 !py-2" defaultValue={d.valid_to ?? ""} onBlur={(e) => patch(d.id, { valid_to: e.target.value || null })} /></label>
           </div>
+          <DealSlots slots={d.slots ?? []} onChange={(slots) => patch(d.id, { slots })} />
           <div className="flex flex-wrap items-center gap-5 text-sm">
             <label className="flex items-center gap-1.5"><input type="checkbox" checked={d.members_only} onChange={(e) => patch(d.id, { members_only: e.target.checked })} />Members only</label>
             <label className="flex items-center gap-1.5"><input type="checkbox" checked={d.group_min > 1} onChange={(e) => patch(d.id, { group_min: e.target.checked ? 2 : 1, members_only: e.target.checked ? true : d.members_only })} />Needs 2 people of a group on the same day</label>
@@ -167,6 +168,38 @@ export function DealsAdmin() {
         </div>
       ))}
       <button onClick={add} className="btn-ghost justify-self-start">+ Add deal</button>
+    </div>
+  );
+}
+
+// Marked times: the deal only applies inside these. Clients see a small "-10%" on those times when booking that day.
+const athensToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Athens" }).format(new Date());
+const addDays = (d: string, n: number) => { const x = new Date(d + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+const slotLabel = (x: DealSlot) => `${new Date(x.d + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" })}, ${x.f} to ${x.t}`;
+function DealSlots({ slots, onChange }: { slots: DealSlot[]; onChange: (s: DealSlot[]) => void }) {
+  const today = athensToday();
+  const [n, setN] = useState<DealSlot>({ d: today, f: "10:00", t: "12:00" });
+  const upcoming = slots.filter((x) => x.d >= today).sort((a, b) => (a.d + a.f).localeCompare(b.d + b.f));
+  const save = (list: DealSlot[]) => onChange(list.filter((x) => x.d >= today).sort((a, b) => (a.d + a.f).localeCompare(b.d + b.f)));
+  function repeatWeek() {
+    if (!upcoming.length) return;
+    const last = upcoming[upcoming.length - 1].d; const from = addDays(last, -6);
+    const next = upcoming.filter((x) => x.d >= from).map((x) => ({ ...x, d: addDays(x.d, 7) }));
+    save([...upcoming, ...next.filter((x) => !upcoming.some((y) => y.d === x.d && y.f === x.f))]);
+  }
+  return (
+    <div className="grid gap-2 rounded-xl bg-soft p-3 text-sm">
+      <div className="text-xs text-muted">Marked times. When any are set, the deal applies only then and the days and times above are ignored.</div>
+      {upcoming.length > 0 && <div className="flex flex-wrap gap-2">{upcoming.map((x) => (
+        <span key={x.d + x.f} className="chip">{slotLabel(x)}<button aria-label="Remove" onClick={() => save(upcoming.filter((y) => y !== x))} className="ml-2 text-muted hover:text-ink">×</button></span>
+      ))}</div>}
+      <div className="flex flex-wrap items-end gap-2 text-xs text-muted">
+        <label>Day<input type="date" min={today} className="input !w-40 !py-2" value={n.d} onChange={(e) => setN({ ...n, d: e.target.value })} /></label>
+        <label>From<input type="time" step={900} className="input !w-28 !py-2" value={n.f} onChange={(e) => setN({ ...n, f: e.target.value })} /></label>
+        <label>Until<input type="time" step={900} className="input !w-28 !py-2" value={n.t} onChange={(e) => setN({ ...n, t: e.target.value })} /></label>
+        <button disabled={!n.d || n.t <= n.f} onClick={() => save([...upcoming, n])} className="btn-ghost !px-4 !py-2 text-sm">+ Mark</button>
+        {upcoming.length > 0 && <button onClick={repeatWeek} className="!py-2 text-sm text-accent underline underline-offset-4">Repeat last week</button>}
+      </div>
     </div>
   );
 }

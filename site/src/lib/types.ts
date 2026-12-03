@@ -51,6 +51,7 @@ export type SalonSettings = {
   themes?: import("./themes").ThemeSettings; // Admin > Themes
   club?: Partial<import("./club").ClubCfg>;
   verify_email?: boolean; // admin switch: email code before a website booking counts
+  mail?: { client?: boolean; salon?: boolean }; // booking emails (sent by the database); both on unless switched off
   home_fx?: HomeFx; // admin switch: what floats and falls over the home page
 };
 

@@ -15,7 +15,7 @@ import { ClubSettingsAdmin, DealsAdmin, MembersAdmin } from "./ClubAdmin";
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const ORDER = [1, 2, 3, 4, 5, 6, 0];
 
-type BookingRow = { member_id?: string | null; discount?: number | null; price?: number | null; id: string; starts_at: string; ends_at: string; customer_name: string; customer_phone: string; notes: string | null; status: string; service_names: string; staff_id: string };
+type BookingRow = { flags?: string[]; member_id?: string | null; discount?: number | null; price?: number | null; id: string; starts_at: string; ends_at: string; customer_name: string; customer_phone: string; notes: string | null; status: string; service_names: string; staff_id: string };
 
 // The theme editor is only fetched when an admin opens its tab.
 const ThemesAdmin = dynamic(() => import("./ThemeStudio").then((m) => m.ThemesAdmin), { ssr: false, loading: () => <p className="text-muted">Loading…</p> });
@@ -308,6 +308,8 @@ export function ProfileEditor({ staff, services, uid, onSave }: { staff: Staff; 
   );
 }
 
+// Same flags as the booking page hints (lib/checks.ts); set by the database when the booking is made.
+const FLAG: Record<string, string> = { two_mani: "two manicures", two_pedi: "two pedicures", two_same: "two similar services", extra_no_colour: "French or nail art without polish", two_removals: "two removals", remove_and_fill: "removal and refill together", same_day: "second booking that day" };
 function Bookings({ filter }: { filter?: string }) {
   const c = sb()!;
   const [rows, setRows] = useState<BookingRow[] | null>(null);
@@ -338,6 +340,7 @@ function Bookings({ filter }: { filter?: string }) {
                   <div className="text-sm">{r.service_names}</div>
                   <div className="text-sm text-muted"><a href={`tel:${r.customer_phone}`} className="hover:text-ink">{r.customer_phone}</a>{!filter && `, with ${staff[r.staff_id] ?? "?"}`}</div>
                   {r.notes && <div className="text-sm italic text-muted">“{r.notes}”</div>}
+                  {!!r.flags?.length && r.status === "confirmed" && <div className="mt-1 flex flex-wrap gap-2">{r.flags.map((f) => <span key={f} className="chip !border-accent !text-accent">Check: {FLAG[f] ?? f}</span>)}</div>}
                   {(r.member_id || !!Number(r.discount)) && <div className="mt-1 flex flex-wrap gap-2">{r.member_id && <span className="chip">Club member</span>}{!!Number(r.discount) && <span className="chip !border-accent !text-accent">Deal: {eur(Number(r.discount))} off, pays {eur(Number(r.price) - Number(r.discount))}</span>}</div>}
                 </div>
                 <span className="chip">{r.status}</span>
@@ -552,6 +555,13 @@ function SalonAdmin() {
         <input type="checkbox" className="mt-1" checked={!!s.verify_email} onChange={(e) => { setS({ ...s, verify_email: e.target.checked }); setSaved(false); }} />
         <span><span className="font-medium">Email code for online bookings</span><br /><span className="text-muted">When on, customers must give an email and type the code we send them before the booking counts. Fake phone numbers and booking limits are always checked either way.</span></span>
       </label>
+      {([["client", "Emails to clients", "Confirmation, a reminder the day before and 2 hours before, with a link to change or cancel."],
+         ["salon", "Emails to the salon", "New, moved and cancelled bookings go to every admin, the booked team member and the salon email above. Bookings that look like a mistake are marked."]] as const).map(([k, title, sub]) => (
+        <label key={k} className="flex items-start gap-3 rounded-xl border border-line p-4 text-sm">
+          <input type="checkbox" className="mt-1" checked={s.mail?.[k] !== false} onChange={(e) => { setS({ ...s, mail: { ...s.mail, [k]: e.target.checked } }); setSaved(false); }} />
+          <span><span className="font-medium">{title}</span><br /><span className="text-muted">{sub}</span></span>
+        </label>
+      ))}
       <HomeFxAdmin value={s.home_fx} onChange={(home_fx) => { setS({ ...s, home_fx }); setSaved(false); }} />
       <button onClick={async () => {
         setSaveErr("");

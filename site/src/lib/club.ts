@@ -17,8 +17,11 @@ export const clubCfg = (s: SalonSettings): ClubCfg => ({ ...clubDefaults, ...(s.
 export type Deal = {
   id: string; title: string; title_en: string | null; body: string; body_en: string | null; percent: number;
   service_ids: string[]; days: number[]; from_time: string | null; to_time: string | null;
-  valid_from: string | null; valid_to: string | null; members_only: boolean; group_min: number; active: boolean; sort: number;
+  valid_from: string | null; valid_to: string | null; members_only: boolean;
+  group_min: number; active: boolean; sort: number;
+  slots?: DealSlot[]; // marked times; when any, the deal applies only inside them
 };
+export type DealSlot = { d: string; f: string; t: string }; // date YYYY-MM-DD, from HH:MM, to HH:MM (Athens)
 export type Plan = { id: string; kind: "topup" | "gift" | "subscription"; name: string; name_en: string | null; price: number; credit: number; active: boolean; sort: number; description?: string | null; description_en?: string | null };
 export type GiftExtras = { recipient?: string; style?: string; message?: string };
 export type GiftCardView = { code: string; amount: number; style: string; recipient: string | null; message: string | null; from: string | null; title: string | null; used: boolean; expires: string | null };
@@ -118,8 +121,12 @@ export function dealFor(deals: Deal[], isMember: boolean, start: Date, services:
   for (const d of deals) {
     if (!d.active || d.group_min > 1 || (d.members_only && !isMember)) continue;
     if ((d.valid_from && date < d.valid_from) || (d.valid_to && date > d.valid_to)) continue;
-    if (d.days.length && !d.days.includes(dow)) continue;
-    if ((d.from_time && time < d.from_time.slice(0, 5)) || (d.to_time && time >= d.to_time.slice(0, 5))) continue;
+    if (d.slots?.length) {
+      if (!d.slots.some((s) => s.d === date && time >= s.f && time < s.t)) continue;
+    } else {
+      if (d.days.length && !d.days.includes(dow)) continue;
+      if ((d.from_time && time < d.from_time.slice(0, 5)) || (d.to_time && time >= d.to_time.slice(0, 5))) continue;
+    }
     const base = services.filter((s) => !d.service_ids.length || d.service_ids.includes(s.id)).reduce((a, s) => a + Number(s.price), 0);
     const discount = Math.round(base * d.percent) / 100;
     if (discount > (best?.discount ?? 0)) best = { deal: d, discount };
