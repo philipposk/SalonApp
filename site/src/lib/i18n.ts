@@ -45,7 +45,7 @@ const en = {
   },
   cat: { "Μανικιούρ": "Manicure", "Πεντικιούρ": "Pedicure", "Extra": "Extras", "Νύχια": "Nails", "Μαλλιά": "Hair", "Δώρο": "Gifts" } as Record<string, string>,
   days: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], closed: "Closed",
-  footer: { contact: "Contact", hours: "Opening hours", manage: "Manage a booking", shop: "Shop" },
+  footer: { contact: "Contact", hours: "Opening hours", manage: "Manage a booking", shop: "Shop", terms: "Terms", privacy: "Privacy" },
   book: {
     steps: ["Services", "Professional", "Date & time", "Your details"],
     whatTitle: "What would you like?", whatSub: "Pick one or more.", all: "All",
@@ -137,7 +137,7 @@ const el: Dict = {
   },
   cat: { "Μανικιούρ": "Μανικιούρ", "Πεντικιούρ": "Πεντικιούρ", "Extra": "Extra", "Νύχια": "Νύχια", "Μαλλιά": "Μαλλιά", "Δώρο": "Δώρα" },
   days: ["Κυρ", "Δευ", "Τρί", "Τετ", "Πέμ", "Παρ", "Σάβ"], closed: "Κλειστά",
-  footer: { contact: "Επικοινωνία", hours: "Ωράριο", manage: "Διαχείριση ραντεβού", shop: "Κατάστημα" },
+  footer: { contact: "Επικοινωνία", hours: "Ωράριο", manage: "Διαχείριση ραντεβού", shop: "Κατάστημα", terms: "Όροι χρήσης", privacy: "Απόρρητο" },
   book: {
     steps: ["Υπηρεσίες", "Τεχνίτρια", "Ημέρα και ώρα", "Στοιχεία"],
     whatTitle: "Τι θα θέλατε;", whatSub: "Μία ή περισσότερες.", all: "Όλα",

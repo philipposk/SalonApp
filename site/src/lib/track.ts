@@ -1,0 +1,33 @@
+// Browser side of the site's own visitor counter (see /api/hit and Admin > Traffic).
+// No cookies: where the visit came from is kept in sessionStorage for this tab only.
+
+export type TrackEvent = "view" | "book" | "order" | "club" | "gift" | "tryon" | "error";
+
+const KEY = "emily-src";
+type Src = { ref: string; utm: string; campaign: string };
+
+// Where this visit came from: the ad/QR tag in the link, else the site that linked here, else direct.
+function source(): Src {
+  try {
+    const saved = sessionStorage.getItem(KEY);
+    if (saved) return JSON.parse(saved) as Src;
+  } catch {}
+  const q = new URLSearchParams(location.search);
+  let ref = "";
+  try { const r = document.referrer ? new URL(document.referrer) : null; if (r && r.host !== location.host) ref = r.host; } catch {}
+  const s: Src = { ref, utm: q.get("utm_source") || q.get("src") || q.get("ref") || "", campaign: q.get("utm_campaign") || "" };
+  try { sessionStorage.setItem(KEY, JSON.stringify(s)); } catch {}
+  return s;
+}
+
+const skip = (path: string) => /^\/(admin|staff)(\/|$)/.test(path);
+
+export function track(ev: TrackEvent, detail = "", path = typeof location !== "undefined" ? location.pathname : "/") {
+  if (typeof window === "undefined" || skip(path)) return;
+  if (navigator.webdriver) return; // automated browsers
+  const body = JSON.stringify({ ev, path, detail: detail.slice(0, 300), lang: document.documentElement.lang, ...source() });
+  try {
+    if (navigator.sendBeacon && navigator.sendBeacon("/api/hit", new Blob([body], { type: "application/json" }))) return;
+  } catch {}
+  fetch("/api/hit", { method: "POST", body, keepalive: true, headers: { "content-type": "application/json" } }).catch(() => {});
+}

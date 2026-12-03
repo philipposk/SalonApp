@@ -53,6 +53,7 @@ export type SalonSettings = {
   verify_email?: boolean; // admin switch: email code before a website booking counts
   tryon?: TryOnCfg; // nail try-on: hand retouch and what the salon offers
   mail?: { client?: boolean; salon?: boolean }; // booking emails (sent by the database); both on unless switched off
+  legal?: import("./legal").LegalInfo; // Admin > Salon info: company name, tax number... for Terms and Privacy
   home_fx?: import("./homeFx").HomeFx; // admin switch: what floats and falls over the home page
 };
 
