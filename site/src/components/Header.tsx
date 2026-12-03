@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { CloseIcon, MenuIcon, PhoneIcon } from "./Icons";
 import { ThemeMenu } from "./ThemeMenu";
 import { BagButton } from "./AddToBag";
-import { LangSwitch, useT } from "./Lang";
+import { LangSwitch, useLang, useT } from "./Lang";
 import { AccountLink } from "./Club";
 
 
@@ -14,14 +14,14 @@ export function Header({ name, phone, club, simple }: { name: string; phone?: st
   const [open, setOpen] = useState(false);
   const path = usePathname();
   const t = useT();
+  const lang = useLang();
   const links = [
     { href: "/about", label: t.nav.about },
-    { href: "/#team", label: t.nav.team },
-    { href: "/#gallery", label: t.nav.gallery },
-    { href: "/#services", label: t.nav.services },
+    { href: "/services", label: t.nav.services },
     ...(simple ? [] : [{ href: "/shop", label: t.nav.shop }]),
     { href: "/try-on", label: t.nav.tryon },
-    { href: "/#visit", label: t.nav.visit },
+    ...(simple ? [{ href: "/try-on?for=hair", label: lang === "el" ? "Δοκιμή χρώματος μαλλιών" : "Hair colour try-on" }] : []),
+    { href: "/visit", label: t.nav.visit },
   ];
   useEffect(() => {
     const f = () => setScrolled(window.scrollY > 8);
@@ -29,6 +29,7 @@ export function Header({ name, phone, club, simple }: { name: string; phone?: st
     return () => window.removeEventListener("scroll", f);
   }, []);
   useEffect(() => setOpen(false), [path]);
+  const isHome = path === "/";
   const onBook = path?.startsWith("/book");
   const onShop = path?.startsWith("/shop");
   const tel = phone ? `tel:${phone.replace(/[^0-9+]/g, "")}` : "";
@@ -40,28 +41,30 @@ export function Header({ name, phone, club, simple }: { name: string; phone?: st
           <span className="mt-1 text-[9px] font-medium uppercase tracking-[.42em]">{name.split(" ").slice(1).join(" ")}</span>
         </Link>
         <div className="flex items-center gap-2 xl:gap-4">
-          <nav className="hidden items-center gap-4 whitespace-nowrap text-sm xl:flex">
+          {isHome && <Link href="/about" className="salon-header__about">{t.nav.about}</Link>}
+          <nav className={`hidden items-center gap-4 whitespace-nowrap text-sm ${isHome ? "" : "xl:flex"}`}>
             {links.map((l) => <Link key={l.href} href={l.href} className="text-muted hover:text-ink">{l.label}</Link>)}
-            {tel && <a href={tel} aria-label={phone} title={phone} className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-line hover:border-accent hover:text-accent"><PhoneIcon size={18} /></a>}
+            {tel && path !== "/visit" && <a href={tel} aria-label={phone} title={phone} className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-line hover:border-accent hover:text-accent"><PhoneIcon size={18} /></a>}
             {onShop && <BagButton />}
             {club && <AccountLink className="whitespace-nowrap text-muted hover:text-ink" />}
             <LangSwitch />
             {!onBook && <Link href="/book" className="btn-primary !py-2.5">{t.nav.book}</Link>}
           </nav>
-          <div className="flex items-center gap-2 xl:hidden">
-            {tel && <a href={tel} aria-label={phone} className="hidden h-10 w-10 place-items-center rounded-full border border-line sm:grid"><PhoneIcon size={18} /></a>}
-            {onShop ? <BagButton /> : !onBook && <Link href="/book" className="btn-primary !px-4 !py-2">{t.nav.bookShort}</Link>}
+          <div className={`items-center gap-2 xl:hidden ${isHome ? "hidden" : "flex"}`}>
+            {tel && path !== "/visit" && <a href={tel} aria-label={phone} className="hidden h-10 w-10 place-items-center rounded-full border border-line md:grid"><PhoneIcon size={18} /></a>}
+            {onShop ? <BagButton /> : !onBook && <Link href="/book" className={`btn-primary !px-4 !py-2 ${path === "/visit" ? "" : "!hidden md:!inline-flex"}`}>{t.nav.bookShort}</Link>}
           </div>
           <ThemeMenu />
-          <button type="button" onClick={() => setOpen((o) => !o)} className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line xl:hidden" aria-label={t.nav.menu} aria-expanded={open} aria-controls="primary-mobile-navigation">
+          <button type="button" onClick={() => setOpen((o) => !o)} className={`grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line ${isHome ? "" : "xl:hidden"}`} aria-label={t.nav.menu} aria-expanded={open} aria-controls="primary-mobile-navigation">
             {open ? <CloseIcon size={20} /> : <MenuIcon size={20} />}
           </button>
         </div>
       </div>
-      <nav id="primary-mobile-navigation" hidden={!open} className={`container-x flex-col gap-1 border-t border-line bg-bg pb-4 pt-2 xl:hidden ${open ? "flex" : "hidden"}`}>
-          {links.map((l) => (
+      <nav id="primary-mobile-navigation" hidden={!open} className={`container-x flex-col gap-1 border-t border-line bg-bg pb-4 pt-2 ${isHome ? "" : "xl:hidden"} ${open ? "flex" : "hidden"}`}>
+          {links.filter((l) => !isHome || l.href !== "/about").map((l) => (
             <Link key={l.href} href={l.href} onClick={() => setOpen(false)} className="rounded-lg px-2 py-3 text-base hover:bg-soft">{l.label}</Link>
           ))}
+          {!isHome && !onBook && <Link href="/book" onClick={() => setOpen(false)} className="rounded-lg px-2 py-3 text-base hover:bg-soft">{t.nav.book}</Link>}
           {club && <AccountLink className="rounded-lg px-2 py-3 text-base hover:bg-soft" />}
           <LangSwitch full />
       </nav>
