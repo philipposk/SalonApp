@@ -13,6 +13,7 @@ import { getLang } from "@/lib/lang";
 import { visitorDict } from "@/lib/i18n";
 import { LangProvider } from "@/components/Lang";
 import { SITE_URL } from "@/lib/site";
+import { cleanHomeFx } from "@/lib/homeFx";
 import { Backdrop, fxBootScript } from "@/components/immersive/Backdrop";
 import { Motion } from "@/components/immersive/Motion";
 import { Analytics } from "@vercel/analytics/next";
@@ -66,7 +67,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const su = themeSetup(settings.themes, settings.default_theme);
   const offer = themeOffer(su);
   return (
-    <html lang={lang} className={`${sans.variable} ${script.variable}`} suppressHydrationWarning>
+    <html lang={lang} className={`${sans.variable} ${script.variable}`} data-marble={cleanHomeFx(settings.home_fx).marble_intensity} suppressHydrationWarning>
       <head>
         <style id="theme-sheet" dangerouslySetInnerHTML={{ __html: themeSheet(su) }} />
         <script dangerouslySetInnerHTML={{ __html: themeBootScript(su) }} />

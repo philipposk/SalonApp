@@ -9,7 +9,7 @@
 }
 
 html { scroll-behavior: smooth; }
-body { background: rgb(var(--bg)); color: rgb(var(--ink)); -webkit-font-smoothing: antialiased; transition: background-color .3s, color .3s; }
+body { isolation: isolate; background: rgb(var(--bg)); color: rgb(var(--ink)); -webkit-font-smoothing: antialiased; transition: background-color .3s, color .3s; }
 ::selection { background: rgb(var(--accent) / .25); }
 
 @layer components {
@@ -52,8 +52,24 @@ body { background: rgb(var(--bg)); color: rgb(var(--ink)); -webkit-font-smoothin
 .fx-canvas { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; height: 100lvh; z-index: -1; display: block; pointer-events: none; opacity: 0; transition: opacity 1.6s ease; }
 html:not(.fx) .fx-canvas { display: none; }
 html.fx-gl .fx-canvas { opacity: 1; }
+/* The same static stone backs every page, including quiet staff/booking routes. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: -2;
+  background-image: linear-gradient(rgb(var(--bg) / var(--mb-dim, 0)), rgb(var(--bg) / var(--mb-dim, 0))), var(--mb-static, url(/marble.svg));
+  background-size: 100% 100%, clamp(42rem, 108vw, 75rem) auto;
+  background-position: center top;
+}
+html[data-marble="subtle"] body::before { opacity: .43; }
+html[data-marble="off"] body::before { content: none; }
+html[data-marble="off"] .salon-stone-preview, html[data-marble="subtle"] .salon-stone-preview { visibility: hidden; }
+html.fx-gl[data-marble="normal"] body::before { opacity: 0; }
+
 /* The live marble replaces the tiled one */
-html.fx-wait .marble, html.fx-gl .marble { background-image: none; background-color: transparent; }
+html.fx-wait .marble, html.fx-gl .marble, html[data-marble="off"] .marble:not(.gc) { background-image: none; background-color: transparent; }
 html.fx-wait .marble:not(section), html.fx-gl .marble:not(section) { background-color: rgb(var(--surface) / .93); }
 @media (min-width: 768px) { html.fx-gl #services .marble { background-color: rgb(var(--surface) / .64); -webkit-backdrop-filter: blur(18px) saturate(1.1); backdrop-filter: blur(18px) saturate(1.1); } }
 
@@ -203,19 +219,11 @@ html.fx [data-hero] [data-hero-photos] > *:nth-child(3) { animation-delay: .42s;
 .salon-footer { margin-top: 3rem; border-top: 1px solid rgb(var(--line)); }
 body:has(.salon-landing) .salon-footer { margin-top: 0; }
 
-/* Keep marble visible even when the optional 3D backdrop cannot render. */
-.salon-home-marble {
-  background-color: rgb(var(--bg));
-  background-image: var(--mb-static, url(/marble.svg)), radial-gradient(ellipse at 50% 55%, rgb(var(--soft) / .43), transparent 70%);
-  background-size: min(1200px, 185vw) auto, 100% 100%;
+/* Keep the familiar burgundy veins on Home even over the live canvas. */
+html[data-marble="normal"].fx-gl .salon-home-marble {
+  background-image: var(--mb-static, none);
+  background-size: min(1200px, 185vw) auto;
   background-position: center top;
 }
 .salon-home-gallery { overflow: hidden; padding-block: 1.5rem clamp(2.5rem, 6vw, 5rem); }
 .salon-home-gallery .fx-ring { margin-top: -.5rem; }
-
-/* Booking stays static: use the studio-dark stone without enabling the live effects. */
-body:has(.salon-book-marble) {
-  background-image: var(--mb-static, none);
-  background-size: clamp(42rem, 108vw, 70rem) auto;
-  background-position: center top;
-}
