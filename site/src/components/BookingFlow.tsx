@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createBooking, getBusy, lookupBooking, rescheduleBooking, type BookingInfo } from "@/lib/data";
-import { canDo, fmtDate, fmtDay, fmtTime, salonDays, slotsForDay, tzParts, type Slot } from "@/lib/slots";
+import { canDo, fmtDate, fmtDay, fmtTime, indexBusyByStaff, salonDays, slotsForDay, tzParts, type Slot } from "@/lib/slots";
 import type { BookingResult, Busy, SalonSettings, Service, Staff } from "@/lib/types";
 import { isSimple } from "@/lib/types";
 import { Avatar } from "./Avatar";
@@ -52,6 +52,7 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
   const [slot, setSlot] = useState<Slot | null>(null);
   const [busy, setBusy] = useState<Busy[] | null>(null);
   const [busyErr, setBusyErr] = useState(false);
+  const [busyRetry, setBusyRetry] = useState(0);
   const hairLook = hairBookingNote(params.get("hairLook"), services.find(({ id }) => id === params.get("service"))?.id ?? null, lang);
   const nailLook = nailBookingNote(params.get("nailLook"), lang);
   const [form, setForm] = useState(() => ({ name: "", phone: "", email: "", notes: rid ? "" : hairLook || nailLook }));
@@ -82,11 +83,11 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
     })); } catch {}
   }, []);
 
-  const chosen = services.filter((s) => picked.includes(s.id));
+  const chosen = useMemo(() => services.filter((s) => picked.includes(s.id)), [services, picked]);
   const duration = chosen.reduce((a, s) => a + s.duration, 0);
   const price = chosen.reduce((a, s) => a + s.price, 0);
   const eligible = useMemo(() => staff.filter((s) => canDo(s, picked)), [staff, picked]);
-  const team = staffId === "any" ? eligible : eligible.filter((s) => s.id === staffId);
+  const team = useMemo(() => staffId === "any" ? eligible : eligible.filter((s) => s.id === staffId), [eligible, staffId]);
   const person = staff.find((s) => s.id === staffId);
   const deal = club && slot && !moving ? dealFor(deals, !!me, slot.start, chosen) : null;
   // Short hints for picks that are usually a mistake. They never block; the salon sees the same flags on the booking.
@@ -97,7 +98,7 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
 
   // Reset staff if the chosen person can't do the new selection.
   // Each step starts at the top on phones, so the new choices are in view.
-  useEffect(() => { window.scrollTo({ top: 0, behavior: "smooth" }); }, [step]);
+  useEffect(() => { window.scrollTo({ top: 0, behavior: "instant" }); }, [step]);
   useEffect(() => { if (staffId !== "any" && !eligible.some((s) => s.id === staffId)) setStaffId("any"); }, [eligible, staffId]);
 
   const days = useMemo(() => salonDays(settings.booking_window_days), [settings.booking_window_days]);
@@ -105,17 +106,27 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
   // Load busy times for the whole booking window once we reach the time step.
   useEffect(() => {
     if (step !== 2 || busy || (rid && !moving)) return;
+    let active = true;
     const from = new Date(days[0].getTime() - 86400000); const to = new Date(days[days.length - 1].getTime() + 86400000);
     setBusyErr(false);
-    getBusy(from.toISOString(), to.toISOString()).then((b) => (b ? setBusy(moving ? b.filter((x) => !(x.staff_id === moving.staff_id && new Date(x.starts_at).getTime() === new Date(moving.starts_at).getTime())) : b) : setBusyErr(true)));
-  }, [step, busy, days, busyErr, moving, rid]);
+    getBusy(from.toISOString(), to.toISOString()).then((b) => {
+      if (!active) return;
+      if (!b) { setBusyErr(true); return; }
+      const movedStart = moving ? Date.parse(moving.starts_at) : null;
+      setBusy(moving ? b.filter((x) => !(x.staff_id === moving.staff_id && Date.parse(x.starts_at) === movedStart)) : b);
+    }).catch(() => { if (active) setBusyErr(true); });
+    return () => { active = false; };
+  }, [step, busy, days, busyRetry, moving, rid]);
 
+  const needsSlots = step >= 2;
   const slotsByDay = useMemo(() => {
-    if (!busy || !duration) return new Map<number, Slot[]>();
+    if (!needsSlots || !busy || !duration) return new Map<number, Slot[]>();
     const m = new Map<number, Slot[]>();
-    for (const d of days) m.set(d.getTime(), slotsForDay({ day: d, duration, step: settings.slot_step_minutes, salonHours: settings.hours, staff: team, busy }));
+    const busyByStaff = indexBusyByStaff(busy);
+    const now = new Date();
+    for (const d of days) m.set(d.getTime(), slotsForDay({ day: d, duration, step: settings.slot_step_minutes, salonHours: settings.hours, staff: team, busy, busyByStaff, now }));
     return m;
-  }, [busy, days, duration, team, settings]);
+  }, [needsSlots, busy, days, duration, team, settings]);
 
   useEffect(() => {
     if (step !== 2 || !busy) return;
@@ -283,7 +294,7 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
             <h1 ref={dateHeadingRef} tabIndex={-1} className="title text-2xl sm:text-3xl focus:outline-none">{moving ? b.moving : b.timeTitle}</h1>
             <p className="mt-2 text-muted">{moving ? b.movingSub(`${chosen.map(nm).join(" + ")}, ${fmtDay(new Date(moving.starts_at), loc)} ${fmtTime(new Date(moving.starts_at))}`) : b.timeSub(duration, person ? person.name : b.anyoneLower)}</p>
             {busyErr ? (
-              <div className="mt-8"><p className="text-muted">{b.loadErr}</p><button onClick={() => setBusyErr(false)} className="btn-ghost mt-3">{b.tryAgain}</button></div>
+              <div className="mt-8"><p className="text-muted">{b.loadErr}</p><button type="button" onClick={() => setBusyRetry((n) => n + 1)} className="btn-ghost mt-3">{b.tryAgain}</button></div>
             ) : !busy ? (
               <div className="mt-8 grid grid-cols-4 gap-2 sm:grid-cols-6">{Array.from({ length: 12 }).map((_, i) => <div key={i} className="h-11 animate-pulse rounded-xl bg-soft" />)}</div>
             ) : (

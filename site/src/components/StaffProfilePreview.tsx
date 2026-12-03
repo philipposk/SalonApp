@@ -3,10 +3,10 @@
 import { useEffect, useId, useRef } from "react";
 import type { MouseEvent, PointerEvent, ReactNode } from "react";
 import type { Staff } from "@/lib/types";
-import { isStaffAvatarPreset } from "@/lib/staff-avatar-presets";
 import { staffTitle } from "@/lib/staff-title";
 import { Avatar } from "./Avatar";
-import { CloseIcon } from "./Icons";
+import { ArrowLeftIcon, CloseIcon } from "./Icons";
+import { SampleWorkDisclosure } from "./immersive/WorkGallery";
 import { useGreekAddress, useLang } from "./Lang";
 
 type PublicProfile = Pick<Staff, "name" | "title" | "slug" | "photo_url" | "bio" | "specialties" | "gallery">;
@@ -90,9 +90,13 @@ export function StaffProfilePreview({ person, children, className, onChoose, ins
       onPointerDown={(event) => { backdropDown.current = outside(event); }}
       onClick={(event) => { if (backdropDown.current && outside(event)) close(); backdropDown.current = false; }}
       className="fixed inset-x-0 bottom-0 top-auto m-0 max-h-[calc(100dvh-max(1rem,env(safe-area-inset-top)))] w-full max-w-none overscroll-contain overflow-y-auto rounded-t-[1.65rem] border border-line bg-surface p-0 text-ink shadow-2xl backdrop:bg-black/50 sm:inset-0 sm:m-auto sm:max-h-[85dvh] sm:w-[min(34rem,calc(100vw-2rem))] sm:rounded-[1.65rem]">
-      <header className="sticky top-0 z-10 flex min-h-16 touch-pan-y items-center justify-between gap-4 border-b border-line bg-surface/95 px-5 backdrop-blur-md"
+      <header className="sticky top-0 z-10 grid min-h-16 touch-pan-y grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-2 border-b border-line bg-surface/95 px-3 backdrop-blur-md"
         onPointerDown={gestureStart} onPointerUp={gestureEnd} onPointerCancel={() => { motion.current = null; }}>
-        <h2 id={headingId} className="min-w-0 truncate font-serif text-2xl">{person.name}</h2>
+        <button type="button" onClick={close} aria-label={greek ? "Πίσω" : "Back"}
+          className="grid size-11 place-items-center rounded-lg hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
+          <ArrowLeftIcon size={20} />
+        </button>
+        <h2 id={headingId} className="min-w-0 truncate text-center font-serif text-2xl">{person.name}</h2>
         <button ref={closeRef} type="button" onClick={close} aria-label={greek ? "Κλείσιμο προφίλ" : "Close profile"}
           className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line transition hover:border-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
           <CloseIcon size={20} />
@@ -103,18 +107,17 @@ export function StaffProfilePreview({ person, children, className, onChoose, ins
           <Avatar name={person.name} src={person.photo_url} size={72} illustrated seed={person.slug} decorative />
           <div className="min-w-0">
             <p className="font-medium">{staffTitle(person.title, greek ? "el" : "en")}</p>
-            {(!person.photo_url?.trim() || isStaffAvatarPreset(person.photo_url)) && <p className="mt-1 text-[11px] text-muted">{greek ? "Ενδεικτική εικονογράφηση" : "Illustrated placeholder"}</p>}
           </div>
         </div>
         {person.bio?.trim() && <p className="break-words text-sm leading-relaxed text-muted">{person.bio}</p>}
         {person.specialties.length > 0 && <ul className="flex flex-wrap gap-2">{person.specialties.map((label, index) => <li key={index} className="chip">{label}</li>)}</ul>}
         {visibleWork.length > 0 && <div className="space-y-2">
-          {!ownWork && <h3 className="text-sm font-medium">{greek ? "Ιδέες από το σαλόνι" : "Inspiration from the salon"}</h3>}
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {visibleWork.map((src, index) => <img src={src} key={`${src}-${index}`}
               alt={ownWork ? (greek ? `Δουλειά: ${person.name}` : `Work by ${person.name}`) : (greek ? "Δουλειά του σαλονιού" : "Work from the salon")}
               loading="lazy" className="aspect-square w-full rounded-xl bg-soft object-cover" />)}
           </div>
+          {!ownWork && <div className="flex justify-center"><SampleWorkDisclosure lang={greek ? "el" : "en"} /></div>}
         </div>}
       </div>
       <div className="border-t border-line px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-7">

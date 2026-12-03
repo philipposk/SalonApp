@@ -84,6 +84,6 @@ export function SampleWorkDisclosure({ lang }: { lang: string }) {
       className="grid size-11 place-items-center rounded-full text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
       <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"><path d="m12 2 3.1 6.4 7.1 1-5.1 5 1.2 7.1-6.3-3.3-6.3 3.3 1.2-7.1-5.1-5 7.1-1z" /></svg>
     </button>
-    <span id={id} aria-hidden={!opened} className={`absolute -left-16 top-full z-10 w-48 rounded-lg border border-line bg-surface px-3 py-2 text-xs text-ink shadow-lg ${opened ? "block" : "hidden group-hover:block"}`}>{label}</span>
+    <span id={id} aria-hidden={!opened} className={`absolute bottom-full left-1/2 -translate-x-1/2 z-10 w-48 rounded-lg border border-line bg-surface px-3 py-2 text-xs text-ink shadow-lg ${opened ? "block" : "hidden group-hover:block"}`}>{label}</span>
   </span>;
 }

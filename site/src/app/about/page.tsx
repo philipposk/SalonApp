@@ -29,7 +29,6 @@ export default async function AboutPage() {
             <div>
               <h1 id="salon-about-title" className="mt-4 text-balance font-serif text-4xl leading-[1.05] sm:text-6xl">{h.aboutTitle}</h1>
               <p className="mt-6 max-w-lg text-lg leading-relaxed text-muted">{about}</p>
-
             </div>
             <figure className="grid grid-cols-2 gap-3">
               {["space-nails.jpg", "space-loft.jpg"].map((photo) => (
@@ -41,7 +40,6 @@ export default async function AboutPage() {
       </section>
       <section id="team" className="container-x scroll-mt-24 py-16" aria-labelledby="salon-about-team">
         <h2 id="salon-about-team" className="font-serif text-3xl sm:text-5xl">{h.teamTitle}</h2>
-        <p className="mt-3 max-w-prose text-muted">{h.teamSub}</p>
         <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {staff.map(({ id, name, title, slug, photo_url, bio, specialties, gallery }) => (
             <li key={id}>

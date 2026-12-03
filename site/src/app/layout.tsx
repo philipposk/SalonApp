@@ -48,6 +48,7 @@ export async function generateMetadata(): Promise<Metadata> {
     metadataBase: new URL(SITE_URL),
     title: { default: `${s.name} | ${t.meta.title}`, template: `%s | ${s.name}` },
     description: t.meta.desc,
+    appleWebApp: { capable: true, title: s.name, statusBarStyle: "default" },
     verification: process.env.NEXT_PUBLIC_GOOGLE_VERIFICATION ? { google: process.env.NEXT_PUBLIC_GOOGLE_VERIFICATION } : undefined,
     openGraph: { title: s.name, description: t.meta.desc, type: "website", siteName: s.name, locale: getLang() === "el" ? "el_GR" : "en_GB" },
   };

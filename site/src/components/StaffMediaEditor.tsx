@@ -151,7 +151,7 @@ export function StaffPortraitFields({ editor, name, saving }: { editor: Editor; 
         {editor.processing && <span role="status" className="text-sm text-muted">{a("Preparing photos…")}</span>}
       </div>
       <fieldset disabled={disabled} className="min-w-0">
-        <legend className="mb-2 text-sm font-medium">{greek ? "Εικονογραφημένα πορτρέτα" : "Illustrated portraits"}</legend>
+        <legend className="sr-only">{greek ? "Έτοιμα πορτρέτα" : "Preset portraits"}</legend>
         <div className="flex flex-wrap gap-2">
           {STAFF_AVATAR_PRESETS.map((preset, index) => (
             <button type="button" key={preset} onClick={() => editor.choosePreset(preset)}
