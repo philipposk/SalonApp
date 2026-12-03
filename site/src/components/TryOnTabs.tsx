@@ -14,24 +14,38 @@ type Tab = typeof tabs[number];
 function StudioExample({ tab, greek }: { tab: Tab; greek: boolean }) {
   const hair = tab === "hair";
   const src = hair ? "/studio-hair-example.webp" : "/studio-nails-before-after.webp";
+  const secondAfterSrc = hair ? "/studio-hair-auburn-bob.webp" : "/studio-nails-striped-almond.webp";
   const compareLabel = greek ? "Σύγκριση πριν και μετά" : "Compare before and after";
   const alt = hair
     ? (greek ? "Συνθετικό πορτρέτο πριν και μετά από δοκιμή καρέ με AI" : "Synthetic portrait before and after an AI bob preview")
     : (greek ? "Το ίδιο χέρι πριν και μετά την ψηφιακή δοκιμή βυσσινί απόχρωσης" : "The same hand before and after a digital burgundy-polish preview");
-  return <details className="group mx-auto mb-4 w-full max-w-[25rem] rounded-2xl border border-line bg-surface/75 text-sm sm:mb-5">
+  const secondAfterAlt = hair
+    ? (greek ? "Το ίδιο καρέ σε φυσικό χάλκινο κόκκινο" : "The same bob in a natural copper-red shade")
+    : (greek ? "Το ίδιο χέρι με μακρύτερα βυσσινί νύχια και λεπτές λευκές ρίγες" : "The same hand with longer burgundy nails and fine ivory stripes");
+  return <details data-studio-example className="group mx-auto mb-4 w-fit max-w-[25rem] rounded-2xl border border-line bg-surface/75 text-sm open:w-full sm:mb-5">
     <summary aria-label={compareLabel} className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 font-medium marker:content-none [&::-webkit-details-marker]:hidden">
-      <span className="group-open:sr-only">{greek ? "Πριν / Μετά" : "Before / After"}</span>
       <span className="ml-auto flex items-center gap-2" aria-hidden="true">
-        <span className="block h-7 w-14 overflow-hidden rounded border border-line">
-          <img src={src} alt="" width="56" height="28" className="block h-full w-full object-cover" />
+        <span className="grid h-7 w-[5.25rem] grid-cols-3 overflow-hidden rounded ring-1 ring-line">
+          <img src={src} alt="" width="56" height="28" className="col-span-2 block h-full w-full object-cover" />
+          <img src={secondAfterSrc} alt="" width="28" height="28" className="block h-full w-full object-cover" />
         </span>
-        <span className="text-muted transition-transform group-open:rotate-45">+</span>
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="text-muted group-open:hidden">
+          <path d="M12 3h5v5m0-5-5 5M8 17H3v-5m0 5 5-5" />
+        </svg>
+        <span className="hidden text-muted group-open:block">
+          <CloseIcon size={16} />
+        </span>
       </span>
     </summary>
-    <div className="mx-auto max-w-[20rem] px-3 pb-3">
-      <img src={src} alt={alt} width="640" height="320" className="block h-auto w-full rounded-lg" loading="lazy" />
-      <div className="mt-1.5 grid grid-cols-2 text-center text-xs text-muted">
-        <span>{greek ? "Πριν" : "Before"}</span><span>{greek ? "Μετά" : "After"}</span>
+    <div className="mx-auto px-3 pb-3">
+      <div className="grid grid-cols-3 items-start overflow-hidden rounded-lg">
+        <img src={src} alt={alt} width="640" height="320" className="col-span-2 block h-auto w-full" loading="lazy" />
+        <img src={secondAfterSrc} alt={secondAfterAlt} width="320" height="320" className="block h-auto w-full" loading="lazy" />
+      </div>
+      <div className="mt-1.5 grid grid-cols-3 text-center text-xs text-muted">
+        <span>{greek ? "Πριν" : "Before"}</span>
+        <span>{greek ? "Μετά 1" : "After 1"}</span>
+        <span>{greek ? "Μετά 2" : "After 2"}</span>
       </div>
     </div>
   </details>;
