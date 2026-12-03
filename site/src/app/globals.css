@@ -233,3 +233,38 @@ html[data-marble="normal"].fx-gl .salon-home-marble {
 
 /* Keep projected 3D cards from widening the document on narrow Safari. */
 .portfolio-wheel-clip { overflow: hidden; overflow: clip; }
+
+/* The native range hit area includes its labels. The asymmetric track makes
+   the 16px thumb line up with the visible ruler, without moving the labels. */
+.nail-length-range {
+  appearance: none;
+  background: transparent;
+  touch-action: pan-y;
+}
+.nail-length-range::-webkit-slider-runnable-track {
+  height: 100%;
+  background: transparent;
+}
+.nail-length-range::-moz-range-track {
+  height: 100%;
+  background: transparent;
+}
+.nail-length-range::-webkit-slider-thumb {
+  appearance: none;
+  box-sizing: border-box;
+  width: 1rem;
+  height: 1rem;
+  margin-top: 8px;
+  border: 2px solid rgb(var(--surface));
+  border-radius: 50%;
+  background: rgb(var(--accent));
+}
+.nail-length-range::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 1rem;
+  height: 1rem;
+  transform: translateY(-8px);
+  border: 2px solid rgb(var(--surface));
+  border-radius: 50%;
+  background: rgb(var(--accent));
+}
