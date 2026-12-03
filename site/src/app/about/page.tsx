@@ -1,9 +1,12 @@
 /* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
+import { Avatar } from "@/components/Avatar";
+import { staffTitle } from "@/lib/staff-title";
 import { getSettings, getStaff } from "@/lib/data";
 import { visitorDict } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
-import { salonPhotos } from "@/lib/photos";
+import { salonWorkPhotos } from "@/lib/photos";
+import { WorkRing } from "@/components/immersive/WorkRing";
 
 export async function generateMetadata() {
   const lang = getLang();
@@ -15,11 +18,7 @@ export default async function AboutPage() {
   const lang = getLang();
   const [settings, staff] = await Promise.all([getSettings(), getStaff()]);
   const { home: h, nav } = visitorDict(lang, settings.greek_address);
-  const photos = salonPhotos();
-  const work = [
-    ...staff.flatMap((person) => person.gallery.slice(0, 1).map((src) => ({ src, alt: `${h.nailsAlt}: ${person.name}` }))),
-    ...photos.filter((photo) => photo.kind === "work").map((photo) => ({ src: photo.file, alt: h.nailsAlt })),
-  ].filter((item, index, list) => list.findIndex((other) => other.src === item.src) === index).slice(0, 6);
+  const work = salonWorkPhotos(staff);
   return (
     <>
       <section className="salon-about" aria-labelledby="salon-about-title">
@@ -33,11 +32,12 @@ export default async function AboutPage() {
                 <a className="salon-text-link" href="#gallery">{nav.gallery}</a>
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              {["interior-08.jpg", "interior-13.jpg"].map((photo) => (
-                <img key={photo} src={`/salon/${photo}`} alt={h.studioAlt} width={1200} height={1600} className="aspect-[3/4] h-auto w-full rounded-xl object-cover" />
+            <figure className="grid grid-cols-2 gap-3">
+              {["space-nails.jpg", "space-loft.jpg"].map((photo) => (
+                <img key={photo} src={`/salon/${photo}`} alt={h.studioAlt} width={1672} height={941} className="h-auto w-full rounded-xl object-cover" />
               ))}
-            </div>
+              <figcaption className="col-span-2 text-right text-xs text-muted">{lang === "el" ? "Απεικονίσεις AI" : "AI visualizations"}</figcaption>
+            </figure>
           </div>
         </div>
       </section>
@@ -48,23 +48,19 @@ export default async function AboutPage() {
           {staff.map((person) => (
             <li key={person.id}>
               <Link href={`/team/${person.slug}`} className="flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-4 transition hover:border-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
-                <span aria-hidden="true" className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-full bg-soft font-serif text-xl text-accent">
-                  {person.photo_url ? <img src={person.photo_url} alt="" width={48} height={48} loading="lazy" className="h-full w-full object-cover" /> : person.name.slice(0,1)}
-                </span>
-                <span><span className="block font-medium">{person.name}</span><span className="block text-sm text-muted">{person.title}</span></span>
+                <Avatar name={person.name} src={person.photo_url} size={48} illustrated seed={person.slug} decorative />
+                <span><span className="block font-medium">{person.name}</span><span className="block text-sm text-muted">{staffTitle(person.title, lang)}</span></span>
               </Link>
             </li>
           ))}
         </ul>
       </section>
       {work.length > 0 && (
-        <section id="gallery" aria-labelledby="salon-about-work" className="scroll-mt-24 border-y border-line bg-surface py-16">
+        <section id="gallery" aria-labelledby="salon-about-work" className="scroll-mt-24 overflow-hidden border-y border-line bg-surface py-16">
           <div className="container-x">
-            <h2 id="salon-about-work" className="font-serif text-3xl sm:text-5xl">{h.galleryTitle}</h2>
-            <p className="mt-3 max-w-prose text-muted">{h.gallerySub}</p>
-            <div className="mt-8 grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-5">
-              {work.map(({ src, alt }) => <img key={src} src={src} alt={alt} loading="lazy" width={540} height={640} className="aspect-[5/6] w-full rounded-xl object-cover" />)}
-            </div>
+            <h2 id="salon-about-work" className="sr-only">{h.galleryTitle}</h2>
+            <p className="text-center font-serif text-2xl text-ink sm:text-3xl">{lang === "el" ? "Η λεπτομέρεια κάνει τη διαφορά." : "It’s all in the details."}</p>
+            <WorkRing items={work} alt={h.nailsAlt} by={h.by} lang={lang} openUncreditedPhoto />
           </div>
         </section>
       )}
