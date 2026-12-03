@@ -62,8 +62,12 @@ def fix(bgr, target, wb, max_gain):
 
 if __name__ == "__main__":
     src, dst = sys.argv[1], sys.argv[2]
+    if os.path.realpath(src) == os.path.realpath(dst):
+        sys.exit("The originals folder and the output folder must be different, or the effect stacks on each run.")
+    os.makedirs(dst, exist_ok=True)
     for f in sorted(glob.glob(os.path.join(src, "interior-*.jpg"))):
         name = os.path.basename(f)
         out = fix(cv2.imread(f), **{**DEFAULT, **PER_FILE.get(name, {})})
-        cv2.imwrite(os.path.join(dst, name), out, [cv2.IMWRITE_JPEG_QUALITY, 90])
+        if not cv2.imwrite(os.path.join(dst, name), out, [cv2.IMWRITE_JPEG_QUALITY, 90]):
+            sys.exit(f"Could not write {name}")
         print(name, "ok")
