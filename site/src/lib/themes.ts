@@ -118,6 +118,7 @@ export function themeCss(th: Theme) {
   return VAR_KEYS.map((k) => `--${k}:${th.vars[k]};`).join("") +
     `--mb-p:${PATTERNS.indexOf(m.pattern)};--mb-s:${m.speed};--mb-z:${m.scale};--mb-v:${m.veins};--mb-f:${m.flow};--mb-vein:${m.vein ?? "none"};` +
     `--mb-static:${th.id === DEFAULT_DARK && th.dark && !th.custom ? "url(/marble-burgundy.svg)" : "initial"};` +
+    `--mb-dim:${th.dark && th.id !== DEFAULT_DARK ? 0.48 : 0};` +
     `color-scheme:${th.dark ? "dark" : "light"};`;
 }
 

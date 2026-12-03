@@ -18,7 +18,10 @@ export const FX_PALETTES: Record<string, string[]> = {
   dark: ["#1b191e", "#4a0f1c", "#2a2947", "#103a31", "#5b5560"],
 };
 
+export type MarbleIntensity = "normal" | "subtle" | "off";
+
 export type HomeFx = Partial<Record<FxKind, boolean>> & {
+  marble_intensity?: MarbleIntensity;
   hero_nails?: boolean; // two big 3D nails at the top of the home page (not part of what falls)
   nail_shape?: FxShape;
   nail_colors?: string; // a key of FX_PALETTES, or "custom"
@@ -30,6 +33,7 @@ export type HomeFx = Partial<Record<FxKind, boolean>> & {
 };
 
 export const defaultHomeFx: Required<HomeFx> = {
+  marble_intensity: "normal",
   hero_nails: true, nails: true, pearls: false, glitter: true, snow: false, rain: false, petals: false, hearts: false,
   nail_shape: "natural", nail_colors: "theme", nail_custom: [], pearl_size: 1, pearl_weight: 0, amount: 1, speed: 1,
 };
@@ -41,6 +45,7 @@ const num = (v: unknown, lo: number, hi: number, d: number) => (typeof v === "nu
 export function cleanHomeFx(v: unknown): Required<HomeFx> {
   const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>, d = defaultHomeFx;
   const out = { ...d };
+  if (o.marble_intensity === "off" || o.marble_intensity === "subtle") out.marble_intensity = o.marble_intensity;
   for (const k of FX_KINDS) if (typeof o[k] === "boolean") out[k] = o[k] as boolean;
   if (typeof o.hero_nails === "boolean") out.hero_nails = o.hero_nails;
   if ((FX_SHAPES as readonly string[]).includes(o.nail_shape as string)) out.nail_shape = o.nail_shape as FxShape;
