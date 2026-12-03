@@ -1,11 +1,11 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { ArrowLeftIcon, ArrowRightIcon } from "@/components/Icons";
 
 export type WorkItem = { src: string; by: string | null; slug: string | null };
-type Props = { items: WorkItem[]; alt: string; by: string; lang: string; defaultHref?: string };
+type Props = { items: WorkItem[]; alt: string; by: string; lang: string; defaultHref?: string; openUncreditedPhoto?: boolean };
 
 // The salon's work. Without motion it is the plain photo wall; with motion the same
 // photos stand on a slowly turning ring that can be dragged, swiped or stepped through.
@@ -15,17 +15,17 @@ export function WorkRing(props: Props) {
   return ring ? <Ring {...props} /> : <Wall {...props} />;
 }
 
-const href = (g: WorkItem, destination: string) => (g.slug ? `/team/${g.slug}` : destination);
+const href = (g: WorkItem, destination: string, openUncreditedPhoto: boolean) => (g.slug ? `/team/${g.slug}` : openUncreditedPhoto ? g.src : destination);
 
-function Wall({ items, alt, by, lang, defaultHref = "/book" }: Props) {
+function Wall({ items, alt, by, lang, defaultHref = "/book", openUncreditedPhoto = false }: Props) {
   const [shown, setShown] = useState(24);
   return (
     <>
     <div className="mt-12 columns-2 gap-3 sm:columns-3 lg:columns-4">
       {items.slice(0, shown).map((g, i) => (
-        <Link key={i} href={href(g, defaultHref)} className="group relative mb-3 block overflow-hidden rounded-2xl">
+        <Link key={i} href={href(g, defaultHref, openUncreditedPhoto)} prefetch={openUncreditedPhoto && !g.slug ? false : undefined} className="group relative mb-3 block overflow-hidden rounded-2xl">
           <img src={g.src} alt={alt} className="w-full transition duration-500 group-hover:scale-105" loading="lazy" />
-          {g.by && <span className="absolute bottom-2 left-2 rounded-full bg-black/50 px-2.5 py-1 text-xs text-white backdrop-blur">{by} {g.by}</span>}
+          {g.by && <span className="sr-only">{by} {g.by}</span>}
         </Link>
       ))}
     </div>
@@ -36,12 +36,12 @@ function Wall({ items, alt, by, lang, defaultHref = "/book" }: Props) {
   );
 }
 
-function Ring({ items, alt, by, lang, defaultHref = "/book" }: Props) {
+function Ring({ items, alt, by, lang, defaultHref = "/book", openUncreditedPhoto = false }: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const cards = useRef<(HTMLAnchorElement | null)[]>([]);
   const api = useRef<{ step: (d: number) => void }>({ step: () => {} });
-  const [front, setFront] = useState(0);
+  const ringId = useId();
   // The ring has a fixed number of cards; with more photos than cards, each card swaps to the
   // next photo while it is turned away, so any number of photos fit on a ring of the same size.
   const n = items.length, slots = Math.min(n, 16), stepDeg = 360 / slots;
@@ -54,7 +54,7 @@ function Ring({ items, alt, by, lang, defaultHref = "/book" }: Props) {
     if (!w || !st) return;
     let angle = 0, vel = 0, target: number | null = null, radius = 600, cardW = 220, raf = 0, visible = false;
     const shownIdx = Array.from({ length: slots }, (_, i) => i);
-    let dragging = false, moved = false, downX = 0, lastX = 0, lastT = 0, touchedAt = -1e9, lastScroll = window.scrollY, shown = -1;
+    let dragging = false, moved = false, downX = 0, lastX = 0, lastT = 0, touchedAt = -1e9, lastScroll = window.scrollY;
 
     const layout = () => {
       const width = w.clientWidth;
@@ -66,7 +66,7 @@ function Ring({ items, alt, by, lang, defaultHref = "/book" }: Props) {
     };
     const paint = () => {
       st.style.transform = `translateZ(${-radius}px) rotateX(-2.5deg) rotateY(${angle}deg)`;
-      let best = 0, bestD = 999, swapped = false;
+      let swapped = false;
       for (let i = 0; i < slots; i++) {
         const c = cards.current[i]; if (!c) continue;
         const raw = i * stepDeg + angle, lap = -Math.round(raw / 360);
@@ -74,13 +74,11 @@ function Ring({ items, alt, by, lang, defaultHref = "/book" }: Props) {
         const d = Math.abs(rel);
         const idx = mod(i + lap * slots); // which photo this card shows on this turn
         if (shownIdx[i] !== idx) { shownIdx[i] = idx; swapped = true; }
-        if (d < bestD) { bestD = d; best = idx; }
         const on = d < 96;
         c.style.visibility = on ? "visible" : "hidden";
         if (on) { c.style.opacity = String(0.18 + 0.82 * Math.pow(Math.cos((d * Math.PI) / 180 * 0.94), 1.6)); c.style.pointerEvents = d < 62 ? "auto" : "none"; }
       }
       if (swapped) setSlotItem(shownIdx.slice()); // re-render so each card's photo and link follow its new item
-      if (best !== shown) { shown = best; setFront(best); }
     };
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick);
@@ -136,25 +134,20 @@ function Ring({ items, alt, by, lang, defaultHref = "/book" }: Props) {
     };
   }, [n, slots, stepDeg]);
 
-  const cur = items[front];
   return (
     <div className="mt-10">
-      <div ref={wrap} className="fx-ring" role="group" aria-roledescription="carousel" aria-label={alt}>
+      <div ref={wrap} id={ringId} className="fx-ring" role="group" aria-roledescription="carousel" aria-label={alt}>
         <div ref={stage} className="fx-ring-stage">
           {slotItem.map((idx, i) => { const g = items[idx] ?? items[0]; return (
-            <Link key={i} href={href(g, defaultHref)} ref={(c) => { cards.current[i] = c; }} className="fx-ring-card" draggable={false} aria-label={`${alt} ${idx + 1}/${n}`}>
+            <Link key={i} href={href(g, defaultHref, openUncreditedPhoto)} prefetch={openUncreditedPhoto && !g.slug ? false : undefined} ref={(c) => { cards.current[i] = c; }} className="fx-ring-card" draggable={false} aria-label={`${alt}, ${idx + 1}/${n}${g.by ? `, ${by} ${g.by}` : ""}`}>
               <img src={g.src} alt="" draggable={false} loading={i < 4 || i > slots - 4 ? "eager" : "lazy"} decoding="async" />
             </Link>
           ); })}
         </div>
       </div>
       <div className="mt-2 flex items-center justify-center gap-5">
-        <button type="button" onClick={() => api.current.step(1)} aria-label={el ? "Προηγούμενη" : "Previous"} className="grid h-11 w-11 place-items-center rounded-full border border-line bg-surface text-ink transition hover:border-accent hover:text-accent"><ArrowLeftIcon size={18} /></button>
-        <div className="min-w-[9.5rem] text-center" aria-live="polite">
-          <div className="text-sm tabular-nums tracking-[.25em] text-muted">{String(front + 1).padStart(2, "0")} <span className="text-gold">/</span> {String(n).padStart(2, "0")}</div>
-          <div className="mt-0.5 h-5 text-xs text-muted">{cur?.by ? `${by} ${cur.by}` : el ? "Περιστροφή με σύρσιμο" : "Drag to turn"}</div>
-        </div>
-        <button type="button" onClick={() => api.current.step(-1)} aria-label={el ? "Επόμενη" : "Next"} className="grid h-11 w-11 place-items-center rounded-full border border-line bg-surface text-ink transition hover:border-accent hover:text-accent"><ArrowRightIcon size={18} /></button>
+        <button type="button" onClick={() => api.current.step(1)} aria-label={el ? "Προηγούμενη φωτογραφία" : "Previous photo"} aria-controls={ringId} className="grid h-11 w-11 place-items-center rounded-full border border-line bg-surface text-ink transition hover:border-accent hover:text-accent"><ArrowLeftIcon size={18} /></button>
+        <button type="button" onClick={() => api.current.step(-1)} aria-label={el ? "Επόμενη φωτογραφία" : "Next photo"} aria-controls={ringId} className="grid h-11 w-11 place-items-center rounded-full border border-line bg-surface text-ink transition hover:border-accent hover:text-accent"><ArrowRightIcon size={18} /></button>
       </div>
     </div>
   );
