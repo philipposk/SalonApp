@@ -90,6 +90,7 @@ begin
   if not site_is_admin() then raise exception 'not_admin'; end if;
   delete from site_wa_admins where phone = p_phone;
   delete from site_wa_pending where phone = p_phone;
+  delete from site_wa_codes where phone = p_phone;
 end $$;
 
 grant execute on function salon.site_wa_link_code(text), salon.site_wa_admin_list(), salon.site_wa_admin_remove(text) to authenticated;
@@ -110,6 +111,7 @@ declare
   v_link salon.site_wa_codes;
   v_today int; v_all int;
   v_pending salon.site_wa_pending;
+  v_since timestamptz;
 begin
   if not salon_private.site_wa_ok(p_secret) then return jsonb_build_object('status', 'unauthorized'); end if;
   p_phone := regexp_replace(coalesce(p_phone, ''), '\D', '', 'g');
@@ -127,6 +129,7 @@ begin
       end if;
       if v_link.staff_id is not null then
         delete from site_wa_codes where phone = p_phone;
+        delete from site_wa_pending where phone = p_phone; -- nothing proposed under an earlier link survives
         insert into site_wa_admins (phone, staff_id) values (p_phone, v_link.staff_id)
           on conflict (phone) do update set staff_id = excluded.staff_id, linked_at = now();
         v_staff := salon_private.site_wa_staff(p_phone);
@@ -139,7 +142,8 @@ begin
     return jsonb_build_object('status', 'unknown');
   end if;
 
-  select count(*) filter (where phone = p_phone), count(*) into v_today, v_all from site_wa_log
+  select linked_at into v_since from site_wa_admins where phone = p_phone;
+  select count(*) filter (where phone in (select phone from site_wa_admins where staff_id = v_staff.id)), count(*) into v_today, v_all from site_wa_log
     where role = 'user' and created_at > date_trunc('day', now() at time zone 'Europe/Athens') at time zone 'Europe/Athens';
   insert into site_wa_log (phone, wa_id, role, body) values (p_phone, p_wa_id, 'user', left(coalesce(p_body, ''), 4000));
   delete from site_wa_log where created_at < now() - interval '30 days';
@@ -152,7 +156,7 @@ begin
     'used_today', v_today, 'used_today_all', v_all,
     'pending', case when v_pending.phone is null then null else jsonb_build_object('id', v_pending.id, 'summary', v_pending.summary, 'shown_at', v_pending.shown_at) end,
     'history', coalesce((select jsonb_agg(jsonb_build_object('role', role, 'body', body, 'at', created_at) order by id)
-      from (select * from site_wa_log where phone = p_phone and created_at > now() - interval '12 hours'
+      from (select * from site_wa_log where phone = p_phone and created_at > greatest(now() - interval '12 hours', v_since)
               and (p_wa_id is null or wa_id is distinct from p_wa_id) order by id desc limit 16) h), '[]'::jsonb));
 end $$;
 
@@ -166,13 +170,15 @@ end $$;
 -- One message at a time per admin: the server claims the admin before answering and releases after.
 create or replace function salon.site_wa_claim(p_secret text, p_phone text, p_release boolean default false) returns boolean
 language plpgsql volatile security definer set search_path = salon, public as $$
-declare n int;
+declare n int; v_staff text;
 begin
   if not salon_private.site_wa_ok(p_secret) then return false; end if;
   p_phone := regexp_replace(coalesce(p_phone, ''), '\D', '', 'g');
   if p_release then update site_wa_admins set busy_until = null where phone = p_phone; return true; end if;
+  select staff_id into v_staff from site_wa_admins where phone = p_phone;
+  perform 1 from site_wa_admins where staff_id = v_staff for update; -- the admin's phones, one claim at a time
   update site_wa_admins set busy_until = now() + interval '5 minutes'
-    where phone = p_phone and (busy_until is null or busy_until < now());
+    where phone = p_phone and not exists (select 1 from site_wa_admins o where o.staff_id = v_staff and o.busy_until >= now());
   get diagnostics n = row_count;
   return n > 0;
 end $$;
@@ -520,6 +526,7 @@ begin
     return jsonb_build_object('error', 'this change is not possible from WhatsApp; use the admin page');
   end if;
 
+  if v_kind = 'booking_status' then p_action := p_action || jsonb_build_object('from', b.status); end if; -- applied only if still so
   insert into site_wa_pending (phone, id, action, summary, expires_at, shown_at) values (p_phone, gen_random_uuid(), p_action, v_sum, now() + interval '10 minutes', null)
     on conflict (phone) do update set id = excluded.id, action = excluded.action, summary = excluded.summary, expires_at = excluded.expires_at, shown_at = null
     returning id into v_id;
@@ -549,13 +556,16 @@ begin
     -- Act as that admin, so triggers (emails, stamps) see a team member, as in the admin page.
     perform set_config('request.jwt.claims', jsonb_build_object('email', v_staff.email, 'role', 'authenticated')::text, true);
     if a ->> 'kind' = 'booking_status' then
-      update site_bookings set status = a ->> 'status' where id = (a ->> 'booking_id')::uuid and status <> a ->> 'status';
+      update site_bookings set status = a ->> 'status' where id = (a ->> 'booking_id')::uuid and status = a ->> 'from';
+      get diagnostics n = row_count;
+      if n = 0 then v_err := 'the booking changed since I asked, so ask me again'; end if;
     elsif a ->> 'kind' = 'product_stock' then
       update site_products set in_stock = (a ->> 'in_stock')::boolean where id = a ->> 'product_id';
+      get diagnostics n = row_count;
     elsif a ->> 'kind' = 'deal_active' then
       update site_deals set active = (a ->> 'active')::boolean where id = (a ->> 'deal_id')::uuid;
+      get diagnostics n = row_count;
     end if;
-    get diagnostics n = row_count;
   exception
     when exclusion_violation then v_err := 'that time is now taken by another booking';
     when others then v_err := sqlerrm;

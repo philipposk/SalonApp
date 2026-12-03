@@ -82,8 +82,13 @@ export function split(text: string, max = 3900): string[] {
   return parts;
 }
 
-export async function sendText(to: string, text: string) {
-  for (const part of split(text)) await post({ to, type: "text", text: { body: part, preview_url: false } });
+// Returns true only if every part reached WhatsApp. A refused part (busy, rate limit) is tried once more.
+export async function sendText(to: string, text: string): Promise<boolean> {
+  for (const part of split(text)) {
+    const send = () => post({ to, type: "text", text: { body: part, preview_url: false } }).catch(() => false);
+    if (!(await send()) && !(await new Promise((r) => setTimeout(r, 1500)).then(send))) return false;
+  }
+  return true;
 }
 
 // A question with two reply buttons (Yes / No) tied to one waiting change. Button titles: max 20 characters.

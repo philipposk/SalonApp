@@ -13,7 +13,8 @@ export const maxDuration = 300;
 const SECRET = process.env.TRYON_SECRET || "";
 const DAILY_CAP = Number(process.env.WA_DAILY_CAP) || 150; // questions per admin per day
 const DAILY_CAP_ALL = Number(process.env.WA_DAILY_CAP_ALL) || 400; // all admins together: a ceiling on the AI bill
-const ANSWER_MS = 180_000; // the answer should be out by then (the function may run 300 s)
+const ANSWER_MS = 180_000; // one answer should be out by then
+const RUN_MS = 270_000; // everything in one webhook call must be done by then (the function may run 300 s)
 
 // Typed answers to a Yes/No question. Only plain words: "ok" or a thumbs-up to an earlier answer must not confirm anything.
 const YES = /^\s*(yes|yes,? do it|ναι|ναί|ναι,? κάν'? ?το)\s*[.!]*\s*$/i;
@@ -40,11 +41,13 @@ export async function POST(req: Request) {
   try { body = JSON.parse(raw); } catch { return NextResponse.json({ ok: true }); }
   const msgs = parseWebhook(body).sort((a, b) => a.at - b.at);
   // Meta wants a quick 200, or it sends the same message again. The answer is worked out after, in order.
-  if (msgs.length) waitUntil((async () => { for (const m of msgs) await handle(m).catch((e) => console.error("[wa] handle", e)); })());
+  // One deadline for the whole batch: waitUntil does not give the function more time.
+  const until = Date.now() + RUN_MS;
+  if (msgs.length) waitUntil((async () => { for (const m of msgs) await handle(m, until).catch((e) => console.error("[wa] handle", e)); })());
   return NextResponse.json({ ok: true });
 }
 
-async function handle(m: Inbound) {
+async function handle(m: Inbound, until: number) {
   const db = sb();
   if (!db || !SECRET) return;
   if (Date.now() / 1000 - m.at > 30 * 60) return; // a late retry from Meta is not acted on
@@ -60,7 +63,8 @@ async function handle(m: Inbound) {
   const lastWords = [...history].reverse().find((h) => h.role === "user" && !h.body.startsWith("[") && !YES.test(h.body) && !NO.test(h.body))?.body ?? "";
   const el = m.kind === "text" && !YES.test(text) && !NO.test(text) && /\p{L}{3,}/u.test(text) ? greek(text) : greek(text) || greek(lastWords);
   const log = async (t: string) => { await db.rpc("site_wa_reply", { p_secret: SECRET, p_phone: m.from, p_body: t }); };
-  const say = async (t: string) => { await sendText(m.from, t); await log(t); };
+  // Logged as sent only when WhatsApp took it, so the conversation history stays true.
+  const say = async (t: string) => { const ok = await sendText(m.from, t); await log(ok ? t : `[not delivered] ${t}`); return ok; };
 
   if (status === "linked") {
     await say(`Γεια σου ${inb.staff_name}! Ο αριθμός σου συνδέθηκε. Ρώτα με ό,τι θες για το σαλόνι, π.χ. «ποια ραντεβού έχουμε αύριο;», «πόσα βγάλαμε τον Νοέμβριο;» ή «ποιες πελάτισσες έχουμε να δούμε 2 μήνες;».\n\nHi! Your number is linked. You can also ask in English.`);
@@ -69,7 +73,7 @@ async function handle(m: Inbound) {
 
   // One answer at a time per admin: wait for the previous one to finish.
   let claimed = false;
-  for (let i = 0; i < 40 && !claimed; i++) {
+  for (let i = 0; i < 40 && !claimed && Date.now() < until - 90_000; i++) {
     const { data } = await db.rpc("site_wa_claim", { p_secret: SECRET, p_phone: m.from });
     claimed = data === true;
     if (!claimed) await sleep(2000);
@@ -81,11 +85,14 @@ async function handle(m: Inbound) {
     // The waiting change as of now: a previous answer may have shown one while this message waited.
     const { data: st } = await db.rpc("site_wa_state", { p_secret: SECRET, p_phone: m.from });
     const pending = (st?.pending ?? null) as Pending;
+    // The question that was on screen when this message arrived: a typed yes/no answers that one only,
+    // never one shown later while this message waited its turn.
+    const seen = (inb.pending ?? null) as Pending;
 
-    // A Yes/No button, or a typed yes/no sent after the question was shown, answers that question and nothing else.
-    const typed = !!pending?.shown_at && (YES.test(text) || NO.test(text)) && m.at * 1000 >= Date.parse(pending.shown_at) - 1000;
+    // A Yes/No button, or a typed yes/no to the question shown at the time, answers that question and nothing else.
+    const typed = !!seen?.shown_at && (YES.test(text) || NO.test(text));
     if (m.kind === "button" || typed) {
-      const id = m.kind === "button" ? btnId : pending!.id;
+      const id = m.kind === "button" ? btnId : seen!.id;
       const yes = m.kind === "button" ? btn === "wa_yes" : YES.test(text);
       const { data: c } = await db.rpc("site_wa_confirm", { p_secret: SECRET, p_phone: m.from, p_id: id || null, p_yes: yes });
       if (!c || c.error === "nothing_waiting") await say(el ? "Αυτή η ερώτηση έληξε ή αντικαταστάθηκε. Πες μου ξανά τι να κάνω." : "That question has expired or was replaced. Tell me again what to change.");
@@ -104,15 +111,18 @@ async function handle(m: Inbound) {
       return;
     }
 
+    // This answer's deadline, inside what is left of the webhook call.
+    const deadline = Math.min(Date.now() + ANSWER_MS, until - 30_000);
+    if (deadline - Date.now() < 30_000) { await say(el ? "Είμαι ακόμα στο προηγούμενο, ρώτα ξανά σε λίγο." : "Still busy with your last question, ask again in a moment."); return; }
     // If the model is still working near the function's limit, say so instead of going silent.
     let sent = false;
     const watchdog = setTimeout(() => {
       if (sent) return;
       sent = true;
       say(el ? "Αυτό μου πήρε πολύ, δοκίμασε να το ρωτήσεις πιο συγκεκριμένα." : "This is taking too long. Try asking something narrower.").catch(() => {});
-    }, ANSWER_MS + 60_000);
+    }, Math.min(deadline + 20_000, until - 5_000) - Date.now());
     try {
-      const r = await answer(m.from, String(inb.staff_name ?? ""), history, text, null, Date.now() + ANSWER_MS);
+      const r = await answer(m.from, String(inb.staff_name ?? ""), history, text, null, deadline);
       if (sent) return;
       sent = true;
       if (r.proposal) {
