@@ -58,7 +58,7 @@ export function WorkLightbox({ items, index, alt, by, lang, onClose, onStep, ope
       <div className="grid min-h-11 w-full max-w-3xl grid-cols-[auto_1fr_auto] items-center gap-3 self-center justify-self-center px-2 pb-1 text-center">
         {items.length > 1 && <button type="button" onClick={() => onStep(-1)} className={`${control} col-start-1`} aria-label={el ? "Προηγούμενη φωτογραφία" : "Previous photo"}><ArrowLeftIcon size={26} /></button>}
         {item.by && <span className="col-start-2 row-start-1 min-w-0 break-words text-sm text-white/85">
-          {item.slug ? <Link className="underline underline-offset-4" href={`/team/${encodeURIComponent(item.slug)}`} onClick={close}>{by} {item.by}</Link> : <>{by} {item.by}</>}
+          {item.slug ? <Link className="inline-flex min-h-11 items-center gap-1 px-2 font-medium hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-white" href={`/team/${encodeURIComponent(item.slug)}`} onClick={close}>{by} {item.by}</Link> : <>{by} {item.by}</>}
         </span>}
         {items.length > 1 && <button type="button" onClick={() => onStep(1)} className={`${control} col-start-3 row-start-1`} aria-label={el ? "Επόμενη φωτογραφία" : "Next photo"}><ArrowRightIcon size={26} /></button>}
       </div>
