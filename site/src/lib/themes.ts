@@ -117,6 +117,7 @@ export function themeCss(th: Theme) {
   const m = { ...MARBLE, ...th.marble };
   return VAR_KEYS.map((k) => `--${k}:${th.vars[k]};`).join("") +
     `--mb-p:${PATTERNS.indexOf(m.pattern)};--mb-s:${m.speed};--mb-z:${m.scale};--mb-v:${m.veins};--mb-f:${m.flow};--mb-vein:${m.vein ?? "none"};` +
+    `--mb-static:${th.id === DEFAULT_DARK && th.dark && !th.custom ? "url(/marble-burgundy.svg)" : "initial"};` +
     `color-scheme:${th.dark ? "dark" : "light"};`;
 }
 

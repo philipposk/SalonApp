@@ -9,6 +9,7 @@ import { canDo, fmtDate, fmtDay, fmtTime, salonDays, slotsForDay, tzParts, type 
 import type { BookingResult, Busy, SalonSettings, Service, Staff } from "@/lib/types";
 import { isSimple } from "@/lib/types";
 import { Avatar } from "./Avatar";
+import { staffTitle } from "@/lib/staff-title";
 import { ArrowLeftIcon, CheckIcon } from "./Icons";
 import { useLang, useT } from "./Lang";
 import { locale, pick } from "@/lib/i18n";
@@ -180,31 +181,33 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
   const canNext = [picked.length > 0, true, !!slot, false][step];
 
   return (
-    <div className="container-x grid gap-8 pb-40 pt-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:pb-16">
+    <div className="salon-book-marble container-x grid gap-4 pt-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-8 lg:pb-16">
       <div className="min-w-0">
-        {/* Stepper */}
-        <ol className={`mb-8 flex gap-2 overflow-x-auto text-sm ${moving ? "hidden" : ""}`}>
-          {b.steps.map((label, i) => (
-            <li key={label}>
-              <button
-                disabled={i > step}
-                onClick={() => setStep(i as Step)}
-                className={`flex items-center gap-2 whitespace-nowrap rounded-full px-3 py-1.5 transition ${i === step ? "bg-accent text-accent-ink" : i < step ? "bg-soft text-ink" : "text-muted"}`}
-              >
-                <span className={`grid h-5 w-5 place-items-center rounded-full text-[11px] ${i === step ? "bg-accent-ink/20" : "border border-current"}`}>{i < step ? <CheckIcon size={12} /> : i + 1}</span>
-                {label}
-              </button>
-            </li>
-          ))}
+        {/* Booking progress: only the current label is visible. */}
+        <ol className={`mb-6 flex items-center gap-1.5 overflow-x-auto text-sm sm:gap-2 ${moving ? "hidden" : ""}`}>
+          {b.steps.map((label, i) => {
+            const active = i === step;
+            return (
+              <li key={label} className="shrink-0">
+                <button type="button" disabled={i > step} aria-label={`${i + 1}. ${label}`} aria-current={active ? "step" : undefined}
+                  onClick={() => setStep(i as Step)}
+                  className={`flex h-11 items-center gap-2 whitespace-nowrap rounded-full transition ${active
+                    ? "bg-accent px-2.5 text-accent-ink sm:px-3"
+                    : `w-11 justify-center border border-line ${i < step ? "bg-soft text-ink hover:border-accent" : "text-muted"}`}`}>
+                  <span aria-hidden="true" className={active ? "grid h-5 w-5 place-items-center rounded-full bg-accent-ink/20 text-xs" : "text-xs"}>{i + 1}</span>
+                  {active && <span>{label}</span>}
+                </button>
+              </li>
+            );
+          })}
         </ol>
 
         {errText && <div className="mb-6 rounded-xl border border-accent/40 bg-soft p-4 text-sm">{errText}</div>}
 
         {step === 0 && (
-          <section>
-            <h1 className="title text-2xl sm:text-3xl">{b.whatTitle}</h1>
-            <p className="mt-2 text-muted">{b.whatSub}</p>
-            <div className="mt-6 flex gap-2 overflow-x-auto pb-1">
+          <section aria-labelledby="book-services-title">
+            <h1 id="book-services-title" className="sr-only">{b.whatTitle}</h1>
+            <div className="flex gap-2 overflow-x-auto pb-1">
               {["*", ...Array.from(new Set(services.map((s) => s.category)))].map((c) => (
                 <button key={c} onClick={() => setCat(c)} className={`whitespace-nowrap rounded-full border px-4 py-2 text-sm ${cat === c ? "border-accent bg-accent text-accent-ink" : "border-line bg-surface"}`}>{c === "*" ? b.all : t.cat[c] ?? c}</button>
               ))}
@@ -240,7 +243,7 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
                 title={b.anyone} sub={b.anyoneSub} icon={<div className="grid h-14 w-14 place-items-center rounded-full bg-gradient-to-br from-soft to-accent/30 font-script text-3xl text-accent">E</div>} />
               {eligible.map((p) => (
                 <StaffChoice key={p.id} active={staffId === p.id} onClick={() => { setStaffId(p.id); setSlot(null); setStep(2); }}
-                  title={p.name} sub={p.title} icon={<Avatar name={p.name} src={p.photo_url} size={56} />} />
+                  title={p.name} sub={staffTitle(p.title, lang)} icon={<Avatar name={p.name} src={p.photo_url} size={56} illustrated seed={p.slug} decorative />} />
               ))}
             </div>
             {eligible.length < staff.length && <p className="mt-4 text-xs text-muted">{b.onlyEligible}</p>}
@@ -336,7 +339,8 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
           <NextButton step={step} canNext={canNext} sending={sending} onNext={() => setStep((step + 1) as Step)} onMove={moving ? move : undefined} />
         </div>
       </aside>
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg/95 p-4 backdrop-blur lg:hidden">
+      <button onClick={() => (moving ? router.back() : step > 0 ? setStep((step - 1) as Step) : router.push("/"))} className="justify-self-start text-sm text-muted hover:text-ink lg:col-span-2 lg:justify-self-start inline-flex items-center gap-1.5"><ArrowLeftIcon size={15} />{b.back}</button>
+      <div className="sticky bottom-0 z-30 -mx-4 border-t border-line bg-bg/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:-mx-6 sm:px-6 lg:hidden">
         <div className="mx-auto flex max-w-6xl items-center gap-4">
           <div className="min-w-0 flex-1 text-sm">
             <div className="truncate font-medium">{chosen.length ? chosen.map(nm).join(" + ") : b.choose}</div>
@@ -344,10 +348,9 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
             {slot && <div className="truncate text-muted">{fmtDate(slot.start, { weekday: "short", day: "numeric", month: "short" }, loc)}, {fmtTime(slot.start)}</div>}
             {hints.map((h) => <div key={h} className="truncate text-accent">{h}</div>)}
           </div>
-          <div className="w-40"><NextButton step={step} canNext={canNext} sending={sending} onNext={() => setStep((step + 1) as Step)} onMove={moving ? move : undefined} /></div>
+          <div className="w-40 max-w-[49%] shrink-0"><NextButton step={step} canNext={canNext} sending={sending} onNext={() => setStep((step + 1) as Step)} onMove={moving ? move : undefined} /></div>
         </div>
       </div>
-      <button onClick={() => (moving ? router.back() : step > 0 ? setStep((step - 1) as Step) : router.push("/"))} className="text-sm text-muted hover:text-ink lg:col-span-2 lg:justify-self-start inline-flex items-center gap-1.5"><ArrowLeftIcon size={15} />{b.back}</button>
     </div>
   );
 }

@@ -478,7 +478,9 @@ export class NailEngine {
       w.onerror = () => { if (!this.workerReady) no(new Error("The nail finder could not start on this device.")); };
       w.postMessage({ type: "init" });
     });
-    await Promise.all([tracking, model]);
+    // If one branch fails, wait for the other to settle so the caller can dispose both.
+    const results = await Promise.allSettled([tracking, model]);
+    for (const result of results) if (result.status === "rejected") throw result.reason;
   }
 
   setDesign(d: NailDesign) { this.design = d; }
@@ -501,6 +503,12 @@ export class NailEngine {
 
   start() { if (this.running) return; this.running = true; this.lastDraw = 0; const tick = () => { if (!this.running) return; this.raf = requestAnimationFrame(tick); try { this.step(); } catch (e) { this.running = false; this.onError(e instanceof Error ? e.message : "Something went wrong."); } }; tick(); }
   stop() { this.running = false; cancelAnimationFrame(this.raf); }
+  /** Redraw the last captured frame without restarting the camera or tracking loop. */
+  redrawSnapshot() {
+    if (this.img instanceof HTMLCanvasElement && this.img.width && this.img.height) {
+      this.render(this.img.width, this.img.height, this.clock);
+    }
+  }
   destroy() { this.stop(); this.worker?.terminate(); this.worker = null; this.det?.close(); this.det = null; }
 
   snapshot(type = "image/jpeg", quality = 0.92): Promise<Blob | null> {

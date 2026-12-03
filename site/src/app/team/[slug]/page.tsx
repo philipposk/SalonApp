@@ -6,12 +6,13 @@ import { Avatar } from "@/components/Avatar";
 import { HoursTable } from "@/components/HoursTable";
 import { ArrowLeftIcon } from "@/components/Icons";
 import { getLang } from "@/lib/lang";
+import { staffTitle } from "@/lib/staff-title";
 import { dicts, pick } from "@/lib/i18n";
 
 
 export async function generateMetadata({ params }: { params: { slug: string } }) {
   const p = await getStaffBySlug(params.slug);
-  return { title: p ? `${p.name}, ${p.title}` : "Team" };
+  return { title: p ? `${p.name}, ${staffTitle(p.title, getLang())}` : "Team" };
 }
 
 export default async function Profile({ params }: { params: { slug: string } }) {
@@ -25,9 +26,10 @@ export default async function Profile({ params }: { params: { slug: string } }) 
       <Link href="/about#team" className="text-sm text-muted hover:text-ink inline-flex items-center gap-1.5"><ArrowLeftIcon size={15} />{tm.back}</Link>
       <div className="mt-8 grid gap-12 md:grid-cols-[320px_1fr]">
         <aside>
-          <Avatar name={p.name} src={p.photo_url} size={160} />
+          <Avatar name={p.name} src={p.photo_url} size={160} illustrated={bookable} seed={p.slug} decorative />
+          {bookable && !p.photo_url?.trim() && <p className="mt-2 text-xs text-muted">{lang === "el" ? "Ενδεικτική εικονογράφηση" : "Illustrated placeholder"}</p>}
           <h1 className="title mt-6 text-3xl">{p.name}</h1>
-          <p className="mt-1 text-muted">{p.title}</p>
+          <p className="mt-1 text-muted">{staffTitle(p.title, lang)}</p>
           <div className="mt-4 flex flex-wrap gap-1.5">{p.specialties.map((t) => <span key={t} className="chip">{t}</span>)}</div>
           {bookable && <Link href={`/book?staff=${p.id}`} className="btn-primary mt-8 w-full !py-4">{tm.bookWith(p.name)}</Link>}
           {p.instagram && <a href={p.instagram} target="_blank" rel="noreferrer" className="btn-ghost mt-3 w-full">Instagram</a>}

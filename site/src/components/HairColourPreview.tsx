@@ -1,8 +1,9 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { detectHair, hairColours, paintHair, type HairColour } from "@/lib/hairColour";
+import { CameraIcon } from "./Icons";
 import { loadImage, PhotoPicker } from "./PhotoPicker";
 import { useGreekAddress, useLang } from "./Lang";
 
@@ -10,7 +11,7 @@ const copy = {
   en: {
     title: "Try a new hair colour", private: "Your photo stays on this device.",
     selfie: "Add a selfie", tip: "Face the camera in good light. Make sure your hair is visible.",
-    photo: "New photo", before: "Show original", after: "Show colour", save: "Save preview",
+    photo: "New photo", before: "Before", after: "After", save: "Save", share: "Share", add: "Photo",
     detecting: "Finding your hair…", noHair: "We couldn’t reliably find the hair. Try a brighter photo with your hair visible.",
     failed: "The colour preview couldn’t load. Try again or try another photo.",
     badPhoto: "We couldn’t open that photo. Try a JPG, PNG or screenshot.",
@@ -21,7 +22,7 @@ const copy = {
   el: {
     title: "Δοκιμάστε νέο χρώμα μαλλιών", private: "Η φωτογραφία σας μένει στη συσκευή σας.",
     selfie: "Προσθέστε μια selfie", tip: "Κοιτάξτε την κάμερα με καλό φωτισμό και τα μαλλιά σας ορατά.",
-    photo: "Νέα φωτογραφία", before: "Αρχική φωτογραφία", after: "Δείτε το χρώμα", save: "Αποθήκευση δοκιμής",
+    photo: "Νέα φωτογραφία", before: "Πριν", after: "Μετά", save: "Αποθήκευση", share: "Κοινοποίηση", add: "Φωτογραφία",
     detecting: "Εντοπίζουμε τα μαλλιά σας…", noHair: "Δεν εντοπίσαμε καθαρά τα μαλλιά σας. Δοκιμάστε μια πιο φωτεινή φωτογραφία όπου φαίνονται.",
     failed: "Δεν φόρτωσε η δοκιμή χρώματος. Δοκιμάστε ξανά ή επιλέξτε άλλη φωτογραφία.",
     badPhoto: "Δεν μπορέσαμε να ανοίξουμε τη φωτογραφία. Δοκιμάστε JPG, PNG ή screenshot.",
@@ -38,7 +39,7 @@ export function HairColourPreview({ canBook }: { canBook: boolean }) {
     ...copy.el,
     title: "Δοκίμασε νέο χρώμα μαλλιών", selfie: "Πρόσθεσε μια selfie",
     tip: "Κοίταξε την κάμερα με καλό φωτισμό και τα μαλλιά σου ορατά.",
-    after: "Δες το χρώμα", detecting: "Εντοπίζουμε τα μαλλιά σου…",
+    detecting: "Εντοπίζουμε τα μαλλιά σου…",
     noHair: "Δεν εντοπίσαμε καθαρά τα μαλλιά σου. Δοκίμασε μια πιο φωτεινή φωτογραφία όπου φαίνονται.",
     failed: "Δεν φόρτωσε η δοκιμή χρώματος. Δοκίμασε ξανά ή επίλεξε άλλη φωτογραφία.",
     badPhoto: "Δεν μπορέσαμε να ανοίξουμε τη φωτογραφία. Δοκίμασε JPG, PNG ή screenshot.",
@@ -52,6 +53,19 @@ export function HairColourPreview({ canBook }: { canBook: boolean }) {
   const [before, setBefore] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [canShare, setCanShare] = useState(false);
+  useEffect(() => {
+    setCanShare(typeof navigator.share === "function" && typeof navigator.canShare === "function");
+    return () => { seq.current++; };
+  }, []);
+
+  function share() {
+    if (!preview || !canShare) return;
+    const bytes = Uint8Array.from(atob(preview.slice(preview.indexOf(",") + 1)), (c) => c.charCodeAt(0));
+    const file = new File([bytes], `emily-hair-${chosen}.png`, { type: "image/png" });
+    if (navigator.canShare({ files: [file] })) void navigator.share({ files: [file] }).catch(() => {});
+  }
 
   async function onFile(file: File) {
     const id = ++seq.current;
@@ -88,18 +102,32 @@ export function HairColourPreview({ canBook }: { canBook: boolean }) {
           <div className="overflow-hidden rounded-xl2 border border-line bg-soft">
             <img src={(before ? "" : preview) || original} alt={preview && !before ? t.preview : t.original} className="mx-auto block h-auto max-h-[65vh] w-auto max-w-full" />
           </div>
-        ) : <PhotoPicker onFile={onFile} title={t.selfie} tip={t.tip} />}
+        ) : (
+          <div className="grid min-h-52 place-items-center rounded-[1.65rem] border border-line bg-gradient-to-br from-surface to-soft px-4 py-8 shadow-sm sm:min-h-64">
+            <input ref={inputRef} type="file" accept="image/*" className="hidden" onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              if (file) void onFile(file);
+            }} />
+            <div className="grid justify-items-center gap-4">
+              <span className="grid h-14 w-14 place-items-center rounded-full bg-soft text-accent" aria-hidden><CameraIcon size={24} /></span>
+              <button type="button" className="btn-primary min-h-11" onClick={() => inputRef.current?.click()}>{t.add}</button>
+              <p className="-mt-2 text-[11px] text-muted">{lang === "el" ? "Χωρίς μεταφόρτωση" : "Nothing uploaded"}</p>
+            </div>
+          </div>
+        )}
         {original && <div className="mt-3 flex flex-wrap items-center gap-2">
           <PhotoPicker compact onFile={onFile} title={t.photo} />
           {preview && <>
             <button type="button" className="btn-ghost !py-2" onClick={() => setBefore(!before)} aria-pressed={before}>{before ? t.after : t.before}</button>
             <a className="btn-ghost !py-2" href={preview} download={`emily-hair-${chosen}.png`}>{t.save}</a>
+            {canShare && <button type="button" className="btn-ghost !py-2" onClick={share}>{t.share}</button>}
           </>}
         </div>}
       </div>
       <div>
-        <h2 id="hair-colour-title" className="font-display text-3xl">{t.title}</h2>
-        <div className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-3" role="group" aria-label={t.shades} aria-busy={busy}>
+        <h2 id="hair-colour-title" className="sr-only">{t.title}</h2>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="group" aria-label={t.shades} aria-busy={busy}>
           {hairColours.map((c) => (
             <button key={c.id} type="button" disabled={!original || busy} aria-pressed={chosen === c.id} onClick={() => apply(c)}
               className={`card flex items-center gap-2 p-2 text-left text-xs sm:text-sm disabled:opacity-50 ${chosen === c.id ? "!border-accent ring-2 ring-accent/20" : "hover:border-accent"}`}>

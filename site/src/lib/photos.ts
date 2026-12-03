@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import type { Staff } from "./types";
 
 // Photos from the salon's own social pages, saved under public/salon/ with a manifest.
 export type SalonPhoto = { file: string; kind: "profile" | "work" | "interior" | "person" | "promo"; caption?: string; date?: string; person?: string | null };
@@ -18,4 +19,18 @@ export function salonPhotos(): SalonPhoto[] {
     }
   };
   return [...read("manifest.json", false), ...read("more/manifest.json", true)];
+}
+
+// Use the same portfolio and ordering on both the landing page and About.
+export function salonWorkPhotos(staff: Pick<Staff, "name" | "slug" | "gallery">[]) {
+  const photos = [
+    ...staff.flatMap((person) => person.gallery.map((src) => ({ src, by: person.name, slug: person.slug }))),
+    ...salonPhotos().filter((photo) => photo.kind === "work").map((photo) => ({ src: photo.file, by: null, slug: null })),
+  ];
+  const seen = new Set<string>();
+  return photos.filter(({ src }) => {
+    if (seen.has(src)) return false;
+    seen.add(src);
+    return true;
+  });
 }
