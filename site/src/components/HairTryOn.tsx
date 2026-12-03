@@ -10,6 +10,7 @@ import { PhotoPicker, loadImage } from "./PhotoPicker";
 import { useGreekAddress, useLang, useTryOnT } from "./Lang";
 import { nameOf } from "@/lib/tryonText";
 
+const HairPaidSignIn = dynamic(() => import("./HairPaidSignIn").then((m) => m.HairPaidSignIn), { ssr: false });
 const LiveHairPreview = dynamic(() => import("./LiveHairPreview").then((m) => m.LiveHairPreview), { ssr: false });
 const cuts = hairStyles.filter((s) => !["balayage", "copper", "platinum"].includes(s.id));
 const copy = {
@@ -24,7 +25,10 @@ const copy = {
     optionalColour: "Colour", keepColour: "Keep my colour", retryCap: "Check again",
     freeColour: "Try colours on this cut (free)", resetColour: "Restore AI colour",
     colouring: "Applying colour…", noLocalColour: "Couldn’t find the hair reliably. The haircut is unchanged.",
+    adminPreview: "Admin preview", adminLimits: "No personal limit. Salon limits still apply.",
+    adminEstimate: "Estimated provider cost per preview", adminNoEstimate: "Cost estimate unavailable.",
     dayCap: "The salon’s daily haircut limit has been reached.", visitorCap: "Your connection has reached today’s limit.", monthCap: "The salon’s monthly haircut limit has been reached.",
+    emailMore: "Verify email", guestCap: "Your guest previews for today are used up.", userCap: "Your previews for today are used up.", dailyBudget: "The salon’s haircut budget for today is used up.", lifetimeBudget: "The salon’s AI haircut budget is used up.", resetAt: "Available again",
     refused: "Try a clear, front-facing photo in good light.", busy: "The preview couldn't be made. Try again later.",
   },
   el: {
@@ -38,12 +42,50 @@ const copy = {
     optionalColour: "Χρώμα", keepColour: "Το χρώμα μου", retryCap: "Έλεγχος ξανά",
     freeColour: "Δοκιμή χρώματος στο κούρεμα (δωρεάν)", resetColour: "Επαναφορά χρώματος",
     colouring: "Εφαρμογή χρώματος…", noLocalColour: "Δεν εντοπίσαμε καθαρά τα μαλλιά. Το κούρεμα έμεινε όπως ήταν.",
+    adminPreview: "Δοκιμή διαχειριστή", adminLimits: "Χωρίς προσωπικό όριο. Ισχύουν τα όρια του σαλονιού.",
+    adminEstimate: "Εκτιμώμενο κόστος παρόχου ανά δοκιμή", adminNoEstimate: "Δεν υπάρχει εκτίμηση κόστους.",
     dayCap: "Το σαλόνι έφτασε το ημερήσιο όριο κουρεμάτων.", visitorCap: "Η σύνδεσή σου έφτασε το σημερινό όριο.", monthCap: "Το σαλόνι έφτασε το μηνιαίο όριο κουρεμάτων.",
+    emailMore: "Επιβεβαίωσε email", guestCap: "Οι σημερινές δοκιμές χωρίς email τελείωσαν.", userCap: "Οι σημερινές δοκιμές σου τελείωσαν.", dailyBudget: "Εξαντλήθηκε ο σημερινός προϋπολογισμός κουρέματος.", lifetimeBudget: "Εξαντλήθηκε ο συνολικός προϋπολογισμός κουρέματος.", resetAt: "Ξανά διαθέσιμο",
     refused: "Δοκιμάστε μια καθαρή, μετωπική φωτογραφία με καλό φωτισμό.", busy: "Η δοκιμή δεν ολοκληρώθηκε. Προσπαθήστε αργότερα.",
   },
 };
 
-type Info = { enabled: boolean; left: number; policy?: string; reason?: "cap" | "visitor" | "month_cap" };
+type QuotaReason = "cap" | "visitor" | "month_cap" | "email_needed" | "daily_user_cap" | "daily_budget" | "lifetime_cap" | "daily_attempts";
+type Info = { enabled: boolean; left: number; policy?: string; reason?: QuotaReason; quotaMode?: "browser_email"; resetAt?: string; verifiedSession?: boolean; adminMode?: boolean; estimatedAttemptCents?: number | null };
+
+async function verifiedHeaders(): Promise<Record<string, string>> {
+  try {
+    const { sb } = await import("@/lib/supabase");
+    const session = await sb()?.auth.getSession();
+    const token = session?.data.session?.access_token;
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  } catch { return {}; }
+}
+
+async function getHairInfo(signal?: AbortSignal): Promise<Info> {
+  const get = async (headers?: Record<string, string>) => {
+    const response = await fetch(headers?.Authorization ? "/api/try-on?quota=v2" : "/api/try-on", { signal, cache: "no-store", headers });
+    if (!response.ok) throw new Error("Hair availability check failed");
+    return response.json() as Promise<Info>;
+  };
+  // Find out whether verification is enabled without passing around a session token on the old pilot path.
+  const anonymous = await get();
+  const info = { ...anonymous, verifiedSession: false, adminMode: false, estimatedAttemptCents: undefined };
+  if (info.quotaMode !== "browser_email" || !info.enabled || signal?.aborted) return info;
+  const headers = await verifiedHeaders();
+  if (!headers.Authorization || signal?.aborted) return info;
+  // A stale local session cannot spend or grant extras; show the anonymous eligibility known from the first check.
+  try {
+    const verified = await get(headers);
+    if (!verified.enabled || verified.quotaMode !== "browser_email") return info;
+    const adminMode = verified.adminMode === true;
+    const quoted = verified.estimatedAttemptCents;
+    const estimatedAttemptCents = adminMode && typeof quoted === "number" &&
+      Number.isSafeInteger(quoted) && quoted >= 0 ? quoted : undefined;
+    return { ...verified, verifiedSession: true, adminMode, estimatedAttemptCents };
+  }
+  catch { return info; }
+}
 
 function providerConsent(policy: string | undefined, lang: "en" | "el"): string | null {
   if (policy === "gateway-v1") return copy[lang].consent;
@@ -117,6 +159,7 @@ export function HairTryOn({ hairServices, initialMode = "style", liveEnabled = f
   const [colourPanel, setColourPanel] = useState<string | null>(null);
   const [colourWork, setColourWork] = useState<ReadonlySet<string>>(() => new Set());
   const [colourError, setColourError] = useState<string | null>(null);
+  const [showEmail, setShowEmail] = useState(false);
   const colourSessions = useRef(new Map<string, Promise<HairColourSession>>());
   const colourInFlight = useRef(new Set<string>());
   const [busy, setBusy] = useState(false);
@@ -136,7 +179,16 @@ export function HairTryOn({ hairServices, initialMode = "style", liveEnabled = f
   const tint = haircutColours.find((option) => option.id === colour);
   const shownTint = haircutColours.find((option) => option.id === shownColour);
   const tintName = tint ? (lang === "el" ? tint.nameEl : tint.name) : c.keepColour;
-  const capMessage = info?.reason === "cap" ? c.dayCap : info?.reason === "visitor" ? c.visitorCap : info?.reason === "month_cap" ? c.monthCap : c.noTries;
+  const reason = info?.reason;
+  const needsEmail = info?.quotaMode === "browser_email" && reason === "email_needed";
+  const capMessage = needsEmail ? c.guestCap : reason === "daily_user_cap" ? c.userCap
+    : reason === "daily_budget" ? c.dailyBudget : reason === "lifetime_cap" ? c.lifetimeBudget
+    : reason === "cap" || reason === "daily_attempts" ? c.dayCap
+    : reason === "visitor" ? c.visitorCap : reason === "month_cap" ? c.monthCap : c.noTries;
+  const reset = info?.resetAt && Number.isFinite(Date.parse(info.resetAt)) && !needsEmail &&
+    ["daily_user_cap", "daily_budget", "daily_attempts"].includes(reason ?? "")
+    ? new Intl.DateTimeFormat(lang === "el" ? "el-GR" : "en-GB", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Athens" }).format(new Date(info.resetAt))
+    : null;
   const consentText = providerConsent(info?.policy, lang);
   const bookings = active.id === "updo" && hairServices.includes("coiffure") ? "coiffure" : hairServices.includes("haircut") ? "haircut" : null;
 
@@ -145,8 +197,7 @@ export function HairTryOn({ hairServices, initialMode = "style", liveEnabled = f
   useEffect(() => {
     if (!visible || mode !== "style" || info) return;
     const controller = new AbortController();
-    fetch("/api/try-on", { signal: controller.signal, cache: "no-store" })
-      .then(async (r) => { if (!r.ok) throw new Error(); return r.json() as Promise<Info>; })
+    getHairInfo(controller.signal)
       .then((result) => { if (!controller.signal.aborted) setInfo(result); })
       .catch(() => { if (!controller.signal.aborted) setInfo({ enabled: false, left: 0 }); });
     return () => controller.abort();
@@ -154,6 +205,7 @@ export function HairTryOn({ hairServices, initialMode = "style", liveEnabled = f
 
   function changeMode(next: Mode) {
     setMode(next);
+    setShowEmail(false);
     if (mode !== "style" && next === "style") setInfo(null);
     const url = new URL(location.href);
     url.searchParams.set("mode", next);
@@ -181,20 +233,27 @@ export function HairTryOn({ hairServices, initialMode = "style", liveEnabled = f
     const gen = photoGen.current;
     setBusy(true); setError(""); setView("compare"); setConsent(false);
     try {
+      const auth = info.quotaMode === "browser_email" && info.verifiedSession ? await verifiedHeaders() : {};
+      if (info.adminMode && !auth.Authorization) {
+        setInfo(null);
+        return;
+      }
       const r = await fetch("/api/try-on", {
         method: "POST",
-        headers: { "content-type": "application/json", ...(requestId ? { "Idempotency-Key": requestId } : {}) },
+        headers: { "content-type": "application/json", ...(requestId ? { "Idempotency-Key": requestId } : {}), ...auth },
         body: JSON.stringify({ kind: "hair", style: selected, ...(colour ? { colour } : {}), image: photo, consent: true, policy: info.policy }),
       });
       const result = await r.json();
-      if (typeof result.left === "number") setInfo((old) => old && { ...old, left: result.left });
+      if (typeof result.left === "number") setInfo((old) => old && { ...old, left: result.left, reason: result.reason, resetAt: result.resetAt });
       if (gen !== photoGen.current) return;
+      if (!r.ok && (result.error === "invalid_authorization" || result.error === "email_unverified" || result.error === "identity_unavailable" || result.error === "browser_required")) {
+        setInfo(null);
+        return;
+      }
       if (!r.ok && result.error === "consent_required") {
         setConsent(false);
         try {
-          const updated = await fetch("/api/try-on", { cache: "no-store" });
-          if (!updated.ok) throw new Error();
-          const policy = await updated.json() as Info;
+          const policy = await getHairInfo();
           if (gen === photoGen.current) {
             setInfo(policy);
             setError(!policy.enabled || !providerConsent(policy.policy, lang) ? c.unavailable : c.consentChanged);
@@ -249,7 +308,21 @@ export function HairTryOn({ hairServices, initialMode = "style", liveEnabled = f
     void navigator.share({ files: [file] }).catch(() => {});
   }
 
+  const quotaNotice = (
+    <div className="space-y-2">
+      <p role="status" className="text-sm text-muted">{capMessage}{reset ? ` · ${c.resetAt}: ${reset}` : ""}</p>
+      {needsEmail ? showEmail
+        ? <HairPaidSignIn onVerified={() => { setShowEmail(false); setError(""); setInfo(null); }} onCancel={() => setShowEmail(false)} />
+        : <button type="button" className="btn-ghost min-h-11" onClick={() => setShowEmail(true)}>{c.emailMore}</button>
+        : <button type="button" className="btn-ghost min-h-11" onClick={() => setInfo(null)}>{c.retryCap}</button>}
+    </div>
+  );
+
   const available = !!info?.enabled && !!consentText;
+  const adminMode = available && info?.quotaMode === "browser_email" && info.verifiedSession && info.adminMode;
+  const adminEstimate = adminMode && typeof info?.estimatedAttemptCents === "number"
+    ? new Intl.NumberFormat(lang === "el" ? "el-GR" : "en-IE", { style: "currency", currency: "EUR" }).format(info.estimatedAttemptCents / 100)
+    : null;
   const left = info?.left ?? 0;
   const modes: Mode[] = liveEnabled ? ["colour", "style", "live"] : ["colour", "style"];
   const currentMode = modes.includes(mode) ? mode : "colour";
@@ -264,6 +337,11 @@ export function HairTryOn({ hairServices, initialMode = "style", liveEnabled = f
       </div>
       {liveEnabled && visible && currentMode === "live" && <LiveHairPreview />}
       <section hidden={currentMode !== "style"} aria-label={c.title}>
+        {adminMode && <aside aria-label={c.adminPreview} className="mx-auto mb-4 max-w-3xl rounded-xl border border-accent/30 bg-soft/45 px-3 py-2 text-sm">
+          <strong className="text-accent">{c.adminPreview}</strong>
+          <p className="text-muted">{c.adminLimits}</p>
+          <p>{adminEstimate ? <>{c.adminEstimate}: <strong className="tabular-nums">{adminEstimate}</strong></> : c.adminNoEstimate}</p>
+        </aside>}
         {!preview && (!available || !info) ? (
           <div className="grid min-h-40 place-items-center rounded-[1.65rem] border border-line bg-surface px-6 py-7 text-center">
             <div className="space-y-3">
@@ -296,8 +374,7 @@ export function HairTryOn({ hairServices, initialMode = "style", liveEnabled = f
                 </div>
               ) : left <= 0 ? (
                 <div className="grid min-h-40 content-center justify-items-center gap-2 rounded-2xl border border-line bg-surface px-5 py-5 text-center">
-                  <p role="status" className="text-sm text-muted">{capMessage}</p>
-                  <button type="button" className="btn-ghost min-h-11" onClick={() => setInfo(null)}>{c.retryCap}</button>
+                  {quotaNotice}
                 </div>
               ) : <HairPhotoStart onFile={onFile} />}
               {photo && <div className={preview ? "mt-3 flex flex-wrap justify-center gap-2" : "mt-3 flex flex-wrap gap-2"}>
@@ -354,7 +431,7 @@ export function HairTryOn({ hairServices, initialMode = "style", liveEnabled = f
               </label>}
               {!preview && (left > 0 || busy) && <button type="button" className="btn-primary mt-3 disabled:opacity-50" onClick={runPreview}
                 disabled={!photo || !consent || busy || left <= 0}>{c.make}</button>}
-              {left <= 0 && photo && !preview && <p role="status" className="mt-2 text-xs text-muted">{capMessage}</p>}
+              {left <= 0 && photo && !preview && <div className="mt-2">{quotaNotice}</div>}
               {preview && bookings && <Link href={`/book?${new URLSearchParams({ service: bookings, hairLook: shownColour ? `${selected}.${shownColour}` : selected }).toString()}`} className="btn-ghost mt-3">{t.book}</Link>}
               {error && <p role="alert" className="mt-3 text-sm text-accent">{error}</p>}
             </div>
