@@ -6,7 +6,22 @@ const LIMIT = OUTPUT_LIMIT + 20_000;
 export const OPENAI_HAIR_MODEL = "gpt-image-2.6-sunburst";
 export const OPENROUTER_HAIR_MODEL = "black-forest-labs/flux-3-image-klein";
 type Failed = { ok: false; kind: "refused" | "unavailable" | "not_routed"; status?: number };
-export type PaidEditResult = { ok: true; image: string } | Failed;
+export type PaidEditUsage = { imageInput: number; textInput: number; output: number };
+export type PaidEditResult = { ok: true; image: string; usage?: PaidEditUsage } | Failed;
+
+function openAiUsage(data: unknown): PaidEditUsage | undefined {
+  const usage = (data as { usage?: {
+    total_tokens?: unknown; input_tokens?: unknown; output_tokens?: unknown;
+    input_tokens_details?: { image_tokens?: unknown; text_tokens?: unknown };
+  } } | null)?.usage;
+  const imageInput = usage?.input_tokens_details?.image_tokens;
+  const textInput = usage?.input_tokens_details?.text_tokens;
+  const output = usage?.output_tokens;
+  const count = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n > 0 && n <= 1_000_000;
+  if (!count(imageInput) || !count(textInput) || !count(output) || usage?.input_tokens !== imageInput + textInput
+      || usage?.total_tokens !== imageInput + textInput + output) return undefined;
+  return { imageInput, textInput, output };
+}
 
 function imageResult(data: unknown, original: string): PaidEditResult {
   const img = (data as { data?: { b64_json?: unknown; media_type?: unknown }[] } | null)?.data?.[0];
@@ -63,7 +78,10 @@ export async function viaOpenAi(key: string, image: string, prompt: string, requ
       redirect: "error", cache: "no-store", signal: AbortSignal.timeout(38_000),
     });
     if (!response.ok) return { ok: false, kind: "unavailable", status: response.status };
-    return imageResult(await boundedJson(response.body, LIMIT), image);
+    const data = await boundedJson(response.body, LIMIT);
+    const result = imageResult(data, image);
+    const usage = result.ok ? openAiUsage(data) : undefined;
+    return result.ok && usage ? { ...result, usage } : result;
   } catch { return { ok: false, kind: "unavailable" }; }
 }
 
