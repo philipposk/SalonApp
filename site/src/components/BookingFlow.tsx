@@ -3,12 +3,13 @@ import { track } from "@/lib/track";
 import { LegalNote } from "./LegalNote";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createBooking, getBusy, lookupBooking, rescheduleBooking, type BookingInfo } from "@/lib/data";
 import { canDo, fmtDate, fmtDay, fmtTime, salonDays, slotsForDay, tzParts, type Slot } from "@/lib/slots";
 import type { BookingResult, Busy, SalonSettings, Service, Staff } from "@/lib/types";
 import { isSimple } from "@/lib/types";
 import { Avatar } from "./Avatar";
+import { StaffProfilePreview } from "./StaffProfilePreview";
 import { staffTitle } from "@/lib/staff-title";
 import { ArrowLeftIcon, CheckIcon } from "./Icons";
 import { useLang, useT } from "./Lang";
@@ -39,6 +40,14 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
   const rid = params.get("reschedule"); const rtoken = params.get("token") ?? "";
   const [moving, setMoving] = useState<BookingInfo | null>(null);
   const [step, setStep] = useState<Step>(() => (rid ? 2 : picked.length ? (params.get("staff") ? 2 : 1) : 0));
+  const dateHeadingRef = useRef<HTMLHeadingElement>(null);
+  const focusDate = useRef(false);
+  useEffect(() => {
+    if (step === 2 && focusDate.current) {
+      focusDate.current = false;
+      dateHeadingRef.current?.focus({ preventScroll: true });
+    }
+  }, [step]);
   const [day, setDay] = useState<Date | null>(null);
   const [slot, setSlot] = useState<Slot | null>(null);
   const [busy, setBusy] = useState<Busy[] | null>(null);
@@ -241,10 +250,27 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
             <div className="mt-6 grid gap-3 sm:grid-cols-2">
               <StaffChoice active={staffId === "any"} onClick={() => { setStaffId("any"); setSlot(null); setStep(2); }}
                 title={b.anyone} sub={b.anyoneSub} icon={<div className="grid h-14 w-14 place-items-center rounded-full bg-gradient-to-br from-soft to-accent/30 font-script text-3xl text-accent">E</div>} />
-              {eligible.map((p) => (
-                <StaffChoice key={p.id} active={staffId === p.id} onClick={() => { setStaffId(p.id); setSlot(null); setStep(2); }}
-                  title={p.name} sub={staffTitle(p.title, lang)} icon={<Avatar name={p.name} src={p.photo_url} size={56} illustrated seed={p.slug} decorative />} />
-              ))}
+              {eligible.map((p) => {
+                const choose = () => { focusDate.current = true; setStaffId(p.id); setSlot(null); setStep(2); };
+                const { name, title, slug, photo_url, bio, specialties, gallery } = p;
+                return (
+                  <div key={p.id} className={`card flex items-center justify-between gap-2 p-2.5 ${staffId === p.id ? "!border-accent ring-2 ring-accent/30" : ""}`}>
+                    <StaffProfilePreview person={{ name, title, slug, photo_url, bio, specialties, gallery }} onChoose={choose}
+                      className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-lg text-left hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
+                      <Avatar name={name} src={photo_url} size={44} className="shrink-0" illustrated seed={slug} decorative />
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-medium">{name}</span>
+                        <span className="block text-xs text-muted">{staffTitle(title, lang)}</span>
+                        <span className="block text-[11px] text-accent underline underline-offset-2">{lang === "el" ? "Προφίλ" : "Profile"}</span>
+                      </span>
+                    </StaffProfilePreview>
+                    <button type="button" aria-label={lang === "el" ? `Επιλογή: ${name}` : `Choose: ${name}`} onClick={choose}
+                      className="min-h-11 shrink-0 rounded-full border border-line px-2.5 text-xs font-medium text-ink hover:border-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
+                      {lang === "el" ? "Επιλογή" : "Choose"}
+                    </button>
+                  </div>
+                );
+              })}
             </div>
             {eligible.length < staff.length && <p className="mt-4 text-xs text-muted">{b.onlyEligible}</p>}
           </section>
@@ -252,7 +278,7 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
 
         {step === 2 && (
           <section>
-            <h1 className="title text-2xl sm:text-3xl">{moving ? b.moving : b.timeTitle}</h1>
+            <h1 ref={dateHeadingRef} tabIndex={-1} className="title text-2xl sm:text-3xl focus:outline-none">{moving ? b.moving : b.timeTitle}</h1>
             <p className="mt-2 text-muted">{moving ? b.movingSub(`${chosen.map(nm).join(" + ")}, ${fmtDay(new Date(moving.starts_at), loc)} ${fmtTime(new Date(moving.starts_at))}`) : b.timeSub(duration, person ? person.name : b.anyoneLower)}</p>
             {busyErr ? (
               <div className="mt-8"><p className="text-muted">{b.loadErr}</p><button onClick={() => setBusyErr(false)} className="btn-ghost mt-3">{b.tryAgain}</button></div>
