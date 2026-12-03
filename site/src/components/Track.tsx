@@ -3,17 +3,33 @@ import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import { track } from "@/lib/track";
 
+import { Analytics } from "@vercel/analytics/next";
+import { SpeedInsights } from "@vercel/speed-insights/next";
+import { publicAnalyticsPath } from "@/lib/analytics-path";
+
+function beforeSend<T extends { url: string; route?: string }>(event: T): T | null {
+  try {
+    const current = new URL(location.href);
+    const url = new URL(event.url, current.origin);
+    if (url.origin !== current.origin || current.hash.includes("=") || !publicAnalyticsPath(current.pathname, current.search)) return null;
+    const path = publicAnalyticsPath(url.pathname, url.search);
+    if (!path) return null;
+    return { ...event, url: new URL(path, current.origin).href, ...(event.route ? { route: path } : {}) };
+  } catch { return null; }
+}
+
 // Counts each page view, and reports script errors so the team sees them under Admin > Traffic.
 export function Track() {
   const path = usePathname();
   useEffect(() => { track("view", "", path); }, [path]);
   useEffect(() => {
     let sent = 0;
-    const report = (msg: string) => { if (sent++ < 3 && msg && !/ResizeObserver|Script error/.test(msg)) track("error", msg); };
-    const onErr = (e: ErrorEvent) => report(`${e.message} ${e.filename ? `@ ${e.filename.split("/").pop()}:${e.lineno}` : ""}`.trim());
+    const report = (msg: string) => { if (sent++ < 3 && msg && !/ResizeObserver|Script error/.test(msg)) track("error"); };
+    const onErr = (e: ErrorEvent) => report(e.message);
     const onRej = (e: PromiseRejectionEvent) => report(`unhandled: ${e.reason instanceof Error ? e.reason.message : String(e.reason)}`);
     window.addEventListener("error", onErr); window.addEventListener("unhandledrejection", onRej);
     return () => { window.removeEventListener("error", onErr); window.removeEventListener("unhandledrejection", onRej); };
   }, []);
-  return null;
+  if (!publicAnalyticsPath(path)) return null;
+  return <><Analytics beforeSend={beforeSend} /><SpeedInsights beforeSend={beforeSend} /></>;
 }
