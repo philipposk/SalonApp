@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getSettings, getStaff } from "@/lib/data";
-import { salonPhotos } from "@/lib/photos";
+import { salonWorkPhotos } from "@/lib/photos";
 import { WorkRing } from "@/components/immersive/WorkRing";
 import { ArrowRightIcon } from "@/components/Icons";
 import { HeroNails } from "@/components/immersive/HeroNails";
@@ -13,12 +13,7 @@ export default async function Home({ searchParams }: { searchParams?: { effects?
   const [settings, staff] = await Promise.all([getSettings(), getStaff()]);
   const lang = getLang();
   const { home } = visitorDict(lang, settings.greek_address);
-  const photos = [
-    ...staff.flatMap((person) => person.gallery.map((src) => ({ src, by: person.name, slug: person.slug }))),
-    ...salonPhotos().filter((photo) => photo.kind === "work").map((photo) => ({ src: photo.file, by: null, slug: null })),
-  ];
-  const seen = new Set<string>();
-  const work = photos.filter(({ src }) => !seen.has(src) && (seen.add(src), true));
+  const work = salonWorkPhotos(staff);
   const preview = fxFromQuery(typeof searchParams?.effects === "string" ? searchParams.effects : null);
   const showPreviewNails = preview?.hero_nails === true;
   return (
@@ -36,7 +31,7 @@ export default async function Home({ searchParams }: { searchParams?: { effects?
     {work.length > 0 && (
       <section id="gallery" className="salon-home-gallery salon-home-marble scroll-mt-20" aria-labelledby="salon-home-work">
         <div className="container-x">
-          <h2 id="salon-home-work" className="text-center font-serif text-3xl sm:text-4xl">{home.galleryTitle}</h2>
+          <h2 id="salon-home-work" className="sr-only">{home.galleryTitle}</h2>
           <WorkRing items={work} alt={home.nailsAlt} by={home.by} lang={lang} defaultHref="/about#gallery" />
         </div>
       </section>
