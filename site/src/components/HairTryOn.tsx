@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { haircutColours, hairStyles, type HairStyle } from "@/lib/tryon";
 import { haircutColourSession, type HairColour, type HairColourSession } from "@/lib/hairColour";
-import { HairColourPreview, HairShadeButtons } from "./HairColourPreview";
+import { HairColourPreview, HairPhotoStart, HairShadeButtons } from "./HairColourPreview";
 import { PhotoPicker, loadImage } from "./PhotoPicker";
 import { useGreekAddress, useLang, useTryOnT } from "./Lang";
 import { nameOf } from "@/lib/tryonText";
@@ -26,7 +26,6 @@ const copy = {
     colouring: "Applying colour…", noLocalColour: "Couldn’t find the hair reliably. The haircut is unchanged.",
     dayCap: "The salon’s daily haircut limit has been reached.", visitorCap: "Your connection has reached today’s limit.", monthCap: "The salon’s monthly haircut limit has been reached.",
     refused: "Try a clear, front-facing photo in good light.", busy: "The preview couldn't be made. Try again later.",
-    first: "Use a front-facing photo with all of your hair visible.",
   },
   el: {
     haircut: "Κούρεμα", live: "Ζωντανά", colour: "Χρώμα", mode: "Επιλογές δοκιμής μαλλιών",
@@ -41,7 +40,6 @@ const copy = {
     colouring: "Εφαρμογή χρώματος…", noLocalColour: "Δεν εντοπίσαμε καθαρά τα μαλλιά. Το κούρεμα έμεινε όπως ήταν.",
     dayCap: "Το σαλόνι έφτασε το ημερήσιο όριο κουρεμάτων.", visitorCap: "Η σύνδεσή σου έφτασε το σημερινό όριο.", monthCap: "Το σαλόνι έφτασε το μηνιαίο όριο κουρεμάτων.",
     refused: "Δοκιμάστε μια καθαρή, μετωπική φωτογραφία με καλό φωτισμό.", busy: "Η δοκιμή δεν ολοκληρώθηκε. Προσπαθήστε αργότερα.",
-    first: "Χρησιμοποιήστε μια μετωπική φωτογραφία όπου φαίνονται όλα τα μαλλιά σας.",
   },
 };
 
@@ -105,7 +103,6 @@ export function HairTryOn({ hairServices, initialMode = "style", liveEnabled = f
     consentChanged: "Ο πάροχος άλλαξε. Διάβασε και επιβεβαίωσε τη νέα συγκατάθεση.",
     refused: "Δοκίμασε μια καθαρή, μετωπική φωτογραφία με καλό φωτισμό.",
     busy: "Η δοκιμή δεν ολοκληρώθηκε. Προσπάθησε αργότερα.",
-    first: "Χρησιμοποίησε μια μετωπική φωτογραφία, με όλα τα μαλλιά σου ορατά.",
   } : copy[lang];
   const [mode, setMode] = useState<Mode>(initialMode === "style" ? "colour" : initialMode);
   useEffect(() => {
@@ -302,7 +299,7 @@ export function HairTryOn({ hairServices, initialMode = "style", liveEnabled = f
                   <p role="status" className="text-sm text-muted">{capMessage}</p>
                   <button type="button" className="btn-ghost min-h-11" onClick={() => setInfo(null)}>{c.retryCap}</button>
                 </div>
-              ) : <PhotoPicker onFile={onFile} title={t.addSelfie} tip={c.first} />}
+              ) : <HairPhotoStart onFile={onFile} />}
               {photo && <div className={preview ? "mt-3 flex flex-wrap justify-center gap-2" : "mt-3 flex flex-wrap gap-2"}>
                 <fieldset disabled={busy}><PhotoPicker compact onFile={onFile} title={t.newPhoto} /></fieldset>
                 {preview && <a href={preview} download={filename}
