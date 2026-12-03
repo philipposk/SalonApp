@@ -4,6 +4,7 @@ import { TrafficAdmin } from "./TrafficAdmin";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { hasBackend, sb } from "@/lib/supabase";
+import { updateSiteSettings } from "@/lib/updateSiteSettings";
 import { dayKey, fmtDay, fmtTime } from "@/lib/slots";
 import dynamic from "next/dynamic";
 import { nailArts, nailCharms, nailLengths, nailShapes } from "@/lib/tryon";
@@ -19,6 +20,8 @@ import { BookingNote } from "./BookingNote";
 import { StaffGalleryFields, StaffPortraitFields, useStaffMedia } from "./StaffMediaEditor";
 import { StaffSocialFields, useStaffSocialEditor } from "./StaffSocialEditor";
 import { GalleryLayoutAdmin } from "./GalleryLayoutAdmin";
+import { HomeGalleryAdmin, type HomeGalleryBases } from "./HomeGalleryAdmin";
+import type { GalleryLayout } from "@/lib/types";
 import { ArrowUpRightIcon, CloseIcon } from "./Icons";
 import { ClubSettingsAdmin, DealsAdmin, MembersAdmin } from "./ClubAdmin";
 import { WhatsAppAdmin } from "./WhatsAppAdmin";
@@ -32,7 +35,8 @@ type BookingRow = { flags?: string[]; member_id?: string | null; discount?: numb
 // The theme editor is only fetched when an admin opens its tab.
 const ThemesAdmin = dynamic(() => import("./ThemeStudio").then((m) => m.ThemesAdmin), { ssr: false, loading: () => <Loading /> });
 
-export function StaffPortal({ services, demoStaff }: { services: Service[]; demoStaff: Staff[] }) {
+type GalleryProps = { homeGalleries: HomeGalleryBases; legacyNailLayout?: GalleryLayout };
+export function StaffPortal({ services, demoStaff, homeGalleries, legacyNailLayout }: { services: Service[]; demoStaff: Staff[] } & GalleryProps) {
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(!hasBackend);
 
@@ -46,7 +50,7 @@ export function StaffPortal({ services, demoStaff }: { services: Service[]; demo
   if (!ready) return <Shell><Loading /></Shell>;
   if (!hasBackend) return <DemoPortal services={services} staff={demoStaff} />;
   if (!session) return <SignIn />;
-  return <Portal session={session} services={services} />;
+  return <Portal session={session} services={services} homeGalleries={homeGalleries} legacyNailLayout={legacyNailLayout} />;
 }
 
 function Shell({ children, wide }: { children: React.ReactNode; wide?: boolean }) {
@@ -113,7 +117,7 @@ function SignIn() {
   );
 }
 
-function Portal({ session, services }: { session: Session; services: Service[] }) {
+function Portal({ session, services, homeGalleries, legacyNailLayout }: { session: Session; services: Service[] } & GalleryProps) {
   const a = useA();
   const c = sb()!;
   const [me, setMe] = useState<Staff | null | undefined>(undefined);
@@ -166,7 +170,10 @@ function Portal({ session, services }: { session: Session; services: Service[] }
         {tab === "orders" && <OrdersAdmin />}
         {tab === "products" && <ProductsAdmin uid={session.user.id} />}
         {me.is_admin && tab === "salon" && <SalonAdmin />}
-        {me.is_admin && tab === "gallery" && <GalleryLayoutAdmin />}
+        {me.is_admin && tab === "gallery" && <div className="grid max-w-3xl gap-5">
+          <HomeGalleryAdmin uid={session.user.id} bases={homeGalleries} legacyNailLayout={legacyNailLayout} />
+          <GalleryLayoutAdmin />
+        </div>}
         {me.is_admin && tab === "themes" && <ThemesAdmin />}
         {me.is_admin && tab === "whatsapp" && <WhatsAppAdmin />}
       </div>
@@ -762,13 +769,11 @@ function SalonAdmin() {
       <p className="text-sm text-muted">{a("Looking for what falls on the home page (nails, glitter, snow)? It is under Themes and effects.")}</p>
       <button onClick={async () => {
         setSaveErr("");
-        // Merge onto the latest stored copy so keys not on this form (hours, booking window...) are kept.
-        const { data: cur, error } = await c.from("site_settings").select("data").eq("id", 1).single();
-        if (error || !cur) { setSaveErr(a("Couldn't save. Please try again.")); return; }
-        // Gallery styles are edited independently; do not overwrite newer choices from that tab.
-      const { gallery_layouts: _galleryLayouts, ...formValues } = s;
-      const { error: e2 } = await c.from("site_settings").update({ data: { ...(cur.data as object), ...formValues } }).eq("id", 1);
-        if (e2) setSaveErr(a("Couldn't save. Please try again.")); else setSaved(true);
+        // Other tabs own these settings; don't spread stale values from when
+        // Salon Info was opened even when the publication CAS retries.
+        const { gallery_layouts: _galleryLayouts, home_galleries: _homeGalleries, themes: _themes, home_fx: _effects, club: _club, ...formValues } = s;
+        try { await updateSiteSettings(c, (latest) => ({ ...latest, ...formValues })); setSaved(true); }
+        catch { setSaveErr(a("Couldn't save. Please try again.")); }
       }} className="btn-primary justify-self-start">{a("Save")}</button>
       {saved && <p className="text-sm text-accent">{a("Saved. The site updates within a minute.")}</p>}
       {saveErr && <p className="text-sm text-accent">{saveErr}</p>}

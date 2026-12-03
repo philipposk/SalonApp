@@ -1,0 +1,126 @@
+"use client";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { homeGalleryDelta, homeGalleryItems, homeGalleryLayout, MAX_ADDED_PHOTOS, readHomeGalleryRow, type HomeGalleryItem, type HomeGalleryKind, type HomeGalleryRow } from "@/lib/homeGallery";
+import type { GalleryLayout } from "@/lib/types";
+import { sb } from "@/lib/supabase";
+import { SettingsConflict, updateSiteSettings } from "@/lib/updateSiteSettings";
+import { useLang } from "./Lang";
+import { StaffGalleryFields, useStaffMedia } from "./StaffMediaEditor";
+
+export type HomeGalleryBases = Record<HomeGalleryKind, HomeGalleryItem[]>;
+type Props = { uid: string; bases: HomeGalleryBases; legacyNailLayout?: GalleryLayout };
+const labels = {
+  en: {
+    hair: "Homepage hair gallery", nails: "Homepage nail gallery", layout: "Display", hidden: "Hidden",
+    filmstrip: "Filmstrip", wheel: "Photo wheel", grid: "Photo grid", photos: "Photos",
+    restore: "Restore photos", save: "Publish", saved: "Gallery published.", loading: "Loading…", retry: "Reload",
+    loadError: "Couldn’t load the homepage galleries.", conflict: "Someone changed this gallery. Reload before saving.",
+    saveError: "Couldn’t publish. Try again.", max: "You can add up to 120 photos per gallery.",
+    fewPhotos: "The wheel uses a filmstrip until there are eight photos.",
+  },
+  el: {
+    hair: "Μαλλιά στην αρχική", nails: "Νύχια στην αρχική", layout: "Εμφάνιση", hidden: "Κρυφή",
+    filmstrip: "Λωρίδα", wheel: "Τροχός", grid: "Πλέγμα", photos: "Φωτογραφίες",
+    restore: "Επαναφορά φωτογραφιών", save: "Δημοσίευση", saved: "Η συλλογή δημοσιεύτηκε.", loading: "Φόρτωση…", retry: "Επαναφόρτωση",
+    loadError: "Δεν φορτώθηκαν οι συλλογές της αρχικής.", conflict: "Η συλλογή άλλαξε. Φόρτωσέ την ξανά πριν τη δημοσίευση.",
+    saveError: "Δεν έγινε η δημοσίευση. Δοκίμασε ξανά.", max: "Μπορείς να προσθέσεις έως 120 φωτογραφίες ανά συλλογή.",
+    fewPhotos: "Ο τροχός εμφανίζεται ως λωρίδα μέχρι να προστεθούν οκτώ φωτογραφίες.",
+  },
+};
+
+function Editor({ initial, base, uid, legacyNailLayout }: {
+  initial: HomeGalleryRow; base: HomeGalleryItem[]; uid: string; legacyNailLayout?: GalleryLayout;
+}) {
+  const t = labels[useLang()];
+  const router = useRouter();
+  const [row, setRow] = useState(initial);
+  const editor = useStaffMedia({ photo_url: null, gallery: homeGalleryItems(base, initial).map(({ src }) => src) });
+  const originalLayout = homeGalleryLayout(row.kind, row.layout, legacyNailLayout);
+  const initialDisplay = row.visible ? originalLayout : "hidden";
+  const [display, setDisplay] = useState<GalleryLayout | "hidden">(initialDisplay);
+  const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error" | "conflict" | "max">("idle");
+  const inFlight = useRef(false);
+  const dirty = display !== initialDisplay || editor.dirty;
+  const title = t[row.kind];
+  const missing = base.filter(({ src }) => row.hidden.includes(src) && !editor.gallery.includes(src));
+
+  async function save() {
+    if (!dirty || editor.processing || inFlight.current || status === "conflict") return;
+    const c = sb();
+    if (!c) return;
+    const preview = homeGalleryDelta(base, editor.gallery, row.hidden);
+    if (preview.added.length + editor.gallery.filter((src) => src.startsWith("blob:")).length > MAX_ADDED_PHOTOS) { setStatus("max"); return; }
+    inFlight.current = true;
+    setStatus("saving");
+    try {
+      const { gallery } = await editor.upload(uid);
+      const { added, hidden } = homeGalleryDelta(base, gallery, row.hidden);
+      if (added.length > MAX_ADDED_PHOTOS) { setStatus("max"); return; }
+      const update = { added, hidden, visible: display !== "hidden", layout: display === "hidden" ? row.layout
+        : display === originalLayout ? row.layout : display, revision: row.revision + 1 };
+      const data = await updateSiteSettings(c, (latest) => {
+        if (readHomeGalleryRow(latest, row.kind).revision !== row.revision) throw new SettingsConflict();
+        const existing = latest.home_galleries;
+        const siblings = existing && typeof existing === "object" && !Array.isArray(existing) ? existing : {};
+        return { ...latest, home_galleries: { ...siblings, [row.kind]: update } };
+      });
+      const saved = readHomeGalleryRow(data, row.kind);
+      setRow(saved);
+      editor.accept({ photo_url: null, gallery: homeGalleryItems(base, saved).map(({ src }) => src) });
+      setStatus("saved");
+      router.refresh();
+    } catch (error) { setStatus(error instanceof SettingsConflict ? "conflict" : "error"); }
+    finally { inFlight.current = false; }
+  }
+
+  return <section className="card grid gap-3 p-4 sm:p-5" aria-label={title}>
+    <h2 className="font-display text-xl">{title}</h2>
+    <label className="grid gap-1 text-sm font-medium">{t.layout}
+      <select className="input max-w-sm" disabled={status === "saving"} value={display} onChange={(event) => {
+        const next = event.target.value;
+        if (next === "hidden" || next === "wheel" || next === "grid" || next === "filmstrip") setDisplay(next);
+      }}>
+        <option value="hidden">{t.hidden}</option>
+        <option value="filmstrip">{t.filmstrip}</option>
+        <option value="wheel">{t.wheel}</option>
+        <option value="grid">{t.grid}</option>
+      </select>
+    </label>
+    {display === "wheel" && editor.gallery.length < 8 && <p className="text-xs text-muted">{t.fewPhotos}</p>}
+    <details className="rounded-xl border border-line p-3">
+      <summary className="cursor-pointer font-medium">{t.photos} ({editor.gallery.length})</summary>
+      <div className="mt-3"><StaffGalleryFields editor={editor} saving={status === "saving"} /></div>
+    </details>
+    {missing.length > 0 && <button type="button" className="btn-ghost min-h-11 justify-self-start" disabled={status === "saving" || editor.processing}
+      onClick={() => editor.restoreGallery(missing.map(({ src }) => src))}>{t.restore}</button>}
+    <button type="button" className="btn-primary min-h-11 justify-self-start" disabled={!dirty || status === "saving" || status === "conflict" || editor.processing}
+      onClick={() => void save()}>{status === "saving" ? t.loading : t.save}</button>
+    {status === "saved" && !dirty && <p role="status" className="text-sm text-accent">{t.saved}</p>}
+    {status === "max" && <p role="alert" className="text-sm text-accent">{t.max}</p>}
+    {status === "error" && <p role="alert" className="text-sm text-accent">{t.saveError}</p>}
+    {status === "conflict" && <p role="alert" className="text-sm text-accent">{t.conflict}</p>}
+  </section>;
+}
+
+export function HomeGalleryAdmin({ uid, bases, legacyNailLayout }: Props) {
+  const t = labels[useLang()];
+  const [rows, setRows] = useState<HomeGalleryRow[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const load = useCallback(async () => {
+    setRows(null); setFailed(false);
+    try {
+      const c = sb();
+      if (!c) throw new Error();
+      const { data, error } = await c.from("site_settings").select("data").eq("id", 1).single();
+      if (error || !data?.data) throw new Error();
+      setRows([readHomeGalleryRow(data.data, "hair"), readHomeGalleryRow(data.data, "nails")]);
+    } catch { setFailed(true); }
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+  if (failed) return <div><p role="alert">{t.loadError}</p><button className="btn-ghost" onClick={() => void load()}>{t.retry}</button></div>;
+  if (!rows) return <p role="status">{t.loading}</p>;
+  return <div className="grid gap-4">
+    {rows.map((row) => <Editor key={row.kind} initial={row} base={bases[row.kind]} uid={uid} legacyNailLayout={legacyNailLayout} />)}
+  </div>;
+}

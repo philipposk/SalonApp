@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { sb } from "@/lib/supabase";
+import { updateSiteSettings } from "@/lib/updateSiteSettings";
 import { clubDefaults, type ClubCfg, type Deal, type DealSlot, type Plan } from "@/lib/club";
 import { eur } from "@/lib/money";
 import { dicts, locale } from "@/lib/i18n";
@@ -226,10 +227,10 @@ export function ClubSettingsAdmin() {
   async function save() {
     setMsg("");
     // Merge onto the latest stored copy so the other salon settings are kept.
-    const { data: cur, error } = await c.from("site_settings").select("data").eq("id", 1).single();
-    if (error || !cur) { setMsg(a("Couldn't save. Please try again.")); return; }
-    const { error: e2 } = await c.from("site_settings").update({ data: { ...(cur.data as object), club: cfg } }).eq("id", 1);
-    setMsg(e2 ? a("Couldn't save. Please try again.") : a("Saved. The site updates within a minute."));
+    try {
+      await updateSiteSettings(c, (latest) => ({ ...latest, club: cfg }));
+      setMsg(a("Saved. The site updates within a minute."));
+    } catch { setMsg(a("Couldn't save. Please try again.")); }
   }
   async function patchPlan(id: string, p: Partial<Plan>) { const { error } = await c.from("site_plans").update(p).eq("id", id); setMsg(error ? a("Couldn't save the price.") : ""); load(); }
   const num = (k: keyof ClubCfg, label: string) => (
