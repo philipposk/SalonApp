@@ -227,3 +227,6 @@ html[data-marble="normal"].fx-gl .salon-home-marble {
 }
 .salon-home-gallery { overflow: hidden; padding-block: 1.5rem clamp(2.5rem, 6vw, 5rem); }
 .salon-home-gallery .fx-ring { margin-top: -.5rem; }
+
+/* Keep projected 3D cards from widening the document on narrow Safari. */
+.portfolio-wheel-clip { overflow: hidden; overflow: clip; }
