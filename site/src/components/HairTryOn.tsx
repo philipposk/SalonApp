@@ -37,7 +37,7 @@ const copy = {
     privacy: "Πολιτική απορρήτου", make: "Δοκιμή κουρέματος", noTries: "Έχει εξαντληθεί το όριο δοκιμών κουρέματος.",
     before: "Πριν", after: "Μετά", compare: "Σύγκριση",
     optionalColour: "Χρώμα", keepColour: "Το χρώμα μου", retryCap: "Έλεγχος ξανά",
-    freeColour: "Δωρεάν χρώμα στο κούρεμα", resetColour: "Επαναφορά χρώματος",
+    freeColour: "Δοκιμή χρώματος στο κούρεμα (δωρεάν)", resetColour: "Επαναφορά χρώματος",
     colouring: "Εφαρμογή χρώματος…", noLocalColour: "Δεν εντοπίσαμε καθαρά τα μαλλιά. Το κούρεμα έμεινε όπως ήταν.",
     dayCap: "Το σαλόνι έφτασε το ημερήσιο όριο κουρεμάτων.", visitorCap: "Η σύνδεσή σου έφτασε το σημερινό όριο.", monthCap: "Το σαλόνι έφτασε το μηνιαίο όριο κουρεμάτων.",
     refused: "Δοκιμάστε μια καθαρή, μετωπική φωτογραφία με καλό φωτισμό.", busy: "Η δοκιμή δεν ολοκληρώθηκε. Προσπαθήστε αργότερα.",
@@ -118,7 +118,7 @@ export function HairTryOn({ hairServices, initialMode = "style", liveEnabled = f
   const [results, setResults] = useState<Record<string, string>>({});
   const [coloured, setColoured] = useState<Record<string, { image: string; id: HairColour["id"] }>>({});
   const [colourPanel, setColourPanel] = useState<string | null>(null);
-  const [colourWork, setColourWork] = useState<string | null>(null);
+  const [colourWork, setColourWork] = useState<ReadonlySet<string>>(() => new Set());
   const [colourError, setColourError] = useState<string | null>(null);
   const colourSessions = useRef(new Map<string, Promise<HairColourSession>>());
   const colourInFlight = useRef(new Set<string>());
@@ -167,7 +167,7 @@ export function HairTryOn({ hairServices, initialMode = "style", liveEnabled = f
     if (inFlight.current) return;
     const gen = ++photoGen.current;
     colourSessions.current.clear(); colourInFlight.current.clear();
-    setColoured({}); setColourPanel(null); setColourWork(null); setColourError(null);
+    setColoured({}); setColourPanel(null); setColourWork(new Set()); setColourError(null);
     setError(""); setPhoto(""); setResults({}); setView("compare");
     setConsent(false); setBusy(false);
     try {
@@ -221,7 +221,7 @@ export function HairTryOn({ hairServices, initialMode = "style", liveEnabled = f
     if (!generated || colourInFlight.current.has(variant)) return;
     const gen = photoGen.current;
     colourInFlight.current.add(variant);
-    setColourError(null); setColourWork(variant);
+    setColourError(null); setColourWork((current) => new Set(current).add(variant));
     try {
       let session = colourSessions.current.get(variant);
       if (!session) {
@@ -239,7 +239,7 @@ export function HairTryOn({ hairServices, initialMode = "style", liveEnabled = f
     finally {
       if (gen === photoGen.current) {
         colourInFlight.current.delete(variant);
-        setColourWork((current) => current === variant ? null : current);
+        setColourWork((current) => { const next = new Set(current); next.delete(variant); return next; });
       }
     }
   }
@@ -312,15 +312,15 @@ export function HairTryOn({ hairServices, initialMode = "style", liveEnabled = f
                   onClick={() => { setColourPanel((open) => open === variant ? null : variant); if (view === "before") setView("compare"); }}>{c.freeColour}</button>}
               </div>}
               {generated && colourPanel === variant && <div className="mx-auto mt-3 max-w-md space-y-2">
-                <HairShadeButtons chosen={localColour?.id ?? tint?.id} busy={colourWork === variant} onPick={(shade) => {
+                <HairShadeButtons chosen={localColour?.id ?? tint?.id} busy={colourWork.has(variant)} onPick={(shade) => {
                   if (view === "before") setView("compare");
                   void recolour(shade);
                 }} />
-                {localColour && <button type="button" className="btn-ghost" disabled={colourWork === variant} onClick={() => {
+                {localColour && <button type="button" className="btn-ghost" disabled={colourWork.has(variant)} onClick={() => {
                   setColoured((old) => { const next = { ...old }; delete next[variant]; return next; });
                   setColourError(null);
                 }}>{c.resetColour}</button>}
-                {colourWork === variant && <p role="status" className="text-sm text-muted">{c.colouring}</p>}
+                {colourWork.has(variant) && <p role="status" className="text-sm text-muted">{c.colouring}</p>}
                 {colourError === variant && <p role="alert" className="text-sm text-accent">{c.noLocalColour}</p>}
               </div>}
             </div>
