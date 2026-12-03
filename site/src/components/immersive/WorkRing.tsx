@@ -6,7 +6,6 @@ import { ArrowLeftIcon, ArrowRightIcon } from "@/components/Icons";
 
 export type WorkItem = { src: string; by: string | null; slug: string | null };
 type Props = { items: WorkItem[]; alt: string; by: string; lang: string; onOpen: (index: number, opener: HTMLElement) => void; paused?: boolean };
-
 const initiallyWarm = (i: number, slots: number) => Math.min(i, slots - i) <= 2;
 
 // The salon's work. Without motion it is the plain photo wall; with motion the same
@@ -51,6 +50,7 @@ function Ring({ items, alt, by, lang, onOpen, paused = false }: Props) {
   const n = items.length, slots = Math.min(n, 16), stepDeg = 360 / slots;
   const mod = (v: number) => ((v % n) + n) % n;
   const [frame, setFrame] = useState(() => Array.from({ length: slots }, (_, idx) => ({ idx, warm: initiallyWarm(idx, slots) })));
+  const wanted = useRef(frame);
   const [painted, setPainted] = useState<({ idx: number; src: string } | undefined)[]>([]);
   const el = lang === "el";
 
@@ -91,7 +91,10 @@ function Ring({ items, alt, by, lang, onOpen, paused = false }: Props) {
         c.style.visibility = on ? "visible" : "hidden";
         if (on) { c.style.opacity = String(0.18 + 0.82 * Math.pow(Math.max(0, Math.cos((d * Math.PI) / 180 * 0.94)), 1.6)); c.style.pointerEvents = d < 62 ? "auto" : "none"; }
       }
-      if (changed) setFrame(planned.slice());
+      if (changed) {
+        wanted.current = planned.slice();
+        setFrame(wanted.current);
+      }
     };
     const tick = () => {
       raf = requestAnimationFrame(tick);
@@ -172,13 +175,19 @@ function Ring({ items, alt, by, lang, onOpen, paused = false }: Props) {
               {(warm || ready) && <img key={g.src} src={g.src} alt="" draggable={false} loading="eager" decoding="async"
                 style={ready ? undefined : { position: "absolute", inset: 0, opacity: 0 }}
                 onLoad={(event) => {
-                  if (event.currentTarget.naturalWidth === 0) return;
-                  setPainted((last) => {
-                    if (last[i]?.src === g.src && last[i]?.idx === idx) return last;
-                    const next = last.slice();
-                    next[i] = { idx, src: g.src };
-                    return next;
-                  });
+                  const image = event.currentTarget;
+                  const stillWanted = () => wanted.current[i]?.idx === idx && image.isConnected && image.getAttribute("src") === g.src;
+                  const reveal = () => {
+                    if (!image.naturalWidth || !stillWanted()) return;
+                    setPainted((last) => {
+                      if (!stillWanted() || (last[i]?.src === g.src && last[i]?.idx === idx)) return last;
+                      const next = last.slice();
+                      next[i] = { idx, src: g.src };
+                      return next;
+                    });
+                  };
+                  if (typeof image.decode === "function") void image.decode().then(reveal, () => {});
+                  else reveal();
                 }} />}
             </button>
             );
