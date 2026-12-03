@@ -5,6 +5,7 @@ import type { Session } from "@supabase/supabase-js";
 import { hasBackend, sb } from "@/lib/supabase";
 import { dayKey, fmtDay, fmtTime } from "@/lib/slots";
 import dynamic from "next/dynamic";
+import { nailArts, nailCharms, nailLengths, nailShapes } from "@/lib/tryon";
 import { defaultHomeFx, tryOnCfg, type HomeFx, type Product, type SalonSettings, type Service, type Staff, type TryOnCfg, type WeekHours } from "@/lib/types";
 import { eur } from "@/lib/money";
 import { ProductImage } from "./ProductImage";
@@ -573,6 +574,30 @@ function SalonAdmin() {
             <span><span className="font-medium">Animated glow</span><br /><span className="text-muted">Light moves over the nails and a soft glow drifts across the hand.</span></span>
           </label>
         </>}
+      </fieldset>
+      <fieldset className="grid gap-4 rounded-xl border border-line p-4 text-sm">
+        <legend className="px-1 font-medium">Nail try-on: what visitors can try</legend>
+        <p className="text-muted">Untick anything the salon doesn&apos;t do. Shade is always there.</p>
+        <div>
+          <div className="mb-2 font-medium">Lengths (cm added past the nail tip; 0 hides it)</div>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {nailLengths.filter((l) => l.id !== "natural").map((l) => (
+              <L key={l.id} label={l.name}><input type="number" min={0} max={4} step={0.1} className="input" value={tc.lengths[l.id] ?? 0} onChange={(e) => setTry({ lengths: { ...tc.lengths, [l.id]: Math.max(0, Math.min(4, Number(e.target.value) || 0)) } })} /></L>
+            ))}
+          </div>
+        </div>
+        {([["Shapes", "no_shapes", nailShapes.filter((x) => x.id !== "natural")], ["Nail art", "no_arts", nailArts.filter((x) => x.id !== "none")], ["3D extras", "no_charms", nailCharms.filter((x) => x.id !== "none")]] as const).map(([title, key, items]) => (
+          <div key={key}>
+            <div className="mb-2 font-medium">{title}</div>
+            <div className="flex flex-wrap gap-x-5 gap-y-2">
+              {items.map((it) => (
+                <label key={it.id} className="flex items-center gap-2">
+                  <input type="checkbox" checked={!tc[key].includes(it.id)} onChange={(e) => setTry({ [key]: e.target.checked ? tc[key].filter((x) => x !== it.id) : [...tc[key], it.id] })} />{it.name}
+                </label>
+              ))}
+            </div>
+          </div>
+        ))}
       </fieldset>
       {([["client", "Emails to clients", "Confirmation, a reminder the day before and 2 hours before, with a link to change or cancel."],
          ["salon", "Emails to the salon", "New, moved and cancelled bookings go to every admin, the booked team member and the salon email above. Bookings that look like a mistake are marked."]] as const).map(([k, title, sub]) => (

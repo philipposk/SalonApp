@@ -1,4 +1,6 @@
 "use client";
+import { useLang } from "./Lang";
+import { tryonDicts } from "@/lib/tryonText";
 import { useRef, useState } from "react";
 import { CameraIcon } from "./Icons";
 
@@ -23,6 +25,7 @@ export async function loadImage(file: File, max: number): Promise<HTMLCanvasElem
 }
 
 export function PhotoPicker({ onFile, title, tip, compact }: { onFile: (f: File) => void; title: string; tip?: string; compact?: boolean }) {
+  const lang = useLang();
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   const pick = (f?: File | null) => { if (f) onFile(f); if (input.current) input.current.value = ""; };
@@ -42,7 +45,7 @@ export function PhotoPicker({ onFile, title, tip, compact }: { onFile: (f: File)
         <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-soft text-accent" aria-hidden><CameraIcon size={28} /></div>
         <div className="mt-4 font-display text-2xl">{title}</div>
         {tip && <p className="mx-auto mt-2 max-w-sm text-sm text-muted">{tip}</p>}
-        <button onClick={() => input.current?.click()} className="btn-primary mt-6">Take or choose a photo</button>
+        <button onClick={() => input.current?.click()} className="btn-primary mt-6">{tryonDicts[lang].choosePhoto}</button>
       </div>
     </div>
   );

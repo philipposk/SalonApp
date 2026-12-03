@@ -41,20 +41,51 @@ export const nailDesigns: NailDesign[] = [
   { id: "white", name: "Milk white", finish: "gloss", base: "#f6f1ea", service: "gel-nails", look: "an opaque soft milk-white gel polish with a glossy top coat" },
 ];
 
-export type NailShape = "natural" | "round" | "square" | "almond" | "coffin";
-export type NailLength = "natural" | "short" | "medium" | "long";
+export type NailShape = "natural" | "round" | "oval" | "square" | "squoval" | "almond" | "coffin" | "stiletto";
+export type NailLength = "natural" | "short" | "medium" | "long" | "xl";
 
-export const nailShapes: { id: NailShape; name: string }[] = [
-  { id: "natural", name: "My own" }, { id: "round", name: "Round" }, { id: "square", name: "Square" },
-  { id: "almond", name: "Almond" }, { id: "coffin", name: "Coffin" },
+/**
+ * Shapes the live try-on can draw. `tip` is the width of the free edge and `round` how round its
+ * corners are (both 0..1); `min` is the shortest added length (cm) the shape can be filed from.
+ */
+export const nailShapes: { id: NailShape; name: string; tip: number; round: number; min: number }[] = [
+  { id: "natural", name: "My own", tip: 0, round: 0, min: 0 },
+  { id: "round", name: "Round", tip: 0.9, round: 0.85, min: 0 },
+  { id: "oval", name: "Oval", tip: 0.7, round: 1, min: 0 },
+  { id: "square", name: "Square", tip: 1, round: 0.1, min: 0 },
+  { id: "squoval", name: "Squoval", tip: 0.96, round: 0.34, min: 0 },
+  { id: "almond", name: "Almond", tip: 0.36, round: 1, min: 0.3 },
+  { id: "coffin", name: "Coffin", tip: 0.52, round: 0.2, min: 0.6 },
+  { id: "stiletto", name: "Stiletto", tip: 0.09, round: 1, min: 0.6 },
 ];
-export const nailLengths: { id: NailLength; name: string }[] = [
-  { id: "natural", name: "My own" }, { id: "short", name: "Short" }, { id: "medium", name: "Medium" }, { id: "long", name: "Long" },
+/** Lengths: how far the nail is built out past the visitor's own nail tip, in cm (the salon can change these). */
+export const nailLengths: { id: NailLength; name: string; cm: number }[] = [
+  { id: "natural", name: "My own", cm: 0 }, { id: "short", name: "Short", cm: 0.3 }, { id: "medium", name: "Medium", cm: 0.7 },
+  { id: "long", name: "Long", cm: 1.2 }, { id: "xl", name: "Extra long", cm: 1.8 },
 ];
+
+export type NailArt = "none" | "french" | "dots" | "hearts" | "lines" | "flowers" | "stars";
+export type NailCharm = "none" | "gems" | "pearls" | "drops";
+export const nailArts: { id: NailArt; name: string }[] = [
+  { id: "none", name: "None" }, { id: "french", name: "French tip" }, { id: "dots", name: "Dots" }, { id: "hearts", name: "Hearts" },
+  { id: "lines", name: "Lines" }, { id: "flowers", name: "Flowers" }, { id: "stars", name: "Stars" },
+];
+export const nailCharms: { id: NailCharm; name: string }[] = [
+  { id: "none", name: "None" }, { id: "gems", name: "Crystals" }, { id: "pearls", name: "Pearls" }, { id: "drops", name: "Dew drops" },
+];
+export const artColours: { id: string; name: string; hex: string }[] = [
+  { id: "white", name: "White", hex: "#fbfaf7" }, { id: "black", name: "Black", hex: "#17161a" }, { id: "gold", name: "Gold", hex: "#d9b25c" },
+  { id: "silver", name: "Silver", hex: "#cfd2d8" }, { id: "red", name: "Red", hex: "#c2182b" }, { id: "pink", name: "Pink", hex: "#f29bb8" },
+];
+/** Everything on top of the shade: what the live engine draws. */
+export type NailLook = { tip: number; round: number; cm: number; art: NailArt; charm: NailCharm; artColour: string; accent: boolean };
 
 const SHAPE: Record<NailShape, string> = {
   natural: "",
   round: "softly rounded tips",
+  oval: "oval tips, narrower than the nail bed and evenly rounded",
+  squoval: "square tips with clearly rounded corners (squoval)",
+  stiletto: "stiletto tips that taper to a sharp point",
   square: "square tips with straight sides and slightly softened corners",
   almond: "almond-shaped tips that taper to a soft rounded point",
   coffin: "coffin (ballerina) shaped tips that taper and end in a flat edge",
@@ -64,10 +95,11 @@ const LENGTH: Record<NailLength, string> = {
   short: "short, ending just past the fingertip",
   medium: "medium length, extending about 5 mm past the fingertip",
   long: "long, extending about 12 mm past the fingertip",
+  xl: "extra long, extending about 20 mm past the fingertip",
 };
 
 export function nailPrompt(d: NailDesign, shape: NailShape, length: NailLength) {
-  const grows = length === "medium" || length === "long";
+  const grows = length === "medium" || length === "long" || length === "xl";
   const parts: string[] = [];
   if (shape === "natural" && length === "natural") {
     parts.push("Keep each nail's current shape and length exactly as it is; only the surface of the nail changes.");
