@@ -9,6 +9,7 @@ import { ArrowLeftIcon } from "@/components/Icons";
 import { getLang } from "@/lib/lang";
 import { salonInspirationByStaff } from "@/lib/photos";
 import { getPublicStaffSocials } from "@/lib/staffSocials";
+import { isStaffAvatarPreset } from "@/lib/staff-avatar-presets";
 import { staffTitle } from "@/lib/staff-title";
 import { dicts, pick } from "@/lib/i18n";
 
@@ -36,7 +37,7 @@ export default async function Profile({ params }: { params: { slug: string } }) 
       <div className="mt-8 grid gap-12 md:grid-cols-[320px_minmax(0,1fr)]">
         <aside>
           <Avatar name={p.name} src={p.photo_url} size={160} illustrated={bookable} seed={p.slug} decorative />
-          {bookable && !p.photo_url?.trim() && <p className="mt-2 text-xs text-muted">{lang === "el" ? "Ενδεικτική εικονογράφηση" : "Illustrated placeholder"}</p>}
+          {bookable && (!p.photo_url?.trim() || isStaffAvatarPreset(p.photo_url)) && <p className="mt-2 text-xs text-muted">{lang === "el" ? "Ενδεικτική εικονογράφηση" : "Illustrated placeholder"}</p>}
           <h1 className="title mt-6 text-3xl">{p.name}</h1>
           <p className="mt-1 text-muted">{staffTitle(p.title, lang)}</p>
           <div className="mt-4 flex flex-wrap gap-1.5">{p.specialties.map((t) => <span key={t} className="chip">{t}</span>)}</div>
