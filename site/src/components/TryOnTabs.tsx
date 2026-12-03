@@ -23,9 +23,11 @@ function StudioExample({ tab, greek }: { tab: Tab; greek: boolean }) {
     ? (greek ? "Το ίδιο καρέ σε φυσικό χάλκινο κόκκινο" : "The same bob in a natural copper-red shade")
     : (greek ? "Το ίδιο χέρι με μακρύτερα βυσσινί νύχια και λεπτές λευκές ρίγες" : "The same hand with longer burgundy nails and fine ivory stripes");
   return <details data-studio-example className="group mx-auto mb-4 w-fit max-w-[25rem] rounded-2xl border border-line bg-surface/75 text-sm open:w-full sm:mb-5">
-    <summary aria-label={compareLabel} className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 font-medium marker:content-none [&::-webkit-details-marker]:hidden">
+    <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 font-medium marker:content-none [&::-webkit-details-marker]:hidden">
+      <span className="sr-only group-open:hidden">{compareLabel}</span>
+      <span className="sr-only hidden group-open:block">{greek ? "Κλείσιμο προεπισκόπησης" : "Close preview"}</span>
       <span className="ml-auto flex items-center gap-2" aria-hidden="true">
-        <span className="grid h-7 w-[5.25rem] grid-cols-3 overflow-hidden rounded ring-1 ring-line">
+        <span data-studio-thumbnails className="grid h-7 w-[5.25rem] grid-cols-3 overflow-hidden rounded ring-1 ring-line group-open:hidden">
           <img src={src} alt="" width="56" height="28" className="col-span-2 block h-full w-full object-cover" />
           <img src={secondAfterSrc} alt="" width="28" height="28" className="block h-full w-full object-cover" />
         </span>
