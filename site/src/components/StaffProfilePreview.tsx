@@ -123,7 +123,7 @@ export function StaffProfilePreview({ person, children, className, onChoose, ins
       <div className="border-t border-line px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-7">
         {onChoose ? <button type="button" className="btn-primary min-h-11 w-full justify-center" onClick={() => { close(); onChoose(); }}>
           {greek ? (plural ? "Επιλέξτε" : "Επίλεξε") : "Choose"}
-        </button> : <a className="btn-ghost min-h-11 w-full justify-center" href={fullProfile}>{greek ? "Πλήρες προφίλ" : "Full profile"}</a>}
+        </button> : <a className="btn-ghost min-h-11 w-full justify-center" href={fullProfile}>{greek ? "Περισσότερα" : "More"}</a>}
       </div>
     </dialog>
   </>;

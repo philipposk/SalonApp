@@ -1,7 +1,7 @@
 // Greek for the team's back office (/admin). The English text is the key, so the screens stay readable
 // in code; anything missing here simply shows in English. Only admin screens import this file.
 import { useMemo } from "react";
-import { useLang } from "@/components/Lang";
+import { useGreekAddress, useLang } from "@/components/Lang";
 
 const el: Record<string, string> = {
   // sign in
@@ -388,6 +388,51 @@ const el: Record<string, string> = {
   "Book it": "Κράτηση",
 };
 
+// Reviewed short-form wording; use the same setting throughout the UI.
+const elSingular: Record<string, string> = {
+  "That code didn't work. Check it or send a new one.": "Ο κωδικός δεν ισχύει. Έλεγξέ τον ή ζήτησε νέο.",
+  "For the salon team. Emily adds you under Team, then you get a sign-in code by email.": "Η Emily σε προσθέτει στην Ομάδα και λαμβάνεις κωδικό σύνδεσης με email.",
+  "If {0} is on the team, a sign-in email is on its way. Tap the link in it, or type the code here:": "Αν το {0} ανήκει στην ομάδα, θα έρθει email σύνδεσης. Πάτησε τον σύνδεσμο ή γράψε εδώ τον κωδικό:",
+  "{0} isn't on the team list yet. Ask Emily to add this email under Team, then sign in again.": "Το {0} δεν είναι ακόμα στην Ομάδα. Ζήτησε από την Emily να το προσθέσει και συνδέσου ξανά.",
+  "Email me a sign-in code": "Στείλε μου κωδικό σύνδεσης",
+  "Short bio (shown on your page)": "Σύντομο βιογραφικό (φαίνεται στη σελίδα σου)",
+  "What you're great at": "Ειδικότητες",
+  "+ add (press Enter)": "+ προσθήκη (Enter)",
+  "{0} photo(s) didn't upload. Please try again.": "{0} φωτογραφίες δεν ανέβηκαν. Δοκίμασε ξανά.",
+  "Enter a valid {0} profile link.": "Πρόσθεσε έγκυρο σύνδεσμο προφίλ {0}.",
+  "Check the social link highlighted above.": "Έλεγξε τον επισημασμένο σύνδεσμο.",
+  "Choose up to 12 photos at a time.": "Έως 12 φωτογραφίες τη φορά.",
+  "{0} photo(s) could not be opened. Try JPG or PNG under 25 MB.": "Δεν άνοιξαν {0} φωτογραφίες. Δοκίμασε JPG ή PNG έως 25 MB.",
+  "The photos couldn't be saved. Please try again.": "Οι φωτογραφίες δεν αποθηκεύτηκαν. Δοκίμασε ξανά.",
+  "Saved. Your page updates within a minute.": "Αποθηκεύτηκε. Η σελίδα σου θα ενημερωθεί μέσα σε ένα λεπτό.",
+  "View my public page": "Δες τη σελίδα μου",
+  "Added {0}, but the invite email failed. Try \"Send invite\" again later.": "Προστέθηκε: {0}, αλλά το email πρόσκλησης δεν στάλθηκε. Δοκίμασε ξανά αργότερα.",
+  "Couldn't save. Please try again.": "Δεν αποθηκεύτηκε. Δοκίμασε ξανά.",
+  "The photo didn't upload. Please try again.": "Η φωτογραφία δεν ανέβηκε. Δοκίμασε ξανά.",
+  "+ Make my own": "+ Δικό μου θέμα",
+  "Type your WhatsApp number with the country code, e.g. +30 69…": "Γράψε τον αριθμό WhatsApp με τον κωδικό χώρας, π.χ. +30 69…",
+  "Your WhatsApp number": "Ο αριθμός σου στο WhatsApp",
+  "See it on the home page": "Δες το στην αρχική",
+  "Fill these in as they appear on your receipts. Empty lines are left out of the pages.": "Συμπλήρωσε τα στοιχεία όπως φαίνονται στις αποδείξεις. Τα κενά πεδία δεν εμφανίζονται.",
+  "Sign in to open the desk": "Συνδέσου για να ανοίξει η Υποδοχή",
+  "This screen is for the salon team. Sign in once on this tablet and it stays signed in.": "Μόνο για την ομάδα. Η σύνδεση στο tablet διατηρείται.",
+  "That didn't save. Check the internet and try again.": "Δεν αποθηκεύτηκε. Έλεγξε τη σύνδεση και δοκίμασε ξανά.",
+  "That time has already passed. Pick a later time.": "Η ώρα πέρασε. Διάλεξε μεταγενέστερη ώρα.",
+  "The booking didn't save. Check the internet and try again.": "Το ραντεβού δεν αποθηκεύτηκε. Έλεγξε τη σύνδεση και δοκίμασε ξανά.",
+  "You can only block your own time. Emily can block anyone's.": "Μπορείς να δεσμεύσεις μόνο τη δική σου ώρα. Η Emily μπορεί για όλη την ομάδα.",
+  "{0} · tap for calendar": "{0} · ημερολόγιο",
+  "First booking from this number: call once to check it's real": "Πρώτη κράτηση από αυτόν τον αριθμό. Κάλεσε για επιβεβαίωση.",
+  "Clients can't book this time online. Remove the block to open it again.": "Η ώρα δεν είναι διαθέσιμη online. Αφαίρεσε τη δέσμευση για να ανοίξει ξανά.",
+  "Type the client's name": "Γράψε το όνομα της πελάτισσας",
+  "Pick a service first.": "Διάλεξε πρώτα υπηρεσία.",
+  "This day has passed. Pick today or a later day at the top.": "Αυτή η μέρα πέρασε. Διάλεξε τη σημερινή ή μεταγενέστερη ημερομηνία.",
+  "No free time left on this day with this person. Try “Anyone free” or another day.": "Δεν υπάρχει ελεύθερη ώρα με αυτό το μέλος. Δοκίμασε «Όποια είναι ελεύθερη» ή άλλη μέρα.",
+  "No free time left on this day. Try another day.": "Δεν υπάρχει ελεύθερη ώρα. Δοκίμασε άλλη μέρα.",
+  "{0} isn't free for this. Pick one of these:": "Η ώρα {0} δεν είναι διαθέσιμη. Διάλεξε μία από αυτές:",
+  "Phone (if you have it)": "Τηλέφωνο",
+  "Note (optional)": "Σημείωση",
+};
+
 // In English the theme side reads plainly.
 const en: Record<string, string> = { "light theme": "light" };
 
@@ -396,5 +441,9 @@ const fill = (s: string, args: (string | number)[]) => s.replace(/\{(\d)\}/g, (_
 /** a("English text", ...values): the Greek text when the site is in Greek, with {0}, {1} filled in. */
 export function useA() {
   const lang = useLang();
-  return useMemo(() => (s: string, ...args: (string | number)[]) => fill(lang === "el" ? el[s] ?? s : en[s] ?? s, args), [lang]);
+  const address = useGreekAddress();
+  return useMemo(() => (s: string, ...args: (string | number)[]) => fill(
+    lang === "el" ? (address === "singular" ? elSingular[s] : undefined) ?? el[s] ?? s : en[s] ?? s,
+    args,
+  ), [lang, address]);
 }

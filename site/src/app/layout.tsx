@@ -16,8 +16,6 @@ import { SITE_URL } from "@/lib/site";
 import { cleanHomeFx } from "@/lib/homeFx";
 import { Backdrop, fxBootScript } from "@/components/immersive/Backdrop";
 import { Motion } from "@/components/immersive/Motion";
-import { Analytics } from "@vercel/analytics/next";
-import { SpeedInsights } from "@vercel/speed-insights/next";
 import { Track } from "@/components/Track";
 import type { SalonSettings } from "@/lib/types";
 
@@ -88,8 +86,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         </ThemeProvider>
         </LangProvider>
         <Track />
-        <Analytics />
-        <SpeedInsights />
       </body>
     </html>
   );

@@ -259,7 +259,6 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
         {step === 1 && (
           <section>
             <h1 className="title text-2xl sm:text-3xl">{b.whoTitle}</h1>
-            <p className="mt-2 text-muted">{b.whoSub}</p>
             <div className="mt-6 grid gap-3 sm:grid-cols-2">
               <StaffChoice active={staffId === "any"} onClick={() => { setStaffId("any"); setSlot(null); setStep(2); }}
                 title={b.anyone} sub={b.anyoneSub} icon={<div className="grid h-14 w-14 place-items-center rounded-full bg-gradient-to-br from-soft to-accent/30 font-script text-3xl text-accent">E</div>} />
@@ -274,7 +273,6 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
                       <span className="min-w-0">
                         <span className="block truncate text-sm font-medium">{name}</span>
                         <span className="block text-xs text-muted">{staffTitle(title, lang)}</span>
-                        <span className="block text-[11px] font-medium text-accent">{lang === "el" ? "Προφίλ" : "Profile"}</span>
                       </span>
                     </StaffProfilePreview>
                     <button type="button" aria-label={lang === "el" ? `Επιλογή: ${name}` : `Choose: ${name}`} onClick={choose}
