@@ -3,9 +3,9 @@
 @tailwind utilities;
 
 :root {
-  --bg: 250 241 237; --surface: 255 251 248; --ink: 60 20 27; --muted: 128 92 94;
-  --line: 235 214 205; --accent: 96 23 29; --accent-ink: 255 247 244; --soft: 240 220 211;
-  --gold: 168 96 105; /* dusty rose ornament colour from their promo graphics */
+  --bg: 250 243 238; --surface: 255 252 249; --ink: 58 22 22; --muted: 120 90 82;
+  --line: 236 217 206; --accent: 96 23 29; --accent-ink: 255 248 244; --soft: 242 223 212;
+  --gold: 160 88 76; /* dusty rose ornament colour from their promo graphics */
 }
 
 html { scroll-behavior: smooth; }
@@ -27,6 +27,7 @@ body { background: rgb(var(--bg)); color: rgb(var(--ink)); -webkit-font-smoothin
 }
 
 .swatch-ring { background: conic-gradient(from 0deg, #e8a0a8, #b76e79, #f6d5c8, #c9a0dc, #a68034, #e2654a, #2854be, #248058, #e8a0a8); }
+.swatch-auto { background: linear-gradient(115deg, #faf3ee 0 50%, #1e0d0e 50% 100%); }
 @keyframes floaty { 0%,100% { transform: translateY(0) rotate(var(--r,0deg)); } 50% { transform: translateY(-10px) rotate(var(--r,0deg)); } }
 .floaty { animation: floaty 6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .floaty { animation: none; } html { scroll-behavior: auto; } }

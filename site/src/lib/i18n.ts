@@ -6,6 +6,7 @@ export const isLang = (v: unknown): v is Lang => v === "el" || v === "en";
 export const locale = (l: Lang) => (l === "el" ? "el-GR" : "en-GB");
 
 const en = {
+  theme: { auto: "Automatic", autoSub: "Follows your device, light or dark", pick: "Pick your colours", close: "Close", toLight: "Switch to light colours", toDark: "Switch to dark colours" },
   nav: { services: "Services", team: "Team", gallery: "Our work", shop: "Shop", tryon: "Try on", visit: "Visit", book: "Book now", bookShort: "Book", call: "Call", menu: "Menu", other: "Ελληνικά", otherShort: "ΕΛ" },
   meta: { title: "Nail bar in Vyronas, Athens", desc: "Manicure, pedicure and acrygel, hair studio, lash lift and brow lamination in Vyronas, Athens. Book online in seconds." },
   home: {
@@ -49,7 +50,7 @@ const en = {
     morning: "Morning", afternoon: "Afternoon", evening: "Evening",
     noTimes: "No free times on this day. Try another date", noTimesAny: " or choose “Anyone available”",
     codeSent: (e: string) => `We sent a code to ${e}. Enter it to confirm your booking.`, codePh: "Code from the email", codeConfirm: "Confirm booking", codeResend: "Send a new code", codeChange: "Change email", detailsTitle: "Almost done", detailsSub: "We'll only use these to confirm and remind you about your visit.",
-    name: "Full name", mobile: "Mobile phone", email: "Email (optional)", notes: "Notes (optional): colour ideas, allergies, nail length", notesPh: "Colour ideas, allergies, nail length…",
+    name: "Full name", mobile: "Mobile phone", email: "Email for reminders (optional)", notes: "Notes (optional): colour ideas, allergies, nail length", notesPh: "Colour ideas, allergies, nail length…",
     booking: "Booking…", confirmBooking: "Confirm booking", confirm: "Confirm", policy: "Free cancellation up to 24 hours before. By booking you agree to our salon policy.",
     skip: "Skip", next: "Continue", back: "Back", choose: "Choose a service",
     visit: "Your visit", nothing: "Nothing selected yet.", with: "With", when: "When", duration: "Duration", total: "Total (pay in salon)",
@@ -58,6 +59,8 @@ const en = {
     demo: "Preview mode: this booking wasn't saved.", addApple: "Add to calendar", addGoogle: "Add to Google Calendar",
     needCancel: "Need to cancel?", manage: "Manage your booking", saveLink: "(save this link).", home: "Back to home",
     calTitle: (s: string, n: string) => `${s} at ${n}`, calDesc: (w: string, p: string) => `With ${w}.${p ? ` Call ${p} to change.` : ""}`,
+    flags: { two_mani: "Two manicures together. Intended?", two_pedi: "Two pedicures together. Intended?", two_same: "Two similar services. Intended?", extra_no_colour: "French and nail art need a polish service.", two_removals: "Two removals. Intended?", remove_and_fill: "Removal and refill together. Intended?" } as Record<string, string>,
+    didYouMean: (e: string) => `Did you mean ${e}?`, memberOff: (p: number) => `-${p}% for members`,
   },
   manage: {
     title: "Your booking", loading: "Loading…", notFound: "We couldn't find this booking. Use the link from your confirmation, or call the salon.",
@@ -90,6 +93,7 @@ const en = {
 export type Dict = typeof en;
 
 const el: Dict = {
+  theme: { auto: "Αυτόματο", autoSub: "Ακολουθεί τη συσκευή σας, φωτεινό ή σκούρο", pick: "Διαλέξτε χρώματα", close: "Κλείσιμο", toLight: "Φωτεινά χρώματα", toDark: "Σκούρα χρώματα" },
   nav: { services: "Υπηρεσίες", team: "Ομάδα", gallery: "Δουλειές μας", shop: "Κατάστημα", tryon: "Δοκιμή", visit: "Επικοινωνία", book: "Κλείστε ραντεβού", bookShort: "Ραντεβού", call: "Κλήση", menu: "Μενού", other: "English", otherShort: "EN" },
   meta: { title: "Nail bar στον Βύρωνα", desc: "Μανικιούρ, πεντικιούρ και acrygel, hair studio, lash lift και brow lamination στον Βύρωνα. Κλείστε ραντεβού online σε λίγα δευτερόλεπτα." },
   home: {
@@ -115,7 +119,7 @@ const el: Dict = {
     galleryScript: "Fresh from the studio", galleryTitle: "Οι δουλειές μας",
     gallerySub: "Τα σχέδια στα νύχια χαρίζουν ομορφιά και στυλ, κάνοντας κάθε μανικιούρ ξεχωριστό.", moreIg: "Περισσότερα στο Instagram", nailsAlt: "Νύχια στο Emily Nail Bar", by: "από",
     shopScript: "Take it home", shopTitle: "Κατάστημα", shopSub: "Βερνίκια, λάδια και προϊόντα μαλλιών που χρησιμοποιούμε κι εμείς. Κρατήστε τα online και πληρώστε όταν τα παραλάβετε.", shopAll: "Όλα τα προϊόντα",
-    tryScript: "Try before you book", tryTitle: "Δοκιμάστε το πάνω σας", trySub: "Βγάλτε μια φωτογραφία το χέρι σας για να δοκιμάσετε τα σχέδιά μας, ή μια selfie για νέο κούρεμα ή χρώμα, πριν κλείσετε ραντεβού.",
+    tryScript: "Try before you book", tryTitle: "Δοκιμάστε τα σχέδιά μας πάνω σας", trySub: "Βγάλτε μια φωτογραφία του χεριού σας για να δοκιμάσετε χρώματα και σχέδια, ή μια selfie για νέο κούρεμα ή χρώμα, πριν κλείσετε ραντεβού.",
     tryNails: "Δοκιμή σχεδίων νυχιών", tryHair: "Δοκιμή χτενίσματος",
     themeScript: "Make it yours", themeTitle: "Διαλέξτε χρώματα", themeSub: "Πατήστε μια παλέτα για να αλλάξει όλο το site. Θα τη θυμόμαστε σε αυτή τη συσκευή.",
     visitScript: "Can't wait to welcome you", visitTitle: "Ελάτε να μας δείτε", bookVisit: "Κλείστε ραντεβού", directions: "Οδηγίες", hours: "Ωράριο",
@@ -133,7 +137,7 @@ const el: Dict = {
     morning: "Πρωί", afternoon: "Απόγευμα", evening: "Βράδυ",
     noTimes: "Δεν υπάρχουν ελεύθερες ώρες αυτή τη μέρα. Δοκιμάστε άλλη ημερομηνία", noTimesAny: " ή επιλέξτε «Όποια είναι διαθέσιμη»",
     codeSent: (e: string) => `Στείλαμε έναν κωδικό στο ${e}. Γράψτε τον για να επιβεβαιωθεί το ραντεβού.`, codePh: "Κωδικός από το email", codeConfirm: "Επιβεβαίωση ραντεβού", codeResend: "Στείλτε νέο κωδικό", codeChange: "Αλλαγή email", detailsTitle: "Σχεδόν έτοιμο", detailsSub: "Θα τα χρησιμοποιήσουμε μόνο για επιβεβαίωση και υπενθύμιση του ραντεβού σας.",
-    name: "Ονοματεπώνυμο", mobile: "Κινητό τηλέφωνο", email: "Email (προαιρετικό)", notes: "Σημειώσεις (προαιρετικό): χρώμα, αλλεργίες, μήκος", notesPh: "Ιδέες για χρώμα, αλλεργίες, μήκος νυχιών…",
+    name: "Ονοματεπώνυμο", mobile: "Κινητό τηλέφωνο", email: "Email για υπενθύμιση (προαιρετικό)", notes: "Σημειώσεις (προαιρετικό): χρώμα, αλλεργίες, μήκος", notesPh: "Ιδέες για χρώμα, αλλεργίες, μήκος νυχιών…",
     booking: "Κράτηση…", confirmBooking: "Επιβεβαίωση ραντεβού", confirm: "Επιβεβαίωση", policy: "Δωρεάν ακύρωση έως 24 ώρες πριν. Με την κράτηση αποδέχεστε την πολιτική του καταστήματος.",
     skip: "Παράλειψη", next: "Συνέχεια", back: "Πίσω", choose: "Διαλέξτε υπηρεσία",
     visit: "Η επίσκεψή σας", nothing: "Δεν έχετε επιλέξει ακόμα.", with: "Με", when: "Πότε", duration: "Διάρκεια", total: "Σύνολο (πληρωμή στο κατάστημα)",
@@ -142,6 +146,8 @@ const el: Dict = {
     demo: "Δοκιμαστική λειτουργία: το ραντεβού δεν αποθηκεύτηκε.", addApple: "Προσθήκη στο ημερολόγιο", addGoogle: "Προσθήκη σε Google Calendar",
     needCancel: "Θέλετε να ακυρώσετε;", manage: "Διαχείριση ραντεβού", saveLink: "(κρατήστε αυτόν τον σύνδεσμο).", home: "Αρχική",
     calTitle: (s: string, n: string) => `${s}, ${n}`, calDesc: (w: string, p: string) => `Με ${w}.${p ? ` Για αλλαγή καλέστε ${p}.` : ""}`,
+    flags: { two_mani: "Δύο μανικιούρ μαζί. Σωστό;", two_pedi: "Δύο πεντικιούρ μαζί. Σωστό;", two_same: "Δύο παρόμοιες υπηρεσίες. Σωστό;", extra_no_colour: "Το γαλλικό και τα σχέδια θέλουν βαφή.", two_removals: "Δύο αφαιρέσεις. Σωστό;", remove_and_fill: "Αφαίρεση και συντήρηση μαζί. Σωστό;" } as Record<string, string>,
+    didYouMean: (e: string) => `Μήπως ${e};`, memberOff: (p: number) => `-${p}% για μέλη`,
   },
   manage: {
     title: "Το ραντεβού σας", loading: "Φόρτωση…", notFound: "Δεν βρήκαμε αυτό το ραντεβού. Χρησιμοποιήστε τον σύνδεσμο της επιβεβαίωσης ή καλέστε μας.",
