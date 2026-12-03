@@ -67,6 +67,16 @@ function fitHairPhoto(input: HTMLCanvasElement): HTMLCanvasElement {
   return canvas;
 }
 
+/** Build the shared file locally and synchronously so mobile keeps the tap's activation. */
+function previewFile(data: string, name: string): File | null {
+  const match = /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(data);
+  if (!match) return null;
+  try {
+    const bytes = Uint8Array.from(atob(match[2]), (char) => char.charCodeAt(0));
+    return new File([bytes], name, { type: match[1] });
+  } catch { return null; }
+}
+
 function ComparisonPhoto({ image, label, alt }: { image: string; label: string; alt: string }) {
   return (
     <figure className="min-w-0 overflow-hidden rounded-xl2 border border-line bg-soft">
@@ -176,6 +186,14 @@ export function HairTryOn({ hairServices, initialMode = "style", liveEnabled = f
     }
   }
 
+  const filename = `emily-hair-${selected}.${preview?.startsWith("data:image/webp") ? "webp" : preview?.startsWith("data:image/jpeg") ? "jpg" : "png"}`;
+  const nativeShare = typeof navigator !== "undefined" && typeof navigator.share === "function" && typeof navigator.canShare === "function";
+  function sharePreview() {
+    const file = preview && previewFile(preview, filename);
+    if (!file || !nativeShare || !navigator.canShare({ files: [file] })) return;
+    void navigator.share({ files: [file] }).catch(() => {});
+  }
+
   const available = !!info?.enabled && !!consentText;
   const modes: Mode[] = liveEnabled ? ["colour", "style", "live"] : ["colour", "style"];
   const currentMode = modes.includes(mode) ? mode : "colour";
@@ -223,8 +241,9 @@ export function HairTryOn({ hairServices, initialMode = "style", liveEnabled = f
               ) : <PhotoPicker onFile={onFile} title={t.addSelfie} tip={c.first} />}
               {photo && <div className={preview ? "mt-3 flex flex-wrap justify-center gap-2" : "mt-3 flex flex-wrap gap-2"}>
                 <fieldset disabled={busy}><PhotoPicker compact onFile={onFile} title={t.newPhoto} /></fieldset>
-                {preview && <a href={preview} download={`emily-hair-${selected}.${preview.startsWith("data:image/webp") ? "webp" : preview.startsWith("data:image/jpeg") ? "jpg" : "png"}`}
+                {preview && <a href={preview} download={filename}
                   className="btn-ghost !py-2">{t.save}</a>}
+                {preview && nativeShare && <button type="button" className="btn-ghost !py-2" onClick={sharePreview}>{t.share}</button>}
               </div>}
             </div>
             <div className={preview ? "mx-auto max-w-3xl" : undefined}>
