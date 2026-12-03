@@ -1,33 +1,29 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { nailDesigns, type NailDesign } from "@/lib/tryon";
+import { artColours, nailArts, nailCharms, nailDesigns, nailLengths, nailShapes, type NailArt, type NailCharm, type NailDesign, type NailLength, type NailLook, type NailShape } from "@/lib/tryon";
 import type { Hint, NailEngine } from "@/lib/nailEngine";
 import type { tryOnCfg } from "@/lib/types";
 import { loadImage } from "./PhotoPicker";
 import { CameraIcon, CloseIcon, HandIcon } from "./Icons";
+import { useLang } from "./Lang";
+import { nameOf, tryonDicts } from "@/lib/tryonText";
 
 // Live nail try-on: the camera feed (or a photo) is tracked and painted in the browser by NailEngine.
 // Nothing leaves the visitor's phone.
 
 type Mode = "idle" | "camera" | "photo" | "frozen";
 type Load = "none" | "loading" | "ready" | "failed";
-
-const HINTS: Record<Hint, string> = {
-  loading: "Getting your mirror ready…",
-  nohand: "Show the back of your hand",
-  closer: "Move your hand closer",
-  farther: "Move back a little",
-  nonails: "Turn your hand so your nails face the camera",
-  dark: "Find a brighter spot",
-  ok: "",
-};
+type Tab = "shade" | "shape" | "art" | "extras";
 
 const icon = { width: 20, height: 20, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.5, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
 const FlipIcon = () => (<svg {...icon}><path d="M4 9a8 8 0 0 1 14.2-3.6L20 7.5M20 4v3.5h-3.5M20 15a8 8 0 0 1-14.2 3.6L4 16.5M4 20v-3.5h3.5" /></svg>);
 const PhotoIcon = () => (<svg {...icon}><rect x="3.5" y="4.5" width="17" height="15" rx="2.5" /><circle cx="9" cy="10" r="1.6" /><path d="m4.5 17 4.6-4.2 3.3 2.9 2.7-2.3 4.4 3.8" /></svg>);
 
 export function NailTryOn({ cfg }: { cfg: ReturnType<typeof tryOnCfg> }) {
+  const lang = useLang(); const t = tryonDicts[lang];
+  const HINTS: Record<Hint, string> = t.hints;
+  const tr = useRef(t); tr.current = t; // newest words for callbacks
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -41,6 +37,36 @@ export function NailTryOn({ cfg }: { cfg: ReturnType<typeof tryOnCfg> }) {
   const [hint, setHint] = useState<Hint>("loading");
   const [design, setDesign] = useState<NailDesign>(nailDesigns[0]);
   const [beautify, setBeautify] = useState(true);
+  const [tab, setTab] = useState<Tab>("shade");
+  const [shapeId, setShapeId] = useState<NailShape>("natural");
+  const [lengthId, setLengthId] = useState<NailLength>("natural");
+  const [art, setArt] = useState<NailArt>("none");
+  const [charm, setCharm] = useState<NailCharm>("none");
+  const [colour, setColour] = useState(artColours[0].id);
+  const [accent, setAccent] = useState(false);
+
+  // what the salon offers (Admin > Salon info)
+  const lengths = nailLengths.map((l) => (l.id === "natural" ? l : { ...l, cm: cfg.lengths[l.id] ?? 0 })).filter((l) => l.id === "natural" || l.cm > 0);
+  const longest = Math.max(...lengths.map((l) => l.cm));
+  const shapes = nailShapes.filter((s) => s.id === "natural" || (!cfg.no_shapes.includes(s.id) && s.min <= longest));
+  const arts = nailArts.filter((a) => a.id === "none" || !cfg.no_arts.includes(a.id));
+  const charms = nailCharms.filter((c) => c.id === "none" || !cfg.no_charms.includes(c.id));
+  const shape = shapes.find((s) => s.id === shapeId) ?? shapes[0];
+  const length = lengths.find((l) => l.id === lengthId) ?? lengths[0];
+  const pickShape = (s: (typeof shapes)[number]) => {
+    setShapeId(s.id);
+    // a pointed or coffin tip needs some length to be filed from
+    if (length.cm < s.min) setLengthId((lengths.find((l) => l.cm >= s.min) ?? length).id);
+  };
+  const look: NailLook = { tip: shape.tip, round: shape.round, cm: length.cm, art: arts.some((a) => a.id === art) ? art : "none", charm: charms.some((c) => c.id === charm) ? charm : "none", artColour: (artColours.find((c) => c.id === colour) ?? artColours[0]).hex, accent };
+  const lookKey = JSON.stringify(look);
+  const nm = (kind: string, o: { id: string; name: string }) => nameOf(t, kind ? `${kind}:${o.id}` : o.id, o.name);
+  const dn = nm("", design);
+  const extras = [shape.id !== "natural" && nm("shape", shape), length.id !== "natural" && nm("length", length).toLowerCase(), look.art !== "none" && nm("art", nailArts.find((a) => a.id === look.art)!).toLowerCase(), look.charm !== "none" && nm("charm", nailCharms.find((c) => c.id === look.charm)!).toLowerCase()].filter(Boolean) as string[];
+  const tabs: Tab[] = ["shade"];
+  if (shapes.length > 1 || lengths.length > 1) tabs.push("shape");
+  if (arts.length > 1) tabs.push("art");
+  if (charms.length > 1) tabs.push("extras");
   const [facing, setFacing] = useState<"environment" | "user">("environment");
   const [canFlip, setCanFlip] = useState(false);
   const [mirror, setMirror] = useState(false);
@@ -82,6 +108,7 @@ export function NailTryOn({ cfg }: { cfg: ReturnType<typeof tryOnCfg> }) {
   }, []);
 
   useEffect(() => { engineRef.current?.setDesign(design); }, [design, load]);
+  useEffect(() => { engineRef.current?.setLook(look); }, [lookKey, load]);
   // the salon decides: always on, off, or the visitor's choice; and how strong
   const retouch = cfg.beautify === "on" || (cfg.beautify === "user" && beautify) ? cfg.level / 100 : 0;
   useEffect(() => { engineRef.current?.setBeautify(retouch); engineRef.current?.setAnimated(cfg.animated && retouch > 0); }, [retouch, cfg.animated, load]);
@@ -89,7 +116,7 @@ export function NailTryOn({ cfg }: { cfg: ReturnType<typeof tryOnCfg> }) {
   const startCamera = useCallback(async (want: "environment" | "user") => {
     const id = ++ticket.current;
     setError(""); setHint("loading");
-    if (!navigator.mediaDevices?.getUserMedia) { setError("This browser can't open the camera. Try a photo instead."); return; }
+    if (!navigator.mediaDevices?.getUserMedia) { setError(tr.current.errNoCamera); return; }
     engineRef.current?.stop(); stopCamera();
     setMode("camera");
     const enginePending = getEngine(); // model download starts while the visitor answers the permission prompt
@@ -112,9 +139,9 @@ export function NailTryOn({ cfg }: { cfg: ReturnType<typeof tryOnCfg> }) {
       if (id !== ticket.current) return;
       stopCamera(); setMode("idle");
       const name = err instanceof DOMException ? err.name : "";
-      setError(name === "NotAllowedError" ? "The camera is blocked for this site. Allow it in your browser settings, or try a photo instead."
-        : name === "NotFoundError" || name === "OverconstrainedError" ? "We couldn't find a camera. Try a photo instead."
-        : err instanceof Error && !name ? err.message : "The camera couldn't start. Try a photo instead.");
+      setError(name === "NotAllowedError" ? tr.current.errBlocked
+        : name === "NotFoundError" || name === "OverconstrainedError" ? tr.current.errNotFound
+        : err instanceof Error && !name ? err.message : tr.current.errStart);
     }
   }, [getEngine, stopCamera]);
 
@@ -133,7 +160,7 @@ export function NailTryOn({ cfg }: { cfg: ReturnType<typeof tryOnCfg> }) {
       e.setSource(photo, false); e.setCompare(false); e.start();
     } catch (err) {
       if (id !== ticket.current) return;
-      setError(err instanceof Error ? err.message : "Couldn't read that photo.");
+      setError(err instanceof Error ? err.message : tr.current.errPhoto);
     }
   }, [getEngine, stopCamera]);
 
@@ -147,7 +174,7 @@ export function NailTryOn({ cfg }: { cfg: ReturnType<typeof tryOnCfg> }) {
     const name = `emily-nails-${design.id}.jpg`;
     const file = new File([blob], name, { type: "image/jpeg" });
     if (share && navigator.canShare?.({ files: [file] })) {
-      try { await navigator.share({ files: [file], title: `${design.name} at Emily Nail Bar` }); return; } catch { return; }
+      try { await navigator.share({ files: [file], title: t.shareTitle(dn) }); return; } catch { return; }
     }
     const url = URL.createObjectURL(blob), a = document.createElement("a");
     a.href = url; a.download = name; a.click();
@@ -166,6 +193,8 @@ export function NailTryOn({ cfg }: { cfg: ReturnType<typeof tryOnCfg> }) {
   const live = mode === "camera";
   const waiting = active && load !== "ready";
   const message = load === "failed" ? "" : waiting ? HINTS.loading : mode === "frozen" ? "" : HINTS[hint];
+  const chip = "min-h-11 rounded-full border px-4 text-sm transition";
+  const chipOn = "border-accent bg-accent text-accent-ink", chipOff = "border-line bg-surface hover:border-accent";
   const round = "grid h-11 w-11 place-items-center rounded-full bg-black/45 text-white backdrop-blur transition hover:bg-black/60";
 
   return (
@@ -175,16 +204,16 @@ export function NailTryOn({ cfg }: { cfg: ReturnType<typeof tryOnCfg> }) {
         <div className={`relative mx-auto aspect-[3/4] max-h-[74vh] w-full overflow-hidden rounded-xl2 border border-line ${active ? "bg-black" : "bg-surface"}`}>
           {/* raw camera shows until the painted view is ready */}
           <video ref={videoRef} playsInline muted className={`absolute inset-0 h-full w-full object-cover ${live && load !== "ready" ? "" : "invisible"} ${mirror ? "-scale-x-100" : ""}`} />
-          <canvas ref={canvasRef} className={`absolute inset-0 h-full w-full ${mode === "photo" ? "object-contain" : "object-cover"} ${active && load === "ready" ? "" : "invisible"}`} aria-label={`Your hand with ${design.name} nails`} />
+          <canvas ref={canvasRef} className={`absolute inset-0 h-full w-full ${mode === "photo" ? "object-contain" : "object-cover"} ${active && load === "ready" ? "" : "invisible"}`} data-nails aria-label={t.canvasAlt(dn)} />
 
           {!active && (
             <div className="absolute inset-0 grid place-items-center p-8 text-center">
               <div>
                 <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-soft text-accent" aria-hidden><HandIcon size={28} /></div>
-                <div className="mt-4 font-display text-2xl">Try a colour on your own nails</div>
-                <p className="mx-auto mt-2 max-w-xs text-sm text-muted">Hold your hand in front of the camera and tap through the shades. It all happens on your phone: nothing is uploaded.</p>
-                <button onClick={() => startCamera(facing)} className="btn-primary mt-6 gap-2"><CameraIcon size={18} />Start camera</button>
-                <div><button onClick={() => fileRef.current?.click()} className="mt-3 text-sm text-muted underline-offset-4 hover:text-accent hover:underline">or use a photo</button></div>
+                <div className="mt-4 font-display text-2xl">{t.idleTitle}</div>
+                <p className="mx-auto mt-2 max-w-xs text-sm text-muted">{t.idleText}</p>
+                <button onClick={() => startCamera(facing)} className="btn-primary mt-6 gap-2"><CameraIcon size={18} />{t.startCamera}</button>
+                <div><button onClick={() => fileRef.current?.click()} className="mt-3 text-sm text-muted underline-offset-4 hover:text-accent hover:underline">{t.orPhoto}</button></div>
               </div>
             </div>
           )}
@@ -199,21 +228,21 @@ export function NailTryOn({ cfg }: { cfg: ReturnType<typeof tryOnCfg> }) {
           {active && load === "failed" && (
             <div className="absolute inset-0 grid place-items-center bg-black/60 p-8 text-center text-white">
               <div>
-                <p className="text-sm">The try-on couldn&apos;t load. Check your connection and try again.</p>
-                <button onClick={() => (mode === "photo" ? close() : startCamera(facing))} className="btn-primary mt-4">Try again</button>
+                <p className="text-sm">{t.loadFail}</p>
+                <button onClick={() => (mode === "photo" ? close() : startCamera(facing))} className="btn-primary mt-4">{t.tryAgain}</button>
               </div>
             </div>
           )}
 
           {active && (
             <>
-              <button onClick={close} className={`${round} absolute right-3 top-3`} aria-label="Close"><CloseIcon size={20} /></button>
-              {live && canFlip && <button onClick={() => startCamera(facing === "user" ? "environment" : "user")} className={`${round} absolute left-3 top-3`} aria-label="Switch camera"><FlipIcon /></button>}
+              <button onClick={close} className={`${round} absolute right-3 top-3`} aria-label={t.close}><CloseIcon size={20} /></button>
+              {live && canFlip && <button onClick={() => startCamera(facing === "user" ? "environment" : "user")} className={`${round} absolute left-3 top-3`} aria-label={t.switchCamera}><FlipIcon /></button>}
               {load === "ready" && (
                 <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 bg-gradient-to-t from-black/45 to-transparent p-4 pt-10">
-                  <button {...hold} className="select-none rounded-full bg-black/45 px-3.5 py-2 text-xs text-white backdrop-blur [-webkit-touch-callout:none]">Hold for before</button>
-                  {live && <button onClick={freeze} className="grid h-16 w-16 place-items-center rounded-full border-4 border-white/90 bg-white/25 backdrop-blur transition active:scale-95" aria-label="Take a picture"><span className="h-11 w-11 rounded-full bg-white" /></button>}
-                  <button onClick={() => fileRef.current?.click()} className={round} aria-label="Use a photo"><PhotoIcon /></button>
+                  <button {...hold} className="select-none rounded-full bg-black/45 px-3.5 py-2 text-xs text-white backdrop-blur [-webkit-touch-callout:none]">{t.holdBefore}</button>
+                  {live && <button onClick={freeze} className="grid h-16 w-16 place-items-center rounded-full border-4 border-white/90 bg-white/25 backdrop-blur transition active:scale-95" aria-label={t.takePicture}><span className="h-11 w-11 rounded-full bg-white" /></button>}
+                  <button onClick={() => fileRef.current?.click()} className={round} aria-label={t.usePhoto}><PhotoIcon /></button>
                 </div>
               )}
             </>
@@ -222,42 +251,113 @@ export function NailTryOn({ cfg }: { cfg: ReturnType<typeof tryOnCfg> }) {
 
         {(mode === "frozen" || mode === "photo") && load === "ready" && (
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            {canShare && <button onClick={() => save(true)} className="btn-primary !py-2">Share</button>}
-            <button onClick={() => save(false)} className={canShare ? "btn-ghost !py-2" : "btn-primary !py-2"}>Save picture</button>
-            {mode === "frozen" ? <button onClick={unfreeze} className="btn-ghost !py-2">Back to camera</button> : <button onClick={() => startCamera(facing)} className="btn-ghost !py-2">Use camera</button>}
+            {canShare && <button onClick={() => save(true)} className="btn-primary !py-2">{t.share}</button>}
+            <button onClick={() => save(false)} className={canShare ? "btn-ghost !py-2" : "btn-primary !py-2"}>{t.save}</button>
+            {mode === "frozen" ? <button onClick={unfreeze} className="btn-ghost !py-2">{t.backToCamera}</button> : <button onClick={() => startCamera(facing)} className="btn-ghost !py-2">{t.useCamera}</button>}
           </div>
         )}
         {error && <p className="mt-3 text-sm text-accent">{error}</p>}
       </div>
 
       <div>
+        {tabs.length > 1 && (
+          <div className="mb-4 flex gap-1 rounded-full border border-line bg-surface p-1 text-sm" role="tablist" aria-label={t.tabsLabel}>
+            {tabs.map((id) => (
+              <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
+                className={`min-h-10 flex-1 rounded-full px-2 transition ${tab === id ? "bg-accent font-medium text-accent-ink" : "text-muted hover:text-ink"}`}>{t.tabs[id]}</button>
+            ))}
+          </div>
+        )}
         <div className="mb-3 flex items-baseline justify-between gap-3">
-          <div className="text-sm font-semibold">Pick a shade</div>
-          <div className="text-xs text-muted">{design.name}</div>
-        </div>
-        <div className="-mx-4 flex snap-x gap-1 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-6 sm:gap-2 sm:overflow-visible sm:px-0 sm:pb-0">
-          {nailDesigns.map((d) => (
-            <button key={d.id} onClick={() => setDesign(d)} aria-pressed={design.id === d.id} title={d.name}
-              className={`flex w-[4.25rem] shrink-0 snap-start flex-col items-center gap-1.5 rounded-xl border p-2 text-center text-[11px] leading-tight transition sm:w-auto ${design.id === d.id ? "border-accent bg-surface ring-4 ring-accent/15" : "border-transparent hover:border-line"}`}>
-              <NailSwatch d={d} />
-              <span className="line-clamp-2 min-h-[2lh]">{d.name}</span>
-            </button>
-          ))}
+          <div className="text-sm font-semibold">{t.heads[tab]}</div>
+          <div className="truncate text-xs text-muted">{[dn, ...extras].join(" · ")}</div>
         </div>
 
+        {tab === "shade" && (
+          <div className="-mx-4 flex snap-x gap-1 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-6 sm:gap-2 sm:overflow-visible sm:px-0 sm:pb-0">
+            {nailDesigns.map((d) => (
+              <button key={d.id} onClick={() => setDesign(d)} aria-pressed={design.id === d.id} title={nm("", d)} data-id={d.id}
+                className={`flex w-[4.25rem] shrink-0 snap-start flex-col items-center gap-1.5 rounded-xl border p-2 text-center text-[11px] leading-tight transition sm:w-auto ${design.id === d.id ? "border-accent bg-surface ring-4 ring-accent/15" : "border-transparent hover:border-line"}`}>
+                <NailSwatch d={d} />
+                <span className="line-clamp-2 min-h-[2lh]">{nm("", d)}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {tab === "shape" && (
+          <div className="grid gap-5">
+            {shapes.length > 1 && (
+              <div className="-mx-4 flex snap-x gap-1 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-4 sm:gap-2 sm:overflow-visible sm:px-0 sm:pb-0">
+                {shapes.map((s) => (
+                  <button key={s.id} onClick={() => pickShape(s)} aria-pressed={shape.id === s.id} title={nm("shape", s)} data-id={s.id}
+                    className={`flex w-[4.5rem] shrink-0 snap-start flex-col items-center gap-1.5 rounded-xl border p-2 text-center text-[11px] leading-tight transition sm:w-auto ${shape.id === s.id ? "border-accent bg-surface ring-4 ring-accent/15" : "border-transparent hover:border-line"}`}>
+                    <ShapeIcon tip={s.tip} round={s.round} fill={design.base} />
+                    <span>{nm("shape", s)}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            {lengths.length > 1 && (
+              <div>
+                <div className="mb-2 text-xs font-medium text-muted">{t.length}</div>
+                <div className="flex flex-wrap gap-2">
+                  {lengths.map((l) => {
+                    const short = l.cm < shape.min;
+                    return (
+                      <button key={l.id} onClick={() => setLengthId(l.id)} aria-pressed={length.id === l.id} disabled={short} data-id={l.id}
+                        className={`${chip} ${length.id === l.id ? chipOn : chipOff} disabled:cursor-not-allowed disabled:opacity-40`}>
+                        {nm("length", l)}{l.cm > 0 && <span className="ml-1.5 text-xs opacity-70">+{l.cm.toLocaleString(lang === "el" ? "el-GR" : "en-GB")} cm</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+                {shape.min > 0 && <p className="mt-2 text-xs text-muted">{t.needsLength(nm("shape", shape))}</p>}
+              </div>
+            )}
+          </div>
+        )}
+
+        {(tab === "art" || tab === "extras") && (
+          <div className="grid gap-5">
+            <div className="flex flex-wrap gap-2">
+              {tab === "art"
+                ? arts.map((a) => <button key={a.id} onClick={() => setArt(a.id)} aria-pressed={look.art === a.id} data-id={a.id} className={`${chip} ${look.art === a.id ? chipOn : chipOff}`}>{nm("art", a)}</button>)
+                : charms.map((c) => <button key={c.id} onClick={() => setCharm(c.id)} aria-pressed={look.charm === c.id} data-id={c.id} className={`${chip} ${look.charm === c.id ? chipOn : chipOff}`}>{nm("charm", c)}</button>)}
+            </div>
+            {tab === "art" && look.art !== "none" && (
+              <div>
+                <div className="mb-2 text-xs font-medium text-muted">{t.colour}</div>
+                <div className="flex flex-wrap gap-2.5">
+                  {artColours.map((c) => (
+                    <button key={c.id} onClick={() => setColour(c.id)} aria-pressed={colour === c.id} aria-label={nm("colour", c)} title={nm("colour", c)}
+                      className={`h-11 w-11 rounded-full border border-black/15 transition ${colour === c.id ? "ring-4 ring-accent/40" : ""}`} style={{ background: c.hex }} />
+                  ))}
+                </div>
+              </div>
+            )}
+            {(look.art !== "none" || look.charm !== "none") && (
+              <div className="flex gap-2">
+                <button onClick={() => setAccent(false)} aria-pressed={!accent} className={`${chip} ${!accent ? chipOn : chipOff}`}>{t.everyNail}</button>
+                <button onClick={() => setAccent(true)} aria-pressed={accent} className={`${chip} ${accent ? chipOn : chipOff}`}>{t.ringOnly}</button>
+              </div>
+            )}
+          </div>
+        )}
+
         {cfg.beautify === "user" && <label className="mt-5 flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-line bg-surface px-4 py-3 text-sm">
-          <span><span className="font-medium">Beautify</span><span className="block text-xs text-muted">Smoother, brighter skin on your hand</span></span>
+          <span><span className="font-medium">{t.beautify}</span><span className="block text-xs text-muted">{t.beautifySub}</span></span>
           <input type="checkbox" checked={beautify} onChange={(e) => setBeautify(e.target.checked)} className="h-5 w-5 accent-[rgb(var(--accent))]" />
         </label>}
 
         <div className="card mt-5 flex items-center justify-between gap-4 p-5">
           <div>
-            <div className="font-display text-xl">Love {design.name.toLowerCase()}?</div>
-            <div className="text-sm text-muted">Mention it when you book and we&apos;ll have it ready.</div>
+            <div className="font-display text-xl">{t.love(dn)}</div>
+            <div className="text-sm text-muted">{extras.length ? t.tellUs([dn, ...extras].join(", ")) : t.mention}</div>
           </div>
-          <Link href={`/book?service=${design.service}`} className="btn-primary shrink-0">Book</Link>
+          <Link href={`/book?service=${length.cm > 0 ? "acrylic-nails" : design.service}`} className="btn-primary shrink-0">{t.book}</Link>
         </div>
-        <p className="mt-4 text-xs text-muted">A preview only: colours vary with your screen and light. Nail detection by mnemic (<a className="underline" href="https://huggingface.co/mnemic/nails_seg_yolov8" target="_blank" rel="noreferrer">nails_seg_yolov8</a>, CC BY 4.0).</p>
+        <p className="mt-4 text-xs text-muted">{t.note} (<a className="underline" href="https://huggingface.co/mnemic/nails_seg_yolov8" target="_blank" rel="noreferrer">nails_seg_yolov8</a>, CC BY 4.0).</p>
       </div>
     </div>
   );
@@ -276,4 +376,11 @@ function NailSwatch({ d }: { d: NailDesign }) {
       {d.finish !== "matte" && <span className="absolute left-1.5 top-2 h-5 w-[3px] rounded-full bg-white/45 blur-[0.5px]" />}
     </span>
   );
+}
+
+/** A little outline of a filed nail: tip width and corner roundness as in nailShapes. */
+function ShapeIcon({ tip, round, fill }: { tip: number; round: number; fill: string }) {
+  const own = tip === 0, top = own ? 13 : 3, tw = 9 * (own ? 0.9 : tip), r = Math.min(tw, own ? 7 : round * tw + 0.6);
+  const d = `M3 37 Q3 41 12 41 Q21 41 21 37 L21 20 L${12 + tw} ${top + r} Q${12 + tw} ${top} ${12 + tw - r} ${top} L${12 - tw + r} ${top} Q${12 - tw} ${top} ${12 - tw} ${top + r} L3 20 Z`;
+  return (<svg width="28" height="44" viewBox="0 0 24 44" aria-hidden><path d={d} fill={fill} stroke="rgba(0,0,0,.18)" strokeWidth="1" /><path d="M8 34 V22" stroke="rgba(255,255,255,.5)" strokeWidth="2" strokeLinecap="round" /></svg>);
 }
