@@ -10,6 +10,11 @@ let client: SupabaseClient<any, "salon", any> | null = null;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function sb(): SupabaseClient<any, "salon", any> | null {
   if (!hasBackend) return null;
-  if (!client) client = createClient(url!, key!, { db: { schema: "salon" }, auth: { persistSession: typeof window !== "undefined" } });
+  // On the server every read goes to the database: Next would otherwise keep the first answer
+  // (even one from build time) and the layout would never see what the admin saved.
+  if (!client) client = createClient(url!, key!, {
+    db: { schema: "salon" }, auth: { persistSession: typeof window !== "undefined" },
+    global: typeof window === "undefined" ? { fetch: (input, init) => fetch(input, { ...init, cache: "no-store" }) } : undefined,
+  });
   return client;
 }

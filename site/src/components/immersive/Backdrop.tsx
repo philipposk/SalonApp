@@ -2,6 +2,7 @@
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import type { SceneHandle } from "./scene";
+import type { HomeFx } from "@/lib/types";
 
 // Pages that keep the plain, static look: booking and the team's back office stay light and quiet.
 const quiet = (p: string) => p.startsWith("/book") || p.startsWith("/admin") || p.startsWith("/staff");
@@ -14,7 +15,15 @@ if(/fx=off/.test(q))return;var c=navigator.connection||{};
 if(!/fx=force/.test(q)&&(matchMedia('(prefers-reduced-motion: reduce)').matches||c.saveData))return;
 d.classList.add('fx');if(!/^\\/(book|admin|staff)/.test(p))d.classList.add('fx-wait');}catch(e){}})();`;
 
-export function Backdrop() {
+// ?effects=nails,glitter,snow,pearls,pointy previews a mix without saving it (used by the admin's Preview link).
+function previewFx(): HomeFx | null {
+  const q = new URLSearchParams(location.search).get("effects");
+  if (q === null) return null;
+  const on = new Set(q.split(",").map((x) => x.trim()));
+  return { nails: on.has("nails"), pearls: on.has("pearls"), glitter: on.has("glitter"), snow: on.has("snow"), nail_shape: on.has("pointy") ? "pointy" : "natural" };
+}
+
+export function Backdrop({ fx }: { fx?: HomeFx }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const handle = useRef<SceneHandle | null>(null);
   const state = useRef<"idle" | "loading" | "ready" | "failed">("idle");
@@ -45,7 +54,7 @@ export function Backdrop() {
         if (!ref.current) return fail();
         const nav = navigator as Navigator & { deviceMemory?: number };
         const lite = window.matchMedia("(pointer: coarse)").matches || window.innerWidth < 820 || (nav.deviceMemory ?? 8) <= 4;
-        const h = createScene({ canvas: ref.current, lite, force: /fx=force/.test(location.search), onFail: fail });
+        const h = createScene({ canvas: ref.current, lite, force: /fx=force/.test(location.search), onFail: fail, fx: previewFx() ?? fx });
         if (!h) return fail();
         handle.current = h; state.current = "ready";
         apply();

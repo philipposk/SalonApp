@@ -1,11 +1,11 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { hasBackend, sb } from "@/lib/supabase";
 import { dayKey, fmtDay, fmtTime } from "@/lib/slots";
-import { themes } from "@/lib/themes";
-import type { Product, SalonSettings, Service, Staff, WeekHours } from "@/lib/types";
+import dynamic from "next/dynamic";
+import { defaultHomeFx, type HomeFx, type Product, type SalonSettings, type Service, type Staff, type WeekHours } from "@/lib/types";
 import { eur } from "@/lib/money";
 import { ProductImage } from "./ProductImage";
 import { Avatar } from "./Avatar";
@@ -16,6 +16,9 @@ const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
 const ORDER = [1, 2, 3, 4, 5, 6, 0];
 
 type BookingRow = { flags?: string[]; member_id?: string | null; discount?: number | null; price?: number | null; id: string; starts_at: string; ends_at: string; customer_name: string; customer_phone: string; notes: string | null; status: string; service_names: string; staff_id: string };
+
+// The theme editor is only fetched when an admin opens its tab.
+const ThemesAdmin = dynamic(() => import("./ThemeStudio").then((m) => m.ThemesAdmin), { ssr: false, loading: () => <p className="text-muted">Loading…</p> });
 
 export function StaffPortal({ services, demoStaff }: { services: Service[]; demoStaff: Staff[] }) {
   const [session, setSession] = useState<Session | null>(null);
@@ -116,7 +119,7 @@ function Portal({ session, services }: { session: Session; services: Service[] }
     </Shell>
   );
 
-  const tabs = [["profile", "My profile"], ["bookings", "My bookings"], ...(me.is_admin ? [["all", "All bookings"], ["members", "Members"], ["deals", "Deals"], ["club", "Club"], ["team", "Team"], ["services", "Services"], ["orders", "Shop orders"], ["products", "Products"], ["salon", "Salon info"]] : [])];
+  const tabs = [["profile", "My profile"], ["bookings", "My bookings"], ...(me.is_admin ? [["all", "All bookings"], ["members", "Members"], ["deals", "Deals"], ["club", "Club"], ["team", "Team"], ["services", "Services"], ["orders", "Shop orders"], ["products", "Products"], ["salon", "Salon info"], ["themes", "Themes"]] : [])];
   return (
     <Shell wide>
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -126,9 +129,7 @@ function Portal({ session, services }: { session: Session; services: Service[] }
         </div>
         <button onClick={() => c.auth.signOut()} className="btn-ghost">Sign out</button>
       </div>
-      <div className="mt-8 flex gap-2 overflow-x-auto border-b border-line">
-        {tabs.map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={`whitespace-nowrap border-b-2 px-4 py-3 text-sm ${tab === k ? "border-accent text-ink" : "border-transparent text-muted"}`}>{l}</button>)}
-      </div>
+      <TabBar tabs={tabs} tab={tab} onPick={setTab} />
       <div className="mt-8">
         {tab === "profile" && <ProfileEditor staff={me} services={services} uid={session.user.id} onSave={async (patch) => {
           const { error } = await c.from("site_staff").update(patch).eq("id", me.id);
@@ -145,12 +146,42 @@ function Portal({ session, services }: { session: Session; services: Service[] }
         {tab === "orders" && <OrdersAdmin />}
         {tab === "products" && <ProductsAdmin uid={session.user.id} />}
         {tab === "salon" && <SalonAdmin />}
+        {me.is_admin && tab === "themes" && <ThemesAdmin />}
       </div>
     </Shell>
   );
 }
 
 // ---------- Profile editor (used by staff, and in demo mode) ----------
+// The tab row scrolls sideways when it doesn't fit. Small arrows at the edges show there is more.
+export function TabBar({ tabs, tab, onPick }: { tabs: string[][]; tab: string; onPick: (k: string) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState({ left: false, right: false });
+  useEffect(() => {
+    const el = ref.current; if (!el) return;
+    const check = () => setMore({ left: el.scrollLeft > 4, right: el.scrollLeft + el.clientWidth < el.scrollWidth - 4 });
+    check();
+    el.addEventListener("scroll", check, { passive: true }); window.addEventListener("resize", check);
+    return () => { el.removeEventListener("scroll", check); window.removeEventListener("resize", check); };
+  }, [tabs.length]);
+  const nudge = (dir: 1 | -1) => ref.current?.scrollBy({ left: dir * Math.max(160, ref.current.clientWidth * 0.6), behavior: "smooth" });
+  const arrow = (dir: 1 | -1) => (
+    <button type="button" onClick={() => nudge(dir)} aria-label={dir > 0 ? "More tabs" : "Earlier tabs"}
+      className={`absolute inset-y-0 z-10 flex w-12 items-center text-accent ${dir > 0 ? "right-0 justify-end bg-gradient-to-l" : "left-0 justify-start bg-gradient-to-r"} from-bg from-45% to-transparent`}>
+      <svg width="14" height="14" viewBox="0 0 12 12" aria-hidden><path d={dir > 0 ? "M3.5 1.5 9 6l-5.5 4.5Z" : "M8.5 1.5 3 6l5.5 4.5Z"} fill="currentColor" /></svg>
+    </button>
+  );
+  return (
+    <div className="relative mt-8 border-b border-line">
+      {more.left && arrow(-1)}
+      <div ref={ref} className="flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {tabs.map(([k, l]) => <button key={k} onClick={(e) => { onPick(k); e.currentTarget.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" }); }} className={`-mb-px whitespace-nowrap border-b-2 px-4 py-3 text-sm ${tab === k ? "border-accent text-ink" : "border-transparent text-muted"}`}>{l}</button>)}
+      </div>
+      {more.right && arrow(1)}
+    </div>
+  );
+}
+
 export function ProfileEditor({ staff, services, uid, onSave }: { staff: Staff; services: Service[]; uid?: string; onSave: (patch: Partial<Staff>) => Promise<string | undefined> }) {
   const [d, setD] = useState<Staff>(staff);
   const [tag, setTag] = useState(""); const [state, setState] = useState<"" | "saving" | "saved" | string>("");
@@ -520,9 +551,6 @@ function SalonAdmin() {
       <div className="grid gap-4 sm:grid-cols-2">{f("phone", "Phone")}{f("email", "Email")}</div>
       {f("address", "Address")}{f("map_url", "Google Maps link")}
       <div className="grid gap-4 sm:grid-cols-3">{f("instagram", "Instagram")}{f("facebook", "Facebook")}{f("tiktok", "TikTok")}</div>
-      <L label="Default colour theme for new visitors">
-        <select className="input" value={s.default_theme ?? "rose-gold"} onChange={(e) => setS({ ...s, default_theme: e.target.value })}>{themes.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
-      </L>
       <label className="flex items-start gap-3 rounded-xl border border-line p-4 text-sm">
         <input type="checkbox" className="mt-1" checked={!!s.verify_email} onChange={(e) => { setS({ ...s, verify_email: e.target.checked }); setSaved(false); }} />
         <span><span className="font-medium">Email code for online bookings</span><br /><span className="text-muted">When on, customers must give an email and type the code we send them before the booking counts. Fake phone numbers and booking limits are always checked either way.</span></span>
@@ -534,6 +562,7 @@ function SalonAdmin() {
           <span><span className="font-medium">{title}</span><br /><span className="text-muted">{sub}</span></span>
         </label>
       ))}
+      <HomeFxAdmin value={s.home_fx} onChange={(home_fx) => { setS({ ...s, home_fx }); setSaved(false); }} />
       <button onClick={async () => {
         setSaveErr("");
         // Merge onto the latest stored copy so keys not on this form (hours, booking window...) are kept.
@@ -544,6 +573,39 @@ function SalonAdmin() {
       }} className="btn-primary justify-self-start">Save</button>
       {saved && <p className="text-sm text-accent">Saved. The site updates within a minute.</p>}
       {saveErr && <p className="text-sm text-accent">{saveErr}</p>}
+    </div>
+  );
+}
+
+// Home page effects: any mix of floating nails, pearls, falling glitter and snow.
+function HomeFxAdmin({ value, onChange }: { value?: HomeFx; onChange: (v: HomeFx) => void }) {
+  const v = { ...defaultHomeFx, ...(value ?? {}) };
+  const opts: { k: "nails" | "pearls" | "glitter" | "snow"; label: string; hint: string }[] = [
+    { k: "nails", label: "Floating nails", hint: "Glossy nail tips drifting beside the page" },
+    { k: "pearls", label: "Pearls", hint: "A few floating pearls" },
+    { k: "glitter", label: "Glitter", hint: "Falling glitter that sticks to the nails for a moment" },
+    { k: "snow", label: "Snow", hint: "Soft falling snow" },
+  ];
+  const on = opts.filter((o) => v[o.k]).map((o) => o.k);
+  const preview = `/?fx=force&effects=${[...on, v.nail_shape === "pointy" ? "pointy" : ""].filter(Boolean).join(",")}`;
+  return (
+    <div className="grid gap-3 rounded-xl border border-line p-4 text-sm">
+      <div><span className="font-medium">Home page effects</span><br /><span className="text-muted">What floats and falls over the home page. Turn them all off for just the marble. Phones and slow devices get a lighter version automatically.</span></div>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {opts.map((o) => (
+          <label key={o.k} className="flex items-start gap-2.5 rounded-lg border border-line px-3 py-2">
+            <input type="checkbox" className="mt-1" checked={v[o.k]} onChange={(e) => onChange({ ...v, [o.k]: e.target.checked })} />
+            <span><span className="font-medium">{o.label}</span><br /><span className="text-xs text-muted">{o.hint}</span></span>
+          </label>
+        ))}
+      </div>
+      <label className="grid gap-1.5 font-medium">Nail shape
+        <select className="input" value={v.nail_shape} disabled={!v.nails} onChange={(e) => onChange({ ...v, nail_shape: e.target.value as HomeFx["nail_shape"] })}>
+          <option value="natural">Natural (everyday)</option>
+          <option value="pointy">Long pointy almond (Halloween)</option>
+        </select>
+      </label>
+      <a href={preview} target="_blank" rel="noreferrer" className="justify-self-start text-accent underline underline-offset-4">Preview this mix before saving</a>
     </div>
   );
 }

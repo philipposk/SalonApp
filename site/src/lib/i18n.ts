@@ -6,6 +6,7 @@ export const isLang = (v: unknown): v is Lang => v === "el" || v === "en";
 export const locale = (l: Lang) => (l === "el" ? "el-GR" : "en-GB");
 
 const en = {
+  theme: { auto: "Automatic", autoSub: "Follows your device, light or dark", pick: "Pick your colours", close: "Close", toLight: "Switch to light colours", toDark: "Switch to dark colours" },
   nav: { services: "Services", team: "Team", gallery: "Our work", shop: "Shop", tryon: "Try on", visit: "Visit", book: "Book now", bookShort: "Book", call: "Call", menu: "Menu", other: "Ελληνικά", otherShort: "ΕΛ" },
   meta: { title: "Nail bar in Vyronas, Athens", desc: "Manicure, pedicure and acrygel, hair studio, lash lift and brow lamination in Vyronas, Athens. Book online in seconds." },
   home: {
@@ -92,6 +93,7 @@ const en = {
 export type Dict = typeof en;
 
 const el: Dict = {
+  theme: { auto: "Αυτόματο", autoSub: "Ακολουθεί τη συσκευή σας, φωτεινό ή σκούρο", pick: "Διαλέξτε χρώματα", close: "Κλείσιμο", toLight: "Φωτεινά χρώματα", toDark: "Σκούρα χρώματα" },
   nav: { services: "Υπηρεσίες", team: "Ομάδα", gallery: "Δουλειές μας", shop: "Κατάστημα", tryon: "Δοκιμή", visit: "Επικοινωνία", book: "Κλείστε ραντεβού", bookShort: "Ραντεβού", call: "Κλήση", menu: "Μενού", other: "English", otherShort: "EN" },
   meta: { title: "Nail bar στον Βύρωνα", desc: "Μανικιούρ, πεντικιούρ και acrygel, hair studio, lash lift και brow lamination στον Βύρωνα. Κλείστε ραντεβού online σε λίγα δευτερόλεπτα." },
   home: {
@@ -117,7 +119,7 @@ const el: Dict = {
     galleryScript: "Fresh from the studio", galleryTitle: "Οι δουλειές μας",
     gallerySub: "Τα σχέδια στα νύχια χαρίζουν ομορφιά και στυλ, κάνοντας κάθε μανικιούρ ξεχωριστό.", moreIg: "Περισσότερα στο Instagram", nailsAlt: "Νύχια στο Emily Nail Bar", by: "από",
     shopScript: "Take it home", shopTitle: "Κατάστημα", shopSub: "Βερνίκια, λάδια και προϊόντα μαλλιών που χρησιμοποιούμε κι εμείς. Κρατήστε τα online και πληρώστε όταν τα παραλάβετε.", shopAll: "Όλα τα προϊόντα",
-    tryScript: "Try before you book", tryTitle: "Δοκιμάστε το πάνω σας", trySub: "Βγάλτε μια φωτογραφία το χέρι σας για να δοκιμάσετε τα σχέδιά μας, ή μια selfie για νέο κούρεμα ή χρώμα, πριν κλείσετε ραντεβού.",
+    tryScript: "Try before you book", tryTitle: "Δοκιμάστε τα σχέδιά μας πάνω σας", trySub: "Βγάλτε μια φωτογραφία του χεριού σας για να δοκιμάσετε χρώματα και σχέδια, ή μια selfie για νέο κούρεμα ή χρώμα, πριν κλείσετε ραντεβού.",
     tryNails: "Δοκιμή σχεδίων νυχιών", tryHair: "Δοκιμή χτενίσματος",
     themeScript: "Make it yours", themeTitle: "Διαλέξτε χρώματα", themeSub: "Πατήστε μια παλέτα για να αλλάξει όλο το site. Θα τη θυμόμαστε σε αυτή τη συσκευή.",
     visitScript: "Can't wait to welcome you", visitTitle: "Ελάτε να μας δείτε", bookVisit: "Κλείστε ραντεβού", directions: "Οδηγίες", hours: "Ωράριο",

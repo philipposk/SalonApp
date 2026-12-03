@@ -1,31 +1,43 @@
 "use client";
-import { themes } from "@/lib/themes";
 import { useTheme } from "./ThemeProvider";
+import { useT } from "./Lang";
 
 const rgb = (v: string) => `rgb(${v.split(" ").join(",")})`;
 
 export function ThemeCards({ compact = false, onPick }: { compact?: boolean; onPick?: () => void }) {
-  const { theme, setTheme } = useTheme();
+  const { themes, active, choice, setChoice } = useTheme();
+  const t = useT();
   return (
     <div className={compact ? "grid grid-cols-3 gap-2" : "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"}>
-      {themes.map((t) => {
-        const active = t.id === theme.id;
+      <button
+        onClick={() => { setChoice("auto"); onPick?.(); }}
+        aria-pressed={choice === "auto"}
+        className={`overflow-hidden rounded-2xl border bg-surface text-left transition hover:-translate-y-0.5 ${choice === "auto" ? "border-accent ring-2 ring-accent/40" : "border-line"}`}
+      >
+        <div className={`swatch-auto ${compact ? "h-10" : "h-16"}`} />
+        <div className={compact ? "px-2 py-1.5" : "px-3 py-2.5"}>
+          <div className="text-xs font-semibold">{t.theme.auto}</div>
+          {!compact && <div className="text-[11px] text-muted">{t.theme.autoSub}</div>}
+        </div>
+      </button>
+      {themes.map((x) => {
+        const on = choice !== "auto" && x.id === active.id;
         return (
           <button
-            key={t.id}
-            onClick={() => { setTheme(t.id); onPick?.(); }}
-            aria-pressed={active}
-            className={`group overflow-hidden rounded-2xl border text-left transition hover:-translate-y-0.5 ${active ? "border-accent ring-2 ring-accent/40" : "border-line"}`}
-            style={{ background: rgb(t.vars.bg) }}
+            key={x.id}
+            onClick={() => { setChoice(x.id); onPick?.(); }}
+            aria-pressed={on}
+            className={`group overflow-hidden rounded-2xl border text-left transition hover:-translate-y-0.5 ${on ? "border-accent ring-2 ring-accent/40" : "border-line"}`}
+            style={{ background: rgb(x.bg) }}
           >
             <div className={compact ? "flex h-10" : "flex h-16"}>
-              <span className="flex-[3]" style={{ background: rgb(t.vars.accent) }} />
-              <span className="flex-[2]" style={{ background: rgb(t.vars.soft) }} />
-              <span className="flex-1" style={{ background: rgb(t.vars.ink) }} />
+              <span className="flex-[3]" style={{ background: rgb(x.accent) }} />
+              <span className="flex-[2]" style={{ background: rgb(x.soft) }} />
+              <span className="flex-1" style={{ background: rgb(x.ink) }} />
             </div>
             <div className={compact ? "px-2 py-1.5" : "px-3 py-2.5"}>
-              <div className="text-xs font-semibold" style={{ color: rgb(t.vars.ink) }}>{t.name}</div>
-              {!compact && <div className="text-[11px]" style={{ color: rgb(t.vars.muted) }}>{t.mood}</div>}
+              <div className="text-xs font-semibold" style={{ color: rgb(x.ink) }}>{x.name}</div>
+              {!compact && x.mood && <div className="text-[11px]" style={{ color: rgb(x.muted) }}>{x.mood}</div>}
             </div>
           </button>
         );
