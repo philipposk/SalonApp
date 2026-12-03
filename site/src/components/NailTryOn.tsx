@@ -21,7 +21,26 @@ const icon = { width: 20, height: 20, viewBox: "0 0 24 24", fill: "none", stroke
 const FlipIcon = () => (<svg {...icon}><path d="M4 9a8 8 0 0 1 14.2-3.6L20 7.5M20 4v3.5h-3.5M20 15a8 8 0 0 1-14.2 3.6L4 16.5M4 20v-3.5h3.5" /></svg>);
 const PhotoIcon = () => (<svg {...icon}><rect x="3.5" y="4.5" width="17" height="15" rx="2.5" /><circle cx="9" cy="10" r="1.6" /><path d="m4.5 17 4.6-4.2 3.3 2.9 2.7-2.3 4.4 3.8" /></svg>);
 
-export function NailTryOn({ cfg }: { cfg: ReturnType<typeof tryOnCfg> }) {
+const LightIcon = () => (<svg {...icon}><path d="M7 3h10v5l-3 3v9a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1v-9L7 8V3Zm0 5h10m-5 5v2" /></svg>);
+
+type TorchSettings = MediaTrackConstraintSet & { torch: boolean };
+
+function hasTorch(track: MediaStreamTrack | undefined) {
+  try {
+    if (!track || track.getSettings().facingMode === "user") return false;
+    const torch = (track.getCapabilities?.() as (MediaTrackCapabilities & { torch?: boolean | boolean[] }) | undefined)?.torch;
+    return torch === true || (Array.isArray(torch) && torch.includes(true));
+  } catch { return false; }
+}
+
+async function setTrackLight(track: MediaStreamTrack, torch: boolean) {
+  const constraints = track.getConstraints();
+  await track.applyConstraints({ ...constraints, advanced: [
+    ...(constraints.advanced ?? []).filter((c) => !("torch" in c)), { torch } as TorchSettings,
+  ] });
+}
+
+export function NailTryOn({ cfg, visible = true }: { cfg: ReturnType<typeof tryOnCfg>; visible?: boolean }) {
   const lang = useLang(); const t = useTryOnT();
   const HINTS: Record<Hint, string> = t.hints;
   const tr = useRef(t); tr.current = t; // newest words for callbacks
@@ -32,6 +51,7 @@ export function NailTryOn({ cfg }: { cfg: ReturnType<typeof tryOnCfg> }) {
   const enginePromise = useRef<Promise<NailEngine> | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const ticket = useRef(0); // newest start wins
+  const torchRequest = useRef<MediaStreamTrack | null>(null);
 
   const [mode, setMode] = useState<Mode>("idle");
   const [load, setLoad] = useState<Load>("none");
@@ -70,26 +90,43 @@ export function NailTryOn({ cfg }: { cfg: ReturnType<typeof tryOnCfg> }) {
   if (charms.length > 1) tabs.push("extras");
   const [facing, setFacing] = useState<"environment" | "user">("environment");
   const [canFlip, setCanFlip] = useState(false);
+  const [canLight, setCanLight] = useState(false);
+  const [lightOn, setLightOn] = useState(false);
+  const [lightBusy, setLightBusy] = useState(false);
+  const [lightFailed, setLightFailed] = useState(false);
+  const lightLabel = lang === "el" ? "Φως κάμερας" : "Camera light";
   const [mirror, setMirror] = useState(false);
   const [error, setError] = useState("");
   const [canShare, setCanShare] = useState(false);
 
   useEffect(() => { setCanShare(typeof navigator !== "undefined" && typeof navigator.share === "function" && typeof navigator.canShare === "function"); }, []);
 
-  const stopCamera = useCallback(() => {
+  const stopCamera = useCallback((reset = true) => {
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
     if (videoRef.current) videoRef.current.srcObject = null;
+    torchRequest.current = null;
+    if (reset) {
+      setCanLight(false); setLightOn(false); setLightBusy(false); setLightFailed(false);
+    }
   }, []);
 
-  useEffect(() => () => { ticket.current++; stopCamera(); engineRef.current?.destroy(); engineRef.current = null; }, [stopCamera]);
+  useEffect(() => () => { ticket.current++; stopCamera(false); engineRef.current?.destroy(); engineRef.current = null; }, [stopCamera]);
+
+  // Keep uploaded photos, but never leave a camera/light running out of view.
+  useEffect(() => {
+    if (visible || (mode !== "camera" && mode !== "frozen")) return;
+    ticket.current++;
+    engineRef.current?.stop();
+    stopCamera(); setMode("idle");
+  }, [visible, mode, stopCamera]);
 
   // Release the camera when the tab is hidden; the visitor restarts it with one tap.
   useEffect(() => {
-    const onHide = () => { if (document.hidden && streamRef.current) { ticket.current++; engineRef.current?.stop(); stopCamera(); setMode("idle"); } };
+    const onHide = () => { if (document.hidden && (mode === "camera" || mode === "frozen")) { ticket.current++; engineRef.current?.stop(); stopCamera(); setMode("idle"); } };
     document.addEventListener("visibilitychange", onHide);
     return () => document.removeEventListener("visibilitychange", onHide);
-  }, [stopCamera]);
+  }, [mode, stopCamera]);
 
   const getEngine = useCallback(() => {
     if (!enginePromise.current) {
@@ -126,13 +163,16 @@ export function NailTryOn({ cfg }: { cfg: ReturnType<typeof tryOnCfg> }) {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: want }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } });
       if (id !== ticket.current) { stream.getTracks().forEach((t) => t.stop()); return; }
       streamRef.current = stream;
-      const settings = stream.getVideoTracks()[0]?.getSettings() || {};
+      const videoTrack = stream.getVideoTracks()[0];
+      const settings = videoTrack?.getSettings() || {};
       const selfie = settings.facingMode ? settings.facingMode === "user" : true; // laptops report nothing: treat as a mirror
       setMirror(selfie); setFacing(selfie ? "user" : "environment");
       navigator.mediaDevices.enumerateDevices().then((d) => setCanFlip(d.filter((x) => x.kind === "videoinput").length > 1)).catch(() => {});
       const v = videoRef.current!;
       v.srcObject = stream;
       await v.play();
+      if (id !== ticket.current) return;
+      setCanLight(hasTorch(videoTrack));
       const e = await enginePending;
       if (id !== ticket.current) return;
       e.setSource(v, selfie); e.setCompare(false); e.start();
@@ -166,8 +206,45 @@ export function NailTryOn({ cfg }: { cfg: ReturnType<typeof tryOnCfg> }) {
   }, [getEngine, stopCamera]);
 
   const close = () => { ticket.current++; engineRef.current?.stop(); stopCamera(); setMode("idle"); setError(""); };
-  const freeze = () => { engineRef.current?.stop(); setMode("frozen"); };
-  const unfreeze = () => { engineRef.current?.start(); setMode("camera"); };
+  const toggleLight = async () => {
+    const track = streamRef.current?.getVideoTracks()[0];
+    if (!track || track.readyState !== "live" || !canLight || torchRequest.current) return;
+    const next = !lightOn;
+    torchRequest.current = track;
+    setLightBusy(true); setLightFailed(false);
+    try {
+      await setTrackLight(track, next);
+      if (torchRequest.current === track) setLightOn(next);
+    } catch { if (torchRequest.current === track) setLightFailed(true); }
+    finally {
+      if (torchRequest.current === track) {
+        torchRequest.current = null;
+        setLightBusy(false);
+      }
+    }
+  };
+
+  const freeze = () => {
+    if (torchRequest.current) return;
+    engineRef.current?.stop(); setMode("frozen");
+    const track = streamRef.current?.getVideoTracks()[0];
+    if (lightOn && track) {
+      torchRequest.current = track;
+      setLightBusy(true);
+      // The snapshot is already on the canvas. Release the camera if the LED refuses to turn off.
+      void setTrackLight(track, false).then(() => {
+        if (torchRequest.current === track) {
+          torchRequest.current = null;
+          setLightOn(false); setLightBusy(false);
+        }
+      }, () => { if (torchRequest.current === track) stopCamera(); });
+    }
+  };
+  const unfreeze = () => {
+    if (torchRequest.current) return;
+    if (!streamRef.current) { void startCamera(facing); return; }
+    engineRef.current?.start(); setMode("camera");
+  };
 
   const save = async (share: boolean) => {
     const blob = await engineRef.current?.snapshot();
@@ -217,6 +294,9 @@ export function NailTryOn({ cfg }: { cfg: ReturnType<typeof tryOnCfg> }) {
             </div>
           )}
 
+          {live && lightFailed && <p role="status" className="absolute inset-x-16 top-20 rounded-full bg-black/70 px-3 py-2 text-center text-xs text-white">
+            {lang === "el" ? "Δεν ήταν δυνατή η αλλαγή του φωτός." : "Couldn’t change the camera light."}
+          </p>}
           {active && message && (
             <div className="pointer-events-none absolute inset-x-0 top-4 flex justify-center px-16" role="status" aria-live="polite">
               <span className="flex items-center gap-2 rounded-full bg-black/55 px-4 py-2 text-center text-sm font-medium text-white backdrop-blur">
@@ -236,11 +316,18 @@ export function NailTryOn({ cfg }: { cfg: ReturnType<typeof tryOnCfg> }) {
           {active && (
             <>
               <button onClick={close} className={`${round} absolute right-3 top-3`} aria-label={t.close}><CloseIcon size={20} /></button>
-              {live && canFlip && <button onClick={() => startCamera(facing === "user" ? "environment" : "user")} className={`${round} absolute left-3 top-3`} aria-label={t.switchCamera}><FlipIcon /></button>}
+              {live && (canFlip || canLight) && (
+                <div className="absolute left-3 top-3 grid gap-2">
+                  {canFlip && <button type="button" onClick={() => startCamera(facing === "user" ? "environment" : "user")} className={round} aria-label={t.switchCamera}><FlipIcon /></button>}
+                  {canLight && <button type="button" onClick={toggleLight} disabled={lightBusy} aria-pressed={lightOn}
+                    aria-label={lightLabel} title={lightLabel}
+                    className={`${round} disabled:opacity-70 ${lightOn ? "!bg-white !text-black" : ""}`}><LightIcon /></button>}
+                </div>
+              )}
               {load === "ready" && (
                 <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 bg-gradient-to-t from-black/45 to-transparent p-4 pt-10">
                   <button {...hold} className="select-none rounded-full bg-black/45 px-3.5 py-2 text-xs text-white backdrop-blur [-webkit-touch-callout:none]">{t.holdBefore}</button>
-                  {live && <button onClick={freeze} className="grid h-16 w-16 place-items-center rounded-full border-4 border-white/90 bg-white/25 backdrop-blur transition active:scale-95" aria-label={t.takePicture}><span className="h-11 w-11 rounded-full bg-white" /></button>}
+                  {live && <button onClick={freeze} disabled={lightBusy} className="grid h-16 w-16 place-items-center rounded-full border-4 border-white/90 bg-white/25 backdrop-blur transition active:scale-95" aria-label={t.takePicture}><span className="h-11 w-11 rounded-full bg-white" /></button>}
                   <button onClick={() => fileRef.current?.click()} className={round} aria-label={t.usePhoto}><PhotoIcon /></button>
                 </div>
               )}
@@ -252,7 +339,7 @@ export function NailTryOn({ cfg }: { cfg: ReturnType<typeof tryOnCfg> }) {
           <div className="mt-3 flex flex-wrap items-center gap-2">
             {canShare && <button onClick={() => save(true)} className="btn-primary !py-2">{t.share}</button>}
             <button onClick={() => save(false)} className={canShare ? "btn-ghost !py-2" : "btn-primary !py-2"}>{t.save}</button>
-            {mode === "frozen" ? <button onClick={unfreeze} className="btn-ghost !py-2">{t.backToCamera}</button> : <button onClick={() => startCamera(facing)} className="btn-ghost !py-2">{t.useCamera}</button>}
+            {mode === "frozen" ? <button onClick={unfreeze} disabled={lightBusy} className="btn-ghost !py-2">{t.backToCamera}</button> : <button onClick={() => startCamera(facing)} className="btn-ghost !py-2">{t.useCamera}</button>}
           </div>
         )}
         {error && <p className="mt-3 text-sm text-accent">{error}</p>}
