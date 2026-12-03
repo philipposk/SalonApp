@@ -27,7 +27,7 @@ const HM = 144; // hand mask, long side
 type Frame = { ox: number; oy: number; ax: number; ay: number; bx: number; by: number }; // origin, along axis, across axis (px)
 type Pt = { x: number; y: number; z: number };
 /** A nail in its finger's frame: centre (p along, q across) and half length / half width. */
-type Nail = { cp: number; cq: number; hl: number; hw: number };
+type Nail = { cp: number; cq: number; hl: number; hw: number; rot: number; tp: number }; // rot: the nail's own direction relative to the finger (rad); tp: taper, + = wider at the tip
 type Finger = { frame: Frame | null; width: number; target: Nail | null; cur: Nail | null; obs: number; miss: number; strike: number; fade: number; half?: number; stale?: boolean; slot?: number; rx?: number; ry?: number; lost?: number };
 /** Two points per finger (on the nail, on the last joint) carried from frame to frame by the picture's own motion. */
 type Fuse = { on: boolean; far: number; nx: number; ny: number; dx: number; dy: number; lnx: number; lny: number; ldx: number; ldy: number };
@@ -121,12 +121,13 @@ uniform int uFinish, uCount;
 uniform float uOpacity, uBeauty, uHandOn, uHandPx, uCompare, uMirror, uPx, uTime, uAnim;
 uniform vec4 uNA[${SLOTS}]; // centre (px), unit axis towards the tip
 uniform vec4 uNB[${SLOTS}]; // half length, half width (px), visibility, seed
+uniform float uNT[${SLOTS}]; // taper
 const vec3 LUM = vec3(0.299,0.587,0.114);
 float hash(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
 
 // Nail outline: a rounded box, rounder at the cuticle than at the free edge. x runs towards the tip.
 float sdNail(vec2 p, float hl, float hw){
-  float m = min(hl,hw), r = p.x > 0. ? m*0.86 : m*0.98;
+  float m = min(hl,hw), r = p.x > 0. ? m*0.9 : m*0.98;
   vec2 q = abs(p)-vec2(hl,hw)+r;
   return min(max(q.x,q.y),0.)+length(max(q,0.))-r;
 }
@@ -188,7 +189,9 @@ void main(){
     vec2 l = vec2(dot(d,ax), dot(d,pr));
     float pad = hw*0.5+2.0*uPx;
     if (abs(l.x) > hl+pad || abs(l.y) > hw+pad) continue;
-    float sd = sdNail(l, hl, hw);
+    float ys = 1.0 + uNT[i]*clamp(l.x/hl,-1.,1.);
+    l.y /= ys;
+    float sd = sdNail(l, hl, hw)*min(ys,1.0);
     float u = clamp(l.y/hw,-1.,1.), v = clamp(l.x/hl*0.5+0.5,0.,1.);
     // soft contact shadow where the lacquer meets the skin (not past the free edge)
     float sh = exp(-pow(max(sd,0.)/(hw*0.11),2.0))*0.13*B.z*smoothstep(0.95,0.55,v);
@@ -215,18 +218,18 @@ void main(){
     float ao = mix(0.84,1.0,rim)*mix(0.9,1.0,smoothstep(0.0,0.16,v));
     float ends = smoothstep(0.03,0.2,v)*smoothstep(1.0,0.8,v);
 
-    vec3 c = uA; float gloss = 1.0, rough = 0.05, keep = 0.18, alpha = uOpacity;
+    vec3 c = uA; float gloss = 1.0, rough = 0.05, keep = 0.07, alpha = uOpacity;
     vec2 g = l/hw*13.0 + B.w*37.0; // flakes stick to the nail
-    if (uFinish == 1) { gloss = 0.07; rough = 0.5; keep = 0.16; }
+    if (uFinish == 1) { gloss = 0.07; rough = 0.5; keep = 0.06; }
     else if (uFinish == 2) {
       float env = 0.5+0.5*cos(R.x*3.4 + R.y*1.3 + 0.6 + (uAnim > 0.5 ? sin(uTime*0.9)*0.8 : 0.));
       env = mix(env, 1.0, smoothstep(0.75,1.0,n.z)*0.3);
-      c = mix(uA*0.45, uB, clamp(env,0.,1.)); gloss = 1.3; keep = 0.14; alpha = 1.0;
+      c = mix(uA*0.45, uB, clamp(env,0.,1.)); gloss = 1.3; keep = 0.06; alpha = 1.0;
     } else if (uFinish == 3) {
       float h1 = hash(floor(g)), h2 = hash(floor(g*0.47)+11.0);
       float tw = 0.5+0.5*sin(h1*40.0 + atan(ax.y,ax.x)*9.0 + A.x*0.03 + uTime*(uAnim > 0.5 ? 3.0 : 0.6));
       float sp = step(0.80,h1)*(0.35+0.65*tw) + step(0.9,h2)*0.4;
-      c = mix(uA*0.86, uB, clamp(sp,0.,1.)) + vec3(1.0)*step(0.965,h1)*tw*0.55; keep = 0.16; alpha = 1.0;
+      c = mix(uA*0.86, uB, clamp(sp,0.,1.)) + vec3(1.0)*step(0.965,h1)*tw*0.55; keep = 0.06; alpha = 1.0;
     } else if (uFinish == 4) {
       float edge = 0.73+0.10*u*u;
       float tip = smoothstep(edge-0.03, edge+0.03, v);
@@ -245,8 +248,8 @@ void main(){
     float sx = (R.x-Ll.x*1.5)/(0.07+rough), sy = (R.y-Ll.y*0.5)/0.7;
     float streak = exp(-sx*sx-sy*sy)*ends;
     float fill = exp(-pow((R.x+Ll.x*0.9)/0.34,2.0))*0.05*ends;
-    float real = smoothstep(1.2,1.6,L/Lavg)*L*0.3; // highlights already in the photo
-    vec3 spec = vec3(1.0,0.985,0.96)*((streak*0.68+fill)*E + real)*gloss;
+    float real = smoothstep(1.25,1.7,L/Lavg)*L*0.12; // highlights already in the photo
+    vec3 spec = vec3(1.0,0.985,0.96)*((streak*0.5+fill)*E + real)*gloss;
     spec += vec3(1.0)*fres*0.16*E*min(gloss,1.0)*rim;
     if (uAnim > 0.5 && uFinish != 1) {
       // a little star of light that drifts over each nail now and then
@@ -293,7 +296,7 @@ export class NailEngine {
   private live = false; private tick = 0; private lastTick = -1; private clock = 0;
   private lastVideoTime = -1; private lastTrack = 0; private lastDraw = 0; private t0 = performance.now();
   private backVotes = 0; // which way the knuckles wind when the back of the hand faces the camera (learned)
-  private na = new Float32Array(SLOTS * 4); private nb = new Float32Array(SLOTS * 4);
+  private na = new Float32Array(SLOTS * 4); private nb = new Float32Array(SLOTS * 4); private nt = new Float32Array(SLOTS);
   public segMs = 0; public nailCount = 0;
 
   constructor(private canvas: HTMLCanvasElement, private onHint: (h: Hint) => void, private onError: (m: string) => void) {
@@ -309,7 +312,7 @@ export class NailEngine {
     gl.attachShader(p, sh(gl.VERTEX_SHADER, VERT)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, FRAG)); gl.linkProgram(p);
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) || "link");
     gl.useProgram(p);
-    for (const n of ["uVideo", "uHand", "uRes", "uScale", "uA", "uB", "uFinish", "uCount", "uOpacity", "uBeauty", "uHandOn", "uHandPx", "uCompare", "uMirror", "uPx", "uTime", "uAnim", "uNA", "uNB"]) this.uni[n] = gl.getUniformLocation(p, n);
+    for (const n of ["uVideo", "uHand", "uRes", "uScale", "uA", "uB", "uFinish", "uCount", "uOpacity", "uBeauty", "uHandOn", "uHandPx", "uCompare", "uMirror", "uPx", "uTime", "uAnim", "uNA", "uNB", "uNT"]) this.uni[n] = gl.getUniformLocation(p, n);
     const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     const loc = gl.getAttribLocation(p, "aPos"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
@@ -707,7 +710,7 @@ export class NailEngine {
       if (usedN.has(p.n) || usedS.has(p.slot)) continue;
       const hand = this.hands.find((h) => h.id === ((p.slot / 5) | 0));
       if (!hand) continue;
-      const fit = fitNail(nails[p.n], pend.frames[p.slot]!);
+      const fit = fitNail(nails[p.n], pend.frames[p.slot]!, p.slot % 5 === 0 ? 1.1 : 0.5);
       if (!fit) continue;
       usedN.add(p.n); usedS.add(p.slot);
       this.learn(hand.fingers[p.slot % 5], fit);
@@ -744,7 +747,7 @@ export class NailEngine {
         // length and width along the chosen direction
         const vl = ux * ux * sxx + 2 * ux * uy * sxy + uy * uy * syy, vw = uy * uy * sxx - 2 * ux * uy * sxy + ux * ux * syy;
         L = Math.max(4, FP * Math.sqrt(Math.max(1, vl - q))); Wd = Math.max(3, FQ * Math.sqrt(Math.max(1, vw - q)));
-        const nail: Nail = { cp: 0, cq: 0, hl: 1, hw: 1 };
+        const nail: Nail = { cp: 0, cq: 0, hl: 1, hw: 1, rot: 0, tp: 0 };
         const f: Finger = { frame: { ox: n.cx, oy: n.cy, ax: ux * L, ay: uy * L, bx: -uy * Wd, by: ux * Wd }, width: Wd, target: nail, cur: { ...nail }, obs: 1, miss: 0, strike: 0, fade: 1 };
         if (!this.still) {
           // the same nail as before? (compare with where it was when the finder took its look)
@@ -802,7 +805,7 @@ export class NailEngine {
     // one odd reading against a well-known nail is ignored; a second in a row is believed
     if (dev > 0.45 && f.obs >= 3 && f.strike < 1 && !this.still) { f.strike++; return; }
     const k = this.still ? 0.5 : f.obs < 2 ? 0.55 : Math.min(0.7, 0.28 + dev * 1.2);
-    t.cp += (fit.cp - t.cp) * k; t.cq += (fit.cq - t.cq) * k; t.hl += (fit.hl - t.hl) * k; t.hw += (fit.hw - t.hw) * k;
+    t.cp += (fit.cp - t.cp) * k; t.cq += (fit.cq - t.cq) * k; t.hl += (fit.hl - t.hl) * k; t.hw += (fit.hw - t.hw) * k; t.rot += (fit.rot - t.rot) * k; t.tp += (fit.tp - t.tp) * k;
     f.obs++; f.strike = 0;
     if (this.still) f.cur = { ...t };
   }
@@ -813,7 +816,8 @@ export class NailEngine {
     if (!fr || !n) return null;
     const al = Math.hypot(fr.ax, fr.ay), ac = Math.hypot(fr.bx, fr.by);
     if (al < 1e-3) return null;
-    return [fr.ox + fr.ax * n.cp + fr.bx * n.cq, fr.oy + fr.ay * n.cp + fr.by * n.cq, fr.ax / al, fr.ay / al, n.hl * al, n.hw * ac];
+    const ux = fr.ax / al, uy = fr.ay / al, c = Math.cos(n.rot), sn = Math.sin(n.rot);
+    return [fr.ox + fr.ax * n.cp + fr.bx * n.cq, fr.oy + fr.ay * n.cp + fr.by * n.cq, ux * c - uy * sn, ux * sn + uy * c, n.hl * al, n.hw * ac];
   }
 
   private render(W: number, H: number, now: number) {
@@ -840,12 +844,13 @@ export class NailEngine {
       f.fade = this.still ? want : f.fade + (want - f.fade) * ease(dt, want ? 0.07 : 0.13);
       if (f.cur && f.target && !this.still) {
         const k = ease(dt, 0.11), c = f.cur, t = f.target;
-        c.cp += (t.cp - c.cp) * k; c.cq += (t.cq - c.cq) * k; c.hl += (t.hl - c.hl) * k; c.hw += (t.hw - c.hw) * k;
+        c.cp += (t.cp - c.cp) * k; c.cq += (t.cq - c.cq) * k; c.hl += (t.hl - c.hl) * k; c.hw += (t.hw - c.hw) * k; c.rot += (t.rot - c.rot) * k; c.tp += (t.tp - c.tp) * k;
       }
       const g = f.fade > 0.01 ? this.geom(f) : null;
       if (!g) return;
       this.na.set([g[0], g[1], g[2], g[3]], slot * 4);
       this.nb.set([Math.max(1, g[4]), Math.max(1, g[5]), f.fade, (slot * 0.618) % 1], slot * 4);
+      this.nt[slot] = f.cur ? f.cur.tp : 0;
       count = Math.max(count, slot + 1);
     };
     if (this.hands.length && !this.still) this.free = [];
@@ -895,7 +900,7 @@ export class NailEngine {
     gl.uniform2f(u.uRes, W, H); gl.uniform2f(u.uScale, sx, sy); gl.uniform1f(u.uPx, (W * sx) / cw);
     gl.uniform1f(u.uTime, ((now - this.t0) / 1000) % 3600); gl.uniform1f(u.uAnim, this.animated && !this.still ? 1 : 0);
     gl.uniform1i(u.uCount, count);
-    gl.uniform4fv(u.uNA, this.na); gl.uniform4fv(u.uNB, this.nb);
+    gl.uniform4fv(u.uNA, this.na); gl.uniform4fv(u.uNB, this.nb); gl.uniform1fv(u.uNT, this.nt);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
@@ -921,21 +926,42 @@ export class NailEngine {
 }
 
 /** Measure a found nail in its finger's frame: weighted centre and spread give centre, length and width. */
-function fitNail(n: Found, at: Frame): Nail | null {
+function fitNail(n: Found, at: Frame, maxRot: number): Nail | null {
   const a2 = at.ax * at.ax + at.ay * at.ay, b2 = at.bx * at.bx + at.by * at.by;
   if (a2 < 1 || b2 < 1) return null;
-  let sp = 0, sq = 0, spp = 0, sqq = 0, sw = 0;
-  for (let i = 0; i < n.w.length; i++) {
-    const dx = n.px[i] - at.ox, dy = n.py[i] - at.oy, w = n.w[i];
-    const p = (dx * at.ax + dy * at.ay) / a2, q = (dx * at.bx + dy * at.by) / b2;
-    sp += p * w; sq += q * w; spp += p * p * w; sqq += q * q * w; sw += w;
-  }
-  const cp = sp / sw, cq = sq / sw;
+  let mx = 0, my = 0, sw = 0;
+  for (let i = 0; i < n.w.length; i++) { mx += n.px[i] * n.w[i]; my += n.py[i] * n.w[i]; sw += n.w[i]; }
+  mx /= sw; my /= sw;
+  let sxx = 0, syy = 0, sxy = 0;
+  for (let i = 0; i < n.w.length; i++) { const dx = n.px[i] - mx, dy = n.py[i] - my, w = n.w[i]; sxx += dx * dx * w; syy += dy * dy * w; sxy += dx * dy * w; }
   // take off the spread that comes from the mask's own coarse cells
   const cell2 = n.cell * n.cell / 12;
-  const hl = FP * Math.sqrt(Math.max(1e-6, spp / sw - cp * cp - cell2 / a2));
-  const hw = FQ * Math.sqrt(Math.max(1e-6, sqq / sw - cq * cq - cell2 / b2));
+  sxx = sxx / sw - cell2; syy = syy / sw - cell2; sxy /= sw;
+  // The nail's own long axis. A nail seen at an angle (a thumb above all) does not lie along the
+  // line between the two landmarks, so when the outline is clearly longer one way, follow it.
+  const al = Math.sqrt(a2), ux = at.ax / al, uy = at.ay / al;
+  const mid = (sxx + syy) / 2, dev = Math.hypot((sxx - syy) / 2, sxy);
+  const elong = Math.sqrt((mid + dev) / Math.max(1e-6, mid - dev));
+  const th = 0.5 * Math.atan2(2 * sxy, sxx - syy);
+  let px = Math.cos(th), py = Math.sin(th);
+  if (px * ux + py * uy < 0) { px = -px; py = -py; }
+  const trust = Math.min(1, Math.max(0, (elong - 1.2) / 0.3));
+  const rot = Math.max(-maxRot, Math.min(maxRot, Math.atan2(ux * py - uy * px, ux * px + uy * py))) * trust * trust * (3 - 2 * trust);
+  const dx = ux * Math.cos(rot) - uy * Math.sin(rot), dy = ux * Math.sin(rot) + uy * Math.cos(rot);
+  const vl = dx * dx * sxx + 2 * dx * dy * sxy + dy * dy * syy, vw = dy * dy * sxx - 2 * dx * dy * sxy + dx * dx * syy;
+  // taper: is the half towards the tip wider or narrower than the half towards the cuticle?
+  let st = 0, wt = 0, sb = 0, wb = 0;
+  for (let i = 0; i < n.w.length; i++) {
+    const ex = n.px[i] - mx, ey = n.py[i] - my, l = ex * dx + ey * dy, c = -ex * dy + ey * dx, w = n.w[i];
+    if (l > 0) { st += c * c * w; wt += w; } else { sb += c * c * w; wb += w; }
+  }
+  const qt = Math.sqrt(Math.max(1e-6, st / Math.max(1e-6, wt))), qb = Math.sqrt(Math.max(1e-6, sb / Math.max(1e-6, wb)));
+  const tp = Math.max(-0.2, Math.min(0.2, 1.3 * (qt - qb) / (qt + qb)));
+  const GROW = 1.04; // paint a hair past the measured edge, so no natural nail peeks out
+  const hl = GROW * FP * Math.sqrt(Math.max(1e-6, vl)) / al, hw = GROW * FQ * Math.sqrt(Math.max(1e-6, vw)) / Math.sqrt(b2);
+  const ox = mx - at.ox, oy = my - at.oy;
+  const cp = (ox * at.ax + oy * at.ay) / a2, cq = (ox * at.bx + oy * at.by) / b2;
   // not nail-like for this finger: ignore
-  if (!(hw > 0.1 && hw < 0.62 && hl > 0.07 && hl < 1.3 && Math.abs(cq) < 0.5 && cp > -1.3 && cp < 0.6)) return null;
-  return { cp, cq, hl, hw: Math.min(hw, 0.5) };
+  if (!(hw > 0.08 && hw < 0.66 && hl > 0.07 && hl < 1.4 && Math.abs(cq) < 0.6 && cp > -1.3 && cp < 0.6)) return null;
+  return { cp, cq, hl, hw: Math.min(hw, 0.52), rot, tp };
 }
