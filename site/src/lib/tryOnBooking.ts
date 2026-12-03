@@ -1,5 +1,5 @@
 import type { Lang } from "./i18n";
-import { artColours, hairStyles, nailArts, nailCharms, nailDesigns, nailLengths, nailShapes } from "./tryon";
+import { artColours, haircutColours, hairStyles, nailArts, nailCharms, nailDesigns, nailLengths, nailShapes } from "./tryon";
 import { nameOf, tryonDicts } from "./tryonText";
 
 const fields = [nailDesigns, nailShapes, nailLengths, nailArts, nailCharms, artColours] as const;
@@ -39,9 +39,13 @@ export function nailBookingNote(lookId: string | null, lang: Lang): string {
 // Never carry the uploaded photo or a generated image into a booking.
 export function hairBookingNote(lookId: string | null, serviceId: string | null, lang: Lang): string {
   if (!lookId || lookId.length > 40 || !["haircut", "coiffure"].includes(serviceId ?? "")) return "";
-  if (["balayage", "copper", "platinum"].includes(lookId) || (serviceId === "coiffure" && lookId !== "updo")) return "";
-  const style = hairStyles.find(({ id }) => id === lookId);
+  const [cutId, tintId, extra] = lookId.split(".");
+  if (extra !== undefined || ["balayage", "copper", "platinum"].includes(cutId) || (serviceId === "coiffure" && cutId !== "updo")) return "";
+  const style = hairStyles.find(({ id }) => id === cutId);
+  const tint = haircutColours.find(({ id }) => id === tintId);
+  if (tintId !== undefined && !tint) return "";
   if (!style) return "";
   const prefix = lang === "el" ? "Στυλ από τη δοκιμή μαλλιών" : "Hair try-on look";
-  return `${prefix}: ${nameOf(tryonDicts[lang], `hair:${style.id}`, style.name)}`;
+  const cut = `${prefix}: ${nameOf(tryonDicts[lang], `hair:${style.id}`, style.name)}`;
+  return tint ? `${cut} · ${lang === "el" ? "Χρώμα" : "Colour"}: ${lang === "el" ? tint.nameEl : tint.name}` : cut;
 }

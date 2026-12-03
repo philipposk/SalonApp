@@ -128,6 +128,16 @@ export type HairStyle = {
   prompt: string;
 };
 
+export const haircutColours = [
+  { id: "copper", hex: "#a95032", name: "Copper", nameEl: "Χάλκινο", prompt: "a natural warm copper with reddish-gold highlights" },
+  { id: "chestnut", hex: "#704634", name: "Chestnut", nameEl: "Καστανό", prompt: "a rich chestnut brown with subtle warm undertones" },
+  { id: "honey", hex: "#bc8a50", name: "Honey blonde", nameEl: "Μελί ξανθό", prompt: "a warm honey blonde with soft golden tones" },
+  { id: "platinum", hex: "#d9d2c5", name: "Platinum blonde", nameEl: "Πλατινέ ξανθό", prompt: "a cool platinum blonde with soft neutral shadows" },
+  { id: "burgundy", hex: "#6b2337", name: "Burgundy", nameEl: "Βυσσινί", prompt: "a deep burgundy wine shade with restrained red-violet undertones" },
+  { id: "espresso", hex: "#34251f", name: "Espresso", nameEl: "Εσπρέσο", prompt: "a deep espresso brown that retains fine strand definition" },
+] as const;
+export type HaircutColour = (typeof haircutColours)[number];
+
 const KEEP_FRAME =
   "Keep precisely the same person, face, facial features, skin colour and texture, expression, pose, crop, camera angle, perspective, subject position and scale, lighting, clothing, accessories and background. " +
   "No zoom, recentering, cropping, skin smoothing, makeup, beauty filter, retouching or restyling of the photo. If there are plain padding borders, keep them exactly where they are. ";
@@ -152,9 +162,14 @@ export const hairStyles: HairStyle[] = [
   { id: "updo", name: "Event updo", hint: "Elegant bun", swatch: "linear-gradient(160deg,#3b2b23,#9b7457)", prompt: "Style this person's hair into an elegant, polished low bun updo with a few soft face-framing strands." },
 ];
 
-export const hairPrompt = (s: HairStyle) => COLOUR_STYLE_IDS.has(s.id)
-  ? `${KEEP_FRAME}${s.prompt} Change only the hair colour and keep its existing shape and texture. Return one realistic photograph.`
-  : `${KEEP_FRAME}${s.prompt} ${NATURAL_HAIR}${ONLY_HAIR}`;
+export function hairPrompt(s: HairStyle, colour?: HaircutColour) {
+  if (COLOUR_STYLE_IDS.has(s.id)) return `${KEEP_FRAME}${s.prompt} Change only the hair colour and keep its existing shape and texture. Return one realistic photograph.`;
+  if (!colour) return `${KEEP_FRAME}${s.prompt} ${NATURAL_HAIR}${ONLY_HAIR}`;
+  const cut = s.prompt.replace(/^Change only the haircut to /, "Change the haircut to ");
+  return `${KEEP_FRAME}${cut} Colour only the resulting hair ${colour.prompt}, from roots to ends, in the same edit. ` +
+    "Keep believable strand detail, density, highlights and shadows; match the original sharpness, grain and lighting. Do not recolour brows, lashes, skin or any other part of the photograph. " +
+    ONLY_HAIR.replace("the haircut or styling", "the haircut, styling and hair colour");
+}
 
 // Defaults; the server can override them with TRYON_PER_VISITOR_DAY / TRYON_DAILY_CAP.
 export const TRYON_PER_VISITOR_DAY = 8;

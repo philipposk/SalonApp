@@ -28,3 +28,9 @@ test("photo URLs and arbitrary text, colours and incompatible services never pop
     assert.equal(hairBookingNote(look, service, "en"), "");
   }
 });
+
+test("hair note adds only an approved colour to a valid cut", () => {
+  assert.equal(hairBookingNote("french-bob.copper", "haircut", "en"), "Hair try-on look: French bob · Colour: Copper");
+  assert.match(hairBookingNote("bob.burgundy", "haircut", "el"), /Χρώμα: Βυσσινί$/);
+  for (const id of ["bob.", "bob.any", "bob.copper.", "bob.https://example.com/a"]) assert.equal(hairBookingNote(id, "haircut", "en"), "");
+});
