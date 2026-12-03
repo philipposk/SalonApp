@@ -2,6 +2,8 @@
 /* eslint-disable @next/next/no-img-element */
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { useA } from "@/lib/i18n-admin";
+import { STAFF_AVATAR_PRESETS, type StaffAvatarPreset } from "@/lib/staff-avatar-presets";
+import { useLang } from "./Lang";
 import { sb } from "@/lib/supabase";
 import type { Staff } from "@/lib/types";
 import { Avatar } from "./Avatar";
@@ -118,6 +120,7 @@ export function useStaffMedia(initial: Media) {
   return {
     portrait: urlOf(draft.portrait), gallery: draft.gallery.map((item) => urlOf(item)!),
     processing, dirty, error, pick, upload, accept,
+    choosePreset: (portrait: StaffAvatarPreset) => change((d) => ({ ...d, portrait })),
     removePortrait: () => change((d) => ({ ...d, portrait: null })),
     removeGallery: (index: number) => change((d) => ({ ...d, gallery: d.gallery.filter((_, n) => n !== index) })),
   };
@@ -127,15 +130,39 @@ type Editor = ReturnType<typeof useStaffMedia>;
 
 export function StaffPortraitFields({ editor, name, saving }: { editor: Editor; name: string; saving: boolean }) {
   const a = useA();
+  const greek = useLang() === "el";
   const disabled = editor.processing || saving;
+  const camera = greek ? "Βγάλε φωτογραφία" : "Take a photo";
+  const library = greek ? "Φωτοθήκη" : "Photo Library";
+  const pickerClass = `btn-ghost min-h-11 cursor-pointer focus-within:ring-2 focus-within:ring-accent ${disabled ? "opacity-50" : ""}`;
   return (
-    <div className="flex flex-wrap items-center gap-3 sm:gap-5">
-      <Avatar name={name} src={editor.portrait} size={80} />
-      <label className={`btn-ghost min-h-11 cursor-pointer focus-within:ring-2 focus-within:ring-accent ${disabled ? "opacity-50" : ""}`}>
-        {editor.processing ? a("Preparing photos…") : a("Change photo")}
-        <input aria-label={a("Change photo")} type="file" accept="image/*" className="sr-only" disabled={disabled} onChange={(event) => void editor.pick(event, "portrait")} />
-      </label>
-      {editor.portrait && <button type="button" disabled={disabled} onClick={editor.removePortrait} className="min-h-11 px-2 text-sm text-muted hover:text-ink disabled:opacity-50">{a("Remove")}</button>}
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2 sm:gap-4">
+        <Avatar name={name} src={editor.portrait} size={80} />
+        <label className={pickerClass}>
+          {camera}
+          <input aria-label={camera} type="file" accept="image/*" capture="user" className="sr-only" disabled={disabled} onChange={(event) => void editor.pick(event, "portrait")} />
+        </label>
+        <label className={pickerClass}>
+          {library}
+          <input aria-label={library} type="file" accept="image/*" className="sr-only" disabled={disabled} onChange={(event) => void editor.pick(event, "portrait")} />
+        </label>
+        {editor.portrait && <button type="button" disabled={disabled} onClick={editor.removePortrait} className="min-h-11 px-2 text-sm text-muted hover:text-ink disabled:opacity-50">{a("Remove")}</button>}
+        {editor.processing && <span role="status" className="text-sm text-muted">{a("Preparing photos…")}</span>}
+      </div>
+      <fieldset disabled={disabled} className="min-w-0">
+        <legend className="mb-2 text-sm font-medium">{greek ? "Εικονογραφημένα πορτρέτα" : "Illustrated portraits"}</legend>
+        <div className="flex flex-wrap gap-2">
+          {STAFF_AVATAR_PRESETS.map((preset, index) => (
+            <button type="button" key={preset} onClick={() => editor.choosePreset(preset)}
+              aria-label={greek ? `Πορτρέτο ${index + 1}` : `Portrait ${index + 1}`}
+              aria-pressed={editor.portrait === preset}
+              className="rounded-full border-2 border-transparent p-0.5 aria-pressed:border-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50">
+              <Avatar name="" src={preset} size={44} decorative />
+            </button>
+          ))}
+        </div>
+      </fieldset>
     </div>
   );
 }

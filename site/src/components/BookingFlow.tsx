@@ -263,7 +263,7 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
                       <span className="min-w-0">
                         <span className="block truncate text-sm font-medium">{name}</span>
                         <span className="block text-xs text-muted">{staffTitle(title, lang)}</span>
-                        <span className="block text-[11px] text-accent underline underline-offset-2">{lang === "el" ? "Προφίλ" : "Profile"}</span>
+                        <span className="block text-[11px] font-medium text-accent">{lang === "el" ? "Προφίλ" : "Profile"}</span>
                       </span>
                     </StaffProfilePreview>
                     <button type="button" aria-label={lang === "el" ? `Επιλογή: ${name}` : `Choose: ${name}`} onClick={choose}

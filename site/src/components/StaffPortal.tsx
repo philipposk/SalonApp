@@ -242,7 +242,7 @@ export function ProfileEditor({ staff, services, uid, onSave }: { staff: Staff; 
             <L label={a("Name")}><input className="input" value={d.name} onChange={(e) => set({ name: e.target.value })} /></L>
             <L label={a("Job title")}><input className="input" value={d.title} onChange={(e) => set({ title: e.target.value })} /></L>
           </div>
-          <L label={a("Short bio (shown on your page)")}><textarea rows={4} className="input" value={d.bio} onChange={(e) => set({ bio: e.target.value })} /></L>
+          <label className="grid gap-1"><span className="sr-only">{a("Short bio")}</span><textarea rows={4} className="input placeholder:text-muted" placeholder={a("Short bio (shown on your page)")} value={d.bio} onChange={(e) => set({ bio: e.target.value })} /></label>
           <L label={a("What you're great at")}>
             <div className="flex flex-wrap gap-2">
               {d.specialties.map((t) => <button key={t} onClick={() => set({ specialties: d.specialties.filter((x) => x !== t) })} className="chip gap-1 hover:border-accent">{t} <CloseIcon size={12} /></button>)}
@@ -255,7 +255,7 @@ export function ProfileEditor({ staff, services, uid, onSave }: { staff: Staff; 
         <Block title={a("Social links")}>
           <StaffSocialFields editor={socials} disabled={state === "saving"} />
         </Block>
-        <Block title={a("My work (gallery)")}>
+        <Block title={a("My work")}>
           <StaffGalleryFields editor={media} saving={state === "saving"} />
         </Block>
         <Block title={a("When I work")}>
@@ -394,7 +394,7 @@ function TeamAdmin({ uid, onStaffSave }: { uid: string; onStaffSave: (id: string
         <input required type="email" className="input" placeholder={a("Their email (for sign in)")} value={n.email} onChange={(e) => setN({ ...n, email: e.target.value })} />
         <button className="btn-primary">{a("Add and invite")}</button>
       </form>
-      <p className="-mt-3 text-sm text-muted">{a("Only people on this list can sign in at /admin. Adding someone emails them a sign-in invite.")}</p>
+      <p className="-mt-3 text-sm text-muted">{a("Only people on this list can sign in at /admin.")}</p>
       {msg && <p className="text-sm text-accent">{msg}</p>}
       {rows.map((s) => (
         <div key={s.id} className="card flex flex-wrap items-center gap-4 p-4">

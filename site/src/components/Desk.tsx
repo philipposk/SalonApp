@@ -305,14 +305,14 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
   return (
     <>
       {narrow ? (
-        <header className="grid gap-2 border-b border-line bg-surface px-3 pb-2 pt-[max(env(safe-area-inset-top),8px)]">
+        <header className="grid gap-1 border-b border-line bg-surface px-2 pb-1 pt-[max(env(safe-area-inset-top),8px)]">
           <div className="flex items-center gap-2">
             <DayNav compact day={day} isToday={isToday} today={today} onPick={(k) => setPicked(keyOf(k) === keyOf(today) ? null : k)} />
             <a href="/admin" aria-label={a("Close the desk and go to admin")} className="btn-ghost h-11 w-11 shrink-0 !p-0"><CloseIcon size={20} /></a>
           </div>
           <div className="flex items-center gap-2">
-            <button onClick={() => setBlocking(true)} disabled={!blockable.length} className="btn-ghost h-11 flex-1 justify-center !px-3 !text-base">{a("Block time")}</button>
-            <button onClick={() => setDraft({})} className="btn-primary h-11 flex-[1.3] justify-center !px-3 !text-base"><PlusIcon size={18} /> {a("New booking")}</button>
+            <button onClick={() => setBlocking(true)} disabled={!blockable.length} className="btn-ghost h-11 flex-1 justify-center !px-2 !text-sm">{a("Block time")}</button>
+            <button onClick={() => setDraft({})} className="btn-primary h-11 flex-[1.3] justify-center !px-2 !text-sm"><PlusIcon size={17} /> {a("New booking")}</button>
           </div>
           {cancelled.length > 0 && <button onClick={() => setShowCancelled(true)} className="justify-self-start text-sm text-muted underline underline-offset-4">{a("{0} cancelled", cancelled.length)}</button>}
         </header>
@@ -348,13 +348,13 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
         ) : (
           <>
           {narrow && cols.length > 1 && (
-            <div className="flex gap-2 overflow-x-auto border-b border-line bg-bg px-3 py-2 [scrollbar-width:none]" role="group" aria-label={a("Team")}>
+            <div className="flex gap-1.5 overflow-x-auto border-b border-line bg-bg px-2 py-0.5 [scrollbar-width:none]" role="group" aria-label={a("Team")}>
               {cols.map(({ s }) => {
                 const n = shown.filter((r) => r.staff_id === s.id && !isBlock(r)).length + hidden.filter((b) => b.staff_id === s.id).length;
                 const on = s.id === focusId;
                 return (
                   <button key={s.id} aria-pressed={on} onClick={() => setFocus(s.id)}
-                    className={`flex h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-base ${on ? "border-accent bg-accent text-accent-ink" : "border-line bg-surface"}`}>
+                    className={`flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm ${on ? "border-accent bg-accent text-accent-ink" : "border-line bg-surface"}`}>
                     {s.name}<span className={`rounded-full px-1.5 text-xs tabular-nums ${on ? "bg-accent-ink/20" : "bg-soft text-muted"}`}>{n}</span>
                   </button>
                 );
@@ -391,7 +391,7 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
 }
 
 function Bar({ children, strong }: { children: React.ReactNode; strong?: boolean }) {
-  return <div className={`border-b border-line px-5 py-2 text-base ${strong ? "bg-accent text-accent-ink" : "bg-soft text-ink"}`}>{children}</div>;
+  return <div className={`border-b border-line px-2 py-1 text-xs leading-snug md:px-5 md:py-2 md:text-base md:leading-normal ${strong ? "bg-accent text-accent-ink" : "bg-soft text-ink"}`}>{children}</div>;
 }
 
 // Day switcher: back, the date (tap for a calendar), forward, and a way home to today.
@@ -459,9 +459,10 @@ function Grid({ cols, rows, hidden, lo, hi, now, isToday, dayId, step, onOpen, o
     measure(); const ro = new ResizeObserver(measure); ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const HEAD = narrow ? 64 : 84, PAD = 14, TIME = narrow ? 58 : 66, COL = narrow ? 0 : 150;
-  // The whole day fits the screen when it can; otherwise it scrolls, so a half-hour visit stays readable.
-  const scale = Math.max(1.8, room ? (room - HEAD - PAD * 2) / (hi - lo) : 0);
+  const HEAD = narrow ? 52 : 84, PAD = narrow ? 10 : 14, TIME = narrow ? 49 : 66, COL = narrow ? 0 : 150;
+  // Fit the day where possible. A phone shows more hours without changing browser zoom.
+  const scale = Math.max(narrow ? 1.4 : 1.8, room ? (room - HEAD - PAD * 2) / (hi - lo) : 0);
+  const summary = narrow ? "text-xs" : "text-base";
   const nowMin = minOf(now);
   const nowIn = isToday && nowMin >= lo && nowMin <= hi;
   // Open on the current time: once per day shown, after the size is known.
@@ -488,15 +489,15 @@ function Grid({ cols, rows, hidden, lo, hi, now, isToday, dayId, step, onOpen, o
             const next = isToday ? mine.find((r) => new Date(r.starts_at) > now) : undefined;
             const count = rows.filter((r) => r.staff_id === s.id && !isBlock(r)).length + hidden.filter((b) => b.staff_id === s.id).length;
             return (
-              <div key={s.id} className="flex min-w-0 flex-1 basis-0 items-center gap-3 border-l border-line px-3 lg:px-4" style={{ minWidth: COL }}>
+              <div key={s.id} className={`flex min-w-0 flex-1 basis-0 items-center gap-3 border-l border-line ${narrow ? "px-2" : "px-3 lg:px-4"}`} style={{ minWidth: COL }}>
                 {!narrow && <Avatar name={s.name} src={s.photo_url} size={44} className="shrink-0" />}
                 <div className="min-w-0">
-                  <div className={`truncate font-medium leading-tight ${narrow ? "text-lg" : "text-xl"}`}>{s.name}</div>
-                  {!isToday ? <div className="truncate text-base text-muted">{count === 0 ? a("No clients") : a(count > 1 ? "{0} clients" : "{0} client", count)}</div>
+                  <div className={`truncate font-medium leading-tight ${narrow ? "text-base" : "text-xl"}`}>{s.name}</div>
+                  {!isToday ? <div className={`truncate text-muted ${summary}`}>{count === 0 ? a("No clients") : a(count > 1 ? "{0} clients" : "{0} client", count)}</div>
                     : <>
-                      {cur && <div className="truncate text-base leading-snug">{a("Now:")} <b className="font-semibold">{cur.customer_name}</b> <span className="text-muted">{a("until {0}", fmtTime(new Date(cur.ends_at)))}</span></div>}
-                      {next ? <div className="truncate text-base leading-snug">{a("Next:")} <b className="font-semibold text-accent">{fmtTime(new Date(next.starts_at))}</b> {next.customer_name}</div>
-                        : <div className="truncate text-base leading-snug text-muted">{cur ? a("Nobody after that") : a("No more clients today")}</div>}
+                      {cur && <div className={`truncate leading-snug ${summary}`}>{a("Now:")} <b className="font-semibold">{cur.customer_name}</b> <span className="text-muted">{a("until {0}", fmtTime(new Date(cur.ends_at)))}</span></div>}
+                      {next ? <div className={`truncate leading-snug ${summary}`}>{a("Next:")} <b className="font-semibold text-accent">{fmtTime(new Date(next.starts_at))}</b> {next.customer_name}</div>
+                        : <div className={`truncate leading-snug text-muted ${summary}`}>{cur ? a("Nobody after that") : a("No more clients today")}</div>}
                     </>}
                 </div>
               </div>
@@ -510,7 +511,7 @@ function Grid({ cols, rows, hidden, lo, hi, now, isToday, dayId, step, onOpen, o
           {hours.slice(0, -1).map((m) => <div key={m} className="pointer-events-none absolute inset-x-0 border-t border-dashed border-line/60" style={{ top: y(m + 30) }} />)}
 
           <div className="sticky left-0 z-20 shrink-0 bg-bg" style={{ width: TIME }}>
-            {hours.map((m) => <div key={m} className={`absolute right-2 -translate-y-1/2 tabular-nums text-muted ${narrow ? "text-[15px]" : "text-lg"}`} style={{ top: y(m) }}>{clock(m)}</div>)}
+            {hours.map((m) => <div key={m} className={`absolute -translate-y-1/2 tabular-nums text-muted ${narrow ? "right-1.5 text-[13px]" : "right-2 text-lg"}`} style={{ top: y(m) }}>{clock(m)}</div>)}
           </div>
 
           {cols.map(({ s, hours: h }) => {
@@ -528,32 +529,33 @@ function Grid({ cols, rows, hidden, lo, hi, now, isToday, dayId, step, onOpen, o
                 <button aria-label={a("New booking with {0}", s.name)} className="absolute inset-0 block w-full cursor-pointer active:bg-accent/5"
                   onClick={(e) => { const box = e.currentTarget.getBoundingClientRect(); const m = lo + (e.clientY - box.top - PAD) / scale; onEmpty(s.id, Math.max(lo, Math.floor(m / step) * step)); }} />
                 {blocks.map((b) => {
-                  const top = y(b.start), height = Math.max(28, (b.end - b.start) * scale - 3);
-                  const style = { top, height, left: `calc(${(b.lane / b.of) * 100}% + 4px)`, width: `calc(${100 / b.of}% - 8px)` };
-                  if (!b.row) return <div key={b.key} style={style} className="absolute overflow-hidden rounded-xl border border-line bg-surface px-3 py-1 text-base text-muted"><span className="tabular-nums">{clock(b.start)}</span> {a("Booked")}</div>;
+                  const top = y(b.start), height = Math.max(narrow ? 24 : 28, (b.end - b.start) * scale - (narrow ? 2 : 3));
+                  const gutter = narrow ? 3 : 4;
+                  const style = { top, height, left: `calc(${(b.lane / b.of) * 100}% + ${gutter}px)`, width: `calc(${100 / b.of}% - ${gutter * 2}px)` };
+                  if (!b.row) return <div key={b.key} style={style} className={`absolute overflow-hidden rounded-xl border border-line bg-surface text-muted ${narrow ? "px-2 py-0.5 text-sm" : "px-3 py-1 text-base"}`}><span className="tabular-nums">{clock(b.start)}</span> {a("Booked")}</div>;
                   const r = b.row, st = r.status;
                   if (isBlock(r)) return (
-                    <button key={b.key} style={style} onClick={() => onOpen(r)} className="desk-off absolute overflow-hidden rounded-xl border-2 border-line px-3 py-1 text-left text-[17px] leading-tight text-ink active:scale-[.99]">
+                    <button key={b.key} style={style} onClick={() => onOpen(r)} className={`desk-off absolute overflow-hidden rounded-xl border-2 border-line text-left leading-tight text-ink active:scale-[.99] ${narrow ? "px-2 py-0.5 text-sm" : "px-3 py-1 text-[17px]"}`}>
                       <span className="font-semibold tabular-nums">{clock(b.start)}</span> {a("Not available")}{r.notes ? <span className="text-muted"> · {r.notes}</span> : null}
                     </button>
                   );
                   const live = st === "confirmed" && isToday && b.start <= nowMin && b.end > nowMin;
                   const late = st === "confirmed" && new Date(r.ends_at) < now; // finished but nobody marked it
-                  const two = height >= 50;
+                  const two = height >= (narrow ? 38 : 50);
                   return (
                     <button key={b.key} style={style} onClick={() => onOpen(r)}
-                      className={`absolute overflow-hidden rounded-xl px-3 text-left transition active:scale-[.99] ${two ? "py-1.5" : "py-0.5"} ${st === "confirmed" ? `border-l-[6px] border-accent bg-soft text-ink shadow-sm ${live ? "ring-2 ring-accent" : ""}` : st === "no_show" ? "border-2 border-dashed border-line bg-bg text-muted" : "border border-line bg-surface text-muted"}`}>
-                      <div className="flex items-center gap-2 text-[17px] leading-tight">
+                      className={`absolute overflow-hidden rounded-xl text-left transition active:scale-[.99] ${narrow ? "px-2 py-0.5" : two ? "px-3 py-1.5" : "px-3 py-0.5"} ${st === "confirmed" ? `${narrow ? "border-l-4" : "border-l-[6px]"} border-accent bg-soft text-ink shadow-sm ${live ? "ring-2 ring-accent" : ""}` : st === "no_show" ? "border-2 border-dashed border-line bg-bg text-muted" : "border border-line bg-surface text-muted"}`}>
+                      <div className={`flex items-center leading-tight ${narrow ? "gap-1.5 text-sm" : "gap-2 text-[17px]"}`}>
                         <span className="font-semibold tabular-nums">{clock(b.start)}</span>
                         <span className={`min-w-0 flex-1 truncate font-medium ${st === "no_show" ? "line-through" : ""}`}>{r.customer_name}</span>
                         {!!r.notes?.trim() && <span className="inline-flex shrink-0 text-muted" role="img" aria-label={a("Note from the client")} title={a("Note from the client")}><BookingNoteIcon /></span>}
-                        {st === "done" && <CheckIcon size={18} className="shrink-0" />}
-                        {st === "no_show" && <span className="shrink-0 text-sm">{a("No-show")}</span>}
+                        {st === "done" && <CheckIcon size={narrow ? 15 : 18} className="shrink-0" />}
+                        {st === "no_show" && <span className={`shrink-0 ${narrow ? "text-xs" : "text-sm"}`}>{a("No-show")}</span>}
                         {late && <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-accent-ink">{a("Done?")}</span>}
                         {st === "confirmed" && !!r.flags?.length && <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full border border-accent text-xs font-bold text-accent" aria-label={a("Needs a check")}>!</span>}
                       </div>
-                      {two && <div className="mt-0.5 truncate text-[15px] leading-tight opacity-80">{r.service_names}{r.member_id ? " · Club" : ""}</div>}
-                      {height >= 64 && !!r.notes?.trim() && <div className="truncate text-xs leading-tight text-muted">{r.notes}</div>}
+                      {two && <div className={`mt-0.5 truncate leading-tight opacity-80 ${narrow ? "text-xs" : "text-[15px]"}`}>{r.service_names}{r.member_id ? " · Club" : ""}</div>}
+                      {height >= (narrow ? 53 : 64) && !!r.notes?.trim() && <div className="truncate text-xs leading-tight text-muted">{r.notes}</div>}
                     </button>
                   );
                 })}
@@ -563,7 +565,7 @@ function Grid({ cols, rows, hidden, lo, hi, now, isToday, dayId, step, onOpen, o
 
           {nowIn && (
             <div className="pointer-events-none absolute inset-x-0 z-20 flex items-center" style={{ top: y(nowMin), transform: "translateY(-50%)" }}>
-              <span className="sticky left-0 shrink-0 text-right" style={{ width: TIME }}><span className="mr-1 rounded-full bg-accent px-2 py-1 text-base font-semibold tabular-nums text-accent-ink">{clock(nowMin)}</span></span>
+              <span className="sticky left-0 shrink-0 text-right" style={{ width: TIME }}><span className={`mr-1 rounded-full bg-accent font-semibold tabular-nums text-accent-ink ${narrow ? "px-1.5 py-0.5 text-xs" : "px-2 py-1 text-base"}`}>{clock(nowMin)}</span></span>
               <span className="h-[3px] flex-1 bg-accent" />
             </div>
           )}
@@ -582,12 +584,12 @@ function Drawer({ title, onClose, children, footer }: { title: React.ReactNode; 
     <div className="fixed inset-0 z-[90] flex justify-end" role="dialog" aria-modal>
       <button aria-label={a("Close")} className="absolute inset-0 bg-black/40" onClick={onClose} />
       <div className="relative flex h-full w-full max-w-[480px] flex-col border-l border-line bg-surface shadow-2xl">
-        <div className="flex items-start gap-3 border-b border-line p-5">
-          <div className="min-w-0 flex-1 text-2xl font-medium leading-tight">{title}</div>
-          <button onClick={onClose} aria-label={a("Close")} className="btn-ghost h-14 w-14 shrink-0 !p-0"><CloseIcon size={22} /></button>
+        <div className="flex items-start gap-3 border-b border-line p-3 md:p-5">
+          <div className="min-w-0 flex-1 text-xl font-medium leading-tight md:text-2xl">{title}</div>
+          <button onClick={onClose} aria-label={a("Close")} className="btn-ghost h-11 w-11 shrink-0 !p-0 md:h-14 md:w-14"><CloseIcon size={22} /></button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto p-5">{children}</div>
-        {footer && <div className="grid gap-3 border-t border-line p-5">{footer}</div>}
+        <div className="min-h-0 flex-1 overflow-y-auto p-3 md:p-5">{children}</div>
+        {footer && <div className="grid gap-2 border-t border-line p-3 pb-[max(env(safe-area-inset-bottom),12px)] md:gap-3 md:p-5">{footer}</div>}
       </div>
     </div>
   );
@@ -599,7 +601,7 @@ function Details({ r, staffName, now, onClose, onStatus, onCalled }: { r: Row; s
   const [busy, setBusy] = useState(false);
   const go = async (s: string) => { setBusy(true); await onStatus(s); setBusy(false); };
   const started = new Date(r.starts_at) <= now;
-  const big = "h-16 w-full rounded-2xl text-xl font-medium transition active:scale-[.99] disabled:opacity-40";
+  const big = "h-12 w-full rounded-2xl px-2 text-base font-medium transition active:scale-[.99] disabled:opacity-40 md:h-16 md:px-0 md:text-xl";
   const label: Record<string, string> = { done: a("Finished"), no_show: a("No-show"), cancelled: a("Cancelled") };
   return (
     <Drawer onClose={onClose}
@@ -624,7 +626,7 @@ function Details({ r, staffName, now, onClose, onStatus, onCalled }: { r: Row; s
       ) : <p className="text-lg">{a("This booking was cancelled.")}</p>}>
       <div className="grid gap-5 text-lg">
         {hasPhone(r.customer_phone)
-          ? <a href={`tel:${r.customer_phone}`} className="flex h-16 items-center justify-center gap-3 rounded-2xl border border-line text-xl font-medium active:bg-soft"><PhoneIcon size={22} /> {a("Call {0}", r.customer_phone)}</a>
+          ? <a href={`tel:${r.customer_phone}`} className="flex h-12 items-center justify-center gap-3 rounded-2xl border border-line text-base font-medium active:bg-soft md:h-16 md:text-xl"><PhoneIcon size={22} /> {a("Call {0}", r.customer_phone)}</a>
           : <div className="text-muted">{a("No phone number")}</div>}
         <Field label={a("Services")}>{r.service_names}</Field>
         {r.price != null && <Field label={a("Price")}>{Number(r.discount) ? <>{eur(pays(r))} <span className="text-muted">{a("(deal: {0} off {1})", eur(Number(r.discount)), eur(Number(r.price)))}</span></> : <>{a("from {0}", eur(Number(r.price)))}</>}</Field>}

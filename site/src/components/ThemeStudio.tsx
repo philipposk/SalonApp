@@ -80,7 +80,7 @@ export function ThemesAdmin() {
 
   return (
     <div className="grid gap-6">
-      <div className="pointer-events-none fixed inset-0 -z-10" aria-hidden><StoneCanvas vars={shown.vars} marble={cleanMarble(shown.marble)} maxDpr={1.25} /></div>
+      <div className="salon-stone-preview pointer-events-none fixed inset-0 -z-10" aria-hidden><StoneCanvas vars={shown.vars} marble={cleanMarble(shown.marble)} maxDpr={1.25} /></div>
       <EffectsAdmin mode={draft ? "hidden" : fxOpen ? "open" : "closed"} onOpen={() => { setNote(""); setFxOpen(true); }} onClose={() => setFxOpen(false)} />
       {fxOpen && !draft ? null : draft ? <><Editor key={draft.id} draft={draft} onChange={setDraft} onCancel={() => setDraft(null)} onSave={saveTheme} />{err && <p className="text-center text-sm font-medium text-accent" role="alert">{err}</p>}</> : (
         <>
@@ -110,7 +110,7 @@ export function ThemesAdmin() {
                       <span className="rounded-full px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider" style={on ? { background: rgb(x.vars.accent), color: rgb(x.vars["accent-ink"]) } : { color: rgb(x.vars.muted) }}>{on ? `${a("In use")}, ${a(side === "dark" ? "dark" : "light theme")}` : a(side === "dark" ? "dark" : "light theme")}</span>
                     </div>
                   </button>
-                  <div className="flex flex-wrap gap-x-4 gap-y-1 px-3 pb-2.5 pt-1.5 text-xs font-medium underline underline-offset-4" style={{ color: rgb(x.vars.muted) }}>
+                  <div className="flex flex-wrap gap-x-4 gap-y-1 px-3 pb-2.5 pt-1.5 text-xs font-medium" style={{ color: rgb(x.vars.muted) }}>
                     <button onClick={() => start(x, false)}>{a("Change colours")}</button>
                     {edited && <button onClick={() => remove(x.id)}>{a("Undo my changes")}</button>}
                     {!isBuiltIn(x.id) && <button onClick={() => { if (window.confirm(a("Delete \"{0}\"?", x.name))) remove(x.id); }}>{a("Delete")}</button>}

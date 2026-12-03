@@ -11,6 +11,7 @@ const quiet = (p: string) => p.startsWith("/book") || p.startsWith("/admin") || 
 // can step aside for the live one without a flash. Kept tiny and dependency-free.
 // ?fx=off turns the effects off, ?fx=force keeps them on even on a slow machine (for testing).
 export const fxBootScript = `(function(){try{var d=document.documentElement,q=location.search,p=location.pathname;
+if(p==='/'){try{var v=JSON.parse(new URLSearchParams(q).get('effects')||'null');if(v&&['normal','subtle','off'].includes(v.marble_intensity))d.dataset.marble=v.marble_intensity;}catch(e){}}
 if(/fx=off/.test(q))return;var c=navigator.connection||{};
 if(!/fx=force/.test(q)&&(matchMedia('(prefers-reduced-motion: reduce)').matches||c.saveData))return;
 d.classList.add('fx');if(!/^\\/(book|admin|staff)/.test(p))d.classList.add('fx-wait');}catch(e){}})();`;
