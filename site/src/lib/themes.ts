@@ -1,26 +1,124 @@
-// Colour themes, carried over from the app's palette options (Rose Gold, Lavender,
-// Gold, Emerald, Sapphire, pastels, charcoal...). Values are "r g b" for Tailwind.
-export type Theme = {
-  id: string;
-  name: string;
-  mood: string;
-  dark?: boolean;
-  vars: { bg: string; surface: string; ink: string; muted: string; line: string; accent: string; "accent-ink": string; soft: string };
+// Colour themes. Values are "r g b" for Tailwind. The salon's admin picks which light and
+// which dark theme visitors get (Admin > Themes), can edit these and add their own.
+// Everything a visitor needs is turned into a small stylesheet on the server, so the public
+// site pays nothing for the editor.
+export const VAR_KEYS = ["bg", "surface", "ink", "muted", "line", "accent", "accent-ink", "soft", "gold"] as const;
+export type VarKey = (typeof VAR_KEYS)[number];
+export type ThemeVars = Record<VarKey, string>;
+
+export const PATTERNS = ["marble", "silk", "agate", "mist"] as const;
+export type Pattern = (typeof PATTERNS)[number];
+// The moving stone behind the pages: which pattern, how fast it drifts, how large it is drawn,
+// how strong the veins are, how much it swirls, and an optional vein colour of its own.
+export type Marble = { pattern: Pattern; speed: number; scale: number; veins: number; flow: number; vein?: string };
+export const MARBLE: Marble = { pattern: "marble", speed: 1, scale: 1, veins: 1, flow: 1 };
+export const MARBLE_RANGE = { speed: [0, 3], scale: [0.4, 2.5], veins: [0, 2], flow: [0, 2] } as const;
+
+export type Theme = { id: string; name: string; mood: string; dark?: boolean; vars: ThemeVars; marble?: Partial<Marble>; custom?: boolean };
+export type ThemeSettings = { light?: string; dark?: string; allow_all?: boolean; custom?: Theme[] };
+
+const t = (id: string, name: string, mood: string, v: string, dark = false): Theme => {
+  const p = v.split("|").map((s) => s.trim());
+  return { id, name, mood, dark, vars: Object.fromEntries(VAR_KEYS.map((k, i) => [k, p[i]])) as ThemeVars };
 };
 
+// bg | surface | ink | muted | line | accent | accent-ink | soft | gold (ornament and small labels)
+// Every pair that carries text is kept at 4.5:1 or better.
 export const themes: Theme[] = [
-  { id: "marble", name: "Blush Marble", mood: "The studio look: blush marble and burgundy", vars: { bg: "250 241 237", surface: "255 251 248", ink: "60 20 27", muted: "128 92 94", line: "235 214 205", accent: "96 23 29", "accent-ink": "255 247 244", soft: "240 220 211" } },
-  { id: "rose-gold", name: "Rose Gold", mood: "Warm, soft and classic", vars: { bg: "253 248 245", surface: "255 255 255", ink: "43 31 33", muted: "120 99 101", line: "236 223 219", accent: "183 110 121", "accent-ink": "255 255 255", soft: "248 232 230" } },
-  { id: "blush", name: "Pastel Pink", mood: "Sweet and playful", vars: { bg: "255 246 249", surface: "255 255 255", ink: "58 30 44", muted: "128 92 110", line: "245 220 232", accent: "219 92 146", "accent-ink": "255 255 255", soft: "255 226 238" } },
-  { id: "lavender", name: "Lavender", mood: "Calm and dreamy", vars: { bg: "248 246 255", surface: "255 255 255", ink: "37 31 60", muted: "102 94 130", line: "228 222 245", accent: "124 92 196", "accent-ink": "255 255 255", soft: "236 230 255" } },
-  { id: "champagne", name: "Gold", mood: "Elegant and luxe", vars: { bg: "251 248 241", surface: "255 255 255", ink: "38 33 24", muted: "112 102 82", line: "233 225 205", accent: "166 128 52", "accent-ink": "255 255 255", soft: "245 236 212" } },
-  { id: "coral", name: "Coral", mood: "Sunny and fresh", vars: { bg: "255 249 246", surface: "255 255 255", ink: "51 30 24", muted: "125 96 86", line: "247 224 214", accent: "226 101 74", "accent-ink": "255 255 255", soft: "255 230 220" } },
-  { id: "emerald", name: "Emerald", mood: "Natural and serene", vars: { bg: "245 250 247", surface: "255 255 255", ink: "22 40 32", muted: "84 110 98", line: "214 232 222", accent: "36 128 88", "accent-ink": "255 255 255", soft: "219 240 228" } },
-  { id: "sapphire", name: "Sapphire", mood: "Crisp and modern", vars: { bg: "246 248 253", surface: "255 255 255", ink: "22 30 54", muted: "86 98 128", line: "220 227 243", accent: "40 84 190", "accent-ink": "255 255 255", soft: "224 233 252" } },
-  { id: "noir", name: "Charcoal", mood: "Bold, after-dark", dark: true, vars: { bg: "22 20 22", surface: "34 31 34", ink: "244 238 236", muted: "176 164 164", line: "58 53 56", accent: "226 160 170", "accent-ink": "34 20 24", soft: "52 42 46" } },
-  { id: "midnight", name: "Navy", mood: "Deep and polished", dark: true, vars: { bg: "14 21 38", surface: "22 31 52", ink: "236 240 250", muted: "160 172 200", line: "42 54 82", accent: "232 196 120", "accent-ink": "28 24 12", soft: "34 46 74" } },
+  t("marble", "Blush Marble", "The studio look: blush marble and burgundy", "250 241 237 | 255 251 248 | 60 20 27 | 124 88 90 | 235 214 205 | 96 23 29 | 255 247 244 | 240 220 211 | 160 88 98"),
+  t("rose-gold", "Rose Gold", "Warm, soft and classic", "253 248 245 | 255 255 255 | 43 31 33 | 120 99 101 | 236 223 219 | 158 84 97 | 255 255 255 | 248 232 230 | 160 96 84"),
+  t("blush", "Pastel Pink", "Sweet and playful", "255 246 249 | 255 255 255 | 58 30 44 | 128 92 110 | 245 220 232 | 190 58 116 | 255 255 255 | 255 226 238 | 172 82 122"),
+  t("lavender", "Lavender", "Calm and dreamy", "248 246 255 | 255 255 255 | 37 31 60 | 102 94 130 | 228 222 245 | 118 86 190 | 255 255 255 | 236 230 255 | 128 100 176"),
+  t("champagne", "Gold", "Elegant and luxe", "251 248 241 | 255 255 255 | 38 33 24 | 112 102 82 | 233 225 205 | 134 100 32 | 255 255 255 | 245 236 212 | 140 106 44"),
+  t("coral", "Coral", "Sunny and fresh", "255 249 246 | 255 255 255 | 51 30 24 | 125 96 86 | 247 224 214 | 192 72 46 | 255 255 255 | 255 230 220 | 176 92 70"),
+  t("emerald", "Emerald", "Natural and serene", "245 250 247 | 255 255 255 | 22 40 32 | 84 110 98 | 214 232 222 | 30 120 82 | 255 255 255 | 219 240 228 | 64 118 94"),
+  t("sapphire", "Sapphire", "Crisp and modern", "246 248 253 | 255 255 255 | 22 30 54 | 86 98 128 | 220 227 243 | 40 84 190 | 255 255 255 | 224 233 252 | 78 104 170"),
+  t("bordeaux", "Burgundy Night", "The studio look after dark: deep wine and blush", "31 12 17 | 45 20 26 | 250 236 230 | 204 170 168 | 78 42 49 | 238 186 186 | 62 16 25 | 64 29 37 | 222 158 164", true),
+  t("noir", "Charcoal", "Bold, after-dark", "22 20 22 | 34 31 34 | 244 238 236 | 176 164 164 | 62 55 58 | 226 160 170 | 34 20 24 | 52 42 46 | 208 150 158", true),
+  t("midnight", "Navy", "Deep and polished", "14 21 38 | 22 31 52 | 236 240 250 | 160 172 200 | 44 56 86 | 232 196 120 | 28 24 12 | 34 46 74 | 208 178 112", true),
 ];
+export const DEFAULT_LIGHT = "marble", DEFAULT_DARK = "bordeaux", MAX_CUSTOM = 24;
 
-export function themeCss(t: Theme) {
-  return Object.entries(t.vars).map(([k, v]) => `--${k}:${v};`).join("");
+// ---- Reading what the admin saved. Everything here ends up inside a <style> tag, so each
+// value is checked and rebuilt rather than passed through.
+const rgbOk = (v: unknown): string | null => {
+  if (typeof v !== "string") return null;
+  const m = v.trim().match(/^(\d{1,3})[\s,]+(\d{1,3})[\s,]+(\d{1,3})$/);
+  if (!m) return null;
+  const n = m.slice(1).map(Number);
+  return n.every((x) => x <= 255) ? n.join(" ") : null;
+};
+const clamp = (v: unknown, [lo, hi]: readonly [number, number], d: number) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, Math.round(n * 100) / 100)) : d; };
+const text = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[<>{}\\]/g, "").trim().slice(0, max) : "");
+export const luminance = (rgb: string) => {
+  const [r, g, b] = rgb.split(" ").map((n) => { const c = Number(n) / 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+export const contrast = (a: string, b: string) => { const x = luminance(a), y = luminance(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+
+export function cleanMarble(m: unknown): Marble {
+  const x = (m && typeof m === "object" ? m : {}) as Record<string, unknown>;
+  const out: Marble = {
+    pattern: PATTERNS.includes(x.pattern as Pattern) ? (x.pattern as Pattern) : MARBLE.pattern,
+    speed: clamp(x.speed, MARBLE_RANGE.speed, 1), scale: clamp(x.scale, MARBLE_RANGE.scale, 1),
+    veins: clamp(x.veins, MARBLE_RANGE.veins, 1), flow: clamp(x.flow, MARBLE_RANGE.flow, 1),
+  };
+  const vein = rgbOk(x.vein); if (vein) out.vein = vein;
+  return out;
 }
+
+export function cleanTheme(x: unknown): Theme | null {
+  if (!x || typeof x !== "object") return null;
+  const o = x as Record<string, unknown>;
+  const id = typeof o.id === "string" && /^[a-z0-9][a-z0-9-]{0,39}$/.test(o.id) ? o.id : null;
+  const v = (o.vars && typeof o.vars === "object" ? o.vars : {}) as Record<string, unknown>;
+  if (!id) return null;
+  const vars = {} as ThemeVars;
+  for (const k of VAR_KEYS) {
+    const c = rgbOk(v[k]) ?? (k === "gold" ? rgbOk(v.accent) : null);
+    if (!c) return null;
+    vars[k] = c;
+  }
+  return { id, name: text(o.name, 40) || "My theme", mood: text(o.mood, 80), dark: luminance(vars.bg) < 0.2, vars, marble: cleanMarble(o.marble), custom: true };
+}
+
+export type ThemeSetup = { all: Theme[]; light: Theme; dark: Theme; allowAll: boolean; offered: Theme[] };
+
+// The full list (built-in themes, the admin's edits of them, and the admin's own), plus
+// which two visitors get. `fallbackLight` is the older single "default theme" setting.
+export function themeSetup(s?: ThemeSettings | null, fallbackLight?: string): ThemeSetup {
+  const custom = (Array.isArray(s?.custom) ? s!.custom : []).map(cleanTheme).filter((x): x is Theme => !!x).slice(0, MAX_CUSTOM + themes.length);
+  const byId = new Map(custom.map((c) => [c.id, c]));
+  const all = [...themes.map((b) => byId.get(b.id) ?? b), ...custom.filter((c) => !themes.some((b) => b.id === c.id))];
+  const find = (id?: string) => all.find((x) => x.id === id);
+  const old = find(fallbackLight);
+  const light = [find(s?.light), old, find(DEFAULT_LIGHT)].find((x) => x && !x.dark) ?? all.find((x) => !x.dark) ?? themes[0];
+  // An empty dark choice means "no dark theme": everyone gets the light one.
+  const dark = s?.dark === "" ? light : [find(s?.dark), old, find(DEFAULT_DARK)].find((x) => x && x.dark) ?? all.find((x) => x.dark) ?? light;
+  const allowAll = !!s?.allow_all;
+  return { all, light, dark, allowAll, offered: allowAll ? all : light.id === dark.id ? [light] : [light, dark] };
+}
+
+export function themeCss(th: Theme) {
+  const m = { ...MARBLE, ...th.marble };
+  return VAR_KEYS.map((k) => `--${k}:${th.vars[k]};`).join("") +
+    `--mb-p:${PATTERNS.indexOf(m.pattern)};--mb-s:${m.speed};--mb-z:${m.scale};--mb-v:${m.veins};--mb-f:${m.flow};--mb-vein:${m.vein ?? "none"};` +
+    `color-scheme:${th.dark ? "dark" : "light"};`;
+}
+
+// One small stylesheet: the light theme, the dark theme for devices set to dark, and a rule
+// per theme a visitor may switch to by hand.
+export function themeSheet(su: ThemeSetup) {
+  return `html:root{${themeCss(su.light)}}` +
+    (su.dark.id !== su.light.id ? `@media (prefers-color-scheme:dark){html:root{${themeCss(su.dark)}}}` : "") +
+    su.offered.map((x) => `html:root[data-theme="${x.id}"]{${themeCss(x)}}`).join("");
+}
+
+// Runs before first paint: applies the visitor's own earlier choice, if it is still on offer.
+export function themeBootScript(su: ThemeSetup) {
+  const ids = JSON.stringify(su.offered.map((x) => x.id));
+  return `(function(){try{var v=localStorage.getItem('emily-theme'),o=${ids};if(v==='light')v=${JSON.stringify(su.light.id)};if(v==='dark')v=${JSON.stringify(su.dark.id)};if(v&&o.indexOf(v)>-1)document.documentElement.setAttribute('data-theme',v);}catch(e){}})();`;
+}
+
+export const rgbToHex = (v: string) => "#" + v.split(" ").map((n) => Number(n).toString(16).padStart(2, "0")).join("");
+export const hexToRgb = (h: string) => { const m = h.replace("#", "").match(/^([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i); return m ? m.slice(1).map((x) => parseInt(x, 16)).join(" ") : "0 0 0"; };

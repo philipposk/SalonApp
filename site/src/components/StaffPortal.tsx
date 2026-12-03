@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { hasBackend, sb } from "@/lib/supabase";
 import { dayKey, fmtDay, fmtTime } from "@/lib/slots";
-import { themes } from "@/lib/themes";
+import dynamic from "next/dynamic";
 import type { Product, SalonSettings, Service, Staff, WeekHours } from "@/lib/types";
 import { eur } from "@/lib/money";
 import { ProductImage } from "./ProductImage";
@@ -16,6 +16,9 @@ const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
 const ORDER = [1, 2, 3, 4, 5, 6, 0];
 
 type BookingRow = { member_id?: string | null; discount?: number | null; price?: number | null; id: string; starts_at: string; ends_at: string; customer_name: string; customer_phone: string; notes: string | null; status: string; service_names: string; staff_id: string };
+
+// The theme editor is only fetched when an admin opens its tab.
+const ThemesAdmin = dynamic(() => import("./ThemeStudio").then((m) => m.ThemesAdmin), { ssr: false, loading: () => <p className="text-muted">Loading…</p> });
 
 export function StaffPortal({ services, demoStaff }: { services: Service[]; demoStaff: Staff[] }) {
   const [session, setSession] = useState<Session | null>(null);
@@ -116,7 +119,7 @@ function Portal({ session, services }: { session: Session; services: Service[] }
     </Shell>
   );
 
-  const tabs = [["profile", "My profile"], ["bookings", "My bookings"], ...(me.is_admin ? [["all", "All bookings"], ["members", "Members"], ["deals", "Deals"], ["club", "Club"], ["team", "Team"], ["services", "Services"], ["orders", "Shop orders"], ["products", "Products"], ["salon", "Salon info"]] : [])];
+  const tabs = [["profile", "My profile"], ["bookings", "My bookings"], ...(me.is_admin ? [["all", "All bookings"], ["members", "Members"], ["deals", "Deals"], ["club", "Club"], ["team", "Team"], ["services", "Services"], ["orders", "Shop orders"], ["products", "Products"], ["salon", "Salon info"], ["themes", "Themes"]] : [])];
   return (
     <Shell wide>
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -145,6 +148,7 @@ function Portal({ session, services }: { session: Session; services: Service[] }
         {tab === "orders" && <OrdersAdmin />}
         {tab === "products" && <ProductsAdmin uid={session.user.id} />}
         {tab === "salon" && <SalonAdmin />}
+        {me.is_admin && tab === "themes" && <ThemesAdmin />}
       </div>
     </Shell>
   );
@@ -517,9 +521,6 @@ function SalonAdmin() {
       <div className="grid gap-4 sm:grid-cols-2">{f("phone", "Phone")}{f("email", "Email")}</div>
       {f("address", "Address")}{f("map_url", "Google Maps link")}
       <div className="grid gap-4 sm:grid-cols-3">{f("instagram", "Instagram")}{f("facebook", "Facebook")}{f("tiktok", "TikTok")}</div>
-      <L label="Default colour theme for new visitors">
-        <select className="input" value={s.default_theme ?? "rose-gold"} onChange={(e) => setS({ ...s, default_theme: e.target.value })}>{themes.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
-      </L>
       <label className="flex items-start gap-3 rounded-xl border border-line p-4 text-sm">
         <input type="checkbox" className="mt-1" checked={!!s.verify_email} onChange={(e) => { setS({ ...s, verify_email: e.target.checked }); setSaved(false); }} />
         <span><span className="font-medium">Email code for online bookings</span><br /><span className="text-muted">When on, customers must give an email and type the code we send them before the booking counts. Fake phone numbers and booking limits are always checked either way.</span></span>

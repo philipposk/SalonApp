@@ -2,83 +2,16 @@
 // Loaded on demand by Backdrop.tsx so three.js never blocks the first paint.
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { MARBLE_FRAG, marbleLook } from "./marble";
 
 export type SceneOpts = { canvas: HTMLCanvasElement; lite: boolean; force: boolean; onFail: () => void };
 export type SceneHandle = { setObjects: (on: boolean) => void; setActive: (on: boolean) => void; dispose: () => void };
-
-const NOISE2 = /* glsl */ `
-float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-float vnoise(vec2 p){
-  vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i), hash(i + vec2(1., 0.)), u.x), mix(hash(i + vec2(0., 1.)), hash(i + vec2(1., 1.)), u.x), u.y);
-}
-float fbm(vec2 p){
-  float a = .5, s = 0.; mat2 m = mat2(1.6, 1.2, -1.2, 1.6);
-  for (int i = 0; i < OCT; i++){ s += a * vnoise(p); p = m * p + 7.3; a *= .5; }
-  return s;
-}`;
-
-const MARBLE_FRAG = /* glsl */ `
-precision highp float;
-uniform vec2 uRes; uniform float uTime, uScroll, uDark, uVel; uniform vec2 uPointer;
-uniform vec3 uBase, uSoft, uVein, uVein2;
-uniform vec3 uBlob[NB]; uniform float uUnit;
-${NOISE2}
-// One family of veins: thin dark lines that follow a warped field and break up along their length.
-float veins(vec2 p, float f, float freq, float sharp){
-  float v = abs(sin((p.x * .55 + p.y * 1.25 + f * 3.4) * freq));
-  return pow(1. - v, sharp);
-}
-void main(){
-  vec2 uv = gl_FragCoord.xy / uUnit;
-  vec2 pt = uPointer * uRes / uUnit;
-  vec2 d = uv - pt; float near = exp(-dot(d, d) * 9.);
-  vec2 p = uv * 1.35; p.y -= uScroll; p += d * near * .06;
-  float t = uTime * .018;
-  vec2 q = vec2(fbm(p + vec2(0., t)), fbm(p + vec2(5.2, 1.3) - t));
-#ifdef RICH
-  vec2 r = vec2(fbm(p + 2.6 * q + vec2(1.7, 9.2) + t * .6), fbm(p + 2.6 * q + vec2(8.3, 2.8)));
-  float f = fbm(p + 2.2 * r);
-#else
-  vec2 r = q.yx; float f = fbm(p + 2.4 * q);
-#endif
-  // Cloudy stone body
-  vec3 col = mix(uBase, uSoft, smoothstep(.28, .82, f) * .85);
-  col = mix(col, uBase * 1.03, smoothstep(.55, .95, r.x) * .5);
-  // Veins: a few bold ones, a web of fine ones, each fading in and out
-  float mask1 = smoothstep(.42, .7, fbm(p * .7 + 11.));
-  float mask2 = smoothstep(.35, .75, r.y);
-  #ifdef RICH
-  float v1 = veins(p, f, 2.3, 26.) * mask1;
-#else
-  float v1 = veins(p, f, 2.3, 18.) * mask1 * 1.3;
-#endif
-  float v2 = veins(p.yx * vec2(1., -1.) + 3.1, q.x, 5.1, 40.) * mask2 * .55;
-  float halo = veins(p, f, 2.3, 5.) * mask1 * .22;
-  col = mix(col, uVein2, clamp(halo, 0., 1.) * .5);
-  col = mix(col, uVein, clamp(v1 * .62 + v2 * .4, 0., 1.));
-  // Soft shadows the nail tips and pearls cast on the stone
-  float sh = 0.;
-  for (int i = 0; i < NB; i++){
-    float r = uBlob[i].z; vec2 dd = gl_FragCoord.xy - uBlob[i].xy - vec2(.3, -.42) * r;
-    sh += (1. - smoothstep(.35 * r, 1.75 * r, length(dd))) * step(.5, r);
-  }
-  col *= mix(vec3(1.), vec3(.8, .68, .68) + uDark * .1, min(sh * .62, .7));
-  // Soft light following the pointer and a gentle vignette
-  col += (1. - uDark * 2.) * near * .035;
-  vec2 c = gl_FragCoord.xy / uRes - .5;
-  col *= 1. - dot(c, c) * .14;
-  col += (hash(gl_FragCoord.xy + fract(uTime)) - .5) * .012;
-  gl_FragColor = vec4(col, 1.);
-}`;
 
 function cssColor(name: string, fallback: string) {
   const raw = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   const [r, g, b] = (raw || fallback).split(/[\s,]+/).map(Number);
   return new THREE.Color().setRGB((r || 0) / 255, (g || 0) / 255, (b || 0) / 255, THREE.SRGBColorSpace);
 }
-// Raw sRGB triplet for the marble shader, which writes display colours directly.
-const raw = (c: THREE.Color) => { const o = new THREE.Color(); o.copy(c).convertLinearToSRGB(); return new THREE.Vector3(o.r, o.g, o.b); };
 const wrap = (v: number, lo: number, hi: number) => { const n = hi - lo; return ((((v - lo) % n) + n) % n) + lo; };
 const ease = (t: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 4);
 
@@ -138,13 +71,14 @@ export function createScene({ canvas, lite, force, onFail }: SceneOpts): SceneHa
     uRes: { value: new THREE.Vector2(1, 1) }, uTime: { value: 0 }, uScroll: { value: 0 }, uVel: { value: 0 }, uDark: { value: 0 },
     uPointer: { value: new THREE.Vector2(0.7, 0.6) }, uUnit: { value: 1 },
     uBlob: { value: Array.from({ length: 13 }, () => new THREE.Vector3()) },
+    uZoom: { value: 1 }, uVeinAmt: { value: 1 }, uFlow: { value: 1 },
     uBase: { value: new THREE.Vector3() }, uSoft: { value: new THREE.Vector3() }, uVein: { value: new THREE.Vector3() }, uVein2: { value: new THREE.Vector3() },
   };
   const marble = new THREE.Mesh(
     new THREE.PlaneGeometry(2, 2),
     new THREE.ShaderMaterial({
       uniforms: mu, depthTest: false, depthWrite: false,
-      defines: lite ? { OCT: 4, NB: 13 } : { OCT: 5, RICH: 1, NB: 13 },
+      defines: lite ? { OCT: 4, NB: 13, PATTERN: 0 } : { OCT: 5, RICH: 1, NB: 13, PATTERN: 0 },
       vertexShader: "void main(){ gl_Position = vec4(position.xy, 1., 1.); }",
       fragmentShader: MARBLE_FRAG,
     }),
@@ -180,15 +114,19 @@ export function createScene({ canvas, lite, force, onFail }: SceneOpts): SceneHa
   ].slice(0, N);
   const dummy = new THREE.Object3D();
 
+  let speed = 1, stoneTime = 0;
   function readTheme() {
     const bg = cssColor("--bg", "250 241 237"), soft = cssColor("--soft", "240 220 211"), accent = cssColor("--accent", "96 23 29");
-    const rose = cssColor("--gold", "168 96 105"), surface = cssColor("--surface", "255 251 248"), ink = cssColor("--ink", "60 20 27");
-    const dark = bg.getHSL({ h: 0, s: 0, l: 0 }).l < 0.4;
+    const rose = cssColor("--gold", "160 88 98"), surface = cssColor("--surface", "255 251 248"), ink = cssColor("--ink", "60 20 27");
+    // The stone: colours, pattern and pace all come from the theme (see marble.ts).
+    const css = getComputedStyle(document.documentElement);
+    const look = marbleLook((k) => css.getPropertyValue(k));
+    const dark = look.dark;
     mu.uDark.value = dark ? 1 : 0;
-    mu.uBase.value.copy(raw(bg));
-    mu.uSoft.value.copy(raw(dark ? soft : soft.clone().lerp(rose, 0.1)));
-    mu.uVein.value.copy(raw(dark ? accent.clone().lerp(bg, 0.45) : accent.clone().lerp(rose, 0.55).lerp(bg, 0.28)));
-    mu.uVein2.value.copy(raw(dark ? soft : rose.clone().lerp(bg, 0.45)));
+    mu.uBase.value.fromArray(look.base); mu.uSoft.value.fromArray(look.soft); mu.uVein.value.fromArray(look.vein); mu.uVein2.value.fromArray(look.vein2);
+    mu.uZoom.value = look.zoom; mu.uVeinAmt.value = look.veins; mu.uFlow.value = look.flow; speed = look.speed;
+    const mat = marble.material as THREE.ShaderMaterial;
+    if (mat.defines.PATTERN !== look.pattern) { mat.defines.PATTERN = look.pattern; mat.needsUpdate = true; }
     const nude = soft.clone().lerp(rose, 0.5);
     const tipShades = [accent, rose.clone().lerp(accent, 0.15), new THREE.Color(1, 1, 1), dark ? surface : accent.clone().lerp(ink, 0.45), soft.clone().lerp(rose, 0.3)];
     tipMats.forEach((m, i) => m.color.copy(tipShades[i]));
@@ -199,7 +137,10 @@ export function createScene({ canvas, lite, force, onFail }: SceneOpts): SceneHa
   }
   readTheme();
   const themeWatch = new MutationObserver(readTheme);
-  themeWatch.observe(document.documentElement, { attributes: true, attributeFilter: ["style"] });
+  themeWatch.observe(document.documentElement, { attributes: true, attributeFilter: ["style", "data-theme"] });
+  // With no choice of their own, visitors follow the device's light or dark setting.
+  const scheme = window.matchMedia("(prefers-color-scheme: dark)");
+  scheme.addEventListener?.("change", readTheme);
 
   // Sizing: follow the width, but ignore the small height changes of mobile browser bars.
   let W = 0, H = 0, viewH = 1, viewW = 1;
@@ -246,7 +187,7 @@ export function createScene({ canvas, lite, force, onFail }: SceneOpts): SceneHa
     if (lite && idle && frame % 2) return; // halve the frame rate on phones while nothing moves
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     if (born < 0) born = now;
-    time += dt;
+    time += dt; stoneTime += dt * speed;
     const k = 1 - Math.exp(-dt * 7);
     const prev = scroll; scroll += (scrollT - scroll) * (lite ? 1 : k * 1.6 > 1 ? 1 : k * 1.6);
     vel += (Math.min(3, Math.abs(scroll - prev) / Math.max(dt, 0.001) / window.innerHeight) - vel) * k;
@@ -254,7 +195,7 @@ export function createScene({ canvas, lite, force, onFail }: SceneOpts): SceneHa
     objects += (objectsT - objects) * k * 0.6;
 
     const s = scroll / window.innerHeight; // screens scrolled
-    mu.uTime.value = time; mu.uScroll.value = (scroll * dprNow() / mu.uUnit.value) * 0.38 * 1.35; mu.uPointer.value.copy(pointer); mu.uVel.value = vel;
+    mu.uTime.value = stoneTime; mu.uScroll.value = (scroll * dprNow() / mu.uUnit.value) * 0.38 * 1.35; mu.uPointer.value.copy(pointer); mu.uVel.value = vel;
 
     // Camera leans a little towards the pointer
     camera.position.x += ((pointer.x - 0.5) * 0.5 - camera.position.x) * k;
@@ -322,7 +263,7 @@ export function createScene({ canvas, lite, force, onFail }: SceneOpts): SceneHa
     cancelAnimationFrame(raf);
     window.removeEventListener("resize", onResize); window.removeEventListener("pointermove", onMove); window.removeEventListener("scroll", onScroll);
     canvas.removeEventListener("webglcontextlost", onLost);
-    themeWatch.disconnect();
+    themeWatch.disconnect(); scheme.removeEventListener?.("change", readTheme);
     marble.geometry.dispose(); (marble.material as THREE.Material).dispose(); tipGeo.dispose(); frenchGeo.dispose(); tipMats.forEach((m) => m.dispose()); pearls.geometry.dispose(); pearlMat.dispose(); envRT.dispose();
     renderer.dispose();
   }
