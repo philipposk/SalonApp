@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createBooking, getBusy, lookupBooking, rescheduleBooking, type BookingInfo } from "@/lib/data";
 import { canDo, fmtDate, fmtDay, fmtTime, salonDays, slotsForDay, tzParts, type Slot } from "@/lib/slots";
 import type { BookingResult, Busy, SalonSettings, Service, Staff } from "@/lib/types";
+import { isSimple } from "@/lib/types";
 import { Avatar } from "./Avatar";
 import { ArrowLeftIcon, CheckIcon } from "./Icons";
 import { useLang, useT } from "./Lang";
@@ -42,7 +43,7 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<BookingResult | null>(null);
   // Emily Club: optional. A signed-in member gets details filled in, a stamp and any deal that fits.
-  const club = clubCfg(settings).enabled; const ct = useClubT(); const { me } = useMember();
+  const club = clubCfg(settings).enabled && !isSimple(settings); const ct = useClubT(); const { me } = useMember();
   const [deals, setDeals] = useState<Deal[]>([]);
   useEffect(() => { if (club) getDeals().then(setDeals); }, [club]);
   useEffect(() => { if (me) setForm((f) => ({ ...f, name: f.name || me.name, phone: f.phone || me.phone, email: f.email || me.email })); }, [me]);

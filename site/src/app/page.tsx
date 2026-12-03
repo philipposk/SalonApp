@@ -12,7 +12,7 @@ import { salonPhotos } from "@/lib/photos";
 import { ArrowRightIcon } from "@/components/Icons";
 import { WorkRing } from "@/components/immersive/WorkRing";
 import { HeroNails } from "@/components/immersive/HeroNails";
-import { defaultHomeFx } from "@/lib/types";
+import { defaultHomeFx, isSimple } from "@/lib/types";
 import { getLang } from "@/lib/lang";
 import { dicts, pick, type Dict, type Lang } from "@/lib/i18n";
 
@@ -20,6 +20,7 @@ import { dicts, pick, type Dict, type Lang } from "@/lib/i18n";
 export default async function Home({ searchParams }: { searchParams?: { effects?: string } }) {
   const [settings, services, staff, products] = await Promise.all([getSettings(), getServices(), getStaff(), getProducts()]);
   const lang = getLang(); const t = dicts[lang]; const h = t.home;
+  const simple = isSimple(settings); // Admin > Salon info > Simple mode: no shop or hair try-on on the page
   const popular = services.filter((s) => s.popular).slice(0, 4);
   const categories = Array.from(new Set(services.map((s) => s.category)));
   const photos = salonPhotos();
@@ -44,8 +45,9 @@ export default async function Home({ searchParams }: { searchParams?: { effects?
           <div>
             <span className="script-accent !text-[2.6rem] sm:!text-[3.4rem]">{h.heroScript}</span>
             <h1 className="sr-only">{settings.name}</h1>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/book" className="btn-primary !px-8 !py-4 text-base">{h.book}</Link>
+            {/* The one thing most visitors came for: a big Book button, full width on phones */}
+            <div className="mt-8 flex flex-wrap items-center gap-3">
+              <Link href="/book" className="btn-primary w-full justify-center !px-12 !py-5 text-lg shadow-[0_18px_40px_-16px_rgb(var(--accent)/.7)] sm:w-auto sm:text-xl">{h.book}</Link>
               <a href="#services" className="btn-ghost !py-4">{h.prices}</a>
             </div>
             {popular.length > 0 && (
@@ -203,7 +205,7 @@ export default async function Home({ searchParams }: { searchParams?: { effects?
       </section>
 
       {/* SHOP */}
-      {products.length > 0 && (
+      {!simple && products.length > 0 && (
         <section id="shop" className="scroll-mt-20 pt-20">
           <div className="container-x">
             <div className="flex flex-wrap items-end justify-between gap-4">
@@ -239,7 +241,7 @@ export default async function Home({ searchParams }: { searchParams?: { effects?
               <p className="mt-4 max-w-md text-muted">{h.trySub}</p>
               <div className="mt-6 flex flex-wrap gap-3">
                 <Link href="/try-on?for=nails" className="btn-primary">{h.tryNails}</Link>
-                <Link href="/try-on?for=hair" className="btn-ghost">{h.tryHair}</Link>
+                {!simple && <Link href="/try-on?for=hair" className="btn-ghost">{h.tryHair}</Link>}
               </div>
             </div>
             <PolishStrokes className="mx-auto w-full max-w-sm" />

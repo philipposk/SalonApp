@@ -54,7 +54,9 @@ export type SalonSettings = {
   tryon?: TryOnCfg; // nail try-on: hand retouch and what the salon offers
   mail?: { client?: boolean; salon?: boolean }; // booking emails (sent by the database); both on unless switched off
   home_fx?: HomeFx; // admin switch: what floats and falls over the home page
+  simple?: boolean; // admin switch: simple mode (on unless switched off) hides the shop, club, gift cards and hair try-on
 };
+export const isSimple = (s?: { simple?: boolean }) => s?.simple !== false;
 
 /**
  * Nail try-on. Hand retouch ("beautify"): `user` shows visitors a switch; level is 0-100.
