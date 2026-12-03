@@ -17,7 +17,7 @@ const copy = {
     unavailable: "Haircut preview is currently unavailable.", loading: "Checking availability…",
     title: "Try a haircut", styling: "Creating your preview…", result: "Haircut preview",
     consent: "I agree to send my photo to Vercel AI Gateway and Google to create my haircut preview.",
-    privacy: "Privacy policy", make: "Preview haircut", noTries: "No haircut previews left today.",
+    privacy: "Privacy policy", make: "Preview haircut", noTries: "The haircut preview limit has been reached.",
     before: "Show original", after: "Show haircut",
     refused: "Try a clear, front-facing photo in good light.", busy: "The preview couldn't be made. Try again later.",
     first: "Use a front-facing photo with all of your hair visible.",
@@ -27,14 +27,27 @@ const copy = {
     unavailable: "Η δοκιμή κουρέματος δεν είναι διαθέσιμη αυτή τη στιγμή.", loading: "Έλεγχος διαθεσιμότητας…",
     title: "Δοκιμάστε ένα κούρεμα", styling: "Ετοιμάζουμε τη δοκιμή…", result: "Προεπισκόπηση κουρέματος",
     consent: "Συμφωνώ να σταλεί η φωτογραφία μου σε Vercel AI Gateway και Google για τη δοκιμή κουρέματος.",
-    privacy: "Πολιτική απορρήτου", make: "Δοκιμή κουρέματος", noTries: "Δεν απομένουν δοκιμές κουρέματος για σήμερα.",
+    privacy: "Πολιτική απορρήτου", make: "Δοκιμή κουρέματος", noTries: "Έχει εξαντληθεί το όριο δοκιμών κουρέματος.",
     before: "Αρχική φωτογραφία", after: "Δείτε το κούρεμα",
     refused: "Δοκιμάστε μια καθαρή, μετωπική φωτογραφία με καλό φωτισμό.", busy: "Η δοκιμή δεν ολοκληρώθηκε. Προσπαθήστε αργότερα.",
     first: "Χρησιμοποιήστε μια μετωπική φωτογραφία όπου φαίνονται όλα τα μαλλιά σας.",
   },
 };
 
-type Info = { enabled: boolean; left: number };
+type Info = { enabled: boolean; left: number; policy?: string };
+
+function providerConsent(policy: string | undefined, lang: "en" | "el"): string | null {
+  if (policy === "gateway-v1") return copy[lang].consent;
+  const match = /^(openai|openrouter)-(standard|zdr)(?:\+openai-(standard|zdr))?-v1$/.exec(policy ?? "");
+  if (!match || (match[1] === "openai" && match[3])) return null;
+  const aiStandard = (match[1] === "openai" && match[2] === "standard") || match[3] === "standard";
+  const routerStandard = match[1] === "openrouter" && match[2] === "standard";
+  const names = match[1] === "openai" ? "OpenAI" : "OpenRouter / Black Forest Labs";
+  if (lang === "el") {
+    return `Συμφωνώ να σταλεί η φωτογραφία μου σε ${names}${match[3] ? " ή, αν δεν μπορεί να γίνει εκεί η δοκιμή, σε OpenAI" : ""} για προεπισκόπηση κουρέματος.${aiStandard ? " Η OpenAI μπορεί να κρατήσει δεδομένα για έως 30 ημέρες για έλεγχο κατάχρησης, με εξαιρέσεις." : ""}${routerStandard ? " Οι πάροχοι μπορεί να κρατήσουν δεδομένα σύμφωνα με την πολιτική τους." : ""}`;
+  }
+  return `I agree to send my photo to ${names}${match[3] ? " or, if that provider cannot take the request, OpenAI" : ""} to preview a haircut.${aiStandard ? " OpenAI may keep data for up to 30 days for abuse monitoring, with exceptions." : ""}${routerStandard ? " The providers may retain data under their privacy policies." : ""}`;
+}
 type Mode = "style" | "colour" | "live";
 
 export function HairTryOn({ hairServices, initialMode = "style", liveEnabled = false, visible = true }: { hairServices: string[]; initialMode?: Mode; liveEnabled?: boolean; visible?: boolean }) {
@@ -62,6 +75,7 @@ export function HairTryOn({ hairServices, initialMode = "style", liveEnabled = f
   const active = cuts.find((s) => s.id === selected)!;
   const hn = (s: HairStyle) => nameOf(t, `hair:${s.id}`, s.name);
   const preview = results[selected];
+  const consentText = providerConsent(info?.policy, lang);
   const bookings = active.id === "updo" && hairServices.includes("coiffure") ? "coiffure" : hairServices.includes("haircut") ? "haircut" : null;
 
   useEffect(() => {
@@ -90,17 +104,17 @@ export function HairTryOn({ hairServices, initialMode = "style", liveEnabled = f
   }
 
   async function runPreview() {
-    if (!photo || !consent || busy || !info?.left || preview) return;
+    if (!photo || !consent || !consentText || busy || !info?.left || preview) return;
     const gen = photoGen.current;
     setBusy(true); setError(""); setBefore(false);
     try {
       const r = await fetch("/api/try-on", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ kind: "hair", style: selected, image: photo, consent: true }),
+        body: JSON.stringify({ kind: "hair", style: selected, image: photo, consent: true, policy: info.policy }),
       });
       const result = await r.json();
-      if (typeof result.left === "number") setInfo({ enabled: true, left: result.left });
+      if (typeof result.left === "number") setInfo((old) => old && { ...old, left: result.left });
       if (gen !== photoGen.current) return;
       if (!r.ok || typeof result.image !== "string") {
         setError(r.status === 422 ? c.refused : r.status === 429 ? c.noTries : c.busy);
@@ -111,7 +125,8 @@ export function HairTryOn({ hairServices, initialMode = "style", liveEnabled = f
     finally { if (gen === photoGen.current) setBusy(false); }
   }
 
-  const modes: Mode[] = liveEnabled ? (info?.enabled ? ["live", "style", "colour"] : ["live", "colour"]) : ["style", "colour"];
+  const available = !!info?.enabled && !!consentText;
+  const modes: Mode[] = liveEnabled ? (available ? ["live", "style", "colour"] : ["live", "colour"]) : ["style", "colour"];
   const currentMode = modes.includes(mode) ? mode : liveEnabled ? "live" : "style";
 
   return (
@@ -124,7 +139,7 @@ export function HairTryOn({ hairServices, initialMode = "style", liveEnabled = f
       </div>
       {liveEnabled && visible && currentMode === "live" && <LiveHairPreview />}
       <section hidden={currentMode !== "style"} aria-label={c.title}>
-        {!info?.enabled ? <p role="status" className="py-2 text-sm text-muted">{info ? c.unavailable : c.loading}</p> : (
+        {!available || !info ? <p role="status" className="py-2 text-sm text-muted">{info ? c.unavailable : c.loading}</p> : (
           <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr] [&>*]:min-w-0">
             <div>
               {photo ? (
@@ -157,7 +172,7 @@ export function HairTryOn({ hairServices, initialMode = "style", liveEnabled = f
               </fieldset>
               {photo && !preview && <label className="mt-4 flex items-start gap-2 text-xs text-muted">
                 <input type="checkbox" checked={consent} disabled={busy} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 accent-accent" />
-                <span>{c.consent} <Link href="/privacy" className="underline">{c.privacy}</Link></span>
+                <span>{consentText} <Link href="/privacy" className="underline">{c.privacy}</Link></span>
               </label>}
               {!preview && <button type="button" className="btn-primary mt-3 disabled:opacity-50" onClick={runPreview}
                 disabled={!photo || !consent || busy || info.left <= 0}>{c.make}</button>}
