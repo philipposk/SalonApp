@@ -16,6 +16,7 @@ import { ProductImage } from "./ProductImage";
 import { Avatar } from "./Avatar";
 import { ArrowUpRightIcon, CloseIcon } from "./Icons";
 import { ClubSettingsAdmin, DealsAdmin, MembersAdmin } from "./ClubAdmin";
+import { WhatsAppAdmin } from "./WhatsAppAdmin";
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const Loading = () => { const a = useA(); return <p className="text-muted">{a("Loading…")}</p>; };
@@ -127,7 +128,7 @@ function Portal({ session, services }: { session: Session; services: Service[] }
     </Shell>
   );
 
-  const tabs = [["profile", "My profile"], ["bookings", "My bookings"], ...(me.is_admin ? [["all", "All bookings"], ["members", "Members"], ["deals", "Deals"], ["club", "Club"], ["team", "Team"], ["services", "Services"], ["orders", "Shop orders"], ["products", "Products"], ["salon", "Salon info"], ["themes", "Themes and effects"]] : [])].map(([k, l]) => [k, a(l)]);
+  const tabs = [["profile", "My profile"], ["bookings", "My bookings"], ...(me.is_admin ? [["all", "All bookings"], ["members", "Members"], ["deals", "Deals"], ["club", "Club"], ["team", "Team"], ["services", "Services"], ["orders", "Shop orders"], ["products", "Products"], ["salon", "Salon info"], ["themes", "Themes and effects"], ["whatsapp", "WhatsApp"]] : [])].map(([k, l]) => [k, a(l)]);
   return (
     <Shell wide>
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -155,6 +156,7 @@ function Portal({ session, services }: { session: Session; services: Service[] }
         {tab === "products" && <ProductsAdmin uid={session.user.id} />}
         {tab === "salon" && <SalonAdmin />}
         {me.is_admin && tab === "themes" && <ThemesAdmin />}
+        {me.is_admin && tab === "whatsapp" && <WhatsAppAdmin />}
       </div>
     </Shell>
   );

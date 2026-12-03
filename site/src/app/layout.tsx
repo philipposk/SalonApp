@@ -11,6 +11,7 @@ import { getSettings } from "@/lib/data";
 import { getLang } from "@/lib/lang";
 import { dicts } from "@/lib/i18n";
 import { LangProvider } from "@/components/Lang";
+import { SITE_URL } from "@/lib/site";
 import { Backdrop, fxBootScript } from "@/components/immersive/Backdrop";
 import { Motion } from "@/components/immersive/Motion";
 
@@ -23,9 +24,10 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> {
   const s = await getSettings(); const t = dicts[getLang()];
   return {
+    metadataBase: new URL(SITE_URL),
     title: { default: `${s.name} | ${t.meta.title}`, template: `%s | ${s.name}` },
     description: t.meta.desc,
-    openGraph: { title: s.name, description: t.meta.desc, type: "website", locale: getLang() === "el" ? "el_GR" : "en_GB" },
+    openGraph: { title: s.name, description: t.meta.desc, type: "website", siteName: s.name, locale: getLang() === "el" ? "el_GR" : "en_GB" },
   };
 }
 
