@@ -18,11 +18,17 @@ const en = {
     pricesSub: "Extras can be added to any service.",
     popular: "Popular", min: "min",
     extraCats: [
-      { title: "Hair studio", items: [{ name: "Haircut and styling", desc: "Cut, blow-dry and styling for every occasion." }, { name: "Colour", desc: "Colour, highlights and toning." }] },
+      { title: "The Loft hair studio", items: [{ name: "Haircut and styling", desc: "Cut, blow-dry and styling for every occasion." }, { name: "Colour", desc: "Colour, highlights and toning." }] },
       { title: "Lashes & brows", items: [{ name: "Lash lift", desc: "Lifted, curled lashes that last for weeks." }, { name: "Brow lamination", desc: "Full, groomed brows that stay in place." }] },
     ],
     askPrice: "Ask us", extraNote: "Hair, lash and brow appointments are booked by phone:",
     alsoA: "Also at the studio: ", alsoB: "hair studio, lash lift and brow lamination", alsoC: " to book these.", callUs: "Call us", callN: (p: string) => `Call ${p}`,
+    // The service board by the salon's front door, as real text (same order as on the board).
+    signAlt: "The Emily Nail Bar sign above the door", signTitle: "Services",
+    sign: [
+      { script: "Emily", caps: "Nail bar", items: [{ name: "Manicure" }, { name: "Pedicure" }, { name: "Nail extensions" }, { name: "Refill" }, { name: "Nail Art" }, { name: "Lash Lift" }, { name: "Brow Lift" }] },
+      { script: "The Loft", caps: "Hair studio", items: [{ name: "Colour" }, { name: "Balayage" }, { name: "Highlights" }, { name: "Haircut", note: "men, women, kids" }, { name: "Everyday styling" }, { name: "Bridal styling" }] },
+    ] as { script: string; caps: string; items: { name: string; note?: string }[] }[],
     studioScript: "A new chapter", studioTitle: "Our new studio",
     studioSub: "With lots of love, care and meraki we created a brand new space, even more beautiful, warm and special.",
     studioAlt: "Inside Emily Nail Bar",
@@ -103,11 +109,16 @@ const el: Dict = {
     pricesSub: "Τα extra προστίθενται σε οποιαδήποτε υπηρεσία.",
     popular: "Δημοφιλές", min: "λεπτά",
     extraCats: [
-      { title: "Hair studio", items: [{ name: "Κούρεμα και χτένισμα", desc: "Κούρεμα, πιστολάκι και χτένισμα για κάθε περίσταση." }, { name: "Βαφή", desc: "Βαφή, ανταύγειες και τόνοι." }] },
+      { title: "The Loft hair studio", items: [{ name: "Κούρεμα και χτένισμα", desc: "Κούρεμα, πιστολάκι και χτένισμα για κάθε περίσταση." }, { name: "Βαφή", desc: "Βαφή, ανταύγειες και τόνοι." }] },
       { title: "Βλεφαρίδες και φρύδια", items: [{ name: "Lash lift", desc: "Ανασηκωμένες, γυρισμένες βλεφαρίδες που κρατούν εβδομάδες." }, { name: "Brow lamination", desc: "Γεμάτα, περιποιημένα φρύδια που μένουν στη θέση τους." }] },
     ],
     askPrice: "Ρωτήστε μας", extraNote: "Τα ραντεβού για μαλλιά, βλεφαρίδες και φρύδια κλείνονται τηλεφωνικά:",
     alsoA: "Επίσης στο studio: ", alsoB: "hair studio, lash lift και brow lamination", alsoC: " για ραντεβού.", callUs: "Καλέστε μας", callN: (p: string) => `Καλέστε στο ${p}`,
+    signAlt: "Η επιγραφή του Emily Nail Bar πάνω από την είσοδο", signTitle: "Υπηρεσίες",
+    sign: [
+      { script: "Emily", caps: "Nail bar", items: [{ name: "Μανικιούρ" }, { name: "Πεντικιούρ" }, { name: "Τοποθέτηση" }, { name: "Συντήρηση" }, { name: "Nail Art" }, { name: "Lash Lift" }, { name: "Brow Lift" }] },
+      { script: "The Loft", caps: "Hair studio", items: [{ name: "Βαφές" }, { name: "Balayage" }, { name: "Ανταύγειες" }, { name: "Κούρεμα", note: "ανδρικό, γυναικείο, παιδικό" }, { name: "Χτένισμα απλό" }, { name: "Χτένισμα νυφικό" }] },
+    ],
     studioScript: "A new chapter", studioTitle: "Ο νέος μας χώρος",
     studioSub: "Με πολλή αγάπη, φροντίδα και μεράκι δημιουργήσαμε έναν ολοκαίνουργιο χώρο, ακόμα πιο όμορφο, ζεστό και ξεχωριστό!",
     studioAlt: "Ο χώρος του Emily Nail Bar",

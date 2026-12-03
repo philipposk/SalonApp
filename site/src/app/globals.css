@@ -81,10 +81,10 @@ html.fx [data-hero] .container-x > div:first-child > :nth-child(3) { animation-d
 html.fx [data-hero] .container-x > div:first-child > :nth-child(4) { animation-delay: .24s; }
 html.fx [data-hero] .container-x > div:first-child > :nth-child(5) { animation-delay: .32s; }
 html.fx [data-hero] .container-x > div:first-child > :nth-child(n+6) { animation-delay: .42s; }
-html.fx [data-hero] [aria-hidden] > .arch { animation: fx-arch 1.2s cubic-bezier(.2,.7,.2,1) both; translate: calc(var(--px, 0) * var(--k, 10px)) calc(var(--py, 0) * var(--k, 10px)); transition: translate .5s cubic-bezier(.2,.7,.2,1), transform .35s ease; }
-html.fx [data-hero] [aria-hidden] > .arch:nth-child(1) { animation-delay: .15s; --k: -14px; }
-html.fx [data-hero] [aria-hidden] > .arch:nth-child(2) { animation-delay: .3s; --k: 22px; }
-html.fx [data-hero] [aria-hidden] > .arch:nth-child(3) { animation-delay: .42s; --k: 34px; }
+html.fx [data-hero] [data-hero-photos] > * { animation: fx-arch 1.2s cubic-bezier(.2,.7,.2,1) both; translate: calc(var(--px, 0) * var(--k, 10px)) calc(var(--py, 0) * var(--k, 10px)); transition: translate .5s cubic-bezier(.2,.7,.2,1), transform .35s ease; }
+html.fx [data-hero] [data-hero-photos] > *:nth-child(1) { animation-delay: .15s; --k: -14px; }
+html.fx [data-hero] [data-hero-photos] > *:nth-child(2) { animation-delay: .3s; --k: 22px; }
+html.fx [data-hero] [data-hero-photos] > *:nth-child(3) { animation-delay: .42s; --k: 34px; }
 .fx-tilt { transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) !important; transition: transform .35s ease, border-color .2s, box-shadow .3s !important; }
 
 /* Photos glide inside their frames as they cross the screen (browsers with scroll timelines) */

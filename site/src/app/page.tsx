@@ -23,7 +23,8 @@ export default async function Home() {
   const work = photos.filter((p) => p.kind === "work");
   const interior = photos.filter((p) => p.kind === "interior");
   const teamPhoto = byName("team.jpg") ?? byName("team-wide.jpg"); // the whole photo, not the wide crop
-  const heroPhotos = [byName("interior-10.jpg"), byName("work-Db0j5U2jC1w.jpg"), byName("work-Dcy_rtbRleK.jpg")].filter(Boolean) as string[];
+  // The lit sign above the door (cut level from the shop-front photo), then two nail photos under it.
+  const heroPhotos = ["/salon/sign.jpg", byName("work-Db0j5U2jC1w.jpg"), byName("work-Dcy_rtbRleK.jpg")].filter(Boolean) as string[];
   const studio = ["interior-11.jpg", "interior-00.jpg", "interior-09.jpg", "interior-14.jpg"].map(byName).filter(Boolean) as string[];
   const staffGallery = staff.flatMap((s) => s.gallery.map((src) => ({ src, by: s.name as string | null, slug: s.slug as string | null })));
   const gallery = [...staffGallery, ...work.filter((p) => !heroPhotos.includes(p.file)).map((p) => ({ src: p.file, by: null as string | null, slug: null as string | null }))]; // every photo; the ring shows a window of them at a time
@@ -32,7 +33,7 @@ export default async function Home() {
     <>
       {/* HERO */}
       <section data-hero className="marble relative -mt-16 overflow-hidden pt-16">
-        <div className="container-x grid grid-cols-1 items-center gap-12 pb-20 pt-10 md:grid-cols-[1.1fr_1fr] md:pt-16">
+        <div className="container-x grid grid-cols-1 items-center gap-12 pb-12 pt-10 md:grid-cols-[1.1fr_1fr] md:pt-16">
           <div>
             <span className="script-accent !text-[2.6rem] sm:!text-[3.4rem]">{h.heroScript}</span>
             <h1 className="sr-only">{settings.name}</h1>
@@ -53,7 +54,28 @@ export default async function Home() {
               </div>
             )}
           </div>
-          {heroPhotos.length >= 2 ? <HeroPhotos files={heroPhotos} /> : <HeroArt />}
+          {heroPhotos.length >= 2 ? <HeroPhotos files={heroPhotos} alt={h.signAlt} /> : <HeroArt />}
+        </div>
+        {/* The service board by the door, as text: the photo of it was too dark and narrow to read */}
+        <div className="container-x pb-16">
+          <div className="hero-board rounded-[2rem] border border-gold/30 bg-surface/85 px-6 py-8 sm:px-10 sm:py-10">
+            <h2 className="title text-center text-xs text-muted">{h.signTitle}</h2>
+            <div className="mt-6 grid gap-8 md:grid-cols-2 md:gap-0 md:divide-x md:divide-gold/30">
+              {h.sign.map((g, gi) => (
+                <div key={g.script} className={gi === 0 ? "md:pr-10" : "border-t border-gold/30 pt-8 md:border-t-0 md:pl-10 md:pt-0"}>
+                  <div className="flex items-baseline gap-3">
+                    <span className="font-script text-[2.2rem] leading-none text-gold">{g.script}</span>
+                    <span className="title text-xs">{g.caps}</span>
+                  </div>
+                  <ul className="mt-5 grid grid-cols-2 gap-x-6 gap-y-2.5">
+                    {g.items.map((i) => (
+                      <li key={i.name} className="leading-snug">{i.name}{i.note && <span className="block text-xs text-muted">{i.note}</span>}</li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       </section>
 
@@ -108,7 +130,7 @@ export default async function Home() {
             <SectionTitle script={h.studioScript} title={h.studioTitle} sub={h.studioSub} />
             <div className="mt-10 -mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-4 sm:mx-0 sm:grid sm:grid-cols-4 sm:overflow-visible sm:px-0">
               {studio.map((src, i) => (
-                <div key={src} className={`arch w-[70%] shrink-0 snap-center overflow-hidden border border-gold/40 p-1.5 sm:w-auto ${i % 2 ? "sm:mt-10" : ""}`}>
+                <div key={src} className={`arch w-[70%] shrink-0 snap-center self-start overflow-hidden border border-gold/40 p-1.5 sm:w-auto ${i % 2 ? "sm:mt-10" : ""}`}>
                   <img src={src} alt={h.studioAlt} loading="lazy" className="arch aspect-[3/4] w-full object-cover" />
                 </div>
               ))}
@@ -280,13 +302,13 @@ function ServiceRow({ s, lang, t }: { s: Service; lang: Lang; t: Dict }) {
   );
 }
 
-function HeroPhotos({ files }: { files: string[] }) {
+function HeroPhotos({ files, alt }: { files: string[]; alt: string }) {
   const [a, b, c] = files;
   return (
-    <div className="relative mx-auto grid w-full max-w-[480px] grid-cols-2 gap-4" aria-hidden>
-      <div className="arch row-span-2 overflow-hidden border border-gold/50 p-1.5 shadow-2xl"><img src={a} alt="" className="arch h-full w-full object-cover" /></div>
-      <div className="arch mt-10 overflow-hidden border border-gold/50 p-1.5 shadow-xl"><img src={b} alt="" className="arch aspect-[3/4] w-full object-cover" /></div>
-      {c && <div className="arch overflow-hidden border border-gold/50 p-1.5 shadow-xl"><img src={c} alt="" className="arch aspect-[3/4] w-full object-cover" /></div>}
+    <div data-hero-photos className="relative mx-auto grid w-full max-w-[480px] grid-cols-2 gap-4">
+      <div className="hero-sign col-span-2 overflow-hidden rounded-[1.75rem] border border-gold/50 p-1.5 shadow-2xl"><img src={a} alt={alt} className="aspect-[8/5] w-full rounded-[1.4rem] object-cover" /></div>
+      <div className="arch self-start overflow-hidden border border-gold/50 p-1.5 shadow-xl" aria-hidden><img src={b} alt="" className="arch aspect-[3/4] w-full object-cover" /></div>
+      {c && <div className="arch mt-8 self-start overflow-hidden border border-gold/50 p-1.5 shadow-xl" aria-hidden><img src={c} alt="" className="arch aspect-[3/4] w-full object-cover" /></div>}
     </div>
   );
 }
