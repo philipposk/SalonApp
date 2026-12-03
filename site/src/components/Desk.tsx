@@ -1,7 +1,7 @@
 "use client";
 // The front-desk tablet: today's appointment book, one column per person working.
 // Opens at /staff/today (or /desk). Reads and writes the same bookings as Admin > bookings.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { hasBackend, sb } from "@/lib/supabase";
 import { athens, canDo, fmtDate, fmtDay, fmtTime, intersect, slotsForDay, tzParts } from "@/lib/slots";
@@ -129,7 +129,12 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
   const [showCancelled, setShowCancelled] = useState(false);
   const [toast, setToast] = useState("");
   const demoStore = useRef(new Map<string, Row[]>());
-  const req = useRef(0);
+  const refresh = useRef<{ dayId: string; version: number; pending: boolean; lastStarted: number; controller?: AbortController } | null>(null);
+  // A mutation may resolve after the operator has moved to another day.
+  useLayoutEffect(() => {
+    refresh.current = { dayId, version: 0, pending: false, lastStarted: -Infinity };
+    return () => { refresh.current?.controller?.abort(); refresh.current = null; };
+  }, [dayId]);
 
   const say = useCallback((t: string) => { setToast(t); window.setTimeout(() => setToast((x) => (x === t ? "" : x)), 5000); }, []);
 
@@ -143,9 +148,11 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
     });
   }, [email]);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (background = false) => {
+    const active = refresh.current;
+    if (!active || active.dayId !== dayId ||
+        (background && (active.pending || performance.now() - active.lastStarted < 1000))) return;
     const [y, m, d] = dayId.split("-").map(Number);
-    const mine = ++req.current;
     const c = sb();
     if (!c) {
       if (!demoStore.current.has(dayId)) demoStore.current.set(dayId, demoDay({ y, m, d }, staff, services, settings.hours));
@@ -153,25 +160,52 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
       setRows(list); setBusy(list.filter((r) => r.status === "confirmed"));
       return;
     }
-    const from = athens(y, m, d).toISOString(), to = athens(y, m, d + 1).toISOString();
-    const [b, z] = await Promise.all([
-      c.from("site_bookings").select("*").gte("starts_at", from).lt("starts_at", to).order("starts_at"),
-      c.rpc("site_busy", { range_start: from, range_end: to }),
-    ]);
-    if (mine !== req.current) return; // the day changed while this was loading
-    if (b.error) { setOffline(true); return; }
-    setOffline(false); setRows((b.data as Row[]) ?? []); setBusy((z.data as Busy[]) ?? []);
+    const mine = ++active.version;
+    active.controller?.abort();
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 15000);
+    active.controller = controller;
+    active.pending = true;
+    active.lastStarted = performance.now();
+    const isCurrent = () => active === refresh.current && mine === active.version;
+    try {
+      const from = athens(y, m, d).toISOString(), to = athens(y, m, d + 1).toISOString();
+      const [b, z] = await Promise.all([
+        c.from("site_bookings").select("*").gte("starts_at", from).lt("starts_at", to).order("starts_at").abortSignal(controller.signal),
+        c.rpc("site_busy", { range_start: from, range_end: to }).abortSignal(controller.signal),
+      ]);
+      if (!isCurrent()) return;
+      if (b.error || z.error) { setOffline(true); return; }
+      setOffline(false); setRows((b.data as Row[]) ?? []); setBusy((z.data as Busy[]) ?? []);
+    } catch {
+      if (isCurrent()) setOffline(true);
+    } finally {
+      window.clearTimeout(timeout);
+      if (isCurrent()) { active.controller = undefined; active.pending = false; }
+    }
   }, [dayId, staff, services, settings.hours]);
 
-  useEffect(() => { setRows(null); setOpenId(null); setShowCancelled(false); load(); }, [load]);
-  // Keep the clock and the bookings fresh while the tablet sits on the desk.
+  useEffect(() => { setRows(null); setBusy([]); setOpenId(null); setShowCancelled(false); load(); }, [load]);
+  // Poll while the tablet is showing the board; refresh immediately on return.
   useEffect(() => {
-    const tick = () => { setNow(new Date()); load(); };
+    const tick = () => {
+      if (document.visibilityState !== "visible") return;
+      const current = new Date();
+      setNow(current);
+      // The next day gets its own request from the load effect, not yesterday's.
+      if (picked || keyOf(ymd(current)) === dayId) void load(true);
+    };
     const id = window.setInterval(tick, REFRESH_MS);
-    const seen = () => { if (document.visibilityState === "visible") tick(); };
-    document.addEventListener("visibilitychange", seen); window.addEventListener("online", tick);
-    return () => { window.clearInterval(id); document.removeEventListener("visibilitychange", seen); window.removeEventListener("online", tick); };
-  }, [load]);
+    document.addEventListener("visibilitychange", tick);
+    window.addEventListener("focus", tick);
+    window.addEventListener("online", tick);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", tick);
+      window.removeEventListener("focus", tick);
+      window.removeEventListener("online", tick);
+    };
+  }, [dayId, load, picked]);
   // Ask the tablet not to dim or lock while the desk is open (where the browser supports it).
   useEffect(() => {
     type Lock = { release: () => Promise<void> };
