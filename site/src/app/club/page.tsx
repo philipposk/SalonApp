@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BuyButton, ClubCta } from "@/components/Club";
 import { clubCfg, getDeals, getPlans } from "@/lib/club";
-import { clubDicts } from "@/lib/i18n-club";
+import { clubDicts, visitorClubDict } from "@/lib/i18n-club";
 import { getSettings } from "@/lib/data";
 import { pick } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
@@ -11,8 +11,9 @@ import { eur } from "@/lib/money";
 export function generateMetadata() { const t = clubDicts[getLang()]; return { title: t.title, description: t.sub }; }
 
 export default async function Page() {
-  const lang = getLang(); const t = clubDicts[lang];
+  const lang = getLang();
   const [settings, deals, plans] = await Promise.all([getSettings(), getDeals(), getPlans()]);
+  const t = visitorClubDict(lang, settings.greek_address);
   const cfg = clubCfg(settings);
   if (!cfg.enabled) notFound();
   const topups = plans.filter((p) => p.kind === "topup"); const sub = plans.find((p) => p.kind === "subscription");
