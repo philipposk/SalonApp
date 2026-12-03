@@ -9,7 +9,7 @@ import { LangSwitch, useT } from "./Lang";
 import { AccountLink } from "./Club";
 
 
-export function Header({ name, phone, club }: { name: string; phone?: string; club?: boolean }) {
+export function Header({ name, phone, club, simple }: { name: string; phone?: string; club?: boolean; simple?: boolean }) {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const path = usePathname();
@@ -18,7 +18,7 @@ export function Header({ name, phone, club }: { name: string; phone?: string; cl
     { href: "/#services", label: t.nav.services },
     { href: "/#team", label: t.nav.team },
     { href: "/#gallery", label: t.nav.gallery },
-    { href: "/shop", label: t.nav.shop },
+    ...(simple ? [] : [{ href: "/shop", label: t.nav.shop }]),
     { href: "/try-on", label: t.nav.tryon },
     { href: "/#visit", label: t.nav.visit },
   ];

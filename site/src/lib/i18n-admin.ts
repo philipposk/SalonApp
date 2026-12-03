@@ -201,6 +201,14 @@ const el: Record<string, string> = {
   "Falling speed": "Ταχύτητα πτώσης", "Slow": "Αργά", "Fast": "Γρήγορα",
   "My own nail colours": "Δικά μου χρώματα νυχιών", "Nail colour": "Χρώμα νυχιού",
   "See it on the home page": "Δείτε το στην αρχική σελίδα", "Back to the usual": "Επαναφορά στα συνηθισμένα",
+  // simple mode, desk, new clients, poster
+  "Simple mode": "Απλή λειτουργία",
+  "Keeps the site to booking, prices, the team, your work and the nail try-on. The shop, Emily Club, gift cards and hair try-on are hidden until you switch this off. Nothing is deleted.":
+    "Η σελίδα δείχνει μόνο ραντεβού, τιμές, την ομάδα, τις δουλειές σας και τη δοκιμή νυχιών. Το κατάστημα, το Emily Club, οι δωροκάρτες και η δοκιμή μαλλιών κρύβονται μέχρι να το απενεργοποιήσετε. Δεν διαγράφεται τίποτα.",
+  "Print a QR poster for the shop (opens the booking page)": "Εκτυπώστε αφίσα με QR για το κατάστημα (ανοίγει τη σελίδα ραντεβού)",
+  "Open today's schedule": "Το πρόγραμμα της ημέρας",
+  "Called, OK": "Πήραμε τηλέφωνο, εντάξει",
+  "new client, call to confirm": "νέα πελάτισσα, πάρτε τηλέφωνο να επιβεβαιώσετε",
 };
 
 // In English the theme side reads plainly.
