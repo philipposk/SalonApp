@@ -7,6 +7,8 @@ import { ArrowLeftIcon, ArrowRightIcon } from "@/components/Icons";
 export type WorkItem = { src: string; by: string | null; slug: string | null };
 type Props = { items: WorkItem[]; alt: string; by: string; lang: string; onOpen: (index: number, opener: HTMLElement) => void; paused?: boolean };
 
+const initiallyWarm = (i: number, slots: number) => Math.min(i, slots - i) <= 2;
+
 // The salon's work. Without motion it is the plain photo wall; with motion the same
 // photos stand on a slowly turning ring that can be dragged, swiped or stepped through.
 export function WorkRing(props: Props) {
@@ -48,14 +50,15 @@ function Ring({ items, alt, by, lang, onOpen, paused = false }: Props) {
   // next photo while it is turned away, so any number of photos fit on a ring of the same size.
   const n = items.length, slots = Math.min(n, 16), stepDeg = 360 / slots;
   const mod = (v: number) => ((v % n) + n) % n;
-  const [slotItem, setSlotItem] = useState<number[]>(() => Array.from({ length: slots }, (_, i) => i));
+  const [frame, setFrame] = useState(() => Array.from({ length: slots }, (_, idx) => ({ idx, warm: initiallyWarm(idx, slots) })));
+  const [painted, setPainted] = useState<({ idx: number; src: string } | undefined)[]>([]);
   const el = lang === "el";
 
   useEffect(() => {
     const w = wrap.current, st = stage.current;
     if (!w || !st) return;
     let angle = 0, vel = 0, target: number | null = null, radius = 600, cardW = 220, raf = 0, visible = false;
-    const shownIdx = Array.from({ length: slots }, (_, i) => i);
+    const planned = Array.from({ length: slots }, (_, idx) => ({ idx, warm: initiallyWarm(idx, slots) }));
     let dragging = false, moved = false, downX = 0, lastX = 0, lastT = 0, lastScroll = window.scrollY;
 
     const layout = () => {
@@ -70,19 +73,25 @@ function Ring({ items, alt, by, lang, onOpen, paused = false }: Props) {
     const paint = () => {
       paintedAngle = angle;
       st.style.transform = `translateZ(${-radius}px) rotateX(-2.5deg) rotateY(${angle}deg)`;
-      let swapped = false;
+      let changed = false;
       for (let i = 0; i < slots; i++) {
         const c = cards.current[i]; if (!c) continue;
         const raw = i * stepDeg + angle, lap = -Math.round(raw / 360);
         const rel = raw + lap * 360; // -180..180, 0 = facing us
         const d = Math.abs(rel);
         const idx = mod(i + lap * slots); // which photo this card shows on this turn
-        if (shownIdx[i] !== idx) { shownIdx[i] = idx; swapped = true; }
+        // Load approaching photos before they face the shopper. Native lazy-loading
+        // can defer hidden/transformed images until after a 3D card becomes visible.
+        const warm = (planned[i].idx === idx && planned[i].warm) || (visible && d <= 145);
+        if (planned[i].idx !== idx || planned[i].warm !== warm) {
+          planned[i] = { idx, warm };
+          changed = true;
+        }
         const on = d < 96;
         c.style.visibility = on ? "visible" : "hidden";
-        if (on) { c.style.opacity = String(0.18 + 0.82 * Math.pow(Math.cos((d * Math.PI) / 180 * 0.94), 1.6)); c.style.pointerEvents = d < 62 ? "auto" : "none"; }
+        if (on) { c.style.opacity = String(0.18 + 0.82 * Math.pow(Math.max(0, Math.cos((d * Math.PI) / 180 * 0.94)), 1.6)); c.style.pointerEvents = d < 62 ? "auto" : "none"; }
       }
-      if (swapped) setSlotItem(shownIdx.slice()); // re-render so each card's photo and link follow its new item
+      if (changed) setFrame(planned.slice());
     };
     const tick = () => {
       raf = requestAnimationFrame(tick);
@@ -123,7 +132,11 @@ function Ring({ items, alt, by, lang, onOpen, paused = false }: Props) {
 
     layout(); paint();
     const ro = new ResizeObserver(() => { layout(); paint(); }); ro.observe(w);
-    const io = new IntersectionObserver(([en]) => { visible = en.isIntersecting; }, { rootMargin: "120px" }); io.observe(w);
+    const io = new IntersectionObserver(([en]) => {
+      if (visible === en.isIntersecting) return;
+      visible = en.isIntersecting;
+      if (visible) paint();
+    }, { rootMargin: "120px" }); io.observe(w);
     w.addEventListener("pointerdown", down); w.addEventListener("pointermove", move);
     w.addEventListener("pointerup", up); w.addEventListener("pointercancel", up);
     w.addEventListener("click", click, true); w.addEventListener("keydown", key);
@@ -142,11 +155,34 @@ function Ring({ items, alt, by, lang, onOpen, paused = false }: Props) {
     <div className="portfolio-wheel-clip mt-10 w-full min-w-0 max-w-full">
       <div ref={wrap} id={ringId} className="fx-ring" role="group" aria-roledescription="carousel" aria-label={alt}>
         <div ref={stage} className="fx-ring-stage">
-          {slotItem.map((idx, i) => { const g = items[idx] ?? items[0]; return (
-            <button key={i} type="button" aria-haspopup="dialog" onClick={(event) => onOpen(idx, event.currentTarget)} ref={(c) => { cards.current[i] = c; }} className="fx-ring-card" draggable={false} aria-label={`${alt}, ${idx + 1}/${n}${g.by ? `, ${by} ${g.by}` : ""}`}>
-              <img src={g.src} alt="" draggable={false} loading={i < 4 || i > slots - 4 ? "eager" : "lazy"} decoding="async" />
+          {frame.map(({ idx, warm }, i) => {
+            const g = items[idx] ?? items[0];
+            const previous = painted[i];
+            const current = previous && items[previous.idx]?.src === previous.src ? previous : undefined;
+            const ready = current?.src === g.src;
+            const credit = current ? items[current.idx]?.by : null;
+            // Keep the last decoded photo on the card until its replacement loads,
+            // and keep both the label and the lightbox pointed at what is visible.
+            return (
+            <button key={i} type="button" aria-haspopup="dialog" aria-disabled={!current} tabIndex={current ? undefined : -1}
+              onClick={(event) => { if (current) onOpen(current.idx, event.currentTarget); }} ref={(c) => { cards.current[i] = c; }} className="fx-ring-card" draggable={false}
+              aria-label={current ? `${alt}, ${current.idx + 1}/${n}${credit ? `, ${by} ${credit}` : ""}` : alt}
+              style={current ? undefined : { backgroundColor: "transparent", borderColor: "transparent", boxShadow: "none" }}>
+              {current && !ready && <img key={current.src} src={current.src} alt="" draggable={false} />}
+              {(warm || ready) && <img key={g.src} src={g.src} alt="" draggable={false} loading="eager" decoding="async"
+                style={ready ? undefined : { position: "absolute", inset: 0, opacity: 0 }}
+                onLoad={(event) => {
+                  if (event.currentTarget.naturalWidth === 0) return;
+                  setPainted((last) => {
+                    if (last[i]?.src === g.src && last[i]?.idx === idx) return last;
+                    const next = last.slice();
+                    next[i] = { idx, src: g.src };
+                    return next;
+                  });
+                }} />}
             </button>
-          ); })}
+            );
+          })}
         </div>
       </div>
       <div className="mt-2 flex items-center justify-center gap-5">
