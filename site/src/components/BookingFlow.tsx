@@ -23,7 +23,7 @@ import { nailBookingNote } from "@/lib/tryOnBooking";
 
 type Step = 0 | 1 | 2 | 3;
 
-export function BookingFlow({ settings, services, staff }: { settings: SalonSettings; services: Service[]; staff: Staff[] }) {
+export function BookingFlow({ settings, services, staff, inspiration = {} }: { settings: SalonSettings; services: Service[]; staff: Staff[]; inspiration?: Record<string, string[]> }) {
   const params = useSearchParams();
   const router = useRouter();
   const lang = useLang(); const t = useT(); const b = t.book; const loc = locale(lang);
@@ -255,7 +255,7 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
                 const { name, title, slug, photo_url, bio, specialties, gallery } = p;
                 return (
                   <div key={p.id} className={`card flex items-center justify-between gap-2 p-2.5 ${staffId === p.id ? "!border-accent ring-2 ring-accent/30" : ""}`}>
-                    <StaffProfilePreview person={{ name, title, slug, photo_url, bio, specialties, gallery }} onChoose={choose}
+                    <StaffProfilePreview person={{ name, title, slug, photo_url, bio, specialties, gallery }} inspiration={inspiration[p.id]} onChoose={choose}
                       className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-lg text-left hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
                       <Avatar name={name} src={photo_url} size={44} className="shrink-0" illustrated seed={slug} decorative />
                       <span className="min-w-0">

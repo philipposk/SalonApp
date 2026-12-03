@@ -11,48 +11,28 @@ import { useLang, useTryOnT } from "./Lang";
 const tabs = ["nails", "hair"] as const;
 type Tab = typeof tabs[number];
 
-function NailExample({ after }: { after: boolean }) {
-  // A stylised swatch illustration, not a customer's photo or a tracked result.
-  return <svg viewBox="0 0 270 150" className="block h-full w-full" aria-hidden="true">
-    <rect width="270" height="150" fill={after ? "#ead7d7" : "#f2e7da"} />
-    <g transform="translate(24 -8) rotate(-17 132 122)">
-      {[0, 1, 2, 3].map((finger) => {
-        const x = 33 + finger * 43; const y = [54, 25, 16, 39][finger];
-        return <g key={finger}>
-          <rect x={x} y={y} width="38" height="175" rx="19" fill="#c68e79" />
-          <rect x={x+2} y={y+2} width="32" height="145" rx="16" fill="#daa38b" />
-          <rect x={x+5} y={y+5} width="28" height="39" rx="14" fill={after ? "#781f37" : "#edbda7"} />
-          <path d={`M${x+12} ${y+13}v17`} stroke={after ? "#f8bbc8" : "#ffe7d9"} strokeWidth="2.5" strokeLinecap="round" opacity=".56" />
-        </g>;
-      })}
-    </g>
-  </svg>;
-}
-
 function StudioExample({ tab, greek }: { tab: Tab; greek: boolean }) {
+  const hair = tab === "hair";
+  const src = hair ? "/studio-hair-example.webp" : "/studio-nails-before-after.webp";
+  const compareLabel = greek ? "Σύγκριση πριν και μετά" : "Compare before and after";
+  const alt = hair
+    ? (greek ? "Συνθετικό πορτρέτο πριν και μετά από δοκιμή καρέ με AI" : "Synthetic portrait before and after an AI bob preview")
+    : (greek ? "Το ίδιο χέρι πριν και μετά την ψηφιακή δοκιμή βυσσινί απόχρωσης" : "The same hand before and after a digital burgundy-polish preview");
   return <details className="group mx-auto mb-4 w-full max-w-[25rem] rounded-2xl border border-line bg-surface/75 text-sm sm:mb-5">
-    <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 font-medium marker:content-none [&::-webkit-details-marker]:hidden">
-      <span>{greek ? "Παράδειγμα" : "Example"}</span>
+    <summary aria-label={compareLabel} className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 font-medium marker:content-none [&::-webkit-details-marker]:hidden">
+      <span className="group-open:sr-only">{greek ? "Πριν / Μετά" : "Before / After"}</span>
       <span className="ml-auto flex items-center gap-2" aria-hidden="true">
         <span className="block h-7 w-14 overflow-hidden rounded border border-line">
-          {tab === "hair" ? <img src="/studio-hair-example.webp" alt="" width="56" height="28" className="block h-full w-full object-cover" />
-            : <span className="grid h-full grid-cols-2"><NailExample after={false} /><NailExample after /></span>}
+          <img src={src} alt="" width="56" height="28" className="block h-full w-full object-cover" />
         </span>
         <span className="text-muted transition-transform group-open:rotate-45">+</span>
       </span>
     </summary>
-    <div className="mx-auto max-w-[16rem] px-3 pb-3">
-      {tab === "hair" ? (
-        <img src="/studio-hair-example.webp" alt={greek ? "Συνθετικό πορτρέτο πριν και μετά από δοκιμή καρέ με AI" : "Synthetic portrait before and after an AI bob preview"} width="640" height="320" className="block h-auto w-full rounded-lg" loading="lazy" />
-      ) : (
-        <div className="grid grid-cols-2 gap-1 overflow-hidden rounded-lg" role="img" aria-label={greek ? "Εικονογράφηση: φυσικά νύχια και βυσσινί απόχρωση" : "Illustration of bare nails and a burgundy finish"}>
-          <NailExample after={false} /><NailExample after />
-        </div>
-      )}
+    <div className="mx-auto max-w-[20rem] px-3 pb-3">
+      <img src={src} alt={alt} width="640" height="320" className="block h-auto w-full rounded-lg" loading="lazy" />
       <div className="mt-1.5 grid grid-cols-2 text-center text-xs text-muted">
         <span>{greek ? "Πριν" : "Before"}</span><span>{greek ? "Μετά" : "After"}</span>
       </div>
-      <p className="mt-1 text-center text-[11px] text-muted">{tab === "hair" ? (greek ? "Δείγμα AI" : "AI sample") : (greek ? "Εικονογράφηση" : "Illustration")}</p>
     </div>
   </details>;
 }

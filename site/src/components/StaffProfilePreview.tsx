@@ -14,9 +14,10 @@ type Props = {
   children: ReactNode;
   className: string;
   onChoose?: () => void;
+  inspiration?: string[];
 };
 
-export function StaffProfilePreview({ person, children, className, onChoose }: Props) {
+export function StaffProfilePreview({ person, children, className, onChoose, inspiration = [] }: Props) {
   const greek = useLang() === "el";
   const plural = useGreekAddress() === "plural";
   const headingId = useId();
@@ -28,7 +29,8 @@ export function StaffProfilePreview({ person, children, className, onChoose }: P
   const backdropDown = useRef(false);
   const fullProfile = `/team/${encodeURIComponent(person.slug)}`;
   const nameLabel = greek ? `Προφίλ: ${person.name}` : `Profile: ${person.name}`;
-  const visibleWork = person.gallery.slice(0, 6);
+  const ownWork = person.gallery.length > 0;
+  const visibleWork = (ownWork ? person.gallery : inspiration).slice(0, 6);
 
   function releaseScroll() {
     if (restoreOverflow.current !== null) {
@@ -105,9 +107,13 @@ export function StaffProfilePreview({ person, children, className, onChoose }: P
         </div>
         {person.bio?.trim() && <p className="break-words text-sm leading-relaxed text-muted">{person.bio}</p>}
         {person.specialties.length > 0 && <ul className="flex flex-wrap gap-2">{person.specialties.map((label, index) => <li key={index} className="chip">{label}</li>)}</ul>}
-        {visibleWork.length > 0 && <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {visibleWork.map((src, index) => <img src={src} key={`${src}-${index}`} alt={greek ? `Δουλειά: ${person.name}` : `Work by ${person.name}`} loading="lazy"
-            className="aspect-square w-full rounded-xl bg-soft object-cover" />)}
+        {visibleWork.length > 0 && <div className="space-y-2">
+          {!ownWork && <h3 className="text-sm font-medium">{greek ? "Ιδέες από το σαλόνι" : "Inspiration from the salon"}</h3>}
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {visibleWork.map((src, index) => <img src={src} key={`${src}-${index}`}
+              alt={ownWork ? (greek ? `Δουλειά: ${person.name}` : `Work by ${person.name}`) : (greek ? "Δουλειά του σαλονιού" : "Work from the salon")}
+              loading="lazy" className="aspect-square w-full rounded-xl bg-soft object-cover" />)}
+          </div>
         </div>}
       </div>
       <div className="border-t border-line px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-7">

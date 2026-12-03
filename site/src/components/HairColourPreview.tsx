@@ -112,7 +112,6 @@ export function HairColourPreview({ canBook }: { canBook: boolean }) {
             <div className="grid justify-items-center gap-4">
               <span className="grid h-14 w-14 place-items-center rounded-full bg-soft text-accent" aria-hidden><CameraIcon size={24} /></span>
               <button type="button" className="btn-primary min-h-11" onClick={() => inputRef.current?.click()}>{t.add}</button>
-              <p className="-mt-2 text-[11px] text-muted">{lang === "el" ? "Χωρίς μεταφόρτωση" : "Nothing uploaded"}</p>
             </div>
           </div>
         )}
