@@ -9,6 +9,7 @@ import { canDo, fmtDate, fmtDay, fmtTime, salonDays, slotsForDay, tzParts, type 
 import type { BookingResult, Busy, SalonSettings, Service, Staff } from "@/lib/types";
 import { isSimple } from "@/lib/types";
 import { Avatar } from "./Avatar";
+import { staffTitle } from "@/lib/staff-title";
 import { ArrowLeftIcon, CheckIcon } from "./Icons";
 import { useLang, useT } from "./Lang";
 import { locale, pick } from "@/lib/i18n";
@@ -240,7 +241,7 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
                 title={b.anyone} sub={b.anyoneSub} icon={<div className="grid h-14 w-14 place-items-center rounded-full bg-gradient-to-br from-soft to-accent/30 font-script text-3xl text-accent">E</div>} />
               {eligible.map((p) => (
                 <StaffChoice key={p.id} active={staffId === p.id} onClick={() => { setStaffId(p.id); setSlot(null); setStep(2); }}
-                  title={p.name} sub={p.title} icon={<Avatar name={p.name} src={p.photo_url} size={56} />} />
+                  title={p.name} sub={staffTitle(p.title, lang)} icon={<Avatar name={p.name} src={p.photo_url} size={56} illustrated seed={p.slug} decorative />} />
               ))}
             </div>
             {eligible.length < staff.length && <p className="mt-4 text-xs text-muted">{b.onlyEligible}</p>}
