@@ -13,6 +13,7 @@ export function WhatsAppAdmin() {
   const c = sb()!;
   const [rows, setRows] = useState<Linked[] | null>(null);
   const [code, setCode] = useState("");
+  const [phone, setPhone] = useState("");
   const [err, setErr] = useState("");
   const load = useCallback(() => {
     c.rpc("site_wa_admin_list").then(({ data, error }) => { if (error) setErr("Couldn't load the linked numbers."); setRows((data as Linked[]) ?? []); });
@@ -21,7 +22,8 @@ export function WhatsAppAdmin() {
 
   const newCode = async () => {
     setErr("");
-    const { data, error } = await c.rpc("site_wa_link_code");
+    const { data, error } = await c.rpc("site_wa_link_code", { p_phone: phone });
+    if (error?.message?.includes("bad_phone")) { setErr("Type your WhatsApp number with the country code, e.g. +30 69…"); return; }
     if (error || !data) { setErr("Couldn't make a code. Are you signed in as an admin?"); return; }
     setCode(String(data));
   };
@@ -40,10 +42,15 @@ export function WhatsAppAdmin() {
           It only answers numbers linked here. It reads the data; to cancel a booking, mark a no-show or change stock it asks you to press Yes first.
         </p>
         {!code ? (
-          <button onClick={newCode} className="btn-primary w-fit">Link my phone</button>
+          <div className="grid gap-2">
+            <label className="grid gap-1.5 font-medium">Your WhatsApp number
+              <input className="input" inputMode="tel" placeholder="+30 69…" value={phone} onChange={(e) => setPhone(e.target.value)} />
+            </label>
+            <button onClick={newCode} disabled={phone.replace(/\D/g, "").length < 10} className="btn-primary w-fit disabled:opacity-50">Link my phone</button>
+          </div>
         ) : (
           <div className="grid gap-2 rounded-xl border border-line p-4">
-            <p>Send this code from your phone{BOT ? <> to <span className="font-medium">+{BOT}</span></> : " to the salon's WhatsApp number"} within 15 minutes:</p>
+            <p>Send this code from {phone}{BOT ? <> to <span className="font-medium">+{BOT}</span></> : " to the salon's WhatsApp number"} within 10 minutes. It works only from that number.</p>
             <p className="font-display text-3xl tracking-[0.3em]">{code}</p>
             {BOT && <a className="btn-primary w-fit" href={`https://wa.me/${BOT}?text=${encodeURIComponent(code)}`} target="_blank" rel="noreferrer">Open WhatsApp</a>}
             <button onClick={() => { setCode(""); load(); }} className="btn-ghost w-fit">Done, refresh the list</button>

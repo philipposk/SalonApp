@@ -3,7 +3,8 @@
 // today's date). A figure from nowhere means the model guessed, and the reply is sent back once
 // to be fixed. Small counts, times, dates and years are not checked.
 
-const DATE = /\b\d{4}-\d{1,2}-\d{1,2}\b|\b\d{1,2}[/.]\d{1,2}(?:[/.]\d{2,4})?\b/g;
+// a date needs a real day and month ("45.50" is money, not a date)
+const DATE = /\b\d{4}-\d{1,2}-\d{1,2}\b|\b(?:0?[1-9]|[12]\d|3[01])\/(?:0?[1-9]|1[0-2])(?:\/\d{2,4})?\b|\b(?:0?[1-9]|[12]\d|3[01])\.(?:0?[1-9]|1[0-2])\.\d{2,4}\b/g;
 const TIME = /\b\d{1,2}:\d{2}\b/g;
 const NUM = /\d[\d.,]*\d|\d/g;
 

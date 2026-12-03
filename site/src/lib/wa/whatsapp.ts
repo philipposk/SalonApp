@@ -28,6 +28,7 @@ export type Inbound = {
   kind: "text" | "button" | "other";
   text: string; // the text, or the id of the button pressed
   mediaType?: string;
+  at: number; // when it was sent, unix seconds
 };
 
 // Pulls the messages out of a webhook body. Status updates (sent/delivered/read) are ignored.
@@ -39,15 +40,16 @@ export function parseWebhook(body: unknown): Inbound[] {
   for (const entry of b.entry ?? []) {
     for (const change of entry.changes ?? []) {
       const v = change.value ?? {};
-      if (PHONE_ID && v.metadata?.phone_number_id && v.metadata.phone_number_id !== PHONE_ID) continue;
+      if (v.metadata?.phone_number_id !== PHONE_ID) continue; // another number on the same Meta app
       const names = new Map<string, string>((v.contacts ?? []).map((c: { wa_id: string; profile?: { name?: string } }) => [c.wa_id, c.profile?.name ?? ""]));
       for (const m of v.messages ?? []) {
         if (!m?.id || !m?.from) continue;
-        const base = { id: String(m.id), from: String(m.from), name: names.get(m.from) };
+        const base = { id: String(m.id), from: String(m.from), name: names.get(m.from), at: Number(m.timestamp) || Math.floor(Date.now() / 1000) };
         if (m.type === "text") out.push({ ...base, kind: "text", text: String(m.text?.body ?? "") });
         else if (m.type === "interactive" && m.interactive?.button_reply) out.push({ ...base, kind: "button", text: String(m.interactive.button_reply.id ?? "") });
         else if (m.type === "button") out.push({ ...base, kind: "text", text: String(m.button?.text ?? "") });
-        else out.push({ ...base, kind: "other", text: "", mediaType: String(m.type ?? "") });
+        else if (["audio", "voice", "image", "video", "document"].includes(m.type)) out.push({ ...base, kind: "other", text: "", mediaType: String(m.type) });
+        // reactions, stickers, system notices: nothing to answer
       }
     }
   }
@@ -84,17 +86,19 @@ export async function sendText(to: string, text: string) {
   for (const part of split(text)) await post({ to, type: "text", text: { body: part, preview_url: false } });
 }
 
-// A question with two reply buttons (Yes / No). Button titles: max 20 characters.
-export async function sendConfirm(to: string, body: string, yes: string, no: string) {
+// A question with two reply buttons (Yes / No) tied to one waiting change. Button titles: max 20 characters.
+// Returns whether it reached WhatsApp.
+export async function sendConfirm(to: string, id: string, body: string, yes: string, no: string, fallback: string): Promise<boolean> {
   const ok = await post({
     to, type: "interactive",
     interactive: {
       type: "button",
       body: { text: body.slice(0, 1024) },
-      action: { buttons: [{ type: "reply", reply: { id: "wa_yes", title: yes.slice(0, 20) } }, { type: "reply", reply: { id: "wa_no", title: no.slice(0, 20) } }] },
+      action: { buttons: [{ type: "reply", reply: { id: `wa_yes:${id}`, title: yes.slice(0, 20) } }, { type: "reply", reply: { id: `wa_no:${id}`, title: no.slice(0, 20) } }] },
     },
   });
-  if (!ok) await sendText(to, `${body}\n\n${yes.toUpperCase()} / ${no.toUpperCase()}?`);
+  if (ok) return true;
+  return post({ to, type: "text", text: { body: `${body}\n\n${fallback}`, preview_url: false } });
 }
 
 // Blue ticks plus the "typing…" dots while the answer is being worked out.

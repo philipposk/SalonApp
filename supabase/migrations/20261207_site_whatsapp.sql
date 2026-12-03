@@ -10,12 +10,16 @@
 create table if not exists salon.site_wa_admins (
   phone text primary key,                       -- digits only, with country code (as WhatsApp sends it)
   staff_id text not null references salon.site_staff(id) on delete cascade,
-  linked_at timestamptz not null default now()
+  linked_at timestamptz not null default now(),
+  busy_until timestamptz                        -- one answer at a time per admin
 );
+-- A link code works only from the phone number the admin typed when asking for it.
 create table if not exists salon.site_wa_codes (
-  code_hash text primary key,
+  phone text primary key,
+  code_hash text not null,
   staff_id text not null references salon.site_staff(id) on delete cascade,
-  expires_at timestamptz not null
+  expires_at timestamptz not null,
+  tries int not null default 0
 );
 -- The conversation, so a follow-up ("and next week?") has context. Kept 30 days.
 create table if not exists salon.site_wa_log (
@@ -28,12 +32,15 @@ create table if not exists salon.site_wa_log (
 );
 create unique index if not exists site_wa_log_wa_id on salon.site_wa_log (wa_id) where wa_id is not null;
 create index if not exists site_wa_log_phone on salon.site_wa_log (phone, created_at desc);
--- One change waiting for YES per admin, valid 10 minutes.
+-- One change waiting for YES per admin, valid 10 minutes. Yes counts only for this id,
+-- and only once the question was actually shown (shown_at).
 create table if not exists salon.site_wa_pending (
   phone text primary key,
+  id uuid not null default gen_random_uuid(),
   action jsonb not null,
   summary text not null,
-  expires_at timestamptz not null
+  expires_at timestamptz not null,
+  shown_at timestamptz
 );
 alter table salon.site_wa_admins enable row level security;
 alter table salon.site_wa_codes enable row level security;
@@ -55,16 +62,19 @@ $$;
 
 -- ---------- Admin screen (signed-in admins) ----------
 
-create or replace function salon.site_wa_link_code() returns text
+-- p_phone: the admin's own WhatsApp number with country code; the code is accepted only from it.
+create or replace function salon.site_wa_link_code(p_phone text) returns text
 language plpgsql volatile security definer set search_path = salon, public, extensions as $$
 declare v_code text; v_me salon.site_staff := site_me();
 begin
   if v_me.id is null or not coalesce(v_me.is_admin, false) then raise exception 'not_admin'; end if;
-  delete from site_wa_codes where staff_id = v_me.id or expires_at < now();
+  p_phone := regexp_replace(coalesce(p_phone, ''), '\D', '', 'g');
+  if length(p_phone) between 8 and 10 and p_phone like '69%' then p_phone := '30' || p_phone; end if; -- a Greek mobile without +30
+  if length(p_phone) < 10 or length(p_phone) > 15 then raise exception 'bad_phone'; end if;
+  delete from site_wa_codes where staff_id = v_me.id or phone = p_phone or expires_at < now();
   v_code := lpad((('x' || encode(extensions.gen_random_bytes(4), 'hex'))::bit(32)::bigint % 1000000)::text, 6, '0');
-  insert into site_wa_codes (code_hash, staff_id, expires_at)
-    values (encode(sha256(convert_to(v_code, 'UTF8')), 'hex'), v_me.id, now() + interval '15 minutes')
-    on conflict (code_hash) do update set staff_id = excluded.staff_id, expires_at = excluded.expires_at;
+  insert into site_wa_codes (phone, code_hash, staff_id, expires_at)
+    values (p_phone, encode(sha256(convert_to(v_code, 'UTF8')), 'hex'), v_me.id, now() + interval '10 minutes');
   return v_code;
 end $$;
 
@@ -82,8 +92,8 @@ begin
   delete from site_wa_pending where phone = p_phone;
 end $$;
 
-grant execute on function salon.site_wa_link_code(), salon.site_wa_admin_list(), salon.site_wa_admin_remove(text) to authenticated;
-revoke execute on function salon.site_wa_link_code(), salon.site_wa_admin_list(), salon.site_wa_admin_remove(text) from anon, public;
+grant execute on function salon.site_wa_link_code(text), salon.site_wa_admin_list(), salon.site_wa_admin_remove(text) to authenticated;
+revoke execute on function salon.site_wa_link_code(text), salon.site_wa_admin_list(), salon.site_wa_admin_remove(text) from anon, public;
 
 -- ---------- Website server (TRYON_SECRET) ----------
 
@@ -98,7 +108,7 @@ declare
   v_staff salon.site_staff;
   v_code text;
   v_link salon.site_wa_codes;
-  v_today int;
+  v_today int; v_all int;
   v_pending salon.site_wa_pending;
 begin
   if not salon_private.site_wa_ok(p_secret) then return jsonb_build_object('status', 'unauthorized'); end if;
@@ -110,9 +120,13 @@ begin
   if v_staff.id is null then
     v_code := substring(coalesce(p_body, '') from '^\s*\D{0,12}?(\d{6})\s*$');
     if v_code is not null then
-      delete from site_wa_codes where code_hash = encode(sha256(convert_to(v_code, 'UTF8')), 'hex') and expires_at > now()
-        returning * into v_link;
+      -- only a code made for this very number, 5 tries at most
+      update site_wa_codes set tries = tries + 1 where phone = p_phone and expires_at > now() returning * into v_link;
+      if v_link.phone is not null and (v_link.tries > 5 or v_link.code_hash <> encode(sha256(convert_to(v_code, 'UTF8')), 'hex')) then
+        v_link := null;
+      end if;
       if v_link.staff_id is not null then
+        delete from site_wa_codes where phone = p_phone;
         insert into site_wa_admins (phone, staff_id) values (p_phone, v_link.staff_id)
           on conflict (phone) do update set staff_id = excluded.staff_id, linked_at = now();
         v_staff := salon_private.site_wa_staff(p_phone);
@@ -125,7 +139,8 @@ begin
     return jsonb_build_object('status', 'unknown');
   end if;
 
-  select count(*) into v_today from site_wa_log where phone = p_phone and role = 'user' and created_at > date_trunc('day', now() at time zone 'Europe/Athens') at time zone 'Europe/Athens';
+  select count(*) filter (where phone = p_phone), count(*) into v_today, v_all from site_wa_log
+    where role = 'user' and created_at > date_trunc('day', now() at time zone 'Europe/Athens') at time zone 'Europe/Athens';
   insert into site_wa_log (phone, wa_id, role, body) values (p_phone, p_wa_id, 'user', left(coalesce(p_body, ''), 4000));
   delete from site_wa_log where created_at < now() - interval '30 days';
   delete from site_wa_pending where expires_at < now();
@@ -134,8 +149,8 @@ begin
   return jsonb_build_object(
     'status', 'ok',
     'staff_id', v_staff.id, 'staff_name', v_staff.name,
-    'used_today', v_today,
-    'pending', case when v_pending.phone is null then null else jsonb_build_object('summary', v_pending.summary) end,
+    'used_today', v_today, 'used_today_all', v_all,
+    'pending', case when v_pending.phone is null then null else jsonb_build_object('id', v_pending.id, 'summary', v_pending.summary, 'shown_at', v_pending.shown_at) end,
     'history', coalesce((select jsonb_agg(jsonb_build_object('role', role, 'body', body, 'at', created_at) order by id)
       from (select * from site_wa_log where phone = p_phone and created_at > now() - interval '12 hours'
               and (p_wa_id is null or wa_id is distinct from p_wa_id) order by id desc limit 16) h), '[]'::jsonb));
@@ -146,6 +161,37 @@ language plpgsql volatile security definer set search_path = salon, public as $$
 begin
   if not salon_private.site_wa_ok(p_secret) then raise exception 'unauthorized'; end if;
   insert into site_wa_log (phone, role, body) values (regexp_replace(p_phone, '\D', '', 'g'), 'assistant', left(coalesce(p_body, ''), 4000));
+end $$;
+
+-- One message at a time per admin: the server claims the admin before answering and releases after.
+create or replace function salon.site_wa_claim(p_secret text, p_phone text, p_release boolean default false) returns boolean
+language plpgsql volatile security definer set search_path = salon, public as $$
+declare n int;
+begin
+  if not salon_private.site_wa_ok(p_secret) then return false; end if;
+  p_phone := regexp_replace(coalesce(p_phone, ''), '\D', '', 'g');
+  if p_release then update site_wa_admins set busy_until = null where phone = p_phone; return true; end if;
+  update site_wa_admins set busy_until = now() + interval '5 minutes'
+    where phone = p_phone and (busy_until is null or busy_until < now());
+  get diagnostics n = row_count;
+  return n > 0;
+end $$;
+
+-- The change waiting for this admin's Yes, if any (read again just before acting on a message).
+create or replace function salon.site_wa_state(p_secret text, p_phone text) returns jsonb
+language sql stable security definer set search_path = salon, public as $$
+  select case when salon_private.site_wa_ok(p_secret) then jsonb_build_object('pending',
+    (select jsonb_build_object('id', id, 'summary', summary, 'shown_at', shown_at) from site_wa_pending
+      where phone = regexp_replace(coalesce(p_phone, ''), '\D', '', 'g') and expires_at > now())) end
+$$;
+
+-- The server calls this once the Yes/No question really reached the admin.
+create or replace function salon.site_wa_shown(p_secret text, p_phone text, p_id uuid) returns void
+language plpgsql volatile security definer set search_path = salon, public as $$
+begin
+  if not salon_private.site_wa_ok(p_secret) then raise exception 'unauthorized'; end if;
+  update site_wa_pending set shown_at = now(), expires_at = now() + interval '10 minutes'
+    where phone = regexp_replace(coalesce(p_phone, ''), '\D', '', 'g') and id = p_id;
 end $$;
 
 -- ---------- The questions the assistant can ask (read only) ----------
@@ -162,6 +208,13 @@ language sql immutable as $$ select to_char(t at time zone 'Europe/Athens', 'Dy 
 
 create or replace function salon_private.site_wa_digits(p text) returns text
 language sql immutable as $$ select right(regexp_replace(coalesce(p, ''), '\D', '', 'g'), 10) $$;
+
+-- Who a booking belongs to: the phone (last 10 digits), else the email, else the booking itself.
+create or replace function salon_private.site_wa_key(p_phone text, p_email text, p_id uuid) returns text
+language sql immutable as $$
+  select coalesce(case when length(salon_private.site_wa_digits(p_phone)) >= 8 then salon_private.site_wa_digits(p_phone) end,
+                  nullif(lower(trim(coalesce(p_email, ''))), ''), 'b:' || p_id::text)
+$$;
 
 create or replace function salon.site_wa_tool(p_secret text, p_phone text, p_name text, p_args jsonb default '{}'::jsonb) returns jsonb
 language plpgsql stable security definer set search_path = salon, public, extensions as $$
@@ -186,7 +239,7 @@ begin
   v_q := nullif(trim(coalesce(a ->> 'query', '')), '');
   v_qd := nullif(salon_private.site_wa_digits(v_q), '');
   if length(coalesce(v_qd, '')) < 4 then v_qd := null; end if;
-  v_limit := least(greatest(coalesce((a ->> 'limit')::int, 50), 1), 200);
+  v_limit := least(greatest(coalesce((a ->> 'limit')::int, 30), 1), 200);
   v_staff := nullif(trim(coalesce(a ->> 'staff', '')), '');
   v_status := nullif(trim(coalesce(a ->> 'status', '')), '');
 
@@ -227,7 +280,7 @@ begin
         'free', (
           with h as (select (s.hours -> extract(dow from v_from)::int ->> 'open')::time o, (s.hours -> extract(dow from v_from)::int ->> 'close')::time c),
           busy as (select (b.starts_at at time zone 'Europe/Athens')::time bs, (b.ends_at at time zone 'Europe/Athens')::time be
-                   from site_bookings b where b.staff_id = s.id and b.status = 'confirmed' and b.starts_at >= v_lo and b.starts_at < v_lo + interval '1 day'),
+                   from site_bookings b where b.staff_id = s.id and b.status in ('confirmed', 'done') and b.starts_at >= v_lo and b.starts_at < v_lo + interval '1 day'),
           ord as (select greatest(bs, h.o) bs, least(be, h.c) be,
                          max(least(be, h.c)) over (order by bs, be rows between unbounded preceding and 1 preceding) pe
                   from busy, h where be > h.o and bs < h.c),
@@ -272,23 +325,24 @@ begin
         'revenue_earned', case when v_group = 'service' then null else coalesce(sum(pay) filter (where status = 'done' or (status = 'confirmed' and ends_at < now())), 0) end,
         'revenue_booked', case when v_group = 'service' then null else coalesce(sum(pay) filter (where status = 'confirmed' and starts_at >= now()), 0) end,
         'discounts', case when v_group = 'service' then null else sum(coalesce(discount, 0)) filter (where status <> 'cancelled') end,
-        'unique_clients', count(distinct coalesce(nullif(salon_private.site_wa_digits(customer_phone), ''), lower(customer_email))) filter (where status <> 'cancelled'),
+        'unique_clients', count(distinct salon_private.site_wa_key(customer_phone, customer_email, id)) filter (where status <> 'cancelled'),
         'booked_minutes', coalesce(round(sum(extract(epoch from ends_at - starts_at) / 60) filter (where status <> 'cancelled')), 0)) j
       from keyed group by k
     )
     select jsonb_build_object('range', jsonb_build_array(v_from, v_to), 'group_by', v_group,
-      'note', 'revenue = price minus discount; earned = done or already past; booked = still upcoming. Service rows count each service in a booking.',
+      'note', 'Appointments only: revenue = price minus discount; earned = done or already past; booked = still upcoming. Shop orders, gift cards and prepaid top-ups are not included (see shop and club). Service rows count each service in a booking.',
       'rows', coalesce(jsonb_agg(j order by k), '[]'::jsonb)) into r from agg;
     -- new clients in the range (first ever booking falls in it)
-    r := r || jsonb_build_object('new_clients', (
-      select count(*) from (select coalesce(nullif(salon_private.site_wa_digits(customer_phone), ''), lower(customer_email)) c, min(starts_at) f
+    r := r || jsonb_build_object('new_clients_salon_wide', (
+      select count(*) from (select salon_private.site_wa_key(customer_phone, customer_email, id) c, min(starts_at) f
         from site_bookings where status <> 'cancelled' group by 1) n where f >= v_lo and f < v_hi));
     return r;
 
   elsif p_name = 'clients' then
     -- Clients (everyone who booked, joined with Emily Club members), searchable and sortable.
     with c as (
-      select coalesce(nullif(salon_private.site_wa_digits(b.customer_phone), ''), lower(b.customer_email)) ckey,
+      select salon_private.site_wa_key(b.customer_phone, b.customer_email, b.id) ckey,
+        array_agg(distinct lower(b.customer_email)) filter (where coalesce(b.customer_email, '') <> '') emails,
         (array_agg(b.customer_name order by b.created_at desc))[1] name, (array_agg(b.customer_phone order by b.created_at desc))[1] phone,
         (array_agg(b.customer_email order by b.created_at desc))[1] email,
         count(*) filter (where b.status = 'done' or (b.status = 'confirmed' and b.ends_at < now())) visits,
@@ -300,31 +354,37 @@ begin
         (array_agg(b.member_id) filter (where b.member_id is not null))[1] member_id
       from site_bookings b group by 1
     ), m as (
-      select c.*, coalesce(c.member_id, (select mm.id from site_members mm where salon_private.site_wa_digits(mm.phone) = c.ckey or lower(mm.email) = c.ckey limit 1)) mid from c
-    )
-    select jsonb_build_object('total', count(*), 'rows', coalesce(jsonb_agg(j) filter (where rn <= v_limit), '[]'::jsonb)) into r from (
-      select row_number() over (order by
+      select c.* from c
+      where (v_q is null or name ilike '%' || v_q || '%' or email ilike '%' || v_q || '%' or (v_qd is not null and ckey like '%' || v_qd || '%'))
+        and (a ->> 'sort' is distinct from 'lapsed' or (last_visit < now() - make_interval(days => coalesce((a ->> 'days')::int, 60)) and next_visit is null))
+    ), ranked as (
+      select m.*, row_number() over (order by
           case a ->> 'sort' when 'spent' then -coalesce(spent, 0) when 'visits' then -visits else null end nulls last,
           case a ->> 'sort' when 'lapsed' then last_visit end asc nulls last,
-          last_visit desc nulls last) rn,
+          last_visit desc nulls last) rn, count(*) over () total
+      from m
+    ), page as (
+      -- club details only for the rows returned
+      select ranked.*, coalesce(member_id, (select mm.id from site_members mm
+          where salon_private.site_wa_digits(mm.phone) = ranked.ckey or lower(mm.email) = any(coalesce(ranked.emails, '{}')) limit 1)) mid
+      from ranked where rn <= v_limit
+    )
+    select jsonb_build_object('total', coalesce((select max(total) from ranked), 0), 'rows', coalesce(jsonb_agg(
         jsonb_build_object('name', name, 'phone', phone, 'email', email, 'visits', visits, 'cancels', cancels, 'no_shows', no_shows,
           'spent', coalesce(spent, 0), 'first', salon_private.site_wa_local(first_visit), 'last', salon_private.site_wa_local(last_visit),
           'next', salon_private.site_wa_local(next_visit), 'club_member', mid is not null,
-          'credit', case when mid is not null then site_balance(mid, 'credit') end, 'stamps', case when mid is not null then site_balance(mid, 'stamp') end) j
-      from m
-      where (v_q is null or name ilike '%' || v_q || '%' or email ilike '%' || v_q || '%' or (v_qd is not null and ckey like '%' || v_qd || '%'))
-        and (a ->> 'sort' is distinct from 'lapsed' or (last_visit < now() - make_interval(days => coalesce((a ->> 'days')::int, 60)) and next_visit is null))
-    ) y;
+          'credit', case when mid is not null then site_balance(mid, 'credit') end, 'stamps', case when mid is not null then site_balance(mid, 'stamp') end)
+        order by rn), '[]'::jsonb)) into r from page;
     return r;
 
   elsif p_name = 'client' then
     -- One client's full picture: bookings, Emily Club card, ledger, plan, gift cards.
     if v_q is null then return jsonb_build_object('error', 'give a name, phone or email'); end if;
     with ids as (
-      select distinct coalesce(nullif(salon_private.site_wa_digits(customer_phone), ''), lower(customer_email)) ckey from site_bookings
+      select distinct salon_private.site_wa_key(customer_phone, customer_email, id) ckey from site_bookings
       where customer_name ilike '%' || v_q || '%' or customer_email ilike '%' || v_q || '%' or (v_qd is not null and salon_private.site_wa_digits(customer_phone) like '%' || v_qd || '%')
       union
-      select coalesce(nullif(salon_private.site_wa_digits(phone), ''), lower(email)) from site_members
+      select salon_private.site_wa_key(phone, email, id) from site_members
       where name ilike '%' || v_q || '%' or email ilike '%' || v_q || '%' or (v_qd is not null and salon_private.site_wa_digits(phone) like '%' || v_qd || '%')
     )
     select jsonb_build_object('matches', count(*), 'clients', coalesce(jsonb_agg(jsonb_build_object(
@@ -332,7 +392,7 @@ begin
       'bookings', (select jsonb_agg(jsonb_build_object('id', b.id, 'when', salon_private.site_wa_local(b.starts_at), 'staff', s.name, 'services', b.service_names,
           'name', b.customer_name, 'phone', b.customer_phone, 'email', b.customer_email,
           'to_pay', coalesce(b.price, 0) - coalesce(b.discount, 0), 'status', b.status, 'client_note', left(b.notes, 300)) order by b.starts_at desc)
-        from (select * from site_bookings b2 where coalesce(nullif(salon_private.site_wa_digits(b2.customer_phone), ''), lower(b2.customer_email)) = i.ckey order by starts_at desc limit 30) b
+        from (select * from site_bookings b2 where salon_private.site_wa_key(b2.customer_phone, b2.customer_email, b2.id) = i.ckey order by starts_at desc limit 30) b
         left join site_staff s on s.id = b.staff_id),
       'club', (select jsonb_build_object('name', m.name, 'email', m.email, 'phone', m.phone, 'card', m.card_code, 'since', m.created_at::date,
           'birthday', case when m.birth_day is not null then m.birth_day || '/' || m.birth_month end, 'marketing_ok', m.marketing,
@@ -342,7 +402,9 @@ begin
           'ledger', (select jsonb_agg(jsonb_build_object('at', l.created_at::date, 'kind', l.kind, 'delta', l.delta, 'reason', l.reason, 'note', l.note) order by l.id desc)
                      from (select * from site_ledger where member_id = m.id order by id desc limit 15) l),
           'gift_cards_bought', (select count(*) from site_gift_cards g where g.buyer_id = m.id))
-        from site_members m where salon_private.site_wa_digits(m.phone) = i.ckey or lower(m.email) = i.ckey limit 1)
+        from site_members m where salon_private.site_wa_key(m.phone, m.email, m.id) = i.ckey or salon_private.site_wa_digits(m.phone) = i.ckey
+          or lower(m.email) in (select lower(b3.customer_email) from site_bookings b3 where salon_private.site_wa_key(b3.customer_phone, b3.customer_email, b3.id) = i.ckey)
+        limit 1)
       )), '[]'::jsonb)) into r
     from (select * from ids where ckey is not null and ckey <> '' limit 5) i;
     return r;
@@ -367,10 +429,12 @@ begin
           'open_eur', coalesce(sum(amount) filter (where redeemed_at is null and (expires_at is null or expires_at > now())), 0),
           'expiring_30_days', count(*) filter (where redeemed_at is null and expires_at between now() and now() + interval '30 days'))
         from site_gift_cards),
-      'birthdays_next_30_days', (select coalesce(jsonb_agg(jsonb_build_object('name', name, 'phone', phone, 'day', birth_day || '/' || birth_month)), '[]'::jsonb)
-        from site_members where birth_day is not null and birth_month is not null
-          and (make_date(extract(year from v_today)::int, birth_month, least(birth_day, 28)) between v_today and v_today + 30
-            or make_date(extract(year from v_today)::int + 1, birth_month, least(birth_day, 28)) between v_today and v_today + 30)),
+      'birthdays_next_30_days', (select coalesce(jsonb_agg(jsonb_build_object('name', name, 'phone', phone, 'date', nb) order by nb), '[]'::jsonb)
+        from (select name, phone, (select min(d) from (select make_date(y, birth_month,
+                  least(birth_day, extract(day from make_date(y, birth_month, 1) + interval '1 month' - interval '1 day')::int)) d
+                from unnest(array[extract(year from v_today)::int, extract(year from v_today)::int + 1]) y) dd where d >= v_today) nb
+              from site_members where birth_day between 1 and 31 and birth_month between 1 and 12) bd
+        where nb <= v_today + 30),
       'range', jsonb_build_array(v_from, v_to)) into r;
     return r;
 
@@ -410,7 +474,7 @@ create or replace function salon.site_wa_propose(p_secret text, p_phone text, p_
 language plpgsql volatile security definer set search_path = salon, public as $$
 declare
   v_kind text := p_action ->> 'kind';
-  v_sum text;
+  v_sum text; v_id uuid;
   b record; p record; d record;
 begin
   if not salon_private.site_wa_ok(p_secret) then return jsonb_build_object('error', 'unauthorized'); end if;
@@ -425,10 +489,22 @@ begin
     end;
     if b.id is null then return jsonb_build_object('error', 'no such booking'); end if;
     if b.status = p_action ->> 'status' then return jsonb_build_object('error', 'it is already ' || b.status); end if;
-    v_sum := format('%s: %s, %s with %s (%s). Now %s -> %s.%s',
+    if p_action ->> 'status' in ('done', 'no_show') and b.starts_at > now() then
+      return jsonb_build_object('error', 'this appointment has not happened yet; it can only be cancelled');
+    end if;
+    if p_action ->> 'status' = 'confirmed' and exists (select 1 from site_bookings o where o.staff_id = b.staff_id and o.status = 'confirmed' and o.id <> b.id
+        and tstzrange(o.starts_at, o.ends_at) && tstzrange(b.starts_at, b.ends_at)) then
+      return jsonb_build_object('error', 'that time is now taken by another booking');
+    end if;
+    v_sum := format('%s: %s, %s with %s (%s). Now %s, will be %s.%s',
       case p_action ->> 'status' when 'cancelled' then 'Cancel booking' when 'no_show' then 'Mark as no-show' when 'done' then 'Mark as done' else 'Restore booking' end,
       b.customer_name, salon_private.site_wa_local(b.starts_at), coalesce(b.staff_name, b.staff_id), b.service_names, b.status, p_action ->> 'status',
-      case when p_action ->> 'status' = 'cancelled' and b.status = 'confirmed' and coalesce(b.customer_email, '') <> '' then ' The client gets the usual cancellation email.' else '' end);
+      case
+        when p_action ->> 'status' = 'cancelled' and b.status = 'confirmed' and coalesce(b.customer_email, '') <> '' then ' The client gets the usual cancellation email.'
+        when p_action ->> 'status' = 'cancelled' and b.status = 'confirmed' then ' The client has no email, so tell them yourself.'
+        when p_action ->> 'status' = 'done' and b.member_id is not null then ' As an Emily Club visit it can add a stamp.'
+        when p_action ->> 'status' = 'confirmed' then ' The client is not notified; tell them yourself.'
+        else '' end);
   elsif v_kind = 'product_stock' then
     select * into p from site_products where id = p_action ->> 'product_id';
     if p.id is null then return jsonb_build_object('error', 'no such product'); end if;
@@ -444,45 +520,54 @@ begin
     return jsonb_build_object('error', 'this change is not possible from WhatsApp; use the admin page');
   end if;
 
-  insert into site_wa_pending (phone, action, summary, expires_at) values (p_phone, p_action, v_sum, now() + interval '10 minutes')
-    on conflict (phone) do update set action = excluded.action, summary = excluded.summary, expires_at = excluded.expires_at;
-  return jsonb_build_object('ok', true, 'summary', v_sum);
+  insert into site_wa_pending (phone, id, action, summary, expires_at, shown_at) values (p_phone, gen_random_uuid(), p_action, v_sum, now() + interval '10 minutes', null)
+    on conflict (phone) do update set id = excluded.id, action = excluded.action, summary = excluded.summary, expires_at = excluded.expires_at, shown_at = null
+    returning id into v_id;
+  return jsonb_build_object('ok', true, 'id', v_id, 'summary', v_sum);
 end $$;
 
--- YES or NO to the waiting change. Runs without the model.
-create or replace function salon.site_wa_confirm(p_secret text, p_phone text, p_yes boolean) returns jsonb
+-- YES or NO to the waiting change, for that change's id only, once it was shown. Runs without the model.
+-- p_yes null = drop it quietly (the admin moved on to something else).
+create or replace function salon.site_wa_confirm(p_secret text, p_phone text, p_id uuid, p_yes boolean) returns jsonb
 language plpgsql volatile security definer set search_path = salon, public, extensions as $$
 declare
   v_staff salon.site_staff;
   v salon.site_wa_pending;
   a jsonb;
-  n int;
+  n int := 0;
+  v_err text;
 begin
   if not salon_private.site_wa_ok(p_secret) then return jsonb_build_object('error', 'unauthorized'); end if;
   p_phone := regexp_replace(coalesce(p_phone, ''), '\D', '', 'g');
   v_staff := salon_private.site_wa_staff(p_phone);
   if v_staff.id is null then return jsonb_build_object('error', 'not_admin'); end if;
-  delete from site_wa_pending where phone = p_phone returning * into v;
+  delete from site_wa_pending where phone = p_phone and id = p_id and shown_at is not null returning * into v;
   if v.phone is null or v.expires_at < now() then return jsonb_build_object('error', 'nothing_waiting'); end if;
-  if not p_yes then return jsonb_build_object('ok', true, 'done', false, 'summary', v.summary); end if;
+  if p_yes is not true then return jsonb_build_object('ok', true, 'done', false, 'summary', v.summary); end if;
   a := v.action;
-  -- Act as that admin, so triggers (emails, history) see a team member, as in the admin page.
-  perform set_config('request.jwt.claims', jsonb_build_object('email', v_staff.email, 'role', 'authenticated')::text, true);
-  if a ->> 'kind' = 'booking_status' then
-    update site_bookings set status = a ->> 'status' where id = (a ->> 'booking_id')::uuid and status <> a ->> 'status';
-  elsif a ->> 'kind' = 'product_stock' then
-    update site_products set in_stock = (a ->> 'in_stock')::boolean where id = a ->> 'product_id';
-  elsif a ->> 'kind' = 'deal_active' then
-    update site_deals set active = (a ->> 'active')::boolean where id = (a ->> 'deal_id')::uuid;
-  end if;
-  get diagnostics n = row_count;
-  insert into site_wa_log (phone, role, body) values (p_phone, 'assistant', case when n > 0 then '[done] ' else '[not changed] ' end || v.summary);
-  return jsonb_build_object('ok', n > 0, 'done', n > 0, 'summary', v.summary);
-exception when others then
-  return jsonb_build_object('ok', false, 'done', false, 'summary', v.summary, 'error', sqlerrm);
+  begin
+    -- Act as that admin, so triggers (emails, stamps) see a team member, as in the admin page.
+    perform set_config('request.jwt.claims', jsonb_build_object('email', v_staff.email, 'role', 'authenticated')::text, true);
+    if a ->> 'kind' = 'booking_status' then
+      update site_bookings set status = a ->> 'status' where id = (a ->> 'booking_id')::uuid and status <> a ->> 'status';
+    elsif a ->> 'kind' = 'product_stock' then
+      update site_products set in_stock = (a ->> 'in_stock')::boolean where id = a ->> 'product_id';
+    elsif a ->> 'kind' = 'deal_active' then
+      update site_deals set active = (a ->> 'active')::boolean where id = (a ->> 'deal_id')::uuid;
+    end if;
+    get diagnostics n = row_count;
+  exception
+    when exclusion_violation then v_err := 'that time is now taken by another booking';
+    when others then v_err := sqlerrm;
+  end;
+  -- the waiting change is gone either way: a failed one is never retried by a later "yes"
+  insert into site_wa_log (phone, role, body) values (p_phone, 'assistant',
+    case when n > 0 then '[done] ' else '[not changed] ' end || v.summary || coalesce(' (' || v_err || ')', ''));
+  return jsonb_build_object('ok', n > 0, 'done', n > 0, 'summary', v.summary, 'error', v_err);
 end $$;
 
 -- Only the website server (with the secret) calls these; anon may execute, the secret is the gate.
 grant execute on function salon.site_wa_inbound(text, text, text, text), salon.site_wa_reply(text, text, text),
-  salon.site_wa_tool(text, text, text, jsonb), salon.site_wa_propose(text, text, jsonb), salon.site_wa_confirm(text, text, boolean) to anon, authenticated;
+  salon.site_wa_claim(text, text, boolean), salon.site_wa_shown(text, text, uuid), salon.site_wa_state(text, text),
+  salon.site_wa_tool(text, text, text, jsonb), salon.site_wa_propose(text, text, jsonb), salon.site_wa_confirm(text, text, uuid, boolean) to anon, authenticated;
 revoke execute on function salon_private.site_wa_ok(text), salon_private.site_wa_staff(text) from public, anon, authenticated;
