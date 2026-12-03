@@ -3,7 +3,7 @@
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
-import { hairStyles, type HairStyle } from "@/lib/tryon";
+import { haircutColours, hairStyles, type HairStyle } from "@/lib/tryon";
 import { HairColourPreview } from "./HairColourPreview";
 import { PhotoPicker, loadImage } from "./PhotoPicker";
 import { useGreekAddress, useLang, useTryOnT } from "./Lang";
@@ -19,7 +19,9 @@ const copy = {
     title: "Try a haircut", styling: "Creating your preview…", result: "Haircut preview",
     consent: "I agree to send my photo to Vercel AI Gateway and Google to create my haircut preview.",
     privacy: "Privacy policy", make: "Preview haircut", noTries: "The haircut preview limit has been reached.",
-    before: "Original", after: "AI preview", compare: "Compare",
+    before: "Before", after: "After", compare: "Compare",
+    optionalColour: "Colour", keepColour: "Keep my colour", retryCap: "Check again",
+    dayCap: "The salon’s daily haircut limit has been reached.", visitorCap: "Your connection has reached today’s limit.", monthCap: "The salon’s monthly haircut limit has been reached.",
     refused: "Try a clear, front-facing photo in good light.", busy: "The preview couldn't be made. Try again later.",
     first: "Use a front-facing photo with all of your hair visible.",
   },
@@ -30,13 +32,15 @@ const copy = {
     title: "Δοκιμάστε ένα κούρεμα", styling: "Ετοιμάζουμε τη δοκιμή…", result: "Προεπισκόπηση κουρέματος",
     consent: "Συμφωνώ να σταλεί η φωτογραφία μου σε Vercel AI Gateway και Google για τη δοκιμή κουρέματος.",
     privacy: "Πολιτική απορρήτου", make: "Δοκιμή κουρέματος", noTries: "Έχει εξαντληθεί το όριο δοκιμών κουρέματος.",
-    before: "Αρχική", after: "Δοκιμή AI", compare: "Σύγκριση",
+    before: "Πριν", after: "Μετά", compare: "Σύγκριση",
+    optionalColour: "Χρώμα", keepColour: "Το χρώμα μου", retryCap: "Έλεγχος ξανά",
+    dayCap: "Το σαλόνι έφτασε το ημερήσιο όριο κουρεμάτων.", visitorCap: "Η σύνδεσή σου έφτασε το σημερινό όριο.", monthCap: "Το σαλόνι έφτασε το μηνιαίο όριο κουρεμάτων.",
     refused: "Δοκιμάστε μια καθαρή, μετωπική φωτογραφία με καλό φωτισμό.", busy: "Η δοκιμή δεν ολοκληρώθηκε. Προσπαθήστε αργότερα.",
     first: "Χρησιμοποιήστε μια μετωπική φωτογραφία όπου φαίνονται όλα τα μαλλιά σας.",
   },
 };
 
-type Info = { enabled: boolean; left: number; policy?: string };
+type Info = { enabled: boolean; left: number; policy?: string; reason?: "cap" | "visitor" | "month_cap" };
 
 function providerConsent(policy: string | undefined, lang: "en" | "el"): string | null {
   if (policy === "gateway-v1") return copy[lang].consent;
@@ -105,6 +109,7 @@ export function HairTryOn({ hairServices, initialMode = "style", liveEnabled = f
   const [info, setInfo] = useState<Info | null>(null);
   const [photo, setPhoto] = useState("");
   const [selected, setSelected] = useState(cuts[0].id);
+  const [colour, setColour] = useState<string>("");
   const [results, setResults] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -115,7 +120,11 @@ export function HairTryOn({ hairServices, initialMode = "style", liveEnabled = f
 
   const active = cuts.find((s) => s.id === selected)!;
   const hn = (s: HairStyle) => nameOf(t, `hair:${s.id}`, s.name);
-  const preview = results[selected];
+  const variant = `${selected}:${colour}`;
+  const preview = results[variant];
+  const tint = haircutColours.find((option) => option.id === colour);
+  const tintName = tint ? (lang === "el" ? tint.nameEl : tint.name) : c.keepColour;
+  const capMessage = info?.reason === "cap" ? c.dayCap : info?.reason === "visitor" ? c.visitorCap : info?.reason === "month_cap" ? c.monthCap : c.noTries;
   const consentText = providerConsent(info?.policy, lang);
   const bookings = active.id === "updo" && hairServices.includes("coiffure") ? "coiffure" : hairServices.includes("haircut") ? "haircut" : null;
 
@@ -131,6 +140,7 @@ export function HairTryOn({ hairServices, initialMode = "style", liveEnabled = f
 
   function changeMode(next: Mode) {
     setMode(next);
+    if (mode !== "style" && next === "style") setInfo(null);
     const url = new URL(location.href);
     url.searchParams.set("mode", next);
     history.replaceState(null, "", url);
@@ -151,12 +161,12 @@ export function HairTryOn({ hairServices, initialMode = "style", liveEnabled = f
     if (!visible || mode !== "style" || !photo || !consent || !consentText || inFlight.current || !info?.left || preview) return;
     inFlight.current = true;
     const gen = photoGen.current;
-    setBusy(true); setError(""); setView("compare");
+    setBusy(true); setError(""); setView("compare"); setConsent(false);
     try {
       const r = await fetch("/api/try-on", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ kind: "hair", style: selected, image: photo, consent: true, policy: info.policy }),
+        body: JSON.stringify({ kind: "hair", style: selected, ...(colour ? { colour } : {}), image: photo, consent: true, policy: info.policy }),
       });
       const result = await r.json();
       if (typeof result.left === "number") setInfo((old) => old && { ...old, left: result.left });
@@ -178,7 +188,7 @@ export function HairTryOn({ hairServices, initialMode = "style", liveEnabled = f
         setError(r.status === 422 ? c.refused : r.status === 429 ? c.noTries : c.busy);
         return;
       }
-      setResults((old) => ({ ...old, [selected]: result.image }));
+      setResults((old) => ({ ...old, [variant]: result.image }));
     } catch { if (gen === photoGen.current) setError(c.busy); }
     finally {
       inFlight.current = false;
@@ -186,7 +196,7 @@ export function HairTryOn({ hairServices, initialMode = "style", liveEnabled = f
     }
   }
 
-  const filename = `emily-hair-${selected}.${preview?.startsWith("data:image/webp") ? "webp" : preview?.startsWith("data:image/jpeg") ? "jpg" : "png"}`;
+  const filename = `emily-hair-${selected}${colour ? `-${colour}` : ""}.${preview?.startsWith("data:image/webp") ? "webp" : preview?.startsWith("data:image/jpeg") ? "jpg" : "png"}`;
   const nativeShare = typeof navigator !== "undefined" && typeof navigator.share === "function" && typeof navigator.canShare === "function";
   function sharePreview() {
     const file = preview && previewFile(preview, filename);
@@ -230,13 +240,18 @@ export function HairTryOn({ hairServices, initialMode = "style", liveEnabled = f
                   </div>
                   <div className={view === "compare" ? "grid grid-cols-2 items-start gap-2 sm:gap-4" : "mx-auto max-w-lg"}>
                     {view !== "after" && <ComparisonPhoto image={photo} label={c.before} alt={t.yourPhoto} />}
-                    {view !== "before" && <ComparisonPhoto image={preview} label={c.after} alt={`${c.result}: ${hn(active)}`} />}
+                    {view !== "before" && <ComparisonPhoto image={preview} label={c.after} alt={`${c.result}: ${hn(active)}${tint ? `, ${tintName}` : ""}`} />}
                   </div>
                 </div>
               ) : (
                 <div className="relative overflow-hidden rounded-xl2 border border-line bg-soft">
                   <img src={photo} alt={t.yourPhoto} className="mx-auto block max-h-[65vh] max-w-full object-contain" />
                   {busy && <div role="status" className="absolute inset-0 grid place-items-center bg-bg/70 backdrop-blur-sm"><span>{c.styling}</span></div>}
+                </div>
+              ) : info.left <= 0 ? (
+                <div className="grid min-h-40 content-center justify-items-center gap-2 rounded-2xl border border-line bg-surface px-5 py-5 text-center">
+                  <p role="status" className="text-sm text-muted">{capMessage}</p>
+                  <button type="button" className="btn-ghost min-h-11" onClick={() => setInfo(null)}>{c.retryCap}</button>
                 </div>
               ) : <PhotoPicker onFile={onFile} title={t.addSelfie} tip={c.first} />}
               {photo && <div className={preview ? "mt-3 flex flex-wrap justify-center gap-2" : "mt-3 flex flex-wrap gap-2"}>
@@ -253,19 +268,34 @@ export function HairTryOn({ hairServices, initialMode = "style", liveEnabled = f
                   {cuts.map((s) => <label key={s.id}
                     className={`card flex cursor-pointer items-start gap-2 p-2.5 text-sm focus-within:ring-2 focus-within:ring-accent/30 ${selected === s.id ? "!border-accent" : ""}`}>
                     <input type="radio" name="haircut" value={s.id} checked={selected === s.id}
-                      onChange={() => { setSelected(s.id); setView("compare"); setError(""); }} className="mt-1 accent-accent" />
+                      onChange={() => { setSelected(s.id); setView("compare"); setError(""); setConsent(false); }} className="mt-1 accent-accent" />
                     <span className="font-medium">{hn(s)}</span>
                   </label>)}
                 </div>
               </fieldset>
-              {photo && !preview && <label className="mt-4 flex items-start gap-2 text-xs text-muted">
+              <fieldset disabled={busy} className="mt-4 min-w-0">
+                <legend className="mb-1 text-sm font-medium">{c.optionalColour}</legend>
+                <div className="flex flex-wrap gap-1">
+                  {[{ id: "", hex: "", name: c.keepColour, nameEl: c.keepColour }, ...haircutColours].map((option) => {
+                    const label = lang === "el" ? option.nameEl : option.name;
+                    return <label key={option.id} className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full focus-within:ring-2 focus-within:ring-accent">
+                      <input type="radio" name="haircut-colour" value={option.id} checked={colour === option.id} aria-label={label}
+                        className="sr-only" onChange={() => { setColour(option.id); setView("compare"); setError(""); setConsent(false); }} />
+                      <span aria-hidden="true" className={`size-8 rounded-full border border-line ${colour === option.id ? "ring-2 ring-accent ring-offset-2 ring-offset-bg" : ""}`}
+                        style={{ background: option.hex || "linear-gradient(135deg, rgb(var(--soft)) 48%, rgb(var(--muted)) 49%, rgb(var(--muted)) 52%, rgb(var(--soft)) 53%)" }} />
+                    </label>;
+                  })}
+                </div>
+                <p className="mt-1 text-xs text-muted">{tintName}</p>
+              </fieldset>
+              {photo && !preview && info.left > 0 && <label className="mt-4 flex items-start gap-2 text-xs text-muted">
                 <input type="checkbox" checked={consent} disabled={busy} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 accent-accent" />
                 <span>{consentText} <Link href="/privacy" className="underline">{c.privacy}</Link></span>
               </label>}
-              {!preview && <button type="button" className="btn-primary mt-3 disabled:opacity-50" onClick={runPreview}
+              {!preview && (info.left > 0 || busy) && <button type="button" className="btn-primary mt-3 disabled:opacity-50" onClick={runPreview}
                 disabled={!photo || !consent || busy || info.left <= 0}>{c.make}</button>}
-              {info.left <= 0 && !preview && <p className="mt-2 text-xs text-muted">{c.noTries}</p>}
-              {preview && bookings && <Link href={`/book?${new URLSearchParams({ service: bookings, hairLook: selected }).toString()}`} className="btn-ghost mt-3">{t.book}</Link>}
+              {info.left <= 0 && photo && !preview && <p role="status" className="mt-2 text-xs text-muted">{capMessage}</p>}
+              {preview && bookings && <Link href={`/book?${new URLSearchParams({ service: bookings, hairLook: colour ? `${selected}.${colour}` : selected }).toString()}`} className="btn-ghost mt-3">{t.book}</Link>}
               {error && <p role="alert" className="mt-3 text-sm text-accent">{error}</p>}
             </div>
           </div>
