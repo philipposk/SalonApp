@@ -8,6 +8,8 @@ import { athens, canDo, fmtDate, fmtDay, fmtTime, intersect, slotsForDay, tzPart
 import type { Busy, DayHours, SalonSettings, Service, Staff } from "@/lib/types";
 import { eur } from "@/lib/money";
 import { Avatar } from "./Avatar";
+import { useLang } from "./Lang";
+import { useA } from "@/lib/i18n-admin";
 import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, CloseIcon, PhoneIcon, PlusIcon } from "./Icons";
 
 type Row = {
@@ -22,6 +24,8 @@ type Draft = { staffId?: string; min?: number };
 // Same wording as Admin > bookings.
 const FLAG: Record<string, string> = { two_mani: "two manicures", two_pedi: "two pedicures", two_same: "two similar services", extra_no_colour: "French or nail art without polish", two_removals: "two removals", remove_and_fill: "removal and refill together", same_day: "second booking that day", new_client: "First booking from this number: call once to check it's real" };
 const REFRESH_MS = 30000;
+// Dates read in Greek when the site is in Greek.
+const useLoc = () => (useLang() === "el" ? "el-GR" : "en-GB");
 
 const ymd = (date: Date): Ymd => { const p = tzParts(date); return { y: p.y, m: p.m, d: p.d }; };
 const noon = (k: Ymd, add = 0) => athens(k.y, k.m, k.d + add, 12);
@@ -34,6 +38,7 @@ const isBlock = (r: Row) => r.kind === "block";
 const pays = (r: Row) => Number(r.price ?? 0) - Number(r.discount ?? 0);
 
 export function Desk({ services, staff, settings }: { services: Service[]; staff: Staff[]; settings: SalonSettings }) {
+  const a = useA();
   const [session, setSession] = useState<Session | null>(null);
   // Nothing is drawn on the server: the clock and "now" line must come from the tablet itself.
   const [ready, setReady] = useState(false);
@@ -48,10 +53,10 @@ export function Desk({ services, staff, settings }: { services: Service[]; staff
 
   return (
     <div className="fixed inset-0 z-[80] flex flex-col bg-bg text-ink">
-      {!ready ? <Notice title="Loading…" />
+      {!ready ? <Notice title={a("Loading…")} />
         : hasBackend && !session ? (
-          <Notice title="Sign in to open the desk" text="This screen is for the salon team. Sign in once on this tablet and it stays signed in.">
-            <a href="/admin" className="btn-primary !px-8 !py-4 !text-base">Sign in</a>
+          <Notice title={a("Sign in to open the desk")} text={a("This screen is for the salon team. Sign in once on this tablet and it stays signed in.")}>
+            <a href="/admin" className="btn-primary !px-8 !py-4 !text-base">{a("Sign in")}</a>
           </Notice>
         ) : <Board services={services} staff={staff} settings={settings} email={session?.user.email ?? null} />}
     </div>
@@ -96,6 +101,8 @@ function demoDay(k: Ymd, staff: Staff[], services: Service[], hours: DayHours[])
 
 // ---------- The board ----------
 function Board({ services, staff, settings, email }: { services: Service[]; staff: Staff[]; settings: SalonSettings; email: string | null }) {
+  const a = useA();
+  const loc = useLoc();
   const demo = !hasBackend;
   const [now, setNow] = useState(() => new Date());
   const [picked, setPicked] = useState<Ymd | null>(null); // null = today, and it follows the calendar overnight
@@ -173,11 +180,11 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
     if (!c) { const list = demoStore.current.get(dayId) ?? []; demoStore.current.set(dayId, list.map((x) => (x.id === r.id ? { ...x, status } : x))); }
     else {
       const { error } = await c.from("site_bookings").update({ status }).eq("id", r.id);
-      if (error) { say(status === "confirmed" && error.message.includes("site_no_overlap") ? "Can't undo: that time now has another booking." : "That didn't save. Check the internet and try again."); return; }
+      if (error) { say(status === "confirmed" && error.message.includes("site_no_overlap") ? a("Can't undo: that time now has another booking.") : a("That didn't save. Check the internet and try again.")); return; }
     }
     setOpenId(null);
-    if (isBlock(r)) { say("Block removed. That time is free again."); load(); return; }
-    say({ done: `${r.customer_name}: done`, no_show: `${r.customer_name}: no-show`, cancelled: `${r.customer_name}: cancelled`, confirmed: `${r.customer_name}: back on the schedule` }[status] ?? "Saved");
+    if (isBlock(r)) { say(a("Block removed. That time is free again.")); load(); return; }
+    say({ done: a("{0}: done", r.customer_name), no_show: a("{0}: no-show", r.customer_name), cancelled: a("{0}: cancelled", r.customer_name), confirmed: a("{0}: back on the schedule", r.customer_name) }[status] ?? a("Saved"));
     load();
   }
 
@@ -188,9 +195,9 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
     if (!c) { const list = demoStore.current.get(dayId) ?? []; demoStore.current.set(dayId, list.map((x) => (x.id === r.id ? { ...x, flags } : x))); }
     else {
       const { error } = await c.from("site_bookings").update({ flags }).eq("id", r.id);
-      if (error) { say("That didn't save. Check the internet and try again."); return; }
+      if (error) { say(a("That didn't save. Check the internet and try again.")); return; }
     }
-    say(`${r.customer_name}: checked`); load();
+    say(a("{0}: checked", r.customer_name)); load();
   }
 
   async function book(b: { serviceIds: string[]; staffId: string | null; start: Date; name: string; phone: string; notes: string }): Promise<string | undefined> {
@@ -203,27 +210,27 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
       const st = b.start.getTime(), en = st + dur * 60000;
       const free = (id: string) => !list.some((r) => r.staff_id === id && r.status === "confirmed" && new Date(r.starts_at).getTime() < en && new Date(r.ends_at).getTime() > st);
       who = who ?? staff.find((s) => free(s.id))?.id ?? null;
-      if (!who || !free(who)) return "That time was just taken. Pick another time.";
+      if (!who || !free(who)) return a("That time was just taken. Pick another time.");
       demoStore.current.set(dayId, [...list, { id: `demo-new-${st}-${who}`, staff_id: who, starts_at: b.start.toISOString(), ends_at: new Date(en).toISOString(), customer_name: b.name, customer_phone: b.phone || "-", notes: b.notes || null, status: "confirmed", service_names: chosen.map((s) => s.name).join(" + "), price: chosen.reduce((a, s) => a + s.price, 0), flags: [] }]);
     } else {
       // The same booking function the website uses, so the double-booking and opening-hours rules are the same.
       const { data, error } = await c.rpc("site_book", { p_service_ids: b.serviceIds, p_staff_id: b.staffId, p_starts_at: b.start.toISOString(), p_name: b.name, p_phone: b.phone || "-", p_email: "", p_notes: b.notes });
       if (error) {
         const m = error.message;
-        return m.includes("slot_taken") ? "That time was just taken. Pick another time." : m.includes("outside_hours") ? "That is outside working hours. Pick another time." : m.includes("past") ? "That time has already passed. Pick a later time." : "The booking didn't save. Check the internet and try again.";
+        return m.includes("slot_taken") ? a("That time was just taken. Pick another time.") : m.includes("outside_hours") ? a("That is outside working hours. Pick another time.") : m.includes("past") ? a("That time has already passed. Pick a later time.") : a("The booking didn't save. Check the internet and try again.");
       }
       const row = Array.isArray(data) ? data[0] : data;
       who = row?.staff_id ?? who;
     }
     setDraft(null);
-    say(`Booked: ${b.name}, ${fmtTime(b.start)} with ${team.find((s) => s.id === who)?.name ?? "the team"}`);
+    say(a("Booked: {0}, {1} with {2}", b.name, fmtTime(b.start), team.find((s) => s.id === who)?.name ?? a("the team")));
     load();
     return undefined;
   }
 
   // One-off time off (a free afternoon, a doctor's visit). Saved as a booking row marked "block", so the website sees it as busy.
   async function block(b: { staffId: string; from: Date; to: Date; reason: string }): Promise<string | undefined> {
-    const taken = "A client is already booked in that time. Move or cancel that booking first, or pick other hours.";
+    const taken = a("A client is already booked in that time. Move or cancel that booking first, or pick other hours.");
     const c = sb();
     if (!c) {
       const list = demoStore.current.get(dayId) ?? [];
@@ -233,12 +240,12 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
       const { error } = await c.rpc("site_block_time", { p_staff_id: b.staffId, p_from: b.from.toISOString(), p_to: b.to.toISOString(), p_reason: b.reason });
       if (error) {
         const m = error.message;
-        if (error.code === "PGRST202" || m.includes("site_block_time")) return "Blocking time isn't switched on yet: the database needs one update. Ask whoever looks after the website.";
-        return m.includes("slot_taken") ? taken : m.includes("forbidden") ? "You can only block your own time. Emily can block anyone's." : "That didn't save. Check the internet and try again.";
+        if (error.code === "PGRST202" || m.includes("site_block_time")) return a("Blocking time isn't switched on yet: the database needs one update. Ask whoever looks after the website.");
+        return m.includes("slot_taken") ? taken : m.includes("forbidden") ? a("You can only block your own time. Emily can block anyone's.") : a("That didn't save. Check the internet and try again.");
       }
     }
     setBlocking(false);
-    say(`Blocked: ${nameOf(b.staffId)}, ${fmtTime(b.from)} to ${fmtTime(b.to)}`);
+    say(a("Blocked: {0}, {1} to {2}", nameOf(b.staffId), fmtTime(b.from), fmtTime(b.to)));
     load();
     return undefined;
   }
@@ -252,7 +259,7 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
   const cols = useMemo(() => {
     const ids = new Set([...shown.map((r) => r.staff_id), ...hidden.map((b) => b.staff_id)]);
     const known = team.map((s) => ({ s, hours: intersect(settings.hours[dow], s.hours?.[dow] ?? null) })).filter((c) => c.hours || ids.has(c.s.id));
-    const unknown = [...ids].filter((id) => !team.some((s) => s.id === id)).map((id) => ({ s: { id, name: "Team member", photo_url: null } as Staff, hours: null as DayHours }));
+    const unknown = [...ids].filter((id) => !team.some((s) => s.id === id)).map((id) => ({ s: { id, name: a("Team member"), photo_url: null } as Staff, hours: null as DayHours }));
     return [...known, ...unknown];
   }, [team, settings.hours, dow, shown, hidden]);
 
@@ -264,13 +271,13 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
   }, [cols, shown]);
 
   const open = openId ? (rows ?? []).find((r) => r.id === openId) ?? null : null;
-  const nameOf = (id: string) => team.find((s) => s.id === id)?.name ?? "the team";
+  const nameOf = (id: string) => team.find((s) => s.id === id)?.name ?? a("the team");
   const listed = useMemo(() => team.filter((s) => staff.some((x) => x.id === s.id)), [team, staff]);
 
-  if (me === undefined) return <Notice title="Loading…" />;
+  if (me === undefined) return <Notice title={a("Loading…")} />;
   if (!demo && me === null) return (
-    <Notice title="Almost there" text={`${email} isn't on the team list yet. Ask Emily to add this email under Team, then sign in again.`}>
-      <a href="/admin" className="btn-ghost !px-8 !py-4 !text-base">Back to admin</a>
+    <Notice title={a("Almost there")} text={a("{0} isn't on the team list yet. Ask Emily to add this email under Team, then sign in again.", email ?? "")}>
+      <a href="/admin" className="btn-ghost !px-8 !py-4 !text-base">{a("Back to admin")}</a>
     </Notice>
   );
 
@@ -279,21 +286,21 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
       <header className="flex flex-wrap items-center gap-3 border-b border-line bg-surface px-4 py-3">
         <DayNav day={day} isToday={isToday} today={today} onPick={(k) => setPicked(keyOf(k) === keyOf(today) ? null : k)} />
         <span className="flex-1" />
-        {cancelled.length > 0 && <button onClick={() => setShowCancelled(true)} className="h-14 rounded-full px-4 text-base text-muted underline underline-offset-4">{cancelled.length} cancelled</button>}
-        <div className="px-2 text-3xl font-light tabular-nums" aria-label="Time now">{fmtTime(now)}</div>
-        <button onClick={() => setBlocking(true)} className="btn-ghost h-14 !px-6 !text-lg">Block time</button>
-        <button onClick={() => setDraft({})} className="btn-primary h-14 !px-7 !text-lg"><PlusIcon size={22} /> New booking</button>
-        <a href="/admin" aria-label="Close the desk and go to admin" className="btn-ghost h-14 w-14 !p-0"><CloseIcon size={22} /></a>
+        {cancelled.length > 0 && <button onClick={() => setShowCancelled(true)} className="h-14 rounded-full px-4 text-base text-muted underline underline-offset-4">{a("{0} cancelled", cancelled.length)}</button>}
+        <div className="px-2 text-3xl font-light tabular-nums" aria-label={a("Time now")}>{fmtTime(now)}</div>
+        <button onClick={() => setBlocking(true)} className="btn-ghost h-14 !px-6 !text-lg">{a("Block time")}</button>
+        <button onClick={() => setDraft({})} className="btn-primary h-14 !px-7 !text-lg"><PlusIcon size={22} /> {a("New booking")}</button>
+        <a href="/admin" aria-label={a("Close the desk and go to admin")} className="btn-ghost h-14 w-14 !p-0"><CloseIcon size={22} /></a>
       </header>
 
-      {demo && <Bar>Demo: these are sample bookings. Nothing you tap here is saved.</Bar>}
-      {offline && <Bar strong>No connection. Showing what was loaded last; it updates by itself when the internet is back.</Bar>}
-      {!demo && me && !me.is_admin && <Bar>Signed in as {me.name}: you see your own clients. Other people&apos;s times show as “Booked”. Sign in as an admin on this tablet to see everyone.</Bar>}
+      {demo && <Bar>{a("Demo: these are sample bookings. Nothing you tap here is saved.")}</Bar>}
+      {offline && <Bar strong>{a("No connection. Showing what was loaded last; it updates by itself when the internet is back.")}</Bar>}
+      {!demo && me && !me.is_admin && <Bar>{a("Signed in as {0}: you see your own clients. Other people's times show as “Booked”. Sign in as an admin on this tablet to see everyone.", me.name)}</Bar>}
 
-      {rows === null ? <Notice title="Loading…" />
+      {rows === null ? <Notice title={a("Loading…")} />
         : cols.length === 0 ? (
-          <Notice title="Closed" text={`Nobody is working on ${fmtDay(noon(day), "en-GB")} and there are no bookings.`}>
-            {!isToday && <button onClick={() => setPicked(null)} className="btn-primary !px-8 !py-4 !text-base">Back to today</button>}
+          <Notice title={a("Closed")} text={a("Nobody is working on {0} and there are no bookings.", fmtDay(noon(day), loc))}>
+            {!isToday && <button onClick={() => setPicked(null)} className="btn-primary !px-8 !py-4 !text-base">{a("Back to today")}</button>}
           </Notice>
         ) : (
           <Grid cols={cols} rows={shown} hidden={hidden} lo={lo} hi={hi} now={now} isToday={isToday} dayId={dayId} step={settings.slot_step_minutes}
@@ -305,12 +312,12 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
         onPickDay={(k) => setPicked(keyOf(k) === keyOf(today) ? null : k)} onClose={() => setBlocking(false)} onBlock={block} />}
       {open && !isBlock(open) && <Details r={open} staffName={nameOf(open.staff_id)} now={now} onClose={() => setOpenId(null)} onStatus={(s) => setStatus(open, s)} onCalled={() => calledOk(open)} />}
       {showCancelled && (
-        <Drawer title="Cancelled" onClose={() => setShowCancelled(false)}>
+        <Drawer title={a("Cancelled bookings")} onClose={() => setShowCancelled(false)}>
           <div className="grid gap-3">
             {cancelled.map((r) => (
               <div key={r.id} className="rounded-2xl border border-line p-4">
                 <div className="text-lg font-medium">{fmtTime(new Date(r.starts_at))} · {r.customer_name}</div>
-                <div className="text-muted">{r.service_names}, with {nameOf(r.staff_id)}</div>
+                <div className="text-muted">{a("{0}, with {1}", r.service_names, nameOf(r.staff_id))}</div>
                 {hasPhone(r.customer_phone) && <a href={`tel:${r.customer_phone}`} className="mt-1 inline-block text-accent underline underline-offset-4">{r.customer_phone}</a>}
               </div>
             ))}
@@ -330,23 +337,25 @@ function Bar({ children, strong }: { children: React.ReactNode; strong?: boolean
 
 // Day switcher: back, the date (tap for a calendar), forward, and a way home to today.
 function DayNav({ day, today, isToday, onPick }: { day: Ymd; today: Ymd; isToday: boolean; onPick: (k: Ymd) => void }) {
+  const a = useA();
+  const loc = useLoc();
   const input = useRef<HTMLInputElement>(null);
   const diff = Math.round((noon(day).getTime() - noon(today).getTime()) / 86400000);
-  const label = diff === 0 ? "Today" : diff === 1 ? "Tomorrow" : diff === -1 ? "Yesterday" : fmtDate(noon(day), { weekday: "long" }, "en-GB");
+  const label = diff === 0 ? a("Today") : diff === 1 ? a("Tomorrow") : diff === -1 ? a("Yesterday") : fmtDate(noon(day), { weekday: "long" }, loc);
   const iso = `${day.y}-${String(day.m).padStart(2, "0")}-${String(day.d).padStart(2, "0")}`;
   const arrow = "grid h-14 w-14 shrink-0 place-items-center rounded-full border border-line bg-surface active:bg-soft";
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <button className={arrow} aria-label="Previous day" onClick={() => onPick(ymd(noon(day, -1)))}><ArrowLeftIcon size={24} /></button>
-      <button className="relative h-14 min-w-[15rem] rounded-2xl border border-line bg-surface px-5 text-left active:bg-soft" aria-label="Pick a date"
+      <button className={arrow} aria-label={a("Previous day")} onClick={() => onPick(ymd(noon(day, -1)))}><ArrowLeftIcon size={24} /></button>
+      <button className="relative h-14 min-w-[15rem] rounded-2xl border border-line bg-surface px-5 text-left active:bg-soft" aria-label={a("Pick a date")}
         onClick={() => { const el = input.current; if (!el) return; try { el.showPicker(); } catch { el.focus(); } }}>
         <span className="block text-xl font-medium leading-tight">{label}</span>
-        <span className="block text-sm leading-tight text-muted">{fmtDate(noon(day), { weekday: diff >= -1 && diff <= 1 ? "long" : undefined, day: "numeric", month: "long" }, "en-GB")} · tap for calendar</span>
+        <span className="block text-sm leading-tight text-muted">{a("{0} · tap for calendar", fmtDate(noon(day), { weekday: diff >= -1 && diff <= 1 ? "long" : undefined, day: "numeric", month: "long" }, loc))}</span>
         <input ref={input} type="date" tabIndex={-1} aria-hidden value={iso} className="pointer-events-none absolute bottom-0 left-4 h-0 w-0 opacity-0"
           onChange={(e) => { const [y, m, d] = e.target.value.split("-").map(Number); if (y && m && d) onPick({ y, m, d }); }} />
       </button>
-      <button className={arrow} aria-label="Next day" onClick={() => onPick(ymd(noon(day, 1)))}><ArrowRightIcon size={24} /></button>
-      {!isToday && <button className="btn-primary h-14 !px-6 !text-lg" onClick={() => onPick(today)}>Back to today</button>}
+      <button className={arrow} aria-label={a("Next day")} onClick={() => onPick(ymd(noon(day, 1)))}><ArrowRightIcon size={24} /></button>
+      {!isToday && <button className="btn-primary h-14 !px-6 !text-lg" onClick={() => onPick(today)}>{a("Back to today")}</button>}
     </div>
   );
 }
@@ -369,6 +378,7 @@ function Grid({ cols, rows, hidden, lo, hi, now, isToday, dayId, step, onOpen, o
   cols: { s: Staff; hours: DayHours }[]; rows: Row[]; hidden: Busy[]; lo: number; hi: number; now: Date; isToday: boolean; dayId: string; step: number;
   onOpen: (r: Row) => void; onEmpty: (staffId: string, min: number) => void;
 }) {
+  const a = useA();
   const scroller = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState(0);
   useEffect(() => {
@@ -410,11 +420,11 @@ function Grid({ cols, rows, hidden, lo, hi, now, isToday, dayId, step, onOpen, o
                 <Avatar name={s.name} src={s.photo_url} size={48} className="shrink-0" />
                 <div className="min-w-0">
                   <div className="truncate text-xl font-medium leading-tight">{s.name}</div>
-                  {!isToday ? <div className="truncate text-base text-muted">{count === 0 ? "No clients" : `${count} client${count > 1 ? "s" : ""}`}</div>
+                  {!isToday ? <div className="truncate text-base text-muted">{count === 0 ? a("No clients") : a(count > 1 ? "{0} clients" : "{0} client", count)}</div>
                     : <>
-                      {cur && <div className="truncate text-base leading-snug">Now: <b className="font-semibold">{cur.customer_name}</b> <span className="text-muted">until {fmtTime(new Date(cur.ends_at))}</span></div>}
-                      {next ? <div className="truncate text-base leading-snug">Next: <b className="font-semibold text-accent">{fmtTime(new Date(next.starts_at))}</b> {next.customer_name}</div>
-                        : <div className="truncate text-base leading-snug text-muted">{cur ? "Nobody after that" : "No more clients today"}</div>}
+                      {cur && <div className="truncate text-base leading-snug">{a("Now:")} <b className="font-semibold">{cur.customer_name}</b> <span className="text-muted">{a("until {0}", fmtTime(new Date(cur.ends_at)))}</span></div>}
+                      {next ? <div className="truncate text-base leading-snug">{a("Next:")} <b className="font-semibold text-accent">{fmtTime(new Date(next.starts_at))}</b> {next.customer_name}</div>
+                        : <div className="truncate text-base leading-snug text-muted">{cur ? a("Nobody after that") : a("No more clients today")}</div>}
                     </>}
                 </div>
               </div>
@@ -443,16 +453,16 @@ function Grid({ cols, rows, hidden, lo, hi, now, isToday, dayId, step, onOpen, o
                 {open[0] > lo && <div className="desk-off absolute inset-x-0" style={{ top: 0, height: y(open[0]) }} />}
                 {open[1] < hi && <div className="desk-off absolute inset-x-0 bottom-0" style={{ top: y(Math.max(open[1], lo)) }} />}
                 {/* Tap a free spot to book it */}
-                <button aria-label={`New booking with ${s.name}`} className="absolute inset-0 block w-full cursor-pointer active:bg-accent/5"
+                <button aria-label={a("New booking with {0}", s.name)} className="absolute inset-0 block w-full cursor-pointer active:bg-accent/5"
                   onClick={(e) => { const box = e.currentTarget.getBoundingClientRect(); const m = lo + (e.clientY - box.top - PAD) / scale; onEmpty(s.id, Math.max(lo, Math.floor(m / step) * step)); }} />
                 {blocks.map((b) => {
                   const top = y(b.start), height = Math.max(28, (b.end - b.start) * scale - 3);
                   const style = { top, height, left: `calc(${(b.lane / b.of) * 100}% + 4px)`, width: `calc(${100 / b.of}% - 8px)` };
-                  if (!b.row) return <div key={b.key} style={style} className="absolute overflow-hidden rounded-xl border border-line bg-surface px-3 py-1 text-base text-muted"><span className="tabular-nums">{clock(b.start)}</span> Booked</div>;
+                  if (!b.row) return <div key={b.key} style={style} className="absolute overflow-hidden rounded-xl border border-line bg-surface px-3 py-1 text-base text-muted"><span className="tabular-nums">{clock(b.start)}</span> {a("Booked")}</div>;
                   const r = b.row, st = r.status;
                   if (isBlock(r)) return (
                     <button key={b.key} style={style} onClick={() => onOpen(r)} className="desk-off absolute overflow-hidden rounded-xl border-2 border-line px-3 py-1 text-left text-[17px] leading-tight text-ink active:scale-[.99]">
-                      <span className="font-semibold tabular-nums">{clock(b.start)}</span> Not available{r.notes ? <span className="text-muted"> · {r.notes}</span> : null}
+                      <span className="font-semibold tabular-nums">{clock(b.start)}</span> {a("Not available")}{r.notes ? <span className="text-muted"> · {r.notes}</span> : null}
                     </button>
                   );
                   const live = st === "confirmed" && isToday && b.start <= nowMin && b.end > nowMin;
@@ -465,9 +475,9 @@ function Grid({ cols, rows, hidden, lo, hi, now, isToday, dayId, step, onOpen, o
                         <span className="font-semibold tabular-nums">{clock(b.start)}</span>
                         <span className={`min-w-0 flex-1 truncate font-medium ${st === "no_show" ? "line-through" : ""}`}>{r.customer_name}</span>
                         {st === "done" && <CheckIcon size={18} className="shrink-0" />}
-                        {st === "no_show" && <span className="shrink-0 text-sm">No-show</span>}
-                        {late && <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-accent-ink">Done?</span>}
-                        {st === "confirmed" && !!r.flags?.length && <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full border border-accent text-xs font-bold text-accent" aria-label="Needs a check">!</span>}
+                        {st === "no_show" && <span className="shrink-0 text-sm">{a("No-show")}</span>}
+                        {late && <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-accent-ink">{a("Done?")}</span>}
+                        {st === "confirmed" && !!r.flags?.length && <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full border border-accent text-xs font-bold text-accent" aria-label={a("Needs a check")}>!</span>}
                       </div>
                       {two && <div className="mt-0.5 truncate text-[15px] leading-tight opacity-80">{r.service_names}{r.member_id ? " · Club" : ""}</div>}
                     </button>
@@ -492,14 +502,15 @@ function Grid({ cols, rows, hidden, lo, hi, now, isToday, dayId, step, onOpen, o
 
 // ---------- Side panel ----------
 function Drawer({ title, onClose, children, footer }: { title: React.ReactNode; onClose: () => void; children: React.ReactNode; footer?: React.ReactNode }) {
+  const a = useA();
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [onClose]);
   return (
     <div className="fixed inset-0 z-[90] flex justify-end" role="dialog" aria-modal>
-      <button aria-label="Close" className="absolute inset-0 bg-black/40" onClick={onClose} />
+      <button aria-label={a("Close")} className="absolute inset-0 bg-black/40" onClick={onClose} />
       <div className="relative flex h-full w-full max-w-[480px] flex-col border-l border-line bg-surface shadow-2xl">
         <div className="flex items-start gap-3 border-b border-line p-5">
           <div className="min-w-0 flex-1 text-2xl font-medium leading-tight">{title}</div>
-          <button onClick={onClose} aria-label="Close" className="btn-ghost h-14 w-14 shrink-0 !p-0"><CloseIcon size={22} /></button>
+          <button onClick={onClose} aria-label={a("Close")} className="btn-ghost h-14 w-14 shrink-0 !p-0"><CloseIcon size={22} /></button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto p-5">{children}</div>
         {footer && <div className="grid gap-3 border-t border-line p-5">{footer}</div>}
@@ -509,46 +520,47 @@ function Drawer({ title, onClose, children, footer }: { title: React.ReactNode; 
 }
 
 function Details({ r, staffName, now, onClose, onStatus, onCalled }: { r: Row; staffName: string; now: Date; onClose: () => void; onStatus: (s: string) => Promise<void>; onCalled: () => Promise<void> }) {
+  const a = useA();
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const go = async (s: string) => { setBusy(true); await onStatus(s); setBusy(false); };
   const started = new Date(r.starts_at) <= now;
   const big = "h-16 w-full rounded-2xl text-xl font-medium transition active:scale-[.99] disabled:opacity-40";
-  const label: Record<string, string> = { done: "Done", no_show: "No-show", cancelled: "Cancelled" };
+  const label: Record<string, string> = { done: a("Finished"), no_show: a("No-show"), cancelled: a("Cancelled") };
   return (
     <Drawer onClose={onClose}
-      title={<>{r.customer_name}<div className="mt-1 text-lg font-normal text-muted">{fmtTime(new Date(r.starts_at))} to {fmtTime(new Date(r.ends_at))}, with {staffName}</div></>}
+      title={<>{r.customer_name}<div className="mt-1 text-lg font-normal text-muted">{a("{0} to {1}, with {2}", fmtTime(new Date(r.starts_at)), fmtTime(new Date(r.ends_at)), staffName)}</div></>}
       footer={r.status === "confirmed" ? (
         confirm ? <>
-          <p className="text-lg">Cancel this booking? The time becomes free again, and the client gets an email if they left one.</p>
-          <button disabled={busy} onClick={() => go("cancelled")} className={`${big} bg-accent text-accent-ink`}>Yes, cancel it</button>
-          <button disabled={busy} onClick={() => setConfirm(false)} className={`${big} border border-line`}>No, keep it</button>
+          <p className="text-lg">{a("Cancel this booking? The time becomes free again, and the client gets an email if they left one.")}</p>
+          <button disabled={busy} onClick={() => go("cancelled")} className={`${big} bg-accent text-accent-ink`}>{a("Yes, cancel it")}</button>
+          <button disabled={busy} onClick={() => setConfirm(false)} className={`${big} border border-line`}>{a("No, keep it")}</button>
         </> : <>
           {started ? <>
-            <button disabled={busy} onClick={() => go("done")} className={`${big} flex items-center justify-center gap-2 bg-accent text-accent-ink`}><CheckIcon size={24} /> Done{r.member_id ? " (adds a Club stamp)" : ""}</button>
-            <button disabled={busy} onClick={() => go("no_show")} className={`${big} border border-line`}>Didn&apos;t come (no-show)</button>
-          </> : <p className="text-base text-muted">Done and No-show appear here once the appointment has started.</p>}
-          <button disabled={busy} onClick={() => setConfirm(true)} className={`${big} border border-line text-muted`}>Cancel booking</button>
+            <button disabled={busy} onClick={() => go("done")} className={`${big} flex items-center justify-center gap-2 bg-accent text-accent-ink`}><CheckIcon size={24} /> {a("Finished")}{r.member_id ? ` ${a("(adds a Club stamp)")}` : ""}</button>
+            <button disabled={busy} onClick={() => go("no_show")} className={`${big} border border-line`}>{a("Didn't come (no-show)")}</button>
+          </> : <p className="text-base text-muted">{a("Done and No-show appear here once the appointment has started.")}</p>}
+          <button disabled={busy} onClick={() => setConfirm(true)} className={`${big} border border-line text-muted`}>{a("Cancel booking")}</button>
         </>
       ) : r.status !== "cancelled" ? (
         <>
-          <p className="text-lg">Marked as <b>{label[r.status] ?? r.status}</b>.</p>
-          <button disabled={busy} onClick={() => go("confirmed")} className={`${big} border border-line`}>Undo, it was a mistake</button>
+          <p className="text-lg">{a("Marked as")} <b>{label[r.status] ?? r.status}</b>.</p>
+          <button disabled={busy} onClick={() => go("confirmed")} className={`${big} border border-line`}>{a("Undo, it was a mistake")}</button>
         </>
-      ) : <p className="text-lg">This booking was cancelled.</p>}>
+      ) : <p className="text-lg">{a("This booking was cancelled.")}</p>}>
       <div className="grid gap-5 text-lg">
         {hasPhone(r.customer_phone)
-          ? <a href={`tel:${r.customer_phone}`} className="flex h-16 items-center justify-center gap-3 rounded-2xl border border-line text-xl font-medium active:bg-soft"><PhoneIcon size={22} /> Call {r.customer_phone}</a>
-          : <div className="text-muted">No phone number</div>}
-        <Field label="Services">{r.service_names}</Field>
-        {r.price != null && <Field label="Price">{Number(r.discount) ? <>{eur(pays(r))} <span className="text-muted">(deal: {eur(Number(r.discount))} off {eur(Number(r.price))})</span></> : <>from {eur(Number(r.price))}</>}</Field>}
-        {r.notes && <Field label="Note from the client"><span className="italic">“{r.notes}”</span></Field>}
-        {r.member_id && <Field label="Club"><span className="chip !px-4 !py-1.5 !text-base !text-ink">Club member</span></Field>}
+          ? <a href={`tel:${r.customer_phone}`} className="flex h-16 items-center justify-center gap-3 rounded-2xl border border-line text-xl font-medium active:bg-soft"><PhoneIcon size={22} /> {a("Call {0}", r.customer_phone)}</a>
+          : <div className="text-muted">{a("No phone number")}</div>}
+        <Field label={a("Services")}>{r.service_names}</Field>
+        {r.price != null && <Field label={a("Price")}>{Number(r.discount) ? <>{eur(pays(r))} <span className="text-muted">{a("(deal: {0} off {1})", eur(Number(r.discount)), eur(Number(r.price)))}</span></> : <>{a("from {0}", eur(Number(r.price)))}</>}</Field>}
+        {r.notes && <Field label={a("Note from the client")}><span className="italic">“{r.notes}”</span></Field>}
+        {r.member_id && <Field label={a("Club")}><span className="chip !px-4 !py-1.5 !text-base !text-ink">{a("Club member")}</span></Field>}
         {!!r.flags?.length && r.status === "confirmed" && (
           <div className="rounded-2xl border-2 border-accent p-4">
-            <div className="font-semibold text-accent">Please check with the client</div>
-            <ul className="mt-1 list-disc pl-5">{r.flags.map((f) => <li key={f}>{FLAG[f] ?? f}</li>)}</ul>
-            {r.flags.includes("new_client") && <button onClick={onCalled} className="mt-3 h-14 w-full rounded-2xl border border-accent text-lg font-medium text-accent active:scale-[.99]">Called, it&apos;s OK</button>}
+            <div className="font-semibold text-accent">{a("Please check with the client")}</div>
+            <ul className="mt-1 list-disc pl-5">{r.flags.map((f) => <li key={f}>{FLAG[f] ? a(FLAG[f]) : f}</li>)}</ul>
+            {r.flags.includes("new_client") && <button onClick={onCalled} className="mt-3 h-14 w-full rounded-2xl border border-accent text-lg font-medium text-accent active:scale-[.99]">{a("Called, it's OK")}</button>}
           </div>
         )}
       </div>
@@ -557,14 +569,15 @@ function Details({ r, staffName, now, onClose, onStatus, onCalled }: { r: Row; s
 }
 
 function BlockDetails({ r, staffName, onClose, onRemove }: { r: Row; staffName: string; onClose: () => void; onRemove: () => Promise<void> }) {
+  const a = useA();
   const [busy, setBusy] = useState(false);
   return (
     <Drawer onClose={onClose}
-      title={<>Not available<div className="mt-1 text-lg font-normal text-muted">{staffName}, {fmtTime(new Date(r.starts_at))} to {fmtTime(new Date(r.ends_at))}</div></>}
-      footer={<button disabled={busy} onClick={async () => { setBusy(true); await onRemove(); setBusy(false); }} className="h-16 w-full rounded-2xl border border-line text-xl font-medium active:scale-[.99] disabled:opacity-40">Remove this block</button>}>
+      title={<>{a("Not available")}<div className="mt-1 text-lg font-normal text-muted">{a("{0}, {1} to {2}", staffName, fmtTime(new Date(r.starts_at)), fmtTime(new Date(r.ends_at)))}</div></>}
+      footer={<button disabled={busy} onClick={async () => { setBusy(true); await onRemove(); setBusy(false); }} className="h-16 w-full rounded-2xl border border-line text-xl font-medium active:scale-[.99] disabled:opacity-40">{a("Remove this block")}</button>}>
       <div className="grid gap-5 text-lg">
-        {r.notes && <Field label="Reason">{r.notes}</Field>}
-        <p className="text-muted">Clients can&apos;t book this time online. Remove the block to open it again.</p>
+        {r.notes && <Field label={a("Reason")}>{r.notes}</Field>}
+        <p className="text-muted">{a("Clients can't book this time online. Remove the block to open it again.")}</p>
       </div>
     </Drawer>
   );
@@ -575,6 +588,7 @@ function BlockTime({ day, today, isToday, staff, hours, step, onPickDay, onClose
   day: Ymd; today: Ymd; isToday: boolean; staff: Staff[]; hours: DayHours[]; step: number;
   onPickDay: (k: Ymd) => void; onClose: () => void; onBlock: (b: { staffId: string; from: Date; to: Date; reason: string }) => Promise<string | undefined>;
 }) {
+  const tr = useA();
   const dow = tzParts(noon(day)).dow;
   const [staffId, setStaffId] = useState(staff.length === 1 ? staff[0].id : "");
   const person = staff.find((s) => s.id === staffId);
@@ -597,31 +611,31 @@ function BlockTime({ day, today, isToday, staff, hours, step, onPickDay, onClose
     setSending(false); if (e) setErr(e);
   }
   return (
-    <Drawer title={<>Block time<div className="mt-1 text-lg font-normal text-muted">For time off. Clients can&apos;t book it online.</div></>} onClose={onClose}
+    <Drawer title={<>{tr("Block time")}<div className="mt-1 text-lg font-normal text-muted">{tr("For time off. Clients can't book it online.")}</div></>} onClose={onClose}
       footer={<>
         {err && <p className="text-lg font-medium text-accent">{err}</p>}
-        <button disabled={!person || a == null || b == null || sending} onClick={submit} className="btn-primary h-16 w-full !text-xl">{sending ? "Saving…" : person && a != null && b != null ? `Block ${clock(a)} to ${clock(b)} for ${person.name}` : "Block this time"}</button>
+        <button disabled={!person || a == null || b == null || sending} onClick={submit} className="btn-primary h-16 w-full !text-xl">{sending ? tr("Saving…") : person && a != null && b != null ? tr("Block {0} to {1} for {2}", clock(a), clock(b), person.name) : tr("Block this time")}</button>
       </>}>
-      <div className={`${h2} !mt-0`}>Who?</div>
+      <div className={`${h2} !mt-0`}>{tr("Who?")}</div>
       <div className="flex flex-wrap gap-2">{staff.map((s) => <button key={s.id} aria-pressed={staffId === s.id} onClick={() => setStaffId(s.id)} className={pill(staffId === s.id)}>{s.name}</button>)}</div>
-      <div className={h2}>Which day?</div>
+      <div className={h2}>{tr("Which day?")}</div>
       <DayNav day={day} today={today} isToday={isToday} onPick={onPickDay} />
-      <div className={h2}>From when to when?</div>
-      <button aria-pressed={whole} onClick={() => { setFrom(first); setTo(last); }} className={`${pill(whole)} mb-3 w-full`}>The whole day ({clock(first)} to {clock(last)})</button>
+      <div className={h2}>{tr("From when to when?")}</div>
+      <button aria-pressed={whole} onClick={() => { setFrom(first); setTo(last); }} className={`${pill(whole)} mb-3 w-full`}>{tr("The whole day ({0} to {1})", clock(first), clock(last))}</button>
       <div className="grid grid-cols-2 gap-3">
-        <label className="text-base text-muted">From
+        <label className="text-base text-muted">{tr("From")}
           <select className={sel} value={a ?? ""} onChange={(e) => setFrom(e.target.value ? Number(e.target.value) : null)}>
-            <option value="">Pick</option>{times.slice(0, -1).map((m) => <option key={m} value={m}>{clock(m)}</option>)}
+            <option value="">{tr("Pick")}</option>{times.slice(0, -1).map((m) => <option key={m} value={m}>{clock(m)}</option>)}
           </select>
         </label>
-        <label className="text-base text-muted">To
+        <label className="text-base text-muted">{tr("To")}
           <select className={sel} value={b ?? ""} disabled={a == null} onChange={(e) => setTo(e.target.value ? Number(e.target.value) : null)}>
-            <option value="">Pick</option>{times.filter((m) => a != null && m > a).map((m) => <option key={m} value={m}>{clock(m)}</option>)}
+            <option value="">{tr("Pick")}</option>{times.filter((m) => a != null && m > a).map((m) => <option key={m} value={m}>{clock(m)}</option>)}
           </select>
         </label>
       </div>
-      <div className={h2}>Reason (optional)</div>
-      <input className="input !py-4 !text-lg" placeholder="For example: doctor" autoComplete="off" value={reason} onChange={(e) => setReason(e.target.value)} />
+      <div className={h2}>{tr("Reason (optional)")}</div>
+      <input className="input !py-4 !text-lg" placeholder={tr("For example: doctor")} autoComplete="off" value={reason} onChange={(e) => setReason(e.target.value)} />
     </Drawer>
   );
 }
@@ -636,6 +650,8 @@ function NewBooking({ draft, day, today, isToday, now, services, staff, settings
   onPickDay: (k: Ymd) => void; onClose: () => void;
   onBook: (b: { serviceIds: string[]; staffId: string | null; start: Date; name: string; phone: string; notes: string }) => Promise<string | undefined>;
 }) {
+  const a = useA();
+  const loc = useLoc();
   const [picked, setPicked] = useState<string[]>([]);
   const [staffId, setStaffId] = useState<string>(draft.staffId ?? "any");
   const [min, setMin] = useState<number | null>(draft.min ?? null);
@@ -661,23 +677,23 @@ function NewBooking({ draft, day, today, isToday, now, services, staff, settings
     const e = await onBook({ serviceIds: picked, staffId: who === "any" ? null : who, start: slot.start, name: name.trim(), phone: phone.trim(), notes: notes.trim() });
     setSending(false); if (e) setErr(e);
   }
-  const missing = !picked.length ? "Pick a service" : !slot ? "Pick a time" : !name.trim() ? "Type the client's name" : "";
+  const missing = !picked.length ? a("Pick a service") : !slot ? a("Pick a time") : !name.trim() ? a("Type the client's name") : "";
   const pill = (on: boolean) => `min-h-[56px] rounded-2xl border px-4 text-left text-lg transition active:scale-[.99] ${on ? "border-accent bg-accent text-accent-ink" : "border-line bg-surface"}`;
   const h2 = "mb-3 flex items-baseline gap-3 text-sm font-semibold uppercase tracking-wider text-muted";
   const num = "grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent text-sm text-accent-ink";
 
   return (
-    <div className="fixed inset-0 z-[90] flex flex-col bg-bg" role="dialog" aria-modal aria-label="New booking">
+    <div className="fixed inset-0 z-[90] flex flex-col bg-bg" role="dialog" aria-modal aria-label={a("New booking")}>
       <div className="flex flex-wrap items-center gap-3 border-b border-line bg-surface px-4 py-3">
-        <h2 className="pr-2 text-2xl font-medium">New booking</h2>
+        <h2 className="pr-2 text-2xl font-medium">{a("New booking")}</h2>
         <DayNav day={day} today={today} isToday={isToday} onPick={onPickDay} />
         <span className="flex-1" />
-        <button onClick={onClose} className="btn-ghost h-14 !px-6 !text-lg"><CloseIcon size={20} /> Close</button>
+        <button onClick={onClose} className="btn-ghost h-14 !px-6 !text-lg"><CloseIcon size={20} /> {a("Close")}</button>
       </div>
 
       <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-2">
         <div className="min-h-0 overflow-y-auto border-line p-5 md:border-r">
-          <div className={h2}><span className={num}>1</span> What would they like?</div>
+          <div className={h2}><span className={num}>1</span> {a("What would they like?")}</div>
           {cats.map((cat) => (
             <div key={cat} className="mb-4">
               <div className="mb-2 text-base text-muted">{cat}</div>
@@ -687,7 +703,7 @@ function NewBooking({ draft, day, today, isToday, now, services, staff, settings
                   return (
                     <button key={s.id} aria-pressed={on} onClick={() => setPicked(on ? picked.filter((x) => x !== s.id) : [...picked, s.id])} className={`${pill(on)} py-2`}>
                       <span className="block text-[17px] font-medium leading-snug">{s.name}</span>
-                      <span className={`block text-sm ${on ? "opacity-80" : "text-muted"}`}>{s.duration} min · {eur(s.price)}</span>
+                      <span className={`block text-sm ${on ? "opacity-80" : "text-muted"}`}>{a("{0} min", s.duration)} · {eur(s.price)}</span>
                     </button>
                   );
                 })}
@@ -697,30 +713,30 @@ function NewBooking({ draft, day, today, isToday, now, services, staff, settings
         </div>
 
         <div className="min-h-0 overflow-y-auto p-5">
-          <div className={h2}><span className={num}>2</span> With whom?</div>
+          <div className={h2}><span className={num}>2</span> {a("With whom?")}</div>
           <div className="mb-6 flex flex-wrap gap-2">
-            <button aria-pressed={who === "any"} onClick={() => setStaffId("any")} className={pill(who === "any")}>Anyone free</button>
+            <button aria-pressed={who === "any"} onClick={() => setStaffId("any")} className={pill(who === "any")}>{a("Anyone free")}</button>
             {able.map((s) => <button key={s.id} aria-pressed={who === s.id} onClick={() => setStaffId(s.id)} className={pill(who === s.id)}>{s.name}</button>)}
           </div>
 
-          <div className={h2}><span className={num}>3</span> What time? <span className="normal-case tracking-normal">{fmtDay(noon(day), "en-GB")}{duration ? `, takes ${duration} min` : ""}</span></div>
+          <div className={h2}><span className={num}>3</span> {a("What time?")} <span className="normal-case tracking-normal">{fmtDay(noon(day), loc)}{duration ? a(", takes {0} min", duration) : ""}</span></div>
           <div className="mb-6">
-            {!picked.length ? <p className="text-lg text-muted">Pick a service first{min != null ? `, then ${clock(min)} is chosen for you if it fits` : ""}.</p>
-              : past ? <p className="text-lg text-muted">This day has passed. Pick today or a later day at the top.</p>
-              : !slots.length ? <p className="text-lg text-muted">No free time left on this day{who !== "any" ? " with this person. Try “Anyone free” or another day" : ". Try another day"}.</p>
+            {!picked.length ? <p className="text-lg text-muted">{min != null ? a("Pick a service first, then {0} is chosen for you if it fits.", clock(min)) : a("Pick a service first.")}</p>
+              : past ? <p className="text-lg text-muted">{a("This day has passed. Pick today or a later day at the top.")}</p>
+              : !slots.length ? <p className="text-lg text-muted">{who !== "any" ? a("No free time left on this day with this person. Try “Anyone free” or another day.") : a("No free time left on this day. Try another day.")}</p>
               : <>
-                {min != null && !slot && <p className="mb-2 text-base text-accent">{clock(min)} isn&apos;t free for this. Pick one of these:</p>}
+                {min != null && !slot && <p className="mb-2 text-base text-accent">{a("{0} isn't free for this. Pick one of these:", clock(min))}</p>}
                 <div className="grid grid-cols-5 gap-2">
                   {slots.map((s) => { const m = minOf(s.start), on = m === min; return <button key={m} aria-pressed={on} onClick={() => setMin(m)} className={`h-14 rounded-2xl border text-lg tabular-nums transition active:scale-[.98] ${on ? "border-accent bg-accent font-semibold text-accent-ink" : "border-line bg-surface"}`}>{clock(m)}</button>; })}
                 </div>
               </>}
           </div>
 
-          <div className={h2}><span className={num}>4</span> Who is it for?</div>
+          <div className={h2}><span className={num}>4</span> {a("Who is it for?")}</div>
           <div className="grid gap-3">
-            <input className="input !py-4 !text-xl" placeholder="Client's name" autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />
-            <input className="input !py-4 !text-xl" placeholder="Phone (if you have it)" type="tel" inputMode="tel" autoComplete="off" value={phone} onChange={(e) => setPhone(e.target.value)} />
-            <input className="input !py-4 !text-lg" placeholder="Note (optional)" autoComplete="off" value={notes} onChange={(e) => setNotes(e.target.value)} />
+            <input className="input !py-4 !text-xl" placeholder={a("Client's name")} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />
+            <input className="input !py-4 !text-xl" placeholder={a("Phone (if you have it)")} type="tel" inputMode="tel" autoComplete="off" value={phone} onChange={(e) => setPhone(e.target.value)} />
+            <input className="input !py-4 !text-lg" placeholder={a("Note (optional)")} autoComplete="off" value={notes} onChange={(e) => setNotes(e.target.value)} />
           </div>
         </div>
       </div>
@@ -728,10 +744,10 @@ function NewBooking({ draft, day, today, isToday, now, services, staff, settings
       <div className="flex flex-wrap items-center gap-4 border-t border-line bg-surface px-5 py-4">
         <div className="min-w-0 flex-1 text-lg">
           {err ? <span className="font-medium text-accent">{err}</span>
-            : missing ? <span className="text-muted">{missing} to finish.</span>
-            : <span><b className="font-semibold">{name.trim()}</b>, {clock(min!)} to {clock(min! + duration)}{who !== "any" ? ` with ${able.find((s) => s.id === who)?.name}` : ""}, from {eur(chosen.reduce((a, s) => a + s.price, 0))}</span>}
+            : missing ? <span className="text-muted">{a("{0} to finish.", missing)}</span>
+            : <span><b className="font-semibold">{name.trim()}</b>{a(", {0} to {1}", clock(min!), clock(min! + duration))}{who !== "any" ? a(" with {0}", able.find((s) => s.id === who)?.name ?? "") : ""}{a(", from {0}", eur(chosen.reduce((t, s) => t + s.price, 0)))}</span>}
         </div>
-        <button disabled={!!missing || sending} onClick={submit} className="btn-primary h-16 !px-12 !text-xl">{sending ? "Saving…" : "Book it"}</button>
+        <button disabled={!!missing || sending} onClick={submit} className="btn-primary h-16 !px-12 !text-xl">{sending ? a("Saving…") : a("Book it")}</button>
       </div>
     </div>
   );
