@@ -6,6 +6,7 @@ import { Avatar } from "@/components/Avatar";
 import { HoursTable } from "@/components/HoursTable";
 import { ArrowLeftIcon } from "@/components/Icons";
 import { getLang } from "@/lib/lang";
+import { salonInspirationByStaff } from "@/lib/photos";
 import { staffTitle } from "@/lib/staff-title";
 import { dicts, pick } from "@/lib/i18n";
 
@@ -20,6 +21,11 @@ export default async function Profile({ params }: { params: { slug: string } }) 
   if (!p) notFound();
   const lang = getLang(); const t = dicts[lang]; const tm = t.team;
   const bookable = visibleTeam.some((staff) => staff.id === p.id);
+  const ownWork = p.gallery.length > 0;
+  const inspiration = bookable && !ownWork ? salonInspirationByStaff(visibleTeam)[p.id] ?? [] : [];
+  const gallery = ownWork ? p.gallery : inspiration;
+  const galleryTitle = !ownWork && inspiration.length ? (lang === "el" ? "Ιδέες από το σαλόνι" : "Inspiration from the salon") : tm.recent;
+  const galleryAlt = ownWork ? tm.workBy(p.name) : (lang === "el" ? "Δουλειά του σαλονιού" : "Work from the salon");
   const offers = p.service_ids?.length ? services.filter((s) => p.service_ids.includes(s.id)) : services;
   return (
     <div className="container-x pb-10 pt-8">
@@ -48,10 +54,10 @@ export default async function Profile({ params }: { params: { slug: string } }) 
               </li>
             ))}
           </ul></>}
-          <h2 className="mt-12 eyebrow">{tm.recent}</h2>
-          {p.gallery.length ? (
+          <h2 className="mt-12 eyebrow">{galleryTitle}</h2>
+          {gallery.length > 0 ? (
             <div className="mt-4 columns-2 gap-3 sm:columns-3">
-              {p.gallery.map((src, i) => <img key={i} src={src} alt={tm.workBy(p.name)} className="mb-3 w-full rounded-2xl" loading="lazy" />)}
+              {gallery.map((src, i) => <img key={i} src={src} alt={galleryAlt} className="mb-3 w-full rounded-2xl" loading="lazy" />)}
             </div>
           ) : <p className="mt-4 text-muted">{tm.soon}</p>}
         </div>
