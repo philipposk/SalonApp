@@ -23,6 +23,7 @@ export const seedSettings: SalonSettings = {
   address: "Λεωφόρος Κύπρου 6, 162 32 Βύρωνας, Αθήνα",
   map_url: "https://www.google.com/maps/search/?api=1&query=Emily+Nail+Bar",
   instagram: "https://www.instagram.com/emily_nail_bar/",
+  show_staff_socials: true,
   facebook: "https://www.facebook.com/61550421523829/",
   tiktok: "https://www.tiktok.com/@emily_nail_bar_",
   hours: salonHours,
