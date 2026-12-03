@@ -12,7 +12,7 @@ function imageResult(data: unknown, original: string): PaidEditResult {
   const img = (data as { data?: { b64_json?: unknown; media_type?: unknown }[] } | null)?.data?.[0];
   const b64 = img?.b64_json;
   if (typeof b64 !== "string" || b64.length > OUTPUT_LIMIT) return { ok: false, kind: "refused" };
-  const declared = img.media_type;
+  const declared = img?.media_type;
   const mime = declared === "image/png" || declared === "image/webp" || declared === "image/jpeg"
     ? declared : (b64.startsWith("iVBOR") ? "image/png" : b64.startsWith("UklGR") ? "image/webp" : "image/jpeg");
   const url = `data:${mime};base64,${b64}`;
