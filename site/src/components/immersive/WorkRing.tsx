@@ -66,7 +66,9 @@ function Ring({ items, alt, by, lang, onOpen, paused = false }: Props) {
       w.style.perspective = `${width < 640 ? 760 : 1250}px`;
       cards.current.forEach((c, i) => { if (c) c.style.transform = `rotateY(${i * stepDeg}deg) translateZ(${radius}px)`; });
     };
+    let paintedAngle = Number.NaN;
     const paint = () => {
+      paintedAngle = angle;
       st.style.transform = `translateZ(${-radius}px) rotateX(-2.5deg) rotateY(${angle}deg)`;
       let swapped = false;
       for (let i = 0; i < slots; i++) {
@@ -94,7 +96,7 @@ function Ring({ items, alt, by, lang, onOpen, paused = false }: Props) {
           if (Math.abs(vel) <= 0.02) target = Math.round(angle / stepDeg) * stepDeg; // settle on a photo
         }
       }
-      paint();
+      if (angle !== paintedAngle) paint();
     };
     const perPx = () => 360 / (2 * Math.PI * radius) * 1.15;
     const down = (e: PointerEvent) => { dragging = true; moved = false; downX = lastX = e.clientX; lastT = e.timeStamp; vel = 0; target = null; };
