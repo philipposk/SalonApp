@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useId, useRef, useState } from "react";
 import { ArrowLeftIcon, ArrowRightIcon } from "@/components/Icons";
 import { WorkRing, type WorkItem } from "./WorkRing";
+import { allowedWorkMedia } from "./workMedia";
 
 type Layout = "wheel" | "grid" | "filmstrip";
 type Props = {
@@ -12,17 +13,18 @@ type Props = {
 };
 
 export function WorkGallery(props: Props) {
-  const { layout, items } = props;
+  const { layout } = props;
+  const items = props.items.filter(({ src }) => allowedWorkMedia(src));
   if (!items.length) return null;
-  if (layout === "grid") return <PhotoGrid {...props} />;
+  if (layout === "grid") return <PhotoGrid {...props} items={items} />;
   // Small collections cannot form a full 3D wheel; still give them a swipeable carousel.
-  if (layout === "filmstrip" || items.length < 8) return <Filmstrip {...props} />;
-  return <WorkRing {...props} />;
+  if (layout === "filmstrip" || items.length < 8) return <Filmstrip {...props} items={items} />;
+  return <WorkRing {...props} items={items} />;
 }
 
 function PhotoLink({ item, props, position }: { item: WorkItem; props: Props; position: number }) {
   const { alt, by, defaultHref = "/book", openUncreditedPhoto = false, items } = props;
-  const href = item.slug ? `/team/${item.slug}` : openUncreditedPhoto ? item.src : defaultHref;
+  const href = item.slug ? `/team/${encodeURIComponent(item.slug)}` : openUncreditedPhoto ? item.src : defaultHref;
   return <Link href={href} prefetch={openUncreditedPhoto && !item.slug ? false : undefined}
     className="group relative block overflow-hidden rounded-xl border border-line bg-surface focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
     aria-label={`${alt}, ${position + 1}/${items.length}${item.by ? `, ${by} ${item.by}` : ""}`}>
@@ -64,13 +66,13 @@ function Filmstrip(props: Props) {
 export function SampleWorkDisclosure({ lang }: { lang: string }) {
   const [opened, setOpened] = useState(false);
   const id = useId();
-  const label = lang === "el" ? "Ενδεικτικές δουλειές του σαλονιού" : "Example work from the salon";
+  const label = lang === "el" ? "Δείγματα του σαλονιού, όχι προσωπικές δουλειές." : "Salon examples, not this technician’s work.";
   return <span className="group relative">
     <button type="button" aria-label={label} aria-controls={id} aria-expanded={opened}
       onClick={() => setOpened(!opened)} onKeyDown={(e) => { if (e.key === "Escape") setOpened(false); }}
-      className="grid size-9 place-items-center rounded-full text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
+      className="grid size-11 place-items-center rounded-full text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
       <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"><path d="m12 2 3.1 6.4 7.1 1-5.1 5 1.2 7.1-6.3-3.3-6.3 3.3 1.2-7.1-5.1-5 7.1-1z" /></svg>
     </button>
-    <span id={id} aria-hidden={!opened} className={`absolute -left-16 top-full z-10 w-max max-w-56 rounded-lg border border-line bg-surface px-3 py-2 text-xs text-ink shadow-lg ${opened ? "block" : "hidden group-hover:block"}`}>{label}</span>
+    <span id={id} aria-hidden={!opened} className={`absolute -left-16 top-full z-10 w-48 rounded-lg border border-line bg-surface px-3 py-2 text-xs text-ink shadow-lg ${opened ? "block" : "hidden group-hover:block"}`}>{label}</span>
   </span>;
 }

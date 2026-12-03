@@ -158,7 +158,7 @@ export function createScene({ canvas, lite, force, onFail, fx: cfgIn, overlay = 
   let shape: Shape = cfg.nail_shape;
   let renderer: THREE.WebGLRenderer;
   try {
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: overlay, powerPreference: "high-performance", stencil: false });
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance", stencil: false });
   } catch { return null; }
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -192,8 +192,8 @@ export function createScene({ canvas, lite, force, onFail, fx: cfgIn, overlay = 
       fragmentShader: MARBLE_FRAG,
     }),
   );
-  marble.frustumCulled = false; marble.renderOrder = -10; marble.visible = !overlay; scene.add(marble);
-  if (overlay) renderer.setClearColor(0x000000, 0);
+  marble.frustumCulled = false; marble.renderOrder = -10; marble.visible = !overlay && cfg.marble_intensity === "normal"; scene.add(marble);
+  renderer.setClearColor(0x000000, 0);
 
   // Lacquered nail tips: thin shells, built by reshaping a sphere. Rebuilt when the admin picks another shape.
   const TIPS = 5;
@@ -535,7 +535,7 @@ export function createScene({ canvas, lite, force, onFail, fx: cfgIn, overlay = 
   return {
     setObjects: (on) => { objectsT = on ? 1 : 0; },
     setActive: (on) => { active = on; last = performance.now(); },
-    setFx: (fx) => { cfg = cleanHomeFx(fx); build(); },
+    setFx: (fx) => { cfg = cleanHomeFx(fx); marble.visible = !overlay && cfg.marble_intensity === "normal"; build(); },
     dispose,
   };
 }

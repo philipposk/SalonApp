@@ -2,6 +2,7 @@
 /* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
+import { allowedWorkMedia } from "./workMedia";
 import { ArrowLeftIcon, ArrowRightIcon } from "@/components/Icons";
 
 export type WorkItem = { src: string; by: string | null; slug: string | null };
@@ -10,12 +11,14 @@ type Props = { items: WorkItem[]; alt: string; by: string; lang: string; default
 // The salon's work. Without motion it is the plain photo wall; with motion the same
 // photos stand on a slowly turning ring that can be dragged, swiped or stepped through.
 export function WorkRing(props: Props) {
+  const items = props.items.filter(({ src }) => allowedWorkMedia(src));
   const [ring, setRing] = useState(false);
-  useEffect(() => { if (document.documentElement.classList.contains("fx") && props.items.length >= 8) setRing(true); }, [props.items.length]);
-  return ring ? <Ring {...props} /> : <Wall {...props} />;
+  useEffect(() => { setRing(document.documentElement.classList.contains("fx") && items.length >= 8); }, [items.length]);
+  if (!items.length) return null;
+  return ring && items.length >= 8 ? <Ring {...props} items={items} /> : <Wall {...props} items={items} />;
 }
 
-const href = (g: WorkItem, destination: string, openUncreditedPhoto: boolean) => (g.slug ? `/team/${g.slug}` : openUncreditedPhoto ? g.src : destination);
+const href = (g: WorkItem, destination: string, openUncreditedPhoto: boolean) => (g.slug ? `/team/${encodeURIComponent(g.slug)}` : openUncreditedPhoto ? g.src : destination);
 
 function Wall({ items, alt, by, lang, defaultHref = "/book", openUncreditedPhoto = false }: Props) {
   const [shown, setShown] = useState(24);
@@ -54,7 +57,7 @@ function Ring({ items, alt, by, lang, defaultHref = "/book", openUncreditedPhoto
     if (!w || !st) return;
     let angle = 0, vel = 0, target: number | null = null, radius = 600, cardW = 220, raf = 0, visible = false;
     const shownIdx = Array.from({ length: slots }, (_, i) => i);
-    let dragging = false, moved = false, downX = 0, lastX = 0, lastT = 0, touchedAt = -1e9, lastScroll = window.scrollY;
+    let dragging = false, moved = false, downX = 0, lastX = 0, lastT = 0, lastScroll = window.scrollY;
 
     const layout = () => {
       const width = w.clientWidth;
@@ -80,7 +83,7 @@ function Ring({ items, alt, by, lang, defaultHref = "/book", openUncreditedPhoto
       }
       if (swapped) setSlotItem(shownIdx.slice()); // re-render so each card's photo and link follow its new item
     };
-    const tick = (now: number) => {
+    const tick = () => {
       raf = requestAnimationFrame(tick);
       if (!visible) return;
       if (!dragging) {
@@ -90,12 +93,12 @@ function Ring({ items, alt, by, lang, defaultHref = "/book", openUncreditedPhoto
         } else if (Math.abs(vel) > 0.02) {
           angle += vel; vel *= 0.945;
           if (Math.abs(vel) <= 0.02) target = Math.round(angle / stepDeg) * stepDeg; // settle on a photo
-        } else if (now - touchedAt > 3500) angle -= 0.035; // idle: turn slowly
+        }
       }
       paint();
     };
     const perPx = () => 360 / (2 * Math.PI * radius) * 1.15;
-    const down = (e: PointerEvent) => { dragging = true; moved = false; downX = lastX = e.clientX; lastT = e.timeStamp; vel = 0; target = null; touchedAt = performance.now(); };
+    const down = (e: PointerEvent) => { dragging = true; moved = false; downX = lastX = e.clientX; lastT = e.timeStamp; vel = 0; target = null; };
     const move = (e: PointerEvent) => {
       if (!dragging) return;
       const dx = e.clientX - lastX;
@@ -109,13 +112,13 @@ function Ring({ items, alt, by, lang, defaultHref = "/book", openUncreditedPhoto
     };
     const up = () => {
       if (!dragging) return;
-      dragging = false; touchedAt = performance.now(); w.classList.remove("is-drag");
+      dragging = false; w.classList.remove("is-drag");
       if (Math.abs(vel) <= 0.02) target = Math.round(angle / stepDeg) * stepDeg;
     };
     const click = (e: MouseEvent) => { if (moved) { e.preventDefault(); e.stopPropagation(); moved = false; } };
     const scroll = () => { const y = window.scrollY; if (visible && !dragging && target === null) angle -= (y - lastScroll) * 0.035; lastScroll = y; };
     const key = (e: KeyboardEvent) => { if (e.key === "ArrowLeft") api.current.step(1); if (e.key === "ArrowRight") api.current.step(-1); };
-    api.current.step = (d) => { const base = target ?? Math.round(angle / stepDeg) * stepDeg; target = base + d * stepDeg; vel = 0; touchedAt = performance.now(); };
+    api.current.step = (d) => { const base = target ?? Math.round(angle / stepDeg) * stepDeg; target = base + d * stepDeg; vel = 0; };
 
     layout(); paint();
     const ro = new ResizeObserver(() => { layout(); paint(); }); ro.observe(w);
