@@ -8,7 +8,7 @@ import { isPaidHairPhoto, viaOpenAi, viaOpenRouter } from "@/lib/hairPaidProvide
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+export const maxDuration = 70;
 
 function limit(value: string | undefined, defaultValue: number, max: number) {
   const n = Number(value);
