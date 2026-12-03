@@ -65,9 +65,6 @@ export function NailTryOn({ cfg, visible = true }: { cfg: ReturnType<typeof tryO
   const [shapeId, setShapeId] = useState<NailShape>("natural");
   const [lengthId, setLengthId] = useState<NailLength>("natural");
   const lengthControlId = useId();
-  const lengthRailRef = useRef<HTMLDivElement>(null);
-  const lengthScrollTimer = useRef<ReturnType<typeof setTimeout>>();
-  const lengthSync = useRef<{ tab: Tab; shapeId: NailShape } | null>(null);
   const [art, setArt] = useState<NailArt>("none");
   const [charm, setCharm] = useState<NailCharm>("none");
   const [colour, setColour] = useState(artColours[0].id);
@@ -86,26 +83,13 @@ export function NailTryOn({ cfg, visible = true }: { cfg: ReturnType<typeof tryO
   const firstAllowedLength = lengths.findIndex((l) => l.cm >= shape.min);
   const lengthIndex = Math.max(firstAllowedLength, lengths.findIndex((l) => l.id === lengthId));
   const length = lengths[lengthIndex] ?? lengths[0];
-  const centerLength = (id: NailLength) => {
-    const rail = lengthRailRef.current;
-    const stop = rail?.querySelector<HTMLElement>(`[data-length="${id}"]`);
-    if (rail && stop) rail.scrollLeft += stop.getBoundingClientRect().left + stop.offsetWidth / 2 -
-      rail.getBoundingClientRect().left - rail.clientWidth / 2;
-  };
-  useEffect(() => {
-    // When the shape or tab changes, center the effective selection. Normal
-    // swipe updates must not interfere with the browser's own snap scrolling.
-    if (lengthSync.current?.tab === tab && lengthSync.current.shapeId === shapeId) return;
-    lengthSync.current = { tab, shapeId };
-    if (tab === "shape") centerLength(length.id);
-  }, [tab, shapeId, length.id]);
-  useEffect(() => () => clearTimeout(lengthScrollTimer.current), []);
-
-  const setLengthStop = (index: number) => {
-    const next = lengths[Math.max(firstAllowedLength, Math.min(index, lengths.length - 1))];
-    setLengthId(next.id);
-    centerLength(next.id);
-  };
+  const lastLengthIndex = lengths.length - 1;
+  const lengthPosition = (index: number) => index / Math.max(1, lastLengthIndex) * 100;
+  const formatLength = (cm: number) => cm.toLocaleString(lang === "el" ? "el-GR" : "en-GB");
+  const selectedLength = `${length.cm > 0 ? "+" : ""}${formatLength(length.cm)} cm`;
+  // Leave the entire scale in place when a shape needs extra length. Shorten
+  // only the native input's track so the pointer and thumb match eligible ticks.
+  const lengthStart = `calc((100% - 1rem) * ${lengthPosition(firstAllowedLength) / 100})`;
   const pickShape = (s: (typeof shapes)[number]) => {
     setShapeId(s.id);
     // a pointed or coffin tip needs some length to be filed from
@@ -441,53 +425,38 @@ export function NailTryOn({ cfg, visible = true }: { cfg: ReturnType<typeof tryO
             {lengths.length > 1 && (
               <div className="min-w-0">
                 <div className="flex items-center justify-between gap-2">
-                  <span id={`${lengthControlId}-label`} className="text-xs font-medium text-muted">{t.length}</span>
-                  <span className="text-xs font-medium tabular-nums text-ink">
-                    {length.cm === 0 ? nm("length", length) : `+${length.cm.toLocaleString(lang === "el" ? "el-GR" : "en-GB")} cm`}
-                  </span>
+                  <label htmlFor={lengthControlId} className="text-xs font-medium text-muted">{t.length}</label>
+                  <span className="text-xs font-semibold tabular-nums text-ink">{selectedLength}</span>
                 </div>
-                <div ref={lengthRailRef} role="listbox" aria-labelledby={`${lengthControlId}-label`}
-                  aria-activedescendant={`${lengthControlId}-${length.id}`}
-                  aria-describedby={shape.min > 0 ? `${lengthControlId}-minimum` : undefined}
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    const next = e.key === "ArrowLeft" ? lengthIndex - 1 : e.key === "ArrowRight" ? lengthIndex + 1
-                      : e.key === "Home" ? firstAllowedLength : e.key === "End" ? lengths.length - 1 : null;
-                    if (next === null) return;
-                    e.preventDefault();
-                    setLengthStop(next);
-                  }}
-                  onScroll={() => {
-                    clearTimeout(lengthScrollTimer.current);
-                    lengthScrollTimer.current = setTimeout(() => {
-                      const rail = lengthRailRef.current;
-                      if (!rail) return;
-                      const bounds = rail.getBoundingClientRect();
-                      const center = bounds.left + rail.clientWidth / 2;
-                      const stops = Array.from(rail.querySelectorAll<HTMLElement>("[data-length]"));
-                      const nearest = stops.reduce<HTMLElement | null>((best, stop) => {
-                        const distance = (item: HTMLElement) => Math.abs(item.getBoundingClientRect().left + item.offsetWidth / 2 - center);
-                        return !best || distance(stop) < distance(best) ? stop : best;
-                      }, null);
-                      if (nearest?.dataset.length) setLengthId(nearest.dataset.length as NailLength);
-                    }, 120);
-                  }}
-                  className="my-1 flex min-w-0 snap-x snap-mandatory overflow-x-auto overscroll-x-contain rounded-lg border border-line bg-surface [scrollbar-width:none] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent [&::-webkit-scrollbar]:hidden">
-                  <div className="w-[calc(50%-2rem)] shrink-0" aria-hidden="true" />
-                  {lengths.slice(firstAllowedLength).map((stop, i) => (
-                    <div id={`${lengthControlId}-${stop.id}`} role="option" aria-selected={stop.id === length.id} key={stop.id} data-length={stop.id}
-                      aria-label={`${nm("length", stop)}, ${stop.cm.toLocaleString(lang === "el" ? "el-GR" : "en-GB")} cm`}
-                      onClick={() => setLengthStop(i + firstAllowedLength)}
-                      className="flex h-12 w-16 shrink-0 cursor-pointer snap-center select-none flex-col items-center justify-center gap-1 text-[11px] tabular-nums text-muted aria-selected:font-semibold aria-selected:text-accent">
-                      <span className={`w-px bg-current ${stop.id === length.id ? "h-3 opacity-100" : "h-2 opacity-50"}`} aria-hidden="true" />
-                      <span aria-hidden="true">{stop.cm.toLocaleString(lang === "el" ? "el-GR" : "en-GB")}</span>
+                <div data-nail-length-ruler className="mt-1 rounded-xl border border-line bg-surface px-4">
+                  <div className="relative h-12">
+                    {/* The range's 1rem thumb sits half a thumb in from either end. */}
+                    <div className="pointer-events-none absolute inset-x-2 top-0 h-full" aria-hidden="true">
+                      <div className="absolute inset-x-0 top-[15px] h-0.5 rounded-full bg-muted/40" />
+                      <div className="absolute top-[15px] h-0.5 rounded-full bg-accent"
+                        style={{ left: `${lengthPosition(firstAllowedLength)}%`, width: `${lengthPosition(lengthIndex - firstAllowedLength)}%` }} />
+                      {lengths.map((stop, index) => (
+                        <span key={stop.id} className="absolute top-0 flex -translate-x-1/2 flex-col items-center"
+                          style={{ left: `${lengthPosition(index)}%` }}>
+                          <span className={index === lengthIndex ? "mt-1.5 h-[19px] w-0.5 rounded-full bg-accent" :
+                            `mt-2.5 h-[11px] w-px rounded-full bg-muted ${index < firstAllowedLength ? "opacity-35" : ""}`} />
+                          <span className={`mt-1 text-[11px] tabular-nums ${index === lengthIndex ? "font-bold text-accent" : index < firstAllowedLength ? "text-muted/45" : "text-muted"}`}>
+                            {formatLength(stop.cm)}
+                          </span>
+                        </span>
+                      ))}
                     </div>
-                  ))}
-                  <div className="w-[calc(50%-2rem)] shrink-0" aria-hidden="true" />
-                </div>
-                <div aria-hidden="true" className="flex justify-between gap-2 text-xs tabular-nums text-muted">
-                  <span>{firstAllowedLength === 0 ? `0 · ${nm("length", lengths[0])}` : `+${lengths[firstAllowedLength].cm.toLocaleString(lang === "el" ? "el-GR" : "en-GB")} cm`}</span>
-                  <span>+{longest.toLocaleString(lang === "el" ? "el-GR" : "en-GB")} cm</span>
+                    <input id={lengthControlId} type="range" min={firstAllowedLength} max={lastLengthIndex}
+                      step={1} value={lengthIndex} disabled={firstAllowedLength === lastLengthIndex}
+                      aria-valuetext={length.cm === 0 ? `${nm("length", length)}, ${selectedLength}` : selectedLength}
+                      aria-describedby={shape.min > 0 ? `${lengthControlId}-minimum` : undefined}
+                      onChange={(event) => {
+                        const next = lengths[event.currentTarget.valueAsNumber];
+                        if (next && next.cm >= shape.min) setLengthId(next.id);
+                      }}
+                      style={{ width: `calc(100% - ${lengthStart})` }}
+                      className="nail-length-range absolute right-0 top-0 m-0 h-12 cursor-pointer rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-default" />
+                  </div>
                 </div>
                 {shape.min > 0 && <p id={`${lengthControlId}-minimum`} className="mt-2 text-xs text-muted">{t.needsLength(nm("shape", shape))}</p>}
               </div>
