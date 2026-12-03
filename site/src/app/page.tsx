@@ -1,5 +1,6 @@
 /* eslint-disable @next/next/no-img-element */
 import { MapLink } from "@/components/MapLink";
+import { PolishStrokes } from "@/components/PolishStrokes";
 import Link from "next/link";
 import { getProducts, getServices, getSettings, getStaff } from "@/lib/data";
 import { eur } from "@/lib/money";
@@ -237,11 +238,7 @@ export default async function Home() {
                 <Link href="/try-on?for=hair" className="btn-ghost">{h.tryHair}</Link>
               </div>
             </div>
-            <div className="flex justify-center gap-3" aria-hidden>
-              {["#b3121f", "#f0c4c6", "#5a0f1e", "#b9a3e3", "#d8b35f"].map((c, i) => (
-                <div key={c} className="h-28 w-12 rounded-t-[24px] rounded-b-[14px] shadow-lg sm:h-36 sm:w-14" style={{ background: `linear-gradient(100deg, ${c} 55%, rgba(255,255,255,.45) 62%, ${c} 70%)`, transform: `translateY(${[18, 4, 0, 6, 22][i]}px)` }} />
-              ))}
-            </div>
+            <PolishStrokes className="mx-auto w-full max-w-sm" />
           </div>
         </div>
       </section>
