@@ -34,3 +34,21 @@ export function salonWorkPhotos(staff: Pick<Staff, "name" | "slug" | "gallery">[
     return true;
   });
 }
+
+// A stable, balanced shuffle of uncredited salon work. This is display-only:
+// no photo is assigned to an artist or written into any staff gallery.
+export function salonInspirationByStaff(staff: Pick<Staff, "id" | "gallery">[]): Record<string, string[]> {
+  const ids = [...new Set(staff.map((person) => person.id))].sort();
+  if (!ids.length) return {};
+  const claimed = new Set(staff.flatMap((person) => person.gallery));
+  const images = [...new Set(salonPhotos().filter((photo) => photo.kind === "work" && !photo.person && !claimed.has(photo.file)).map((photo) => photo.file))];
+  const order = (value: string) => {
+    let n = 2166136261;
+    for (let i = 0; i < value.length; i++) n = Math.imul(n ^ value.charCodeAt(i), 16777619);
+    return n >>> 0;
+  };
+  images.sort((a, b) => order(a) - order(b) || a.localeCompare(b));
+  const groups = new Map(ids.map((id) => [id, [] as string[]]));
+  images.forEach((src, index) => groups.get(ids[index % ids.length])?.push(src));
+  return Object.fromEntries(groups);
+}

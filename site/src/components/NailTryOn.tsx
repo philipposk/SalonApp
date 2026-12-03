@@ -314,7 +314,6 @@ export function NailTryOn({ cfg, visible = true }: { cfg: ReturnType<typeof tryO
                   <button type="button" onClick={() => startCamera(facing)} aria-label={t.startCamera} className="btn-primary min-h-11 gap-2"><CameraIcon size={17} />{lang === "el" ? "Ζωντανά" : "Live"}</button>
                   <button type="button" onClick={() => fileRef.current?.click()} aria-label={t.usePhoto} className="btn-ghost min-h-11 gap-2"><PhotoIcon />{lang === "el" ? "Φωτογραφία" : "Photo"}</button>
                 </div>
-                <p className="mt-2 text-[11px] text-muted">{lang === "el" ? "Χωρίς μεταφόρτωση" : "Nothing uploaded"}</p>
               </div>
             </div>
           )}

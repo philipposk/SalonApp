@@ -16,6 +16,8 @@ import { useLang } from "./Lang";
 import { ProductImage } from "./ProductImage";
 import { Avatar } from "./Avatar";
 import { BookingNote } from "./BookingNote";
+import { StaffGalleryFields, StaffPortraitFields, useStaffMedia } from "./StaffMediaEditor";
+import { StaffSocialFields, useStaffSocialEditor } from "./StaffSocialEditor";
 import { ArrowUpRightIcon, CloseIcon } from "./Icons";
 import { ClubSettingsAdmin, DealsAdmin, MembersAdmin } from "./ClubAdmin";
 import { WhatsAppAdmin } from "./WhatsAppAdmin";
@@ -146,8 +148,8 @@ function Portal({ session, services }: { session: Session; services: Service[] }
       <TabBar tabs={tabs} tab={tab} onPick={setTab} />
       <div className="mt-8">
         {tab === "profile" && <ProfileEditor staff={me} services={services} uid={session.user.id} onSave={async (patch) => {
-          const { error } = await c.from("site_staff").update(patch).eq("id", me.id);
-          if (!error) setMe({ ...me, ...patch });
+          const { error } = await c.from("site_staff").update(patch).eq("id", me.id).select("id").single();
+          if (!error) setMe((current) => current && ({ ...current, ...patch }));
           return error?.message;
         }} />}
         {tab === "bookings" && <Bookings filter={me.id} />}
@@ -156,7 +158,9 @@ function Portal({ session, services }: { session: Session; services: Service[] }
         {me.is_admin && tab === "members" && <MembersAdmin isAdmin />}
         {me.is_admin && tab === "deals" && <DealsAdmin />}
         {me.is_admin && tab === "club" && <ClubSettingsAdmin />}
-        {tab === "team" && <TeamAdmin />}
+        {me.is_admin && tab === "team" && <TeamAdmin uid={session.user.id} onStaffSave={(id, patch) => {
+          if (id === me.id) setMe((current) => current && ({ ...current, ...patch }));
+        }} />}
         {tab === "services" && <ServicesAdmin />}
         {tab === "orders" && <OrdersAdmin />}
         {tab === "products" && <ProductsAdmin uid={session.user.id} />}
@@ -203,33 +207,23 @@ export function ProfileEditor({ staff, services, uid, onSave }: { staff: Staff; 
   const a = useA();
   const [d, setD] = useState<Staff>(staff);
   const [tag, setTag] = useState(""); const [state, setState] = useState<"" | "saving" | "saved" | string>("");
-  const [uploading, setUploading] = useState(false);
+  const media = useStaffMedia(staff);
+  const socials = useStaffSocialEditor(staff);
   useEffect(() => setD(staff), [staff]);
   const set = (p: Partial<Staff>) => { setD((x) => ({ ...x, ...p })); setState(""); };
 
-  async function upload(files: FileList | null, kind: "photo" | "gallery") {
-    if (!files?.length) return;
-    setUploading(true);
-    const urls: string[] = []; let failed = 0;
-    for (const f of Array.from(files)) {
-      const blob = await shrink(f, kind === "photo" ? 600 : 1600);
-      const c = sb();
-      if (c && uid) {
-        const path = `${uid}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.jpg`;
-        const { error } = await c.storage.from("salon-media").upload(path, blob, { contentType: "image/jpeg" });
-        if (!error) urls.push(c.storage.from("salon-media").getPublicUrl(path).data.publicUrl); else failed++;
-      } else urls.push(await toDataUrl(blob));
-    }
-    setUploading(false);
-    if (failed) setState(a("{0} photo(s) didn't upload. Please try again.", failed));
-    if (kind === "photo" && urls[0]) set({ photo_url: urls[0] });
-    if (kind === "gallery") set({ gallery: [...urls, ...d.gallery] });
-  }
-
   async function save() {
+    if (media.processing || state === "saving") return;
+    const socialPatch = socials.build();
+    if (socialPatch === false) { setState(a("Check the social link highlighted above.")); return; }
     setState("saving");
-    const err = await onSave({ name: d.name, title: d.title, bio: d.bio, specialties: d.specialties, instagram: d.instagram, photo_url: d.photo_url, gallery: d.gallery, hours: d.hours, service_ids: d.service_ids });
-    setState(err ? err : "saved");
+    try {
+      const photos = media.dirty ? await media.upload(uid) : undefined;
+      const err = await onSave({ name: d.name, title: d.title, bio: d.bio, specialties: d.specialties, hours: d.hours, service_ids: d.service_ids, ...socialPatch, ...photos });
+      if (!err && photos) media.accept(photos);
+      if (!err && socialPatch) socials.accept(socialPatch);
+      setState(err ? a("Couldn't save. Please try again.") : "saved");
+    } catch { setState(a("The photos couldn't be saved. Please try again.")); }
   }
 
   const hours = d.hours ?? Array(7).fill(null) as WeekHours;
@@ -239,11 +233,7 @@ export function ProfileEditor({ staff, services, uid, onSave }: { staff: Staff; 
     <div className="grid gap-10 lg:grid-cols-[1fr_320px]">
       <div className="grid gap-8">
         <Block title={a("Photo")}>
-          <div className="flex items-center gap-5">
-            <Avatar name={d.name} src={d.photo_url} size={96} />
-            <label className="btn-ghost cursor-pointer">{uploading ? a("Uploading…") : a("Change photo")}<input type="file" accept="image/*" className="hidden" onChange={(e) => upload(e.target.files, "photo")} /></label>
-            {d.photo_url && <button onClick={() => set({ photo_url: null })} className="text-sm text-muted">{a("Remove")}</button>}
-          </div>
+          <StaffPortraitFields editor={media} name={d.name} saving={state === "saving"} />
         </Block>
         <Block title={a("About you")}>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -251,7 +241,6 @@ export function ProfileEditor({ staff, services, uid, onSave }: { staff: Staff; 
             <L label={a("Job title")}><input className="input" value={d.title} onChange={(e) => set({ title: e.target.value })} /></L>
           </div>
           <L label={a("Short bio (shown on your page)")}><textarea rows={4} className="input" value={d.bio} onChange={(e) => set({ bio: e.target.value })} /></L>
-          <L label={a("Your Instagram (optional)")}><input className="input" placeholder={a("https://instagram.com/…")} value={d.instagram ?? ""} onChange={(e) => set({ instagram: e.target.value || null })} /></L>
           <L label={a("What you're great at")}>
             <div className="flex flex-wrap gap-2">
               {d.specialties.map((t) => <button key={t} onClick={() => set({ specialties: d.specialties.filter((x) => x !== t) })} className="chip gap-1 hover:border-accent">{t} <CloseIcon size={12} /></button>)}
@@ -261,23 +250,11 @@ export function ProfileEditor({ staff, services, uid, onSave }: { staff: Staff; 
             </div>
           </L>
         </Block>
+        <Block title={a("Social links")}>
+          <StaffSocialFields editor={socials} disabled={state === "saving"} />
+        </Block>
         <Block title={a("My work (gallery)")}>
-          <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-line p-8 text-center hover:border-accent">
-            <span className="text-3xl">＋</span>
-            <span className="mt-1 text-sm font-medium">{uploading ? a("Uploading…") : a("Add photos")}</span>
-            <span className="text-xs text-muted">{a("Pick several at once from your phone")}</span>
-            <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => upload(e.target.files, "gallery")} />
-          </label>
-          {d.gallery.length > 0 && (
-            <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-4">
-              {d.gallery.map((src, i) => (
-                <div key={src + i} className="group relative">
-                  <img src={src} alt="" className="aspect-square w-full rounded-xl object-cover" />
-                  <button onClick={() => set({ gallery: d.gallery.filter((_, j) => j !== i) })} className="absolute right-1 top-1 grid h-7 w-7 place-items-center rounded-full bg-black/60 text-white"><CloseIcon size={14} /></button>
-                </div>
-              ))}
-            </div>
-          )}
+          <StaffGalleryFields editor={media} saving={state === "saving"} />
         </Block>
         <Block title={a("When I work")}>
           <div className="grid gap-2">
@@ -312,11 +289,11 @@ export function ProfileEditor({ staff, services, uid, onSave }: { staff: Staff; 
       <div>
         <div className="card sticky top-24 p-6">
           <div className="text-sm text-muted">{a("Preview")}</div>
-          <Avatar name={d.name} src={d.photo_url} size={72} className="mt-3" />
+          <Avatar name={d.name} src={media.portrait} size={72} className="mt-3" />
           <div className="mt-3 font-display text-2xl">{d.name}</div>
           <div className="text-sm text-muted">{d.title}</div>
           <p className="mt-3 line-clamp-4 text-sm">{d.bio}</p>
-          <button onClick={save} disabled={state === "saving"} className="btn-primary mt-6 w-full !py-4">{state === "saving" ? a("Saving…") : a("Save changes")}</button>
+          <button onClick={save} disabled={state === "saving" || media.processing} className="btn-primary mt-6 w-full !py-4">{state === "saving" ? a("Saving…") : a("Save changes")}</button>
           {state === "saved" && <p className="mt-3 text-center text-sm text-accent">{a("Saved. Your page updates within a minute.")}</p>}
           {state && state !== "saved" && state !== "saving" && <p className="mt-3 text-center text-sm text-accent">{state}</p>}
           <a href={`/team/${d.slug}`} target="_blank" className="mt-3 flex items-center justify-center gap-1 text-sm text-muted hover:text-ink">{a("View my public page")} <ArrowUpRightIcon size={14} /></a>
@@ -380,10 +357,15 @@ function Bookings({ filter }: { filter?: string }) {
   );
 }
 
-function TeamAdmin() {
+type StaffMedia = Pick<Staff, "photo_url" | "gallery">;
+type StaffSocial = Partial<Pick<Staff, "instagram" | "social_links">>;
+
+function TeamAdmin({ uid, onStaffSave }: { uid: string; onStaffSave: (id: string, patch: StaffMedia | StaffSocial) => void }) {
   const a = useA();
   const c = sb()!;
   const [rows, setRows] = useState<Staff[]>([]);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [socialEditing, setSocialEditing] = useState<string | null>(null);
   const [n, setN] = useState({ name: "", email: "" });
   const [msg, setMsg] = useState("");
   const load = useCallback(async () => { const { data } = await c.from("site_staff").select("*").order("sort"); setRows((data as Staff[]) ?? []); }, [c]);
@@ -420,9 +402,108 @@ function TeamAdmin() {
           {s.email && <button type="button" onClick={() => invite(s)} className="btn-ghost !px-3 !py-2 text-sm">{a("Send invite")}</button>}
           <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={!!s.is_admin} onChange={(e) => patch(s.id, { is_admin: e.target.checked })} /> {a("Admin")}</label>
           <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={s.listed !== false} onChange={(e) => patch(s.id, { listed: e.target.checked })} /> {a("On website")}</label>
+          {editing !== s.id && <button type="button" className="btn-ghost !px-3 !py-2 text-sm" disabled={editing !== null || socialEditing !== null}
+            aria-label={a("Edit photos for {0}", s.name)} onClick={() => setEditing(s.id)}>{a("Edit photos")}</button>}
+          {socialEditing !== s.id && <button type="button" className="btn-ghost !px-3 !py-2 text-sm" disabled={editing !== null || socialEditing !== null}
+            aria-label={a("Edit social links for {0}", s.name)} onClick={() => setSocialEditing(s.id)}>{a("Edit social links")}</button>}
+          {socialEditing === s.id && (
+            <TeamSocialForm key={s.id} staff={s} onClose={() => setSocialEditing(null)} onSave={async (links) => {
+              const { error } = await c.from("site_staff").update(links).eq("id", s.id).select("id").single();
+              if (error) return false;
+              setRows((current) => current.map((person) => person.id === s.id ? { ...person, ...links } : person));
+              onStaffSave(s.id, links);
+              return true;
+            }} />
+          )}
+          {editing === s.id && (
+            <TeamMediaForm key={s.id} staff={s} uid={uid} onClose={() => setEditing(null)} onSave={async (media) => {
+              // Team media saves cannot change permissions, contact data or any other staff fields.
+              const { error } = await c.from("site_staff").update({ photo_url: media.photo_url, gallery: media.gallery }).eq("id", s.id).select("id").single();
+              if (error) return false;
+              setRows((current) => current.map((person) => person.id === s.id ? { ...person, ...media } : person));
+              onStaffSave(s.id, media);
+              return true;
+            }} />
+          )}
         </div>
       ))}
     </div>
+  );
+}
+
+function TeamMediaForm({ staff, uid, onClose, onSave }: {
+  staff: Staff; uid: string; onClose: () => void; onSave: (media: StaffMedia) => Promise<boolean>;
+}) {
+  const a = useA();
+  const editor = useStaffMedia(staff);
+  const [status, setStatus] = useState<"" | "saving" | "saved" | "error">("");
+  const saving = status === "saving";
+  async function save() {
+    if (saving || editor.processing || !editor.dirty) return;
+    setStatus("saving");
+    try {
+      const media = await editor.upload(uid);
+      if (!(await onSave(media))) { setStatus("error"); return; }
+      editor.accept(media);
+      setStatus("saved");
+    } catch { setStatus("error"); }
+  }
+
+  return (
+    <section className="grid min-w-0 basis-full gap-4 border-t border-line pt-4" aria-label={a("Photos for {0}", staff.name)}>
+      <h2 className="font-display text-xl">{a("Photos for {0}", staff.name)}</h2>
+      <StaffPortraitFields editor={editor} name={staff.name} saving={saving} />
+      <h3 className="text-sm font-medium">{a("Work gallery")}</h3>
+      <StaffGalleryFields editor={editor} saving={saving} />
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={() => void save()} disabled={saving || editor.processing || !editor.dirty} className="btn-primary min-h-11">
+          {saving ? a("Saving…") : a("Save photos")}
+        </button>
+        <button type="button" disabled={saving || editor.processing} onClick={onClose} className="btn-ghost min-h-11">
+          {editor.dirty ? a("Discard changes") : a("Close")}
+        </button>
+      </div>
+      {status === "saved" && !editor.dirty && <p role="status" className="text-sm text-accent">{a("Photos saved.")}</p>}
+      {status === "error" && <p role="alert" className="text-sm text-accent">{a("The photos couldn't be saved. Please try again.")}</p>}
+    </section>
+  );
+}
+
+function TeamSocialForm({ staff, onClose, onSave }: {
+  staff: Staff; onClose: () => void; onSave: (links: StaffSocial) => Promise<boolean>;
+}) {
+  const a = useA();
+  const editor = useStaffSocialEditor(staff);
+  const [status, setStatus] = useState<"" | "saving" | "saved" | "error">("");
+  const saving = status === "saving";
+
+  async function save() {
+    if (saving || !editor.dirty) return;
+    const patch = editor.build();
+    if (!patch) return;
+    setStatus("saving");
+    try {
+      if (!(await onSave(patch))) { setStatus("error"); return; }
+      editor.accept(patch);
+      setStatus("saved");
+    } catch { setStatus("error"); }
+  }
+
+  return (
+    <section className="grid min-w-0 basis-full gap-4 border-t border-line pt-4" aria-label={a("Social links for {0}", staff.name)}>
+      <h2 className="font-display text-xl">{a("Social links for {0}", staff.name)}</h2>
+      <StaffSocialFields editor={editor} disabled={saving} />
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={() => void save()} disabled={saving || !editor.dirty} className="btn-primary min-h-11">
+          {saving ? a("Saving…") : a("Save social links")}
+        </button>
+        <button type="button" disabled={saving} onClick={onClose} className="btn-ghost min-h-11">
+          {editor.dirty ? a("Discard changes") : a("Close")}
+        </button>
+      </div>
+      {status === "saved" && !editor.dirty && <p role="status" className="text-sm text-accent">{a("Social links saved.")}</p>}
+      {status === "error" && <p role="alert" className="text-sm text-accent">{a("Couldn't save. Please try again.")}</p>}
+    </section>
   );
 }
 
@@ -588,6 +669,13 @@ function SalonAdmin() {
       <div className="grid gap-4 sm:grid-cols-2">{f("phone", a("Phone"))}{f("email", "Email")}</div>
       {f("address", a("Address"))}{f("map_url", a("Google Maps link"))}
       <div className="grid gap-4 sm:grid-cols-3">{f("instagram", "Instagram")}{f("facebook", "Facebook")}{f("tiktok", "TikTok")}</div>
+      <label className="flex items-start gap-3 rounded-xl border border-line p-4 text-sm">
+        <input type="checkbox" className="mt-1" checked={s.show_staff_socials !== false} onChange={(e) => {
+          setS({ ...s, show_staff_socials: e.target.checked }); setSaved(false);
+        }} />
+        <span><span className="font-medium">{a("Show staff social links on the website")}</span><br />
+          <span className="text-muted">{a("Turning this off hides the links on all public team profiles without deleting them.")}</span></span>
+      </label>
       <L label={a("Greek wording on the public site")}>
         <select className="input" value={s.greek_address === "plural" ? "plural" : "singular"} onChange={(e) => {
           setS({ ...s, greek_address: e.target.value === "plural" ? "plural" : "singular" }); setSaved(false);
@@ -711,4 +799,3 @@ async function shrink(file: File, max: number): Promise<Blob> {
   cv.getContext("2d")!.drawImage(bmp, 0, 0, cv.width, cv.height);
   return new Promise((r) => cv.toBlob((b) => r(b ?? file), "image/jpeg", 0.85));
 }
-const toDataUrl = (b: Blob) => new Promise<string>((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result as string); fr.readAsDataURL(b); });

@@ -25,6 +25,7 @@ export type Staff = {
   photo_url: string | null;
   gallery: string[];
   instagram: string | null;
+  social_links?: import("./staffSocials").StaffSocialLinks;
   hours: WeekHours;
   email?: string | null;
   is_admin?: boolean;
@@ -51,6 +52,7 @@ export type SalonSettings = {
   themes?: import("./themes").ThemeSettings; // Admin > Themes
   club?: Partial<import("./club").ClubCfg>;
   hair_live_preview?: boolean; // Opt-in camera hair overlay; still-photo hairstyle generation is separate.
+  show_staff_socials?: boolean; // Admin may hide staff links without removing them.
   greek_address?: import("./i18n").GreekAddress; // Public text: singular by default; admin can select plural.
   verify_email?: boolean; // admin switch: email code before a website booking counts
   tryon?: TryOnCfg; // nail try-on: hand retouch and what the salon offers

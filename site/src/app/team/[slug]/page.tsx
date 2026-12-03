@@ -1,11 +1,13 @@
 /* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getServices, getStaff, getStaffBySlug } from "@/lib/data";
+import { getServices, getSettings, getStaff, getStaffBySlug } from "@/lib/data";
 import { Avatar } from "@/components/Avatar";
 import { HoursTable } from "@/components/HoursTable";
 import { ArrowLeftIcon } from "@/components/Icons";
 import { getLang } from "@/lib/lang";
+import { salonInspirationByStaff } from "@/lib/photos";
+import { getPublicStaffSocials } from "@/lib/staffSocials";
 import { staffTitle } from "@/lib/staff-title";
 import { dicts, pick } from "@/lib/i18n";
 
@@ -16,10 +18,16 @@ export async function generateMetadata({ params }: { params: { slug: string } })
 }
 
 export default async function Profile({ params }: { params: { slug: string } }) {
-  const [p, services, visibleTeam] = await Promise.all([getStaffBySlug(params.slug), getServices(), getStaff()]);
+  const [p, services, visibleTeam, settings] = await Promise.all([getStaffBySlug(params.slug), getServices(), getStaff(), getSettings()]);
   if (!p) notFound();
   const lang = getLang(); const t = dicts[lang]; const tm = t.team;
+  const socials = getPublicStaffSocials(p, settings);
   const bookable = visibleTeam.some((staff) => staff.id === p.id);
+  const ownWork = p.gallery.length > 0;
+  const inspiration = bookable && !ownWork ? salonInspirationByStaff(visibleTeam)[p.id] ?? [] : [];
+  const gallery = ownWork ? p.gallery : inspiration;
+  const galleryTitle = !ownWork && inspiration.length ? (lang === "el" ? "Ιδέες από το σαλόνι" : "Inspiration from the salon") : tm.recent;
+  const galleryAlt = ownWork ? tm.workBy(p.name) : (lang === "el" ? "Δουλειά του σαλονιού" : "Work from the salon");
   const offers = p.service_ids?.length ? services.filter((s) => p.service_ids.includes(s.id)) : services;
   return (
     <div className="container-x pb-10 pt-8">
@@ -32,7 +40,9 @@ export default async function Profile({ params }: { params: { slug: string } }) 
           <p className="mt-1 text-muted">{staffTitle(p.title, lang)}</p>
           <div className="mt-4 flex flex-wrap gap-1.5">{p.specialties.map((t) => <span key={t} className="chip">{t}</span>)}</div>
           {bookable && <Link href={`/book?staff=${p.id}`} className="btn-primary mt-8 w-full !py-4">{tm.bookWith(p.name)}</Link>}
-          {p.instagram && <a href={p.instagram} target="_blank" rel="noreferrer" className="btn-ghost mt-3 w-full">Instagram</a>}
+          {socials.length > 0 && <div className="mt-3 flex flex-wrap gap-2">
+            {socials.map(({ platform, label, href }) => <a key={platform} href={href} target="_blank" rel="noopener noreferrer" className="btn-ghost min-h-11 flex-1 justify-center">{label}</a>)}
+          </div>}
           {bookable && <div className="mt-8 text-sm"><div className="mb-2 font-semibold">{tm.worksOn}</div><HoursTable hours={p.hours} /></div>}
         </aside>
         <div>
@@ -48,10 +58,10 @@ export default async function Profile({ params }: { params: { slug: string } }) 
               </li>
             ))}
           </ul></>}
-          <h2 className="mt-12 eyebrow">{tm.recent}</h2>
-          {p.gallery.length ? (
+          <h2 className="mt-12 eyebrow">{galleryTitle}</h2>
+          {gallery.length > 0 ? (
             <div className="mt-4 columns-2 gap-3 sm:columns-3">
-              {p.gallery.map((src, i) => <img key={i} src={src} alt={tm.workBy(p.name)} className="mb-3 w-full rounded-2xl" loading="lazy" />)}
+              {gallery.map((src, i) => <img key={i} src={src} alt={galleryAlt} className="mb-3 w-full rounded-2xl" loading="lazy" />)}
             </div>
           ) : <p className="mt-4 text-muted">{tm.soon}</p>}
         </div>
