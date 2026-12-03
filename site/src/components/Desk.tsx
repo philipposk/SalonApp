@@ -281,7 +281,8 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
   const [focus, setFocus] = useState<string | null>(null);
   // On a phone: the picked person, else yourself, else whoever has someone in the chair or next.
   const focusId = cols.some((c) => c.s.id === focus) ? focus! : cols.find((c) => c.s.id === me?.id)?.s.id
-    ?? cols.find((c) => shown.some((r) => r.staff_id === c.s.id && r.status === "confirmed" && new Date(r.ends_at) > now))?.s.id ?? cols[0]?.s.id;
+    ?? cols.find((c) => shown.some((r) => r.staff_id === c.s.id && r.status === "confirmed" && !isBlock(r) && new Date(r.starts_at) <= now && new Date(r.ends_at) > now))?.s.id
+    ?? cols.find((c) => shown.some((r) => r.staff_id === c.s.id && r.status === "confirmed" && !isBlock(r) && new Date(r.ends_at) > now))?.s.id ?? cols[0]?.s.id;
   const open = openId ? (rows ?? []).find((r) => r.id === openId) ?? null : null;
   const nameOf = (id: string) => team.find((s) => s.id === id)?.name ?? a("the team");
   const listed = useMemo(() => team.filter((s) => staff.some((x) => x.id === s.id)), [team, staff]);
@@ -339,12 +340,12 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
         ) : (
           <>
           {narrow && cols.length > 1 && (
-            <div className="flex gap-2 overflow-x-auto border-b border-line bg-bg px-3 py-2 [scrollbar-width:none]" role="tablist" aria-label={a("Team")}>
+            <div className="flex gap-2 overflow-x-auto border-b border-line bg-bg px-3 py-2 [scrollbar-width:none]" role="group" aria-label={a("Team")}>
               {cols.map(({ s }) => {
                 const n = shown.filter((r) => r.staff_id === s.id && !isBlock(r)).length + hidden.filter((b) => b.staff_id === s.id).length;
                 const on = s.id === focusId;
                 return (
-                  <button key={s.id} role="tab" aria-selected={on} onClick={() => setFocus(s.id)}
+                  <button key={s.id} aria-pressed={on} onClick={() => setFocus(s.id)}
                     className={`flex h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-base ${on ? "border-accent bg-accent text-accent-ink" : "border-line bg-surface"}`}>
                     {s.name}<span className={`rounded-full px-1.5 text-xs tabular-nums ${on ? "bg-accent-ink/20" : "bg-soft text-muted"}`}>{n}</span>
                   </button>
@@ -400,7 +401,7 @@ function DayNav({ day, today, isToday, onPick, compact }: { day: Ymd; today: Ymd
       <button className="relative h-11 min-w-0 flex-1 rounded-2xl border border-line bg-surface px-3 text-center active:bg-soft" aria-label={a("Pick a date")}
         onClick={() => { if (!isToday) return onPick(today); const el = input.current; if (!el) return; try { el.showPicker(); } catch { el.focus(); } }}>
         <span className="block truncate text-base font-medium leading-tight">{label}</span>
-        <span className="block truncate text-xs leading-tight text-muted">{isToday ? fmtDate(noon(day), { day: "numeric", month: "long" }, loc) : a("Back to today")}</span>
+        <span className="block truncate text-xs leading-tight text-muted">{fmtDate(noon(day), { day: "numeric", month: "long" }, loc)}{isToday ? "" : ` · ${a("Back to today")}`}</span>
         <input ref={input} type="date" tabIndex={-1} aria-hidden value={iso} className="pointer-events-none absolute bottom-0 left-4 h-0 w-0 opacity-0"
           onChange={(e) => { const [y, m, d] = e.target.value.split("-").map(Number); if (y && m && d) onPick({ y, m, d }); }} />
       </button>
