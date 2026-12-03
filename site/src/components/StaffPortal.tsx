@@ -15,6 +15,7 @@ import { useA } from "@/lib/i18n-admin";
 import { useLang } from "./Lang";
 import { ProductImage } from "./ProductImage";
 import { Avatar } from "./Avatar";
+import { BookingNote } from "./BookingNote";
 import { ArrowUpRightIcon, CloseIcon } from "./Icons";
 import { ClubSettingsAdmin, DealsAdmin, MembersAdmin } from "./ClubAdmin";
 import { WhatsAppAdmin } from "./WhatsAppAdmin";
@@ -361,7 +362,7 @@ function Bookings({ filter }: { filter?: string }) {
                   <div className="font-medium">{r.customer_name}</div>
                   <div className="text-sm">{r.service_names}</div>
                   <div className="text-sm text-muted"><a href={`tel:${r.customer_phone}`} className="hover:text-ink">{r.customer_phone}</a>{!filter && `, ${a("with")} ${staff[r.staff_id] ?? "?"}`}</div>
-                  {r.notes && <div className="text-sm italic text-muted">“{r.notes}”</div>}
+                  {!!r.notes?.trim() && <BookingNote text={r.notes} />}
                   {!!r.flags?.length && r.status === "confirmed" && <div className="mt-1 flex flex-wrap items-center gap-2">{r.flags.map((f) => <span key={f} className="chip !border-accent !text-accent">{a("Check")}: {a(FLAG[f] ?? f)}</span>)}{r.flags.includes("new_client") && <button onClick={() => calledOk(r)} className="text-sm text-accent underline underline-offset-4">{a("Called, OK")}</button>}</div>}
                   {(r.member_id || !!Number(r.discount)) && <div className="mt-1 flex flex-wrap gap-2">{r.member_id && <span className="chip">{a("Club member")}</span>}{!!Number(r.discount) && <span className="chip !border-accent !text-accent">{a("Deal: {0} off, pays {1}", eur(Number(r.discount)), eur(Number(r.price) - Number(r.discount)))}</span>}</div>}
                 </div>
@@ -587,6 +588,21 @@ function SalonAdmin() {
       <div className="grid gap-4 sm:grid-cols-2">{f("phone", a("Phone"))}{f("email", "Email")}</div>
       {f("address", a("Address"))}{f("map_url", a("Google Maps link"))}
       <div className="grid gap-4 sm:grid-cols-3">{f("instagram", "Instagram")}{f("facebook", "Facebook")}{f("tiktok", "TikTok")}</div>
+      <L label={a("Greek wording on the public site")}>
+        <select className="input" value={s.greek_address === "plural" ? "plural" : "singular"} onChange={(e) => {
+          setS({ ...s, greek_address: e.target.value === "plural" ? "plural" : "singular" }); setSaved(false);
+        }}>
+          <option value="singular">{a("Singular (Κλείσε ραντεβού)")}</option>
+          <option value="plural">{a("Plural (Κλείστε ραντεβού)")}</option>
+        </select>
+      </L>
+      <label className="flex items-start gap-3 rounded-xl border border-line p-4 text-sm">
+        <input type="checkbox" className="mt-1" checked={s.hair_live_preview === true} onChange={(e) => {
+          setS({ ...s, hair_live_preview: e.target.checked }); setSaved(false);
+        }} />
+        <span><span className="font-medium">{a("Live hair try-on (experimental)")}</span><br />
+          <span className="text-muted">{a("Show the live camera hair preview to visitors. Photo-based haircuts and nail try-on are unchanged.")}</span></span>
+      </label>
       <fieldset className="grid gap-4 rounded-xl border border-line p-4 text-sm">
         <legend className="px-1 font-medium">{a("Legal details (shown on the Terms and Privacy pages)")}</legend>
         <p className="text-muted">{a("Fill these in as they appear on your receipts. Empty lines are left out of the pages.")}</p>

@@ -1,14 +1,18 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { createContext, useContext } from "react";
-import { dicts, LANG_COOKIE, type Lang } from "@/lib/i18n";
+import { greekAddress, visitorDict, LANG_COOKIE, type GreekAddress, type Lang } from "@/lib/i18n";
 
-const Ctx = createContext<Lang>("el");
-export function LangProvider({ lang, children }: { lang: Lang; children: React.ReactNode }) {
-  return <Ctx.Provider value={lang}>{children}</Ctx.Provider>;
+import { tryOnDict } from "@/lib/tryonText";
+
+const Ctx = createContext<{ lang: Lang; address: GreekAddress }>({ lang: "el", address: "singular" });
+export function LangProvider({ lang, address, children }: { lang: Lang; address?: GreekAddress; children: React.ReactNode }) {
+  return <Ctx.Provider value={{ lang, address: greekAddress(address) }}>{children}</Ctx.Provider>;
 }
-export const useLang = () => useContext(Ctx);
-export const useT = () => dicts[useContext(Ctx)];
+export const useLang = () => useContext(Ctx).lang;
+export const useGreekAddress = () => useContext(Ctx).address;
+export const useT = () => { const { lang, address } = useContext(Ctx); return visitorDict(lang, address); };
+export const useTryOnT = () => { const { lang, address } = useContext(Ctx); return tryOnDict(lang, address); };
 
 export function LangSwitch({ full }: { full?: boolean }) {
   const lang = useLang(); const t = useT(); const router = useRouter();

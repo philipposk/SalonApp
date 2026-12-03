@@ -8,6 +8,7 @@ import { athens, canDo, fmtDate, fmtDay, fmtTime, intersect, slotsForDay, tzPart
 import type { Busy, DayHours, SalonSettings, Service, Staff } from "@/lib/types";
 import { eur } from "@/lib/money";
 import { Avatar } from "./Avatar";
+import { BookingNoteIcon } from "./BookingNote";
 import { useLang } from "./Lang";
 import { useA } from "@/lib/i18n-admin";
 import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, CloseIcon, PhoneIcon, PlusIcon } from "./Icons";
@@ -545,12 +546,14 @@ function Grid({ cols, rows, hidden, lo, hi, now, isToday, dayId, step, onOpen, o
                       <div className="flex items-center gap-2 text-[17px] leading-tight">
                         <span className="font-semibold tabular-nums">{clock(b.start)}</span>
                         <span className={`min-w-0 flex-1 truncate font-medium ${st === "no_show" ? "line-through" : ""}`}>{r.customer_name}</span>
+                        {!!r.notes?.trim() && <span className="inline-flex shrink-0 text-muted" role="img" aria-label={a("Note from the client")} title={a("Note from the client")}><BookingNoteIcon /></span>}
                         {st === "done" && <CheckIcon size={18} className="shrink-0" />}
                         {st === "no_show" && <span className="shrink-0 text-sm">{a("No-show")}</span>}
                         {late && <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-accent-ink">{a("Done?")}</span>}
                         {st === "confirmed" && !!r.flags?.length && <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full border border-accent text-xs font-bold text-accent" aria-label={a("Needs a check")}>!</span>}
                       </div>
                       {two && <div className="mt-0.5 truncate text-[15px] leading-tight opacity-80">{r.service_names}{r.member_id ? " · Club" : ""}</div>}
+                      {height >= 64 && !!r.notes?.trim() && <div className="truncate text-xs leading-tight text-muted">{r.notes}</div>}
                     </button>
                   );
                 })}
@@ -625,7 +628,7 @@ function Details({ r, staffName, now, onClose, onStatus, onCalled }: { r: Row; s
           : <div className="text-muted">{a("No phone number")}</div>}
         <Field label={a("Services")}>{r.service_names}</Field>
         {r.price != null && <Field label={a("Price")}>{Number(r.discount) ? <>{eur(pays(r))} <span className="text-muted">{a("(deal: {0} off {1})", eur(Number(r.discount)), eur(Number(r.price)))}</span></> : <>{a("from {0}", eur(Number(r.price)))}</>}</Field>}
-        {r.notes && <Field label={a("Note from the client")}><span className="italic">“{r.notes}”</span></Field>}
+        {!!r.notes?.trim() && <Field label={a("Note from the client")}><p className="rounded-lg border border-line bg-soft/55 p-3 text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">{r.notes}</p></Field>}
         {r.member_id && <Field label={a("Club")}><span className="chip !px-4 !py-1.5 !text-base !text-ink">{a("Club member")}</span></Field>}
         {!!r.flags?.length && r.status === "confirmed" && (
           <div className="rounded-2xl border-2 border-accent p-4">

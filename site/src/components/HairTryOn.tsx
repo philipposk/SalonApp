@@ -1,17 +1,19 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { hairStyles, type HairStyle } from "@/lib/tryon";
 import { HairColourPreview } from "./HairColourPreview";
 import { PhotoPicker, loadImage } from "./PhotoPicker";
-import { useLang } from "./Lang";
-import { nameOf, tryonDicts } from "@/lib/tryonText";
+import { useGreekAddress, useLang, useTryOnT } from "./Lang";
+import { nameOf } from "@/lib/tryonText";
 
+const LiveHairPreview = dynamic(() => import("./LiveHairPreview").then((m) => m.LiveHairPreview), { ssr: false });
 const cuts = hairStyles.filter((s) => !["balayage", "copper", "platinum"].includes(s.id));
 const copy = {
   en: {
-    haircut: "Haircuts", colour: "Hair colour", mode: "Hair try-on mode",
+    haircut: "Haircuts", live: "Live styles", colour: "Hair colour", mode: "Hair try-on mode",
     unavailable: "Haircut preview is currently unavailable.", loading: "Checking availability…",
     title: "Try a haircut", styling: "Creating your preview…", result: "Haircut preview",
     consent: "I agree to send my photo to Vercel AI Gateway and Google to create my haircut preview.",
@@ -21,7 +23,7 @@ const copy = {
     first: "Use a front-facing photo with all of your hair visible.",
   },
   el: {
-    haircut: "Κουρέματα", colour: "Χρώμα μαλλιών", mode: "Επιλογές δοκιμής μαλλιών",
+    haircut: "Κουρέματα", live: "Ζωντανή δοκιμή", colour: "Χρώμα μαλλιών", mode: "Επιλογές δοκιμής μαλλιών",
     unavailable: "Η δοκιμή κουρέματος δεν είναι διαθέσιμη αυτή τη στιγμή.", loading: "Έλεγχος διαθεσιμότητας…",
     title: "Δοκιμάστε ένα κούρεμα", styling: "Ετοιμάζουμε τη δοκιμή…", result: "Προεπισκόπηση κουρέματος",
     consent: "Συμφωνώ να σταλεί η φωτογραφία μου σε Vercel AI Gateway και Google για τη δοκιμή κουρέματος.",
@@ -33,12 +35,19 @@ const copy = {
 };
 
 type Info = { enabled: boolean; left: number };
-type Mode = "style" | "colour";
+type Mode = "style" | "colour" | "live";
 
-export function HairTryOn({ hairServices, initialMode = "style" }: { hairServices: string[]; initialMode?: Mode }) {
+export function HairTryOn({ hairServices, initialMode = "style", liveEnabled = false, visible = true }: { hairServices: string[]; initialMode?: Mode; liveEnabled?: boolean; visible?: boolean }) {
   const lang = useLang();
-  const t = tryonDicts[lang];
-  const c = copy[lang];
+  const t = useTryOnT();
+  const address = useGreekAddress();
+  const c = lang === "el" && address === "singular" ? {
+    ...copy.el,
+    title: "Δοκίμασε ένα κούρεμα", after: "Δες το κούρεμα",
+    refused: "Δοκίμασε μια καθαρή, μετωπική φωτογραφία με καλό φωτισμό.",
+    busy: "Η δοκιμή δεν ολοκληρώθηκε. Προσπάθησε αργότερα.",
+    first: "Χρησιμοποίησε μια μετωπική φωτογραφία, με όλα τα μαλλιά σου ορατά.",
+  } : copy[lang];
   const [mode, setMode] = useState<Mode>(initialMode);
   const [info, setInfo] = useState<Info | null>(null);
   const [photo, setPhoto] = useState("");
@@ -66,8 +75,7 @@ export function HairTryOn({ hairServices, initialMode = "style" }: { hairService
   function changeMode(next: Mode) {
     setMode(next);
     const url = new URL(location.href);
-    if (next === "colour") url.searchParams.set("mode", "colour");
-    else url.searchParams.delete("mode");
+    url.searchParams.set("mode", next);
     history.replaceState(null, "", url);
   }
 
@@ -103,15 +111,19 @@ export function HairTryOn({ hairServices, initialMode = "style" }: { hairService
     finally { if (gen === photoGen.current) setBusy(false); }
   }
 
+  const modes: Mode[] = liveEnabled ? (info?.enabled ? ["live", "style", "colour"] : ["live", "colour"]) : ["style", "colour"];
+  const currentMode = modes.includes(mode) ? mode : liveEnabled ? "live" : "style";
+
   return (
     <div className="space-y-5">
       <div role="group" aria-label={c.mode} className="flex flex-wrap gap-2">
-        {(["style", "colour"] as const).map((value) => (
-          <button key={value} type="button" aria-pressed={mode === value} onClick={() => changeMode(value)}
-            className={mode === value ? "btn-primary !py-2" : "btn-ghost !py-2"}>{value === "style" ? c.haircut : c.colour}</button>
+        {modes.map((value) => (
+          <button key={value} type="button" aria-pressed={currentMode === value} onClick={() => changeMode(value)}
+            className={currentMode === value ? "btn-primary !py-2" : "btn-ghost !py-2"}>{value === "style" ? c.haircut : value === "live" ? c.live : c.colour}</button>
         ))}
       </div>
-      <section hidden={mode !== "style"} aria-label={c.title}>
+      {liveEnabled && visible && currentMode === "live" && <LiveHairPreview />}
+      <section hidden={currentMode !== "style"} aria-label={c.title}>
         {!info?.enabled ? <p role="status" className="py-2 text-sm text-muted">{info ? c.unavailable : c.loading}</p> : (
           <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr] [&>*]:min-w-0">
             <div>
@@ -156,7 +168,7 @@ export function HairTryOn({ hairServices, initialMode = "style" }: { hairService
           </div>
         )}
       </section>
-      <div hidden={mode !== "colour"}><HairColourPreview canBook={hairServices.includes("haircut")} /></div>
+      <div hidden={currentMode !== "colour"}><HairColourPreview canBook={hairServices.includes("haircut")} /></div>
     </div>
   );
 }

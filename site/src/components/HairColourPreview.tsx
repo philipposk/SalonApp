@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { detectHair, hairColours, paintHair, type HairColour } from "@/lib/hairColour";
 import { loadImage, PhotoPicker } from "./PhotoPicker";
-import { useLang } from "./Lang";
+import { useGreekAddress, useLang } from "./Lang";
 
 const copy = {
   en: {
@@ -33,7 +33,17 @@ const copy = {
 type Source = { canvas: HTMLCanvasElement; mask: Promise<Awaited<ReturnType<typeof detectHair>>> | null };
 
 export function HairColourPreview({ canBook }: { canBook: boolean }) {
-  const t = copy[useLang()];
+  const lang = useLang(), address = useGreekAddress();
+  const t = lang === "el" && address === "singular" ? {
+    ...copy.el,
+    title: "Δοκίμασε νέο χρώμα μαλλιών", selfie: "Πρόσθεσε μια selfie",
+    tip: "Κοίταξε την κάμερα με καλό φωτισμό και τα μαλλιά σου ορατά.",
+    after: "Δες το χρώμα", detecting: "Εντοπίζουμε τα μαλλιά σου…",
+    noHair: "Δεν εντοπίσαμε καθαρά τα μαλλιά σου. Δοκίμασε μια πιο φωτεινή φωτογραφία όπου φαίνονται.",
+    failed: "Δεν φόρτωσε η δοκιμή χρώματος. Δοκίμασε ξανά ή επίλεξε άλλη φωτογραφία.",
+    badPhoto: "Δεν μπορέσαμε να ανοίξουμε τη φωτογραφία. Δοκίμασε JPG, PNG ή screenshot.",
+    shades: "Διάλεξε απόχρωση",
+  } : copy[lang];
   const state = useRef<Source | null>(null);
   const seq = useRef(0);
   const [original, setOriginal] = useState("");
