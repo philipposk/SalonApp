@@ -26,7 +26,8 @@ export default async function Home() {
   const teamPhoto = byName("team.jpg") ?? byName("team-wide.jpg"); // the whole photo, not the wide crop
   // The lit sign above the door (cut level from the shop-front photo), then two nail photos under it.
   const heroPhotos = ["/salon/sign.jpg", byName("work-Db0j5U2jC1w.jpg"), byName("work-Dcy_rtbRleK.jpg")].filter(Boolean) as string[];
-  const studio = ["interior-11.jpg", "interior-00.jpg", "interior-09.jpg", "interior-14.jpg"].map(byName).filter(Boolean) as string[];
+  // The two pictures the owner chose for the new space: the nail floor and The Loft upstairs (captions come from the door board groups).
+  const studio = ["/salon/space-nails.jpg", "/salon/space-loft.jpg"];
   const staffGallery = staff.flatMap((s) => s.gallery.map((src) => ({ src, by: s.name as string | null, slug: s.slug as string | null })));
   const gallery = [...staffGallery, ...work.filter((p) => !heroPhotos.includes(p.file)).map((p) => ({ src: p.file, by: null as string | null, slug: null as string | null }))]; // every photo; the ring shows a window of them at a time
 
@@ -129,11 +130,19 @@ export default async function Home() {
         <section id="studio" className="scroll-mt-20 pb-4">
           <div className="container-x">
             <SectionTitle script={h.studioScript} title={h.studioTitle} sub={h.studioSub} />
-            <div className="mt-10 -mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-4 sm:mx-0 sm:grid sm:grid-cols-4 sm:overflow-visible sm:px-0">
+            <div className="mt-10 grid gap-8 md:grid-cols-2 md:gap-6">
               {studio.map((src, i) => (
-                <div key={src} className={`arch w-[70%] shrink-0 snap-center self-start overflow-hidden border border-gold/40 p-1.5 sm:w-auto ${i % 2 ? "sm:mt-10" : ""}`}>
-                  <img src={src} alt={h.studioAlt} loading="lazy" className="arch aspect-[3/4] w-full object-cover" />
-                </div>
+                <figure key={src} className={i % 2 ? "md:mt-12" : ""}>
+                  <div className="overflow-hidden rounded-[1.75rem] border border-gold/40 p-1.5">
+                    <div className="overflow-hidden rounded-[1.4rem]"><img src={src} alt={`${h.studioAlt}: ${h.sign[i]?.script ?? ""} ${h.sign[i]?.caps ?? ""}`} loading="lazy" className="aspect-[16/9] w-full object-cover" /></div>
+                  </div>
+                  {h.sign[i] && (
+                    <figcaption className="mt-4 flex items-baseline gap-3 px-2">
+                      <span className="font-script text-[1.9rem] leading-none text-gold">{h.sign[i].script}</span>
+                      <span className="title text-xs">{h.sign[i].caps}</span>
+                    </figcaption>
+                  )}
+                </figure>
               ))}
             </div>
           </div>
