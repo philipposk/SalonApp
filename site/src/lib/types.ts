@@ -79,8 +79,9 @@ export type HomeFx = {
   glitter?: boolean; // falling glitter (sticks to the nails it lands on)
   snow?: boolean; // falling snow
   nail_shape?: "natural" | "pointy"; // pointy almond tips are the Halloween look
+  hero_nails?: boolean; // two big 3D nails at the top of the home page
 };
-export const defaultHomeFx: Required<HomeFx> = { nails: true, pearls: false, glitter: true, snow: false, nail_shape: "natural" };
+export const defaultHomeFx: Required<HomeFx> = { hero_nails: true, nails: true, pearls: false, glitter: true, snow: false, nail_shape: "natural" };
 
 export type Busy = { staff_id: string; starts_at: string; ends_at: string };
 

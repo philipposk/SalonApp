@@ -11,11 +11,13 @@ import type { Service } from "@/lib/types";
 import { salonPhotos } from "@/lib/photos";
 import { ArrowRightIcon } from "@/components/Icons";
 import { WorkRing } from "@/components/immersive/WorkRing";
+import { HeroNails } from "@/components/immersive/HeroNails";
+import { defaultHomeFx } from "@/lib/types";
 import { getLang } from "@/lib/lang";
 import { dicts, pick, type Dict, type Lang } from "@/lib/i18n";
 
 
-export default async function Home() {
+export default async function Home({ searchParams }: { searchParams?: { effects?: string } }) {
   const [settings, services, staff, products] = await Promise.all([getSettings(), getServices(), getStaff(), getProducts()]);
   const lang = getLang(); const t = dicts[lang]; const h = t.home;
   const popular = services.filter((s) => s.popular).slice(0, 4);
@@ -25,8 +27,10 @@ export default async function Home() {
   const work = photos.filter((p) => p.kind === "work");
   const interior = photos.filter((p) => p.kind === "interior");
   const teamPhoto = byName("team.jpg") ?? byName("team-wide.jpg"); // the whole photo, not the wide crop
-  // The lit sign above the door (cut level from the shop-front photo), then two nail photos under it.
-  const heroPhotos = ["/salon/sign.jpg", byName("work-Db0j5U2jC1w.jpg"), byName("work-Dcy_rtbRleK.jpg")].filter(Boolean) as string[];
+  // Two floating 3D nails (admin can switch them off), then two nail photos under them.
+  const preview = typeof searchParams?.effects === "string" ? searchParams.effects.split(",") : null; // the admin's Preview link
+  const heroNails = preview ? preview.includes("hero_nails") : settings.home_fx?.hero_nails ?? defaultHomeFx.hero_nails;
+  const heroPhotos = [byName("work-Db0j5U2jC1w.jpg"), byName("work-Dcy_rtbRleK.jpg")].filter(Boolean) as string[];
   // The two pictures the owner chose for the new space: the nail floor and The Loft upstairs (captions come from the door board groups).
   const studio = ["/salon/space-nails.jpg", "/salon/space-loft.jpg"];
   const staffGallery = staff.flatMap((s) => s.gallery.map((src) => ({ src, by: s.name as string | null, slug: s.slug as string | null })));
@@ -57,7 +61,7 @@ export default async function Home() {
               </div>
             )}
           </div>
-          {heroPhotos.length >= 2 ? <HeroPhotos files={heroPhotos} alt={h.signAlt} /> : <HeroArt />}
+          {heroPhotos.length >= 1 ? <HeroPhotos files={heroPhotos} nails={heroNails} /> : <HeroArt />}
         </div>
         {/* The service board by the door, as text: the photo of it was too dark and narrow to read */}
         <div className="container-x pb-16">
@@ -309,11 +313,11 @@ function ServiceRow({ s, lang, t }: { s: Service; lang: Lang; t: Dict }) {
   );
 }
 
-function HeroPhotos({ files, alt }: { files: string[]; alt: string }) {
-  const [a, b, c] = files;
+function HeroPhotos({ files, nails }: { files: string[]; nails: boolean }) {
+  const [b, c] = files;
   return (
     <div data-hero-photos className="relative mx-auto grid w-full max-w-[480px] grid-cols-2 gap-4">
-      <div className="hero-sign col-span-2 overflow-hidden rounded-[1.75rem] border border-gold/50 p-1.5 shadow-2xl"><img src={a} alt={alt} className="aspect-[8/5] w-full rounded-[1.4rem] object-cover" /></div>
+      {nails && <HeroNails />}
       <div className="arch self-start overflow-hidden border border-gold/50 p-1.5 shadow-xl" aria-hidden><img src={b} alt="" className="arch aspect-[3/4] w-full object-cover" /></div>
       {c && <div className="arch mt-8 self-start overflow-hidden border border-gold/50 p-1.5 shadow-xl" aria-hidden><img src={c} alt="" className="arch aspect-[3/4] w-full object-cover" /></div>}
     </div>

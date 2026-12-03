@@ -626,7 +626,8 @@ function SalonAdmin() {
 // Home page effects: any mix of floating nails, pearls, falling glitter and snow.
 function HomeFxAdmin({ value, onChange }: { value?: HomeFx; onChange: (v: HomeFx) => void }) {
   const v = { ...defaultHomeFx, ...(value ?? {}) };
-  const opts: { k: "nails" | "pearls" | "glitter" | "snow"; label: string; hint: string }[] = [
+  const opts: { k: "hero_nails" | "nails" | "pearls" | "glitter" | "snow"; label: string; hint: string }[] = [
+    { k: "hero_nails", label: "Big 3D nails at the top", hint: "Two glossy nails floating at the top of the home page. Off leaves just the two nail photos there" },
     { k: "nails", label: "Floating nails", hint: "Glossy nail tips drifting beside the page" },
     { k: "pearls", label: "Pearls", hint: "A few floating pearls" },
     { k: "glitter", label: "Glitter", hint: "Falling glitter that sticks to the nails for a moment" },
