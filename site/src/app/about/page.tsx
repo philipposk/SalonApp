@@ -17,7 +17,8 @@ export async function generateMetadata() {
 export default async function AboutPage() {
   const lang = getLang();
   const [settings, staff] = await Promise.all([getSettings(), getStaff()]);
-  const { home: h, nav } = visitorDict(lang, settings.greek_address);
+  const { home: h } = visitorDict(lang, settings.greek_address);
+  const about = lang === "el" ? settings.about?.trim() || h.aboutText : h.aboutText;
   const work = salonWorkPhotos(staff);
   const inspiration = salonInspirationByStaff(staff);
   return (
@@ -27,17 +28,13 @@ export default async function AboutPage() {
           <div className="grid items-center gap-8 md:grid-cols-2 md:gap-16">
             <div>
               <h1 id="salon-about-title" className="mt-4 text-balance font-serif text-4xl leading-[1.05] sm:text-6xl">{h.aboutTitle}</h1>
-              <p className="mt-6 max-w-lg text-lg leading-relaxed text-muted">{h.aboutText}</p>
-              <div className="mt-7 flex flex-wrap items-center gap-5">
-                <a className="salon-text-link" href="#team">{nav.team}</a>
-                <a className="salon-text-link" href="#gallery">{nav.gallery}</a>
-              </div>
+              <p className="mt-6 max-w-lg text-lg leading-relaxed text-muted">{about}</p>
+
             </div>
             <figure className="grid grid-cols-2 gap-3">
               {["space-nails.jpg", "space-loft.jpg"].map((photo) => (
-                <img key={photo} src={`/salon/${photo}`} alt={h.studioAlt} width={1672} height={941} className="h-auto w-full rounded-xl object-cover" />
+                <img key={photo} src={`/salon/${photo}`} alt={lang === "el" ? "Απεικόνιση AI του χώρου του Emily Nail Bar" : "AI visualization of the Emily Nail Bar interior"} width={1672} height={941} className="h-auto w-full rounded-xl object-cover" />
               ))}
-              <figcaption className="col-span-2 text-right text-xs text-muted">{lang === "el" ? "Απεικονίσεις AI" : "AI visualizations"}</figcaption>
             </figure>
           </div>
         </div>
