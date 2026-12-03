@@ -17,7 +17,7 @@ import { eur } from "@/lib/money";
 import { useClubT, useMember } from "./Club";
 import { sb } from "@/lib/supabase";
 import { emailFix, pickFlags } from "@/lib/checks";
-import { nailBookingNote } from "@/lib/tryOnBooking";
+import { hairBookingNote, nailBookingNote } from "@/lib/tryOnBooking";
 
 type Step = 0 | 1 | 2 | 3;
 
@@ -42,7 +42,9 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
   const [slot, setSlot] = useState<Slot | null>(null);
   const [busy, setBusy] = useState<Busy[] | null>(null);
   const [busyErr, setBusyErr] = useState(false);
-  const [form, setForm] = useState(() => ({ name: "", phone: "", email: "", notes: rid ? "" : nailBookingNote(params.get("nailLook"), lang) }));
+  const hairLook = hairBookingNote(params.get("hairLook"), services.find(({ id }) => id === params.get("service"))?.id ?? null, lang);
+  const nailLook = nailBookingNote(params.get("nailLook"), lang);
+  const [form, setForm] = useState(() => ({ name: "", phone: "", email: "", notes: rid ? "" : hairLook || nailLook }));
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<BookingResult | null>(null);
   // Emily Club: optional. A signed-in member gets details filled in, a stamp and any deal that fits.
@@ -319,7 +321,7 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
               {codeErr && <p className="text-sm text-accent">{codeErr}</p>}
               <div className="grid gap-2">
                 <Field label={b.notes}><textarea rows={3} placeholder={b.notesPh} className="input" value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} /></Field>
-                {form.notes && params.has("nailLook") && <button type="button" className="justify-self-start text-sm text-muted underline underline-offset-4 hover:text-ink" onClick={() => setForm((f) => ({ ...f, notes: "" }))}>{lang === "el" ? "Αφαίρεση σημείωσης" : "Remove note"}</button>}
+                {form.notes && (hairLook || nailLook) && <button type="button" className="justify-self-start text-sm text-muted underline underline-offset-4 hover:text-ink" onClick={() => setForm((f) => ({ ...f, notes: "" }))}>{lang === "el" ? "Αφαίρεση σημείωσης" : "Remove note"}</button>}
               </div>
               <button disabled={sending} className="btn-primary mt-2 hidden !py-4 lg:inline-flex">{sending ? b.booking : codeFor && codeFor === form.email.trim().toLowerCase() ? b.codeConfirm : b.confirmBooking}</button>
               <LegalNote kind="book" />
