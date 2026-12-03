@@ -183,20 +183,23 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
   return (
     <div className="salon-book-marble container-x grid gap-4 pt-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-8 lg:pb-16">
       <div className="min-w-0">
-        {/* Stepper */}
-        <ol className={`mb-8 flex gap-2 overflow-x-auto text-sm ${moving ? "hidden" : ""}`}>
-          {b.steps.map((label, i) => (
-            <li key={label}>
-              <button
-                disabled={i > step}
-                onClick={() => setStep(i as Step)}
-                className={`flex items-center gap-2 whitespace-nowrap rounded-full px-3 py-1.5 transition ${i === step ? "bg-accent text-accent-ink" : i < step ? "bg-soft text-ink" : "text-muted"}`}
-              >
-                <span className={`grid h-5 w-5 place-items-center rounded-full text-[11px] ${i === step ? "bg-accent-ink/20" : "border border-current"}`}>{i < step ? <CheckIcon size={12} /> : i + 1}</span>
-                {label}
-              </button>
-            </li>
-          ))}
+        {/* Booking progress: only the current label is visible. */}
+        <ol className={`mb-6 flex items-center gap-1.5 overflow-x-auto text-sm sm:gap-2 ${moving ? "hidden" : ""}`}>
+          {b.steps.map((label, i) => {
+            const active = i === step;
+            return (
+              <li key={label} className="shrink-0">
+                <button type="button" disabled={i > step} aria-label={`${i + 1}. ${label}`} aria-current={active ? "step" : undefined}
+                  onClick={() => setStep(i as Step)}
+                  className={`flex h-11 items-center gap-2 whitespace-nowrap rounded-full transition ${active
+                    ? "bg-accent px-2.5 text-accent-ink sm:px-3"
+                    : `w-11 justify-center border border-line ${i < step ? "bg-soft text-ink hover:border-accent" : "text-muted"}`}`}>
+                  <span aria-hidden="true" className={active ? "grid h-5 w-5 place-items-center rounded-full bg-accent-ink/20 text-xs" : "text-xs"}>{i + 1}</span>
+                  {active && <span>{label}</span>}
+                </button>
+              </li>
+            );
+          })}
         </ol>
 
         {errText && <div className="mb-6 rounded-xl border border-accent/40 bg-soft p-4 text-sm">{errText}</div>}
