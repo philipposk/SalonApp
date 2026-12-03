@@ -105,8 +105,9 @@ export function themeSetup(s?: ThemeSettings | null, fallbackLight?: string): Th
   const legacyDark = s?.dark === "" ? light : oldDark;
   // Adopt the new studio default for unset or older factory configuration, without
   // changing a device's explicit old choice or a different admin-selected dark palette.
-  const legacyDefault = s?.dark === LEGACY_DARK && s.dark_default_version !== 2;
-  const currentDefault = [legacyDefault ? undefined : configured, find(DEFAULT_DARK), oldDark].find((x) => x?.dark) ?? light;
+  const legacyDefault = s?.dark === LEGACY_DARK && s.dark_default_version !== 2 && !byId.has(LEGACY_DARK);
+  const oldChoice = !s?.dark && old?.dark && old.id !== LEGACY_DARK ? old : undefined;
+  const currentDefault = [legacyDefault ? undefined : configured, oldChoice, find(DEFAULT_DARK), oldDark].find((x) => x?.dark) ?? light;
   const dark = s?.dark === "" ? light : currentDefault;
   const allowAll = !!s?.allow_all;
   return { all, light, dark, legacyDark, allowAll, offered: all };
@@ -127,10 +128,23 @@ export function themeSheet(su: ThemeSetup) {
     su.offered.map((x) => `html:root[data-theme="${x.id}"]{${themeCss(x)}}`).join("");
 }
 
-// Runs before first paint: applies the visitor's own earlier choice, if it is still on offer.
+// A single preference policy serves both the first paint and the hydrated controls. The
+// semantic mode choices follow later admin changes, unlike a particular named palette.
+function themeChoices(su: ThemeSetup): Record<string, { choice: string; id: string }> {
+  const light = { choice: "mode:light", id: su.light.id };
+  const dark = { choice: "mode:dark", id: su.dark.id };
+  return {
+    ...Object.fromEntries(su.offered.map((x) => [x.id, su.allowAll ? { choice: x.id, id: x.id } : x.dark ? dark : light])),
+    "mode:light": light,
+    "mode:dark": dark,
+    light,
+    dark: su.allowAll ? { choice: su.legacyDark.id, id: su.legacyDark.id } : dark,
+  };
+}
+
+// Runs before first paint: applies an earlier preference within the current admin policy.
 export function themeBootScript(su: ThemeSetup) {
-  const ids = JSON.stringify(su.offered.map((x) => x.id));
-  return `(function(){try{var v=localStorage.getItem('emily-theme'),o=${ids};if(v==='light')v=${JSON.stringify(su.light.id)};if(v==='dark')v=${JSON.stringify(su.legacyDark.id)};if(v&&o.indexOf(v)>-1)document.documentElement.setAttribute('data-theme',v);}catch(e){}})();`;
+  return `(function(){try{var v=localStorage.getItem('emily-theme'),o=${JSON.stringify(themeChoices(su))};if(v&&v!=="auto"&&Object.prototype.hasOwnProperty.call(o,v))document.documentElement.setAttribute('data-theme',o[v].id);}catch(e){}})();`;
 }
 
 export const rgbToHex = (v: string) => "#" + v.split(" ").map((n) => Number(n).toString(16).padStart(2, "0")).join("");
@@ -139,5 +153,5 @@ export const hexToRgb = (h: string) => { const m = h.replace("#", "").match(/^([
 // The slice of a setup that the visitor-side provider needs (see components/ThemeProvider).
 export const themeOffer = (su: ThemeSetup) => ({
   themes: su.offered.map((x) => ({ id: x.id, name: x.name, mood: x.mood, dark: !!x.dark, bg: x.vars.bg, accent: x.vars.accent, soft: x.vars.soft, ink: x.vars.ink, muted: x.vars.muted })),
-  lightId: su.light.id, darkId: su.dark.id, legacyDarkId: su.legacyDark.id, allowAll: su.allowAll,
+  lightId: su.light.id, darkId: su.dark.id, allowAll: su.allowAll, choices: themeChoices(su),
 });

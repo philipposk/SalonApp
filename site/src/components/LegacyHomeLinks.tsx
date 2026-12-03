@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 
 const homeSections = new Map([
   ["#about", "/about"], ["#studio", "/about"], ["#team", "/about#team"],
-  ["#gallery", "/about#gallery"], ["#services", "/services"], ["#visit", "/visit"],
+  ["#services", "/services"], ["#visit", "/visit"],
 ]);
 
 export function LegacyHomeLinks() {

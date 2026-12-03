@@ -1,6 +1,6 @@
 /* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
-import { getSettings, getStaff } from "@/lib/data";
+import { getStaff } from "@/lib/data";
 import { dicts } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
 import { salonPhotos } from "@/lib/photos";
@@ -11,7 +11,7 @@ export function generateMetadata() {
 }
 
 export default async function AboutPage() {
-  const [settings, staff] = await Promise.all([getSettings(), getStaff()]);
+  const staff = await getStaff();
   const { home: h, nav } = dicts[getLang()];
   const photos = salonPhotos();
   const work = [
@@ -24,7 +24,6 @@ export default async function AboutPage() {
         <div className="container-x">
           <div className="grid items-center gap-8 md:grid-cols-2 md:gap-16">
             <div>
-              <p className="salon-eyebrow">{settings.name}</p>
               <h1 id="salon-about-title" className="mt-4 text-balance font-serif text-4xl leading-[1.05] sm:text-6xl">{h.aboutTitle}</h1>
               <p className="mt-6 max-w-lg text-lg leading-relaxed text-muted">{h.aboutText}</p>
               <div className="mt-7 flex flex-wrap items-center gap-5">

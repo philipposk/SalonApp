@@ -7,7 +7,7 @@ import { tryonDicts } from "@/lib/tryonText";
 
 export function generateMetadata(): Metadata { const t = tryonDicts[getLang()]; return { title: t.metaTitle, description: t.metaDesc }; }
 
-export default async function TryOnPage({ searchParams }: { searchParams: { for?: string } }) {
+export default async function TryOnPage({ searchParams }: { searchParams: { for?: string; mode?: string } }) {
   const settings = await getSettings(); const cfg = tryOnCfg(settings);
   const lang = getLang();
   const t = tryonDicts[lang];
@@ -16,10 +16,8 @@ export default async function TryOnPage({ searchParams }: { searchParams: { for?
   const hairServices = nailsOnly ? [] : (await getServices()).filter((s) => s.id === "haircut" || s.id === "coiffure").map((s) => s.id);
   return (
     <section className="container-x pb-10 pt-8 md:pt-12">
-      <p className="eyebrow">{t.eyebrow}</p>
-      <h1 className="mt-3 font-display text-4xl tracking-tight sm:text-5xl">{t.title}</h1>
-      <p className="mt-4 max-w-xl text-muted">{initial === "hair" ? (lang === "el" ? "Δείτε πώς σας ταιριάζουν διαφορετικές αποχρώσεις μαλλιών." : "See how different hair colours look on you.") : t.idleText}</p>
-      <TryOnTabs cfg={cfg} nailsOnly={nailsOnly} initial={initial} hairServices={hairServices} />
+      <h1 className="sr-only">{t.metaTitle}</h1>
+      <TryOnTabs cfg={cfg} nailsOnly={nailsOnly} initial={initial} hairServices={hairServices} hairMode={searchParams.mode === "colour" ? "colour" : "style"} />
     </section>
   );
 }

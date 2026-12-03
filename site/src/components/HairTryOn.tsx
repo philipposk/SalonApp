@@ -1,158 +1,162 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
-import { HairColourPreview } from "./HairColourPreview";
-import { track } from "@/lib/track";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { hairStyles, type HairStyle } from "@/lib/tryon";
+import { HairColourPreview } from "./HairColourPreview";
 import { PhotoPicker, loadImage } from "./PhotoPicker";
-import { CheckIcon } from "./Icons";
 import { useLang } from "./Lang";
 import { nameOf, tryonDicts } from "@/lib/tryonText";
 
-export function HairTryOn({ hairServices }: { hairServices: string[] }) {
+const cuts = hairStyles.filter((s) => !["balayage", "copper", "platinum"].includes(s.id));
+const copy = {
+  en: {
+    haircut: "Haircuts", colour: "Hair colour", mode: "Hair try-on mode",
+    unavailable: "Haircut preview is currently unavailable.", loading: "Checking availability…",
+    title: "Try a haircut", styling: "Creating your preview…", result: "Haircut preview",
+    consent: "I agree to send my photo to Vercel AI Gateway and Google to create my haircut preview.",
+    privacy: "Privacy policy", make: "Preview haircut", noTries: "No haircut previews left today.",
+    before: "Show original", after: "Show haircut",
+    refused: "Try a clear, front-facing photo in good light.", busy: "The preview couldn't be made. Try again later.",
+    first: "Use a front-facing photo with all of your hair visible.",
+  },
+  el: {
+    haircut: "Κουρέματα", colour: "Χρώμα μαλλιών", mode: "Επιλογές δοκιμής μαλλιών",
+    unavailable: "Η δοκιμή κουρέματος δεν είναι διαθέσιμη αυτή τη στιγμή.", loading: "Έλεγχος διαθεσιμότητας…",
+    title: "Δοκιμάστε ένα κούρεμα", styling: "Ετοιμάζουμε τη δοκιμή…", result: "Προεπισκόπηση κουρέματος",
+    consent: "Συμφωνώ να σταλεί η φωτογραφία μου σε Vercel AI Gateway και Google για τη δοκιμή κουρέματος.",
+    privacy: "Πολιτική απορρήτου", make: "Δοκιμή κουρέματος", noTries: "Δεν απομένουν δοκιμές κουρέματος για σήμερα.",
+    before: "Αρχική φωτογραφία", after: "Δείτε το κούρεμα",
+    refused: "Δοκιμάστε μια καθαρή, μετωπική φωτογραφία με καλό φωτισμό.", busy: "Η δοκιμή δεν ολοκληρώθηκε. Προσπαθήστε αργότερα.",
+    first: "Χρησιμοποιήστε μια μετωπική φωτογραφία όπου φαίνονται όλα τα μαλλιά σας.",
+  },
+};
+
+type Info = { enabled: boolean; left: number };
+type Mode = "style" | "colour";
+
+export function HairTryOn({ hairServices, initialMode = "style" }: { hairServices: string[]; initialMode?: Mode }) {
   const lang = useLang();
   const t = tryonDicts[lang];
-  const [consent, setConsent] = useState(false);
-  const hn = (s: HairStyle) => nameOf(t, `hair:${s.id}`, s.name);
-  const [info, setInfo] = useState<{ enabled: boolean; left: number } | null>(null);
-  const [photo, setPhoto] = useState<string>("");
+  const c = copy[lang];
+  const [mode, setMode] = useState<Mode>(initialMode);
+  const [info, setInfo] = useState<Info | null>(null);
+  const [photo, setPhoto] = useState("");
+  const [selected, setSelected] = useState(cuts[0].id);
   const [results, setResults] = useState<Record<string, string>>({});
-  const [active, setActive] = useState<string>("");
-  const [busy, setBusy] = useState<string>("");
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [showOriginal, setShowOriginal] = useState(false);
-  const photoGen = useRef(0); // bumps on every new photo so late answers for an old photo are dropped
+  const [consent, setConsent] = useState(false);
+  const [before, setBefore] = useState(false);
+  const photoGen = useRef(0);
+
+  const active = cuts.find((s) => s.id === selected)!;
+  const hn = (s: HairStyle) => nameOf(t, `hair:${s.id}`, s.name);
+  const preview = results[selected];
+  const bookings = active.id === "updo" && hairServices.includes("coiffure") ? "coiffure" : hairServices.includes("haircut") ? "haircut" : null;
 
   useEffect(() => {
-    fetch("/api/try-on").then((r) => r.json()).then(setInfo).catch(() => setInfo({ enabled: false, left: 0 }));
+    const controller = new AbortController();
+    fetch("/api/try-on", { signal: controller.signal, cache: "no-store" })
+      .then(async (r) => { if (!r.ok) throw new Error(); return r.json() as Promise<Info>; })
+      .then(setInfo).catch(() => { if (!controller.signal.aborted) setInfo({ enabled: false, left: 0 }); });
+    return () => controller.abort();
   }, []);
 
-  const onFile = useCallback(async (f: File) => {
-    setError(""); setPhoto(""); setResults({}); setActive(""); setBusy(""); setShowOriginal(false);
+  function changeMode(next: Mode) {
+    setMode(next);
+    const url = new URL(location.href);
+    if (next === "colour") url.searchParams.set("mode", "colour");
+    else url.searchParams.delete("mode");
+    history.replaceState(null, "", url);
+  }
+
+  async function onFile(file: File) {
     const gen = ++photoGen.current;
+    setError(""); setPhoto(""); setResults({}); setBefore(false);
+    setConsent(false); setBusy(false);
     try {
-      const c = await loadImage(f, 768);
-      if (gen !== photoGen.current) return;
-      setPhoto(c.toDataURL("image/jpeg", 0.85));
-      setResults({}); setActive(""); setBusy("");
-    } catch (e) { if (gen === photoGen.current) setError(t.errPhoto); }
-  }, []);
+      const canvas = await loadImage(file, 768);
+      if (gen === photoGen.current) setPhoto(canvas.toDataURL("image/jpeg", 0.85));
+    } catch { if (gen === photoGen.current) setError(t.errPhoto); }
+  }
 
-  const tryStyle = async (s: HairStyle) => {
-    setError("");
-    if (results[s.id]) { setActive(s.id); return; }
-    if (!photo || busy || !consent) return;
+  async function runPreview() {
+    if (!photo || !consent || busy || !info?.left || preview) return;
     const gen = photoGen.current;
-    setBusy(s.id); setActive(s.id);
+    setBusy(true); setError(""); setBefore(false);
     try {
-      const r = await fetch("/api/try-on", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind: "hair", style: s.id, image: photo, consent: true }) });
-      const j = await r.json();
-      if (typeof j.left === "number") setInfo((i) => (i ? { ...i, left: j.left } : i));
+      const r = await fetch("/api/try-on", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ kind: "hair", style: selected, image: photo, consent: true }),
+      });
+      const result = await r.json();
+      if (typeof result.left === "number") setInfo({ enabled: true, left: result.left });
       if (gen !== photoGen.current) return;
-      if (!r.ok || !j.image) throw new Error(r.status === 422 ? (lang === "el" ? "Δοκιμάστε μια καθαρή, φωτεινή selfie όπου φαίνονται τα μαλλιά σας." : "Try a clear, well-lit selfie with your hair visible.") : t.wrong);
-      track("tryon", "hair");
-      setResults((x) => ({ ...x, [s.id]: j.image }));
-    } catch (e) {
-      if (gen !== photoGen.current) return;
-      setError(e instanceof Error ? e.message : t.wrong);
-      setActive((a) => (a === s.id ? "" : a));
-    } finally { if (gen === photoGen.current) setBusy(""); }
-  };
-
-  const current = hairStyles.find((s) => s.id === active);
-  const bookService = current?.id === "updo" && hairServices.includes("coiffure") ? "coiffure" : hairServices.includes("haircut") ? "haircut" : null;
-  const shown = !showOriginal && active && results[active] ? results[active] : photo;
-  const outOfTries = info?.enabled && info.left <= 0;
+      if (!r.ok || typeof result.image !== "string") {
+        setError(r.status === 422 ? c.refused : r.status === 429 ? c.noTries : c.busy);
+        return;
+      }
+      setResults((old) => ({ ...old, [selected]: result.image }));
+    } catch { if (gen === photoGen.current) setError(c.busy); }
+    finally { if (gen === photoGen.current) setBusy(false); }
+  }
 
   return (
-    <div className="space-y-8">
-      <HairColourPreview canBook={hairServices.includes("haircut")} />
-      {info?.enabled && <details className="card p-5 md:p-6">
-        <summary className="cursor-pointer font-display text-2xl">{lang === "el" ? "Δοκιμή κουρέματος με AI" : "Try a haircut with AI"}</summary>
-        <label className="my-4 flex max-w-2xl items-start gap-3 text-sm text-muted">
-          <input type="checkbox" checked={consent} onChange={(e) => {
-            setConsent(e.target.checked);
-            if (!e.target.checked) {
-              ++photoGen.current;
-              setPhoto(""); setResults({}); setActive(""); setBusy(""); setError(""); setShowOriginal(false);
-            }
-          }} className="mt-1 accent-accent" />
-          <span>{lang === "el" ? "Συμφωνώ να σταλεί η φωτογραφία μου σε εξωτερικό πάροχο AI όταν επιλέξω κούρεμα." : "I agree to send my photo to an external AI provider when I choose a haircut."}{" "}<Link href="/privacy" className="underline">{lang === "el" ? "Πολιτική απορρήτου" : "Privacy policy"}</Link></span>
-        </label>
-        {consent && <div className="grid gap-8 lg:grid-cols-[1.2fr_1fr] [&>*]:min-w-0">
-        <div>
-        {!photo ? (
-          <PhotoPicker onFile={onFile} title={t.addSelfie} tip={lang === "el" ? "Κοιτάξτε την κάμερα με καλό φωτισμό και τα μαλλιά σας ορατά." : "Face the camera in good light and keep your hair visible."} />
-        ) : (
-          <div className="relative overflow-hidden rounded-xl2 border border-line bg-soft">
-            <img src={shown} alt={current && !showOriginal ? t.youWith(hn(current)) : t.yourPhoto} className="mx-auto block h-auto max-h-[70vh] w-auto max-w-full" />
-            {busy && (
-              <div className="absolute inset-0 grid place-items-center bg-bg/55 backdrop-blur-sm">
-                <div className="text-center">
-                  <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-accent/25 border-t-accent" />
-                  <div className="mt-3 text-sm font-medium">{t.styling(hn(hairStyles.find((s) => s.id === busy)!))}</div>
-                  <div className="text-xs text-muted">{t.takes}</div>
+    <div className="space-y-5">
+      <div role="group" aria-label={c.mode} className="flex flex-wrap gap-2">
+        {(["style", "colour"] as const).map((value) => (
+          <button key={value} type="button" aria-pressed={mode === value} onClick={() => changeMode(value)}
+            className={mode === value ? "btn-primary !py-2" : "btn-ghost !py-2"}>{value === "style" ? c.haircut : c.colour}</button>
+        ))}
+      </div>
+      <section hidden={mode !== "style"} aria-label={c.title}>
+        {!info?.enabled ? <p role="status" className="py-2 text-sm text-muted">{info ? c.unavailable : c.loading}</p> : (
+          <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr] [&>*]:min-w-0">
+            <div>
+              {photo ? (
+                <div className="relative overflow-hidden rounded-xl2 border border-line bg-soft">
+                  <img src={(before ? "" : preview) || photo} alt={preview && !before ? c.result : t.yourPhoto} className="mx-auto block max-h-[65vh] max-w-full" />
+                  {busy && <div role="status" className="absolute inset-0 grid place-items-center bg-bg/70 backdrop-blur-sm"><span>{c.styling}</span></div>}
+                  {preview && !before && <span className="absolute right-3 top-3 rounded-full bg-black/55 px-3 py-1 text-xs text-white">{t.aiPreview}</span>}
                 </div>
-              </div>
-            )}
-            {active && results[active] && (
-              <button
-                onPointerDown={() => setShowOriginal(true)} onPointerUp={() => setShowOriginal(false)} onPointerLeave={() => setShowOriginal(false)}
-                onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); setShowOriginal(true); } }}
-                onKeyUp={(e) => { if (e.key === " " || e.key === "Enter") setShowOriginal(false); }}
-                onBlur={() => setShowOriginal(false)} aria-pressed={showOriginal}
-                className="absolute bottom-3 left-3 rounded-full bg-black/55 px-3 py-1.5 text-xs text-white backdrop-blur select-none">
-                {t.holdSeeBefore}
-              </button>
-            )}
-            <span className="absolute right-3 top-3 rounded-full bg-black/45 px-2.5 py-1 text-[10px] uppercase tracking-wider text-white/90">{t.aiPreview}</span>
+              ) : <PhotoPicker onFile={onFile} title={t.addSelfie} tip={c.first} />}
+              {photo && <div className="mt-3 flex flex-wrap gap-2">
+                <PhotoPicker compact onFile={onFile} title={t.newPhoto} />
+                {preview && <>
+                  <button type="button" aria-pressed={before} onClick={() => setBefore(!before)} className="btn-ghost !py-2">{before ? c.after : c.before}</button>
+                  <a href={preview} download={`emily-hair-${selected}.${preview.startsWith("data:image/webp") ? "webp" : preview.startsWith("data:image/jpeg") ? "jpg" : "png"}`}
+                    className="btn-ghost !py-2">{t.save}</a>
+                </>}
+              </div>}
+            </div>
+            <div>
+              <fieldset disabled={busy}>
+                <legend className="mb-2 text-sm font-medium">{t.pickStyle}</legend>
+                <div className="grid grid-cols-2 gap-2">
+                  {cuts.map((s) => <label key={s.id}
+                    className={`card flex cursor-pointer items-start gap-2 p-2.5 text-sm focus-within:ring-2 focus-within:ring-accent/30 ${selected === s.id ? "!border-accent" : ""}`}>
+                    <input type="radio" name="haircut" value={s.id} checked={selected === s.id}
+                      onChange={() => { setSelected(s.id); setBefore(false); setError(""); }} className="mt-1 accent-accent" />
+                    <span><span className="block font-medium">{hn(s)}</span><span className="text-xs text-muted">{t.hairHints[s.id] ?? s.hint}</span></span>
+                  </label>)}
+                </div>
+              </fieldset>
+              {photo && !preview && <label className="mt-4 flex items-start gap-2 text-xs text-muted">
+                <input type="checkbox" checked={consent} disabled={busy} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 accent-accent" />
+                <span>{c.consent} <Link href="/privacy" className="underline">{c.privacy}</Link></span>
+              </label>}
+              {!preview && <button type="button" className="btn-primary mt-3 disabled:opacity-50" onClick={runPreview}
+                disabled={!photo || !consent || busy || info.left <= 0}>{c.make}</button>}
+              {info.left <= 0 && !preview && <p className="mt-2 text-xs text-muted">{c.noTries}</p>}
+              {preview && bookings && <Link href={`/book?service=${bookings}`} className="btn-ghost mt-3">{t.book}</Link>}
+              {error && <p role="alert" className="mt-3 text-sm text-accent">{error}</p>}
+            </div>
           </div>
         )}
-        {photo && (
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <PhotoPicker compact onFile={onFile} title={t.newPhoto} />
-            {active && results[active] && <a href={results[active]} download={`emily-hair-${active}.png`} className="btn-ghost !py-2">{t.save}</a>}
-          </div>
-        )}
-        {error && <p className="mt-3 text-sm text-accent">{error}</p>}
-      </div>
-
-      <div>
-        <div className="mb-3 flex items-baseline justify-between gap-3">
-          <div className="text-sm font-semibold">{t.pickStyle}</div>
-          {info?.enabled && <div className="text-xs text-muted">{t.left(info.left)}</div>}
-        </div>
-        <div className="-mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0">
-          {hairStyles.map((s) => {
-            const done = Boolean(results[s.id]);
-            const disabled = !photo || Boolean(busy) || (!done && Boolean(outOfTries));
-            return (
-              <button key={s.id} onClick={() => tryStyle(s)} disabled={disabled}
-                className={`card w-36 shrink-0 snap-start overflow-hidden text-left transition sm:w-auto disabled:opacity-50 ${active === s.id ? "!border-accent ring-4 ring-accent/15" : "hover:border-accent"}`}>
-                <div className="relative h-16" style={{ background: done ? `center/cover url(${results[s.id]})` : s.swatch }}>
-                  {done && <span className="absolute right-1.5 top-1.5 rounded-full bg-white/85 p-0.5 text-ink"><CheckIcon size={12} /></span>}
-                </div>
-                <div className="p-2.5">
-                  <div className="text-sm font-medium leading-tight">{hn(s)}</div>
-                  <div className="text-xs text-muted">{t.hairHints[s.id] ?? s.hint}</div>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-        {!photo && <p className="mt-3 text-xs text-muted">{t.selfieFirst}</p>}
-        {bookService && <div className="card mt-6 flex items-center justify-between gap-4 p-5">
-          <div>
-            <div className="font-display text-xl">{current ? t.loveThe(hn(current)) : t.foundLook}</div>
-            <div className="text-sm text-muted">{t.showStylist}</div>
-          </div>
-          <Link href={`/book?service=${bookService}`} className="btn-primary shrink-0">{t.book}</Link>
-        </div>}
-        <p className="mt-4 text-xs text-muted">{t.hairNote}</p>
-      </div>
-        </div>}
-      </details>}
+      </section>
+      <div hidden={mode !== "colour"}><HairColourPreview canBook={hairServices.includes("haircut")} /></div>
     </div>
   );
 }
