@@ -9,6 +9,8 @@ import { CHECKS, HARMONIES, buildPalette, fixContrast, randomSeed, seedFromImage
 import { MARBLE_FRAG, marbleLook, marbleVars, type MarbleLook } from "./immersive/marble";
 import type { SalonSettings } from "@/lib/types";
 import { useTheme } from "./ThemeProvider";
+import { useA } from "@/lib/i18n-admin";
+import { EffectsAdmin } from "./EffectsAdmin";
 
 const rgb = (v: string) => `rgb(${v.split(" ").join(",")})`;
 const LABEL: Record<VarKey, string> = { bg: "Page background", surface: "Cards", ink: "Text", muted: "Quiet text", line: "Lines and borders", accent: "Buttons and links", "accent-ink": "Text on buttons", soft: "Soft panels", gold: "Ornaments and small labels" };
@@ -17,17 +19,19 @@ const isBuiltIn = (id: string) => builtIn.some((b) => b.id === id);
 const newId = () => "c-" + Math.random().toString(36).slice(2, 8);
 
 export function ThemesAdmin() {
+  const a = useA();
   const c = sb()!;
   const [cfg, setCfg] = useState<ThemeSettings | null>(null);
   const [fallback, setFallback] = useState<string | undefined>();
   const [err, setErr] = useState(""); const [note, setNote] = useState("");
   const [draft, setDraft] = useState<Theme | null>(null);
+  const [fxOpen, setFxOpen] = useState(false);
   const { setOffer, setChoice, active } = useTheme();
 
   const load = useCallback(() => {
     setErr("");
     c.from("site_settings").select("data").eq("id", 1).single().then(({ data, error }) => {
-      if (error || !data) { setErr("Couldn't load the themes."); return; }
+      if (error || !data) { setErr(a("Couldn't load the themes.")); return; }
       const d = (data.data ?? {}) as Partial<SalonSettings>;
       setCfg(d.themes ?? {}); setFallback(d.default_theme);
     });
@@ -38,12 +42,12 @@ export function ThemesAdmin() {
 
   // Writes onto the latest stored copy so other settings saved meanwhile are kept.
   // `show` also switches this admin's own view to the light or dark side they just changed.
-  async function save(next: ThemeSettings, done = "Saved. Visitors see it on their next page.", show?: "light" | "dark") {
+  async function save(next: ThemeSettings, done = a("Saved. Visitors see it on their next page."), show?: "light" | "dark") {
     setNote(""); setErr("");
     const prev = cfg; setCfg(next);
     const { data: cur, error } = await c.from("site_settings").select("data").eq("id", 1).single();
     const { error: e2 } = error || !cur ? { error: error ?? new Error("x") } : await c.from("site_settings").update({ data: { ...(cur.data as object), themes: next } }).eq("id", 1);
-    if (e2) { setCfg(prev); setErr("Couldn't save. Please try again."); return false; }
+    if (e2) { setCfg(prev); setErr(a("Couldn't save. Please try again.")); return false; }
     // Apply it here and now: swap the page's theme stylesheet instead of reloading.
     const su2 = themeSetup(next, fallback), sheet = document.getElementById("theme-sheet");
     if (sheet) sheet.textContent = themeSheet(su2);
@@ -52,7 +56,7 @@ export function ThemesAdmin() {
     setNote(done); return true;
   }
 
-  if (!cfg) return err ? <div><p className="text-muted">{err}</p><button onClick={load} className="btn-ghost mt-3">Try again</button></div> : <p className="text-muted">Loading…</p>;
+  if (!cfg) return err ? <div><p className="text-muted">{err}</p><button onClick={load} className="btn-ghost mt-3">{a("Try again")}</button></div> : <p className="text-muted">{a("Loading…")}</p>;
 
   const custom = cfg.custom ?? [];
   const ownCount = custom.filter((x) => !isBuiltIn(x.id)).length;
@@ -61,9 +65,9 @@ export function ThemesAdmin() {
   // Saving a theme also puts it in use, so the admin sees the result everywhere at once.
   async function saveTheme(th: Theme) {
     const rest = custom.filter((x) => x.id !== th.id), side = luminance(th.vars.bg) < 0.2 ? "dark" : "light";
-    if (await save({ ...cfg, custom: [...rest, th], [side]: th.id }, `"${th.name}" saved and in use as your ${side} theme.`, side)) setDraft(null);
+    if (await save({ ...cfg, custom: [...rest, th], [side]: th.id }, a(side === "dark" ? "\"{0}\" saved and in use as your dark theme." : "\"{0}\" saved and in use as your light theme.", th.name), side)) setDraft(null);
   }
-  const remove = (id: string) => save({ ...cfg, custom: custom.filter((x) => x.id !== id) }, isBuiltIn(id) ? "Back to the original." : "Theme deleted.");
+  const remove = (id: string) => save({ ...cfg, custom: custom.filter((x) => x.id !== id) }, isBuiltIn(id) ? a("Back to the original.") : a("Theme deleted."));
   const start = (th: Theme, copy: boolean) => {
     setNote("");
     setDraft({ ...th, vars: { ...th.vars }, marble: { ...MARBLE, ...th.marble }, ...(copy ? { id: newId() } : {}) });
@@ -75,14 +79,15 @@ export function ThemesAdmin() {
   return (
     <div className="grid gap-6">
       <div className="pointer-events-none fixed inset-0 -z-10" aria-hidden><StoneCanvas vars={shown.vars} marble={cleanMarble(shown.marble)} maxDpr={1.25} /></div>
-      {draft ? <><Editor key={draft.id} draft={draft} onChange={setDraft} onCancel={() => setDraft(null)} onSave={saveTheme} />{err && <p className="text-center text-sm font-medium text-accent" role="alert">{err}</p>}</> : (
+      <EffectsAdmin mode={draft ? "hidden" : fxOpen ? "open" : "closed"} onOpen={() => { setNote(""); setFxOpen(true); }} onClose={() => setFxOpen(false)} />
+      {fxOpen && !draft ? null : draft ? <><Editor key={draft.id} draft={draft} onChange={setDraft} onCancel={() => setDraft(null)} onSave={saveTheme} />{err && <p className="text-center text-sm font-medium text-accent" role="alert">{err}</p>}</> : (
         <>
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <h2 className="font-display text-xl">Themes</h2>
-              <p className="mt-1 max-w-xl text-sm text-muted">Tap a theme to use it. This whole page changes straight away, so what you see here is what visitors get. Light themes are for devices set to light, dark themes for devices set to dark.</p>
+              <h2 className="font-display text-xl">{a("Themes")}</h2>
+              <p className="mt-1 max-w-xl text-sm text-muted">{a("Tap a theme to use it. This whole page changes straight away, so what you see here is what visitors get. Light themes are for devices set to light, dark themes for devices set to dark.")}</p>
             </div>
-            <button className="btn-primary !py-2.5" disabled={ownCount >= MAX_CUSTOM} onClick={() => start({ ...su.light, mood: "", name: "My theme" }, true)}>+ Make my own</button>
+            <button className="btn-primary !py-2.5" disabled={ownCount >= MAX_CUSTOM} onClick={() => start({ ...su.light, mood: "", name: a("My theme") }, true)}>{a("+ Make my own")}</button>
           </div>
           {note && <p className="text-sm font-medium text-accent" role="status">{note}</p>}
           {err && <p className="text-sm font-medium text-accent" role="alert">{err}</p>}
@@ -93,35 +98,35 @@ export function ThemesAdmin() {
               const side = x.dark ? "dark" : "light";
               return (
                 <div key={x.id} className={`overflow-hidden rounded-2xl border-2 ${on ? "border-accent" : "border-line"}`} style={{ background: rgb(x.vars.bg), color: rgb(x.vars.ink) }}>
-                  <button className="block w-full text-left" aria-pressed={on} onClick={() => save({ ...cfg, [side]: x.id }, `"${x.name}" is now your ${side} theme.`, side)}>
+                  <button className="block w-full text-left" aria-pressed={on} onClick={() => save({ ...cfg, [side]: x.id }, a(side === "dark" ? "\"{0}\" is now your dark theme." : "\"{0}\" is now your light theme.", x.name), side)}>
                     <div className="flex h-14">
                       <span className="flex-[3]" style={{ background: rgb(x.vars.accent) }} /><span className="flex-[2]" style={{ background: rgb(x.vars.soft) }} />
                       <span className="flex-1" style={{ background: rgb(x.vars.gold) }} /><span className="flex-1" style={{ background: rgb(x.vars.ink) }} />
                     </div>
                     <div className="flex items-center justify-between gap-2 px-3 pt-2.5">
                       <span className="text-sm font-semibold">{x.name}</span>
-                      <span className="rounded-full px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider" style={on ? { background: rgb(x.vars.accent), color: rgb(x.vars["accent-ink"]) } : { color: rgb(x.vars.muted) }}>{on ? `In use, ${side}` : side}</span>
+                      <span className="rounded-full px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider" style={on ? { background: rgb(x.vars.accent), color: rgb(x.vars["accent-ink"]) } : { color: rgb(x.vars.muted) }}>{on ? `${a("In use")}, ${a(side === "dark" ? "dark" : "light theme")}` : a(side === "dark" ? "dark" : "light theme")}</span>
                     </div>
                   </button>
                   <div className="flex flex-wrap gap-x-4 gap-y-1 px-3 pb-2.5 pt-1.5 text-xs font-medium underline underline-offset-4" style={{ color: rgb(x.vars.muted) }}>
-                    <button onClick={() => start(x, false)}>Change colours</button>
-                    {edited && <button onClick={() => remove(x.id)}>Undo my changes</button>}
-                    {!isBuiltIn(x.id) && <button onClick={() => { if (window.confirm(`Delete "${x.name}"?`)) remove(x.id); }}>Delete</button>}
+                    <button onClick={() => start(x, false)}>{a("Change colours")}</button>
+                    {edited && <button onClick={() => remove(x.id)}>{a("Undo my changes")}</button>}
+                    {!isBuiltIn(x.id) && <button onClick={() => { if (window.confirm(a("Delete \"{0}\"?", x.name))) remove(x.id); }}>{a("Delete")}</button>}
                   </div>
                 </div>
               );
             })}
           </div>
           <details className="card p-4 text-sm">
-            <summary className="cursor-pointer font-medium">More options</summary>
+            <summary className="cursor-pointer font-medium">{a("More options")}</summary>
             <div className="mt-4 grid gap-3">
               <label className="flex items-start gap-3">
                 <input type="checkbox" className="mt-1" checked={noDark} onChange={(e) => save({ ...cfg, dark: e.target.checked ? "" : undefined }, undefined, e.target.checked ? "light" : undefined)} />
-                <span><span className="font-medium">No dark theme</span><br /><span className="text-muted">Everyone gets the light theme, whatever their device is set to.</span></span>
+                <span><span className="font-medium">{a("No dark theme")}</span><br /><span className="text-muted">{a("Everyone gets the light theme, whatever their device is set to.")}</span></span>
               </label>
               <label className="flex items-start gap-3">
                 <input type="checkbox" className="mt-1" checked={!!cfg.allow_all} onChange={(e) => save({ ...cfg, allow_all: e.target.checked })} />
-                <span><span className="font-medium">Let visitors choose from every theme</span><br /><span className="text-muted">Adds a colour picker to the home page. When off, visitors only switch between your light and dark theme.</span></span>
+                <span><span className="font-medium">{a("Let visitors choose from every theme")}</span><br /><span className="text-muted">{a("Adds a colour picker to the home page. When off, visitors only switch between your light and dark theme.")}</span></span>
               </label>
             </div>
           </details>
@@ -134,6 +139,7 @@ export function ThemesAdmin() {
 // Editing happens on the real page: while this is open the whole site around it (header, buttons,
 // cards, the moving stone) wears the draft, so there is nothing abstract to imagine.
 function Editor({ draft, onChange, onCancel, onSave }: { draft: Theme; onChange: (t: Theme) => void; onCancel: () => void; onSave: (t: Theme) => void }) {
+  const a = useA();
   const m: Marble = cleanMarble(draft.marble);
   const [seed, setSeed] = useState(draft.vars.accent);
   const dark = luminance(draft.vars.bg) < 0.2;
@@ -153,7 +159,7 @@ function Editor({ draft, onChange, onCancel, onSave }: { draft: Theme; onChange:
 
   const slider = (key: "speed" | "scale" | "veins" | "flow", label: string) => (
     <label className="grid gap-1 text-sm font-medium">
-      <span className="flex justify-between"><span>{label}</span><span className="font-normal text-muted">{key === "speed" && m.speed === 0 ? "Still" : m[key].toFixed(1) + "×"}</span></span>
+      <span className="flex justify-between"><span>{label}</span><span className="font-normal text-muted">{key === "speed" && m.speed === 0 ? a("Still") : m[key].toFixed(1) + "×"}</span></span>
       <input type="range" min={MARBLE_RANGE[key][0]} max={MARBLE_RANGE[key][1]} step={0.05} value={m[key]} onChange={(e) => setM({ [key]: Number(e.target.value) })} className="w-full accent-[rgb(var(--accent))]" />
     </label>
   );
@@ -161,68 +167,68 @@ function Editor({ draft, onChange, onCancel, onSave }: { draft: Theme; onChange:
   return (
     <section id="theme-editor" className="card mx-auto grid w-full max-w-2xl scroll-mt-24 gap-6 p-6">
       <div>
-        <h2 className="font-display text-xl">Change colours</h2>
-        <p className="mt-1 text-sm text-muted">The page around this box shows your changes as you make them. Nothing is saved until you press Save and use.</p>
+        <h2 className="font-display text-xl">{a("Change colours")}</h2>
+        <p className="mt-1 text-sm text-muted">{a("The page around this box shows your changes as you make them. Nothing is saved until you press Save and use.")}</p>
       </div>
-      <label className="grid gap-1.5 text-sm font-medium">Name<input className="input" maxLength={40} value={draft.name} onChange={(e) => onChange({ ...draft, name: e.target.value })} /></label>
+      <label className="grid gap-1.5 text-sm font-medium">{a("Name")}<input className="input" maxLength={40} value={draft.name} onChange={(e) => onChange({ ...draft, name: e.target.value })} /></label>
 
       <div className="grid gap-3">
-        <div className="text-sm font-medium">1. Pick one colour, the rest follows</div>
+        <div className="text-sm font-medium">{a("1. Pick one colour, the rest follows")}</div>
         <div className="flex flex-wrap items-center gap-3">
-          <input type="color" aria-label="Main colour" value={rgbToHex(seed)} onChange={(e) => build(hexToRgb(e.target.value))} className={swatch} />
+          <input type="color" aria-label={a("Main colour")} value={rgbToHex(seed)} onChange={(e) => build(hexToRgb(e.target.value))} className={swatch} />
           <div className="flex overflow-hidden rounded-full border border-line text-sm">
-            {[false, true].map((d) => <button key={String(d)} onClick={() => build(seed, d)} className={`px-4 py-2 ${dark === d ? "bg-accent text-accent-ink" : "bg-surface"}`}>{d ? "Dark" : "Light"}</button>)}
+            {[false, true].map((d) => <button key={String(d)} onClick={() => build(seed, d)} className={`px-4 py-2 ${dark === d ? "bg-accent text-accent-ink" : "bg-surface"}`}>{d ? a("Dark") : a("Light")}</button>)}
           </div>
-          <button className="btn-ghost !px-4 !py-2" onClick={() => build(randomSeed(), dark, HARMONIES[Math.floor(Math.random() * HARMONIES.length)][0])}>Surprise me</button>
+          <button className="btn-ghost !px-4 !py-2" onClick={() => build(randomSeed(), dark, HARMONIES[Math.floor(Math.random() * HARMONIES.length)][0])}>{a("Surprise me")}</button>
         </div>
       </div>
 
       <div className="grid gap-3">
-        <div className="text-sm font-medium">2. Choose the moving background</div>
+        <div className="text-sm font-medium">{a("2. Choose the moving background")}</div>
         <div className="flex flex-wrap gap-2">
-          {PATTERNS.map((p) => <button key={p} onClick={() => setM({ pattern: p })} className={`rounded-full border px-4 py-2 text-sm ${m.pattern === p ? "border-accent bg-accent text-accent-ink" : "border-line bg-surface"}`}>{PATTERN_NAME[p]}</button>)}
+          {PATTERNS.map((p) => <button key={p} onClick={() => setM({ pattern: p })} className={`rounded-full border px-4 py-2 text-sm ${m.pattern === p ? "border-accent bg-accent text-accent-ink" : "border-line bg-surface"}`}>{a(PATTERN_NAME[p])}</button>)}
         </div>
-        {slider("speed", "Speed")}
+        {slider("speed", a("Speed"))}
       </div>
 
       {weak.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-soft p-4 text-sm">
-          <span>Some text is hard to read with these colours.</span>
-          <button className="btn-ghost !px-4 !py-1.5" onClick={() => setVars(fixContrast(draft.vars))}>Fix for me</button>
+          <span>{a("Some text is hard to read with these colours.")}</span>
+          <button className="btn-ghost !px-4 !py-1.5" onClick={() => setVars(fixContrast(draft.vars))}>{a("Fix for me")}</button>
         </div>
       )}
 
       <details className="rounded-xl border border-line p-4 text-sm">
-        <summary className="cursor-pointer font-medium">Fine-tune (optional)</summary>
+        <summary className="cursor-pointer font-medium">{a("Fine-tune (optional)")}</summary>
         <div className="mt-4 grid gap-5">
           <div className="grid gap-3 sm:grid-cols-2">
             {VAR_KEYS.map((k) => (
               <label key={k} className="flex items-center gap-3">
                 <input type="color" value={rgbToHex(draft.vars[k])} onChange={(e) => setVars({ ...draft.vars, [k]: hexToRgb(e.target.value) })} className="h-10 w-12 shrink-0 cursor-pointer rounded-lg border border-line bg-surface p-1" />
-                <span>{LABEL[k]}</span>
+                <span>{a(LABEL[k])}</span>
               </label>
             ))}
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <label className="flex items-center gap-2">Second colour
-              <select className="input !w-auto !py-2 text-sm" value={harmony} onChange={(e) => build(seed, dark, e.target.value as Harmony)}>{HARMONIES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+            <label className="flex items-center gap-2">{a("Second colour")}
+              <select className="input !w-auto !py-2 text-sm" value={harmony} onChange={(e) => build(seed, dark, e.target.value as Harmony)}>{HARMONIES.map(([k, l]) => <option key={k} value={k}>{a(l)}</option>)}</select>
             </label>
-            <label className="btn-ghost !px-4 !py-2 cursor-pointer">Take the colour from a photo
+            <label className="btn-ghost !px-4 !py-2 cursor-pointer">{a("Take the colour from a photo")}
               <input type="file" accept="image/*" className="sr-only" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; const c = await seedFromImage(f); if (c) build(c); }} />
             </label>
           </div>
-          <div className="grid gap-4 sm:grid-cols-3">{slider("scale", "Pattern size")}{slider("veins", "Line strength")}{slider("flow", "Swirl")}</div>
+          <div className="grid gap-4 sm:grid-cols-3">{slider("scale", a("Pattern size"))}{slider("veins", a("Line strength"))}{slider("flow", a("Swirl"))}</div>
           <label className="flex items-center gap-3">
             <input type="checkbox" checked={!!m.vein} onChange={(e) => setM({ vein: e.target.checked ? draft.vars.accent : undefined })} />
-            <span>Give the lines their own colour</span>
-            {m.vein && <input type="color" aria-label="Line colour" value={rgbToHex(m.vein)} onChange={(e) => setM({ vein: hexToRgb(e.target.value) })} className="h-9 w-12 cursor-pointer rounded-lg border border-line bg-surface p-1" />}
+            <span>{a("Give the lines their own colour")}</span>
+            {m.vein && <input type="color" aria-label={a("Line colour")} value={rgbToHex(m.vein)} onChange={(e) => setM({ vein: hexToRgb(e.target.value) })} className="h-9 w-12 cursor-pointer rounded-lg border border-line bg-surface p-1" />}
           </label>
         </div>
       </details>
 
       <div className="flex flex-wrap gap-2">
-        <button className="btn-primary" onClick={() => onSave(draft)}>Save and use</button>
-        <button className="btn-ghost" onClick={onCancel}>Cancel</button>
+        <button className="btn-primary" onClick={() => onSave(draft)}>{a("Save and use")}</button>
+        <button className="btn-ghost" onClick={onCancel}>{a("Cancel")}</button>
       </div>
     </section>
   );

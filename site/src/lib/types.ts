@@ -53,7 +53,7 @@ export type SalonSettings = {
   verify_email?: boolean; // admin switch: email code before a website booking counts
   tryon?: TryOnCfg; // nail try-on: hand retouch and what the salon offers
   mail?: { client?: boolean; salon?: boolean }; // booking emails (sent by the database); both on unless switched off
-  home_fx?: HomeFx; // admin switch: what floats and falls over the home page
+  home_fx?: import("./homeFx").HomeFx; // admin switch: what floats and falls over the home page
   simple?: boolean; // admin switch: simple mode (on unless switched off) hides the shop, club, gift cards and hair try-on
 };
 export const isSimple = (s?: { simple?: boolean }) => s?.simple !== false;
@@ -74,16 +74,7 @@ export const tryOnCfg = (s?: { tryon?: TryOnCfg }) => {
   return { beautify: t.beautify === "off" || t.beautify === "user" ? t.beautify : ("on" as const), level, animated: !!t.animated, no_shapes: list(t.no_shapes), no_arts: list(t.no_arts), no_charms: list(t.no_charms), lengths };
 };
 
-// Home page effects. Any mix can be on; all off leaves only the marble.
-export type HomeFx = {
-  nails?: boolean; // floating nail tips
-  pearls?: boolean; // floating pearls
-  glitter?: boolean; // falling glitter (sticks to the nails it lands on)
-  snow?: boolean; // falling snow
-  nail_shape?: "natural" | "pointy"; // pointy almond tips are the Halloween look
-  hero_nails?: boolean; // two big 3D nails at the top of the home page
-};
-export const defaultHomeFx: Required<HomeFx> = { hero_nails: true, nails: true, pearls: false, glitter: true, snow: false, nail_shape: "natural" };
+export type { HomeFx } from "./homeFx";
 
 export type Busy = { staff_id: string; starts_at: string; ends_at: string };
 

@@ -12,7 +12,8 @@ import { salonPhotos } from "@/lib/photos";
 import { ArrowRightIcon } from "@/components/Icons";
 import { WorkRing } from "@/components/immersive/WorkRing";
 import { HeroNails } from "@/components/immersive/HeroNails";
-import { defaultHomeFx, isSimple } from "@/lib/types";
+import { isSimple } from "@/lib/types";
+import { fxFromQuery } from "@/lib/homeFx";
 import { getLang } from "@/lib/lang";
 import { dicts, pick, type Dict, type Lang } from "@/lib/i18n";
 
@@ -29,8 +30,8 @@ export default async function Home({ searchParams }: { searchParams?: { effects?
   const interior = photos.filter((p) => p.kind === "interior");
   const teamPhoto = byName("team.jpg") ?? byName("team-wide.jpg"); // the whole photo, not the wide crop
   // Two floating 3D nails (admin can switch them off), then two nail photos under them.
-  const preview = typeof searchParams?.effects === "string" ? searchParams.effects.split(",") : null; // the admin's Preview link
-  const heroNails = preview ? preview.includes("hero_nails") : settings.home_fx?.hero_nails ?? defaultHomeFx.hero_nails;
+  const preview = fxFromQuery(typeof searchParams?.effects === "string" ? searchParams.effects : null); // the admin's "See it on the home page" link
+  const heroNails = (preview ?? settings.home_fx)?.hero_nails ?? true;
   const heroPhotos = [byName("work-Db0j5U2jC1w.jpg"), byName("work-Dcy_rtbRleK.jpg")].filter(Boolean) as string[];
   // The two pictures the owner chose for the new space: the nail floor and The Loft upstairs (captions come from the door board groups).
   const studio = ["/salon/space-nails.jpg", "/salon/space-loft.jpg"];
