@@ -214,13 +214,15 @@ export default async function Home() {
         </div>
       </section>
 
-      {/* THEMES */}
+      {/* THEMES: only when the salon lets visitors browse every theme (Admin > Themes) */}
+      {settings.themes?.allow_all && (
       <section className="py-20">
         <div className="container-x">
           <SectionTitle script={h.themeScript} title={h.themeTitle} sub={h.themeSub} />
           <div className="mt-10"><ThemeCards /></div>
         </div>
       </section>
+      )}
 
       {/* VISIT */}
       <section id="visit" className="scroll-mt-20 py-10">
