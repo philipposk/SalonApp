@@ -1,5 +1,6 @@
 // Browser side of the site's own visitor counter (see /api/hit and Admin > Traffic).
 // No cookies: where the visit came from is kept in sessionStorage for this tab only.
+import { publicAnalyticsPath } from "./analytics-path";
 
 export type TrackEvent = "view" | "book" | "order" | "club" | "gift" | "tryon" | "error";
 
@@ -20,12 +21,13 @@ function source(): Src {
   return s;
 }
 
-const skip = (path: string) => /^\/(admin|staff)(\/|$)/.test(path);
-
-export function track(ev: TrackEvent, detail = "", path = typeof location !== "undefined" ? location.pathname : "/") {
-  if (typeof window === "undefined" || skip(path)) return;
+export function track(ev: TrackEvent, _detail = "", path = typeof location !== "undefined" ? location.pathname : "/") {
+  if (typeof window === "undefined") return;
+  const safePath = publicAnalyticsPath(path, location.search);
+  if (!safePath || !publicAnalyticsPath(location.pathname, location.search)) return;
   if (navigator.webdriver) return; // automated browsers
-  const body = JSON.stringify({ ev, path, detail: detail.slice(0, 300), lang: document.documentElement.lang, ...source() });
+  // Error text can include private links or form data. Counts are enough for traffic reporting.
+  const body = JSON.stringify({ ev, path: safePath, lang: document.documentElement.lang, ...source() });
   try {
     if (navigator.sendBeacon && navigator.sendBeacon("/api/hit", new Blob([body], { type: "application/json" }))) return;
   } catch {}
