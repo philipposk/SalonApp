@@ -6,7 +6,7 @@ import { getSettings, getStaff } from "@/lib/data";
 import { visitorDict } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
 import { salonInspirationByStaff, salonWorkPhotos } from "@/lib/photos";
-import { WorkRing } from "@/components/immersive/WorkRing";
+import { WorkGallery } from "@/components/immersive/WorkGallery";
 
 export async function generateMetadata() {
   const lang = getLang();
@@ -62,7 +62,7 @@ export default async function AboutPage() {
           <div className="container-x">
             <h2 id="salon-about-work" className="sr-only">{h.galleryTitle}</h2>
             <p className="text-center font-serif text-2xl text-ink sm:text-3xl">{lang === "el" ? "Η λεπτομέρεια κάνει τη διαφορά." : "It’s all in the details."}</p>
-            <WorkRing items={work} alt={h.nailsAlt} by={h.by} lang={lang} openUncreditedPhoto />
+            <WorkGallery layout={settings.gallery_layouts?.about} items={work} alt={h.nailsAlt} by={h.by} lang={lang} openUncreditedPhoto />
           </div>
         </section>
       )}

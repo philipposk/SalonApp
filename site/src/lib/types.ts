@@ -34,7 +34,11 @@ export type Staff = {
   sort?: number;
 };
 
+export type GalleryLocation = "home" | "about" | "staff";
+export type GalleryLayout = "wheel" | "grid" | "filmstrip";
+
 export type SalonSettings = {
+  gallery_layouts?: Partial<Record<GalleryLocation, GalleryLayout>>;
   name: string;
   tagline: string;
   about: string;
