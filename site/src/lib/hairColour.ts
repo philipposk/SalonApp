@@ -8,6 +8,36 @@ export const hairColours = [
 ] as const;
 export type HairColour = typeof hairColours[number];
 export type HairMask = { w: number; h: number; values: Float32Array; mean: number };
+export type HairColourSession = { paint(colour: HairColour): Promise<string | null> };
+
+/** Reuse the same source and segmentation across every shade applied to this image. */
+export function createHairColourSession(canvas: HTMLCanvasElement): HairColourSession {
+  let mask: Promise<HairMask | null> | undefined;
+  return {
+    async paint(colour) {
+      mask ??= detectHair(canvas).catch((error) => { mask = undefined; throw error; });
+      const detected = await mask;
+      return detected ? paintHair(canvas, detected, colour) : null;
+    },
+  };
+}
+
+/** Decode our generated image in place; never fetch URLs, rescale or crop it. */
+export async function haircutColourSession(data: string): Promise<HairColourSession> {
+  if (!/^data:image\/(?:jpeg|png|webp);base64,/.test(data)) throw new Error("Unsupported haircut preview");
+  const image = new Image();
+  image.src = data;
+  await image.decode();
+  const { naturalWidth: width, naturalHeight: height } = image;
+  if (!width || !height || width * height > 4_194_304) throw new Error("Unsupported image size");
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  if (!context) throw new Error("Unable to open image canvas");
+  context.drawImage(image, 0, 0);
+  return createHairColourSession(canvas);
+}
 
 let loader: Promise<import("@mediapipe/tasks-vision").ImageSegmenter> | undefined;
 function segmenter() {
@@ -68,8 +98,10 @@ export function paintHair(source: HTMLCanvasElement, { w, h, values, mean }: Hai
       const ix = Math.floor(mx), sx = mx - ix, jx = Math.min(ix + 1, w - 1);
       const p = (values[iy * w + ix] * (1 - sx) + values[iy * w + jx] * sx) * (1 - sy) +
         (values[jy * w + ix] * (1 - sx) + values[jy * w + jx] * sx) * sy;
-      if (p <= 0.48) continue;
-      const a = Math.min(1, (p - 0.48) / 0.42);
+      // Lower-confidence edges keep the original, so the tint cannot muddy skin
+      // or shift the visible silhouette. Fade in rather than drawing a hard edge.
+      if (p <= 0.54) continue;
+      const a = Math.min(1, (p - 0.54) / 0.38);
       const alpha = a * a * (3 - 2 * a) * 0.88;
       const i = 4 * (y * width + x);
       const light = luminance(data[i], data[i + 1], data[i + 2]);
