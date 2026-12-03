@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 // Small, markup-free motion layer: things rise into place as they scroll into view, and
 // photos and cards lean towards the pointer. It only runs when the boot script allowed motion.
 const REVEAL = "main section .script-accent, main section .title, main section .rule, main section .card, main section figure, main section .arch, main section .fx-ring, main section li, main section .chip, main section p";
-const TILT = "[data-hero] [aria-hidden] > .arch, #studio .arch, #team a.card, #shop a.group";
+const TILT = "[data-hero] [data-hero-photos] > *, #studio .arch, #team a.card, #shop a.group";
 
 export function Motion() {
   const path = usePathname();
