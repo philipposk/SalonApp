@@ -128,24 +128,33 @@ export type HairStyle = {
   prompt: string;
 };
 
-const KEEP =
-  "Keep the person's face, identity, skin tone, expression, pose, clothing, lighting and background exactly the same. " +
-  "Only change the hair. Make it look like a real, natural photograph, not an illustration.";
+const KEEP_FRAME =
+  "Keep precisely the same person, face, facial features, skin colour and texture, expression, pose, crop, camera angle, perspective, subject position and scale, lighting, clothing, accessories and background. " +
+  "No zoom, recentering, cropping, skin smoothing, makeup, beauty filter, retouching or restyling of the photo. If there are plain padding borders, keep them exactly where they are. ";
+const NATURAL_HAIR =
+  "Match the original natural hair colour, highlights, strand detail and density. Keep the look's requested styling, and preserve the original texture wherever the styling does not change it. Match the original sharpness, grain and lighting. ";
+const ONLY_HAIR =
+  "Change only the haircut or styling and the pixels it covers or exposes. If old hair is removed, reconstruct only the newly exposed neck, ears, clothing or background in place; leave the visible areas untouched. " +
+  "Return one realistic photograph: no text, collage, overlay, or drawn hair.";
+const COLOUR_STYLE_IDS = new Set(["balayage", "copper", "platinum"]);
 
 export const hairStyles: HairStyle[] = [
-  { id: "long-layers", name: "Long layers", hint: "Soft, face-framing", swatch: "linear-gradient(160deg,#6b4a3a,#a9785a)", prompt: "Give this person long, layered hair with soft face-framing layers, keeping their natural hair colour." },
-  { id: "curtain-bangs", name: "Curtain bangs", hint: "Parted fringe", swatch: "linear-gradient(160deg,#4a3328,#8a6249)", prompt: "Give this person shoulder-length hair with soft curtain bangs parted in the middle, keeping their natural hair colour." },
-  { id: "bob", name: "Sleek bob", hint: "Chin length", swatch: "linear-gradient(160deg,#1f1b1a,#4b3d36)", prompt: "Give this person a sleek, glossy chin-length bob, keeping their natural hair colour." },
-  { id: "pixie", name: "Pixie cut", hint: "Short & chic", swatch: "linear-gradient(160deg,#3a2a22,#6e5242)", prompt: "Give this person a short, textured pixie cut, keeping their natural hair colour." },
-  { id: "beach-waves", name: "Beach waves", hint: "Loose & effortless", swatch: "linear-gradient(160deg,#8b6b4a,#d3b07c)", prompt: "Give this person loose, effortless beach waves at mid-back length, keeping their natural hair colour." },
-  { id: "curls", name: "Big curls", hint: "Volume & bounce", swatch: "linear-gradient(160deg,#2e211b,#7a5640)", prompt: "Give this person voluminous, bouncy defined curls at shoulder length, keeping their natural hair colour." },
+  { id: "long-layers", name: "Long layers", hint: "Soft, face-framing", swatch: "linear-gradient(160deg,#6b4a3a,#a9785a)", prompt: "Give this person long, layered hair with soft face-framing layers." },
+  { id: "curtain-bangs", name: "Curtain bangs", hint: "Parted fringe", swatch: "linear-gradient(160deg,#4a3328,#8a6249)", prompt: "Give this person shoulder-length hair with soft curtain bangs parted in the middle." },
+  { id: "bob", name: "Sleek bob", hint: "Chin length", swatch: "linear-gradient(160deg,#1f1b1a,#4b3d36)", prompt: "Give this person a sleek, glossy chin-length bob." },
+  { id: "french-bob", name: "French bob", hint: "Soft ends & wispy bangs", swatch: "linear-gradient(155deg,#302125,#785454)", prompt: "Change only the haircut to a natural chin-length French blunt bob with softly curved ends and eyebrow-grazing wispy bangs. Remove old hair below the jaw and reconstruct only the newly exposed shirt and background." },
+  { id: "pixie", name: "Pixie cut", hint: "Short & chic", swatch: "linear-gradient(160deg,#3a2a22,#6e5242)", prompt: "Give this person a short, textured pixie cut. Remove the old hair length; do not hide it behind the neck." },
+  { id: "beach-waves", name: "Beach waves", hint: "Loose & effortless", swatch: "linear-gradient(160deg,#8b6b4a,#d3b07c)", prompt: "Give this person loose, effortless beach waves at mid-back length, falling naturally where visible in the existing frame." },
+  { id: "curls", name: "Big curls", hint: "Volume & bounce", swatch: "linear-gradient(160deg,#2e211b,#7a5640)", prompt: "Give this person voluminous, bouncy defined curls at shoulder length." },
   { id: "balayage", name: "Caramel balayage", hint: "Sun-kissed colour", swatch: "linear-gradient(160deg,#5a3e2b,#c89a62 70%,#e6c48f)", prompt: "Keep this person's current haircut and length but colour it with a natural caramel-honey balayage, darker at the roots." },
   { id: "copper", name: "Copper red", hint: "Warm & bold", swatch: "linear-gradient(160deg,#7a2f14,#c4602d)", prompt: "Keep this person's current haircut and length but colour it a rich, glossy copper red." },
   { id: "platinum", name: "Platinum blonde", hint: "Icy & bright", swatch: "linear-gradient(160deg,#cfc6b8,#f4efe6)", prompt: "Keep this person's current haircut and length but colour it an icy platinum blonde." },
-  { id: "updo", name: "Event updo", hint: "Elegant bun", swatch: "linear-gradient(160deg,#3b2b23,#9b7457)", prompt: "Style this person's hair into an elegant, polished low bun updo with a few soft face-framing strands, keeping their natural hair colour." },
+  { id: "updo", name: "Event updo", hint: "Elegant bun", swatch: "linear-gradient(160deg,#3b2b23,#9b7457)", prompt: "Style this person's hair into an elegant, polished low bun updo with a few soft face-framing strands." },
 ];
 
-export const hairPrompt = (s: HairStyle) => `${s.prompt} ${KEEP}`;
+export const hairPrompt = (s: HairStyle) => COLOUR_STYLE_IDS.has(s.id)
+  ? `${KEEP_FRAME}${s.prompt} Change only the hair colour and keep its existing shape and texture. Return one realistic photograph.`
+  : `${KEEP_FRAME}${s.prompt} ${NATURAL_HAIR}${ONLY_HAIR}`;
 
 // Defaults; the server can override them with TRYON_PER_VISITOR_DAY / TRYON_DAILY_CAP.
 export const TRYON_PER_VISITOR_DAY = 8;

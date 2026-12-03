@@ -1,5 +1,5 @@
 import type { Lang } from "./i18n";
-import { artColours, nailArts, nailCharms, nailDesigns, nailLengths, nailShapes } from "./tryon";
+import { artColours, hairStyles, nailArts, nailCharms, nailDesigns, nailLengths, nailShapes } from "./tryon";
 import { nameOf, tryonDicts } from "./tryonText";
 
 const fields = [nailDesigns, nailShapes, nailLengths, nailArts, nailCharms, artColours] as const;
@@ -34,4 +34,14 @@ export function nailBookingNote(lookId: string | null, lang: Lang): string {
     parts[6] === "ring" && (parts[3] !== "none" || parts[4] !== "none") ? labels.ring : "",
   ];
   return entries.filter(Boolean).join(" · ");
+}
+
+// Never carry the uploaded photo or a generated image into a booking.
+export function hairBookingNote(lookId: string | null, serviceId: string | null, lang: Lang): string {
+  if (!lookId || lookId.length > 40 || !["haircut", "coiffure"].includes(serviceId ?? "")) return "";
+  if (["balayage", "copper", "platinum"].includes(lookId) || (serviceId === "coiffure" && lookId !== "updo")) return "";
+  const style = hairStyles.find(({ id }) => id === lookId);
+  if (!style) return "";
+  const prefix = lang === "el" ? "Στυλ από τη δοκιμή μαλλιών" : "Hair try-on look";
+  return `${prefix}: ${nameOf(tryonDicts[lang], `hair:${style.id}`, style.name)}`;
 }
