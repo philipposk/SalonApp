@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowLeftIcon, ArrowRightIcon } from "@/components/Icons";
 
 export type WorkItem = { src: string; by: string | null; slug: string | null };
-type Props = { items: WorkItem[]; alt: string; by: string; lang: string };
+type Props = { items: WorkItem[]; alt: string; by: string; lang: string; defaultHref?: string };
 
 // The salon's work. Without motion it is the plain photo wall; with motion the same
 // photos stand on a slowly turning ring that can be dragged, swiped or stepped through.
@@ -15,15 +15,15 @@ export function WorkRing(props: Props) {
   return ring ? <Ring {...props} /> : <Wall {...props} />;
 }
 
-const href = (g: WorkItem) => (g.slug ? `/team/${g.slug}` : "/book");
+const href = (g: WorkItem, destination: string) => (g.slug ? `/team/${g.slug}` : destination);
 
-function Wall({ items, alt, by, lang }: Props) {
+function Wall({ items, alt, by, lang, defaultHref = "/book" }: Props) {
   const [shown, setShown] = useState(24);
   return (
     <>
     <div className="mt-12 columns-2 gap-3 sm:columns-3 lg:columns-4">
       {items.slice(0, shown).map((g, i) => (
-        <Link key={i} href={href(g)} className="group relative mb-3 block overflow-hidden rounded-2xl">
+        <Link key={i} href={href(g, defaultHref)} className="group relative mb-3 block overflow-hidden rounded-2xl">
           <img src={g.src} alt={alt} className="w-full transition duration-500 group-hover:scale-105" loading="lazy" />
           {g.by && <span className="absolute bottom-2 left-2 rounded-full bg-black/50 px-2.5 py-1 text-xs text-white backdrop-blur">{by} {g.by}</span>}
         </Link>
@@ -36,7 +36,7 @@ function Wall({ items, alt, by, lang }: Props) {
   );
 }
 
-function Ring({ items, alt, by, lang }: Props) {
+function Ring({ items, alt, by, lang, defaultHref = "/book" }: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const cards = useRef<(HTMLAnchorElement | null)[]>([]);
@@ -142,7 +142,7 @@ function Ring({ items, alt, by, lang }: Props) {
       <div ref={wrap} className="fx-ring" role="group" aria-roledescription="carousel" aria-label={alt}>
         <div ref={stage} className="fx-ring-stage">
           {slotItem.map((idx, i) => { const g = items[idx] ?? items[0]; return (
-            <Link key={i} href={href(g)} ref={(c) => { cards.current[i] = c; }} className="fx-ring-card" draggable={false} aria-label={`${alt} ${idx + 1}/${n}`}>
+            <Link key={i} href={href(g, defaultHref)} ref={(c) => { cards.current[i] = c; }} className="fx-ring-card" draggable={false} aria-label={`${alt} ${idx + 1}/${n}`}>
               <img src={g.src} alt="" draggable={false} loading={i < 4 || i > slots - 4 ? "eager" : "lazy"} decoding="async" />
             </Link>
           ); })}
