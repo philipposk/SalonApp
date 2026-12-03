@@ -48,35 +48,52 @@ export function canDo(staff: Staff, serviceIds: string[]) {
 
 export type Slot = { start: Date; staffIds: string[] };
 
+type BusyByStaff = Map<string, [number, number][]>;
+export function indexBusyByStaff(busy: Busy[]): BusyByStaff {
+  const index: BusyByStaff = new Map();
+  for (const row of busy) {
+    const start = Date.parse(row.starts_at), end = Date.parse(row.ends_at);
+    if (!Number.isFinite(start) || !Number.isFinite(end)) continue;
+    const mine = index.get(row.staff_id) ?? [];
+    mine.push([start, end]);
+    index.set(row.staff_id, mine);
+  }
+  return index;
+}
+
 export function slotsForDay(opts: {
-  day: Date; duration: number; step: number; salonHours: WeekHours; staff: Staff[]; busy: Busy[]; now?: Date;
+  day: Date; duration: number; step: number; salonHours: WeekHours; staff: Staff[]; busy: Busy[]; busyByStaff?: BusyByStaff; now?: Date;
 }): Slot[] {
   const { day, duration, step, salonHours, staff, busy } = opts;
-  const now = opts.now ?? new Date();
   if (!(step > 0) || !(duration > 0)) return [];
   const { y, m: mo, d, dow } = tzParts(day);
-  const map = new Map<number, string[]>();
+  const cutoff = (opts.now ?? new Date()).getTime() + 30 * 60000;
+  const dayStart = athens(y, mo, d).getTime(), nextDay = athens(y, mo, d + 1).getTime();
+  const index = opts.busyByStaff ?? indexBusyByStaff(busy);
+  const starts = new Map<number, Date>();
+  const map = new Map<number, Slot>();
   for (const s of staff) {
     const hours = intersect(salonHours[dow], s.hours?.[dow] ?? null);
     if (!hours) continue;
-    const mine = busy
-      .filter((b) => b.staff_id === s.id)
-      .map((b) => [new Date(b.starts_at).getTime(), new Date(b.ends_at).getTime()]);
-    for (let m = toMin(hours.open); m + duration <= toMin(hours.close); m += step) {
-      const start = athens(y, mo, d, Math.floor(m / 60), m % 60);
+    // Keep overnight overlaps and a buffer at the far end for Athens clock changes.
+    const mine = (index.get(s.id) ?? []).filter(([a, b]) => a < nextDay + duration * 60000 && b > dayStart);
+    const lastStart = toMin(hours.close) - duration;
+    for (let m = toMin(hours.open); m <= lastStart; m += step) {
+      let start = starts.get(m);
+      if (!start) {
+        start = athens(y, mo, d, Math.floor(m / 60), m % 60);
+        starts.set(m, start);
+      }
       const st = start.getTime();
       const en = st + duration * 60000;
-      if (st < now.getTime() + 30 * 60000) continue; // at least 30 min notice
+      if (st < cutoff) continue; // at least 30 min notice
       if (mine.some(([a, b]) => st < b && en > a)) continue;
-      const list = map.get(m) ?? [];
-      list.push(s.id);
-      map.set(m, list);
+      const slot = map.get(m);
+      if (slot) slot.staffIds.push(s.id);
+      else map.set(m, { start, staffIds: [s.id] });
     }
   }
-  return [...map.entries()].sort((a, b) => a[0] - b[0]).map(([m, ids]) => ({
-    start: athens(y, mo, d, Math.floor(m / 60), m % 60),
-    staffIds: ids,
-  }));
+  return [...map.entries()].sort((a, b) => a[0] - b[0]).map(([, slot]) => slot);
 }
 
 // loc: "el-GR" (default) or "en-GB"
