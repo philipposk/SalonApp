@@ -158,12 +158,12 @@ export function DealsAdmin() {
             <input className="input !py-2 text-sm" aria-label={a("Text (English)")} placeholder={a("Text in English")} defaultValue={d.body_en ?? ""} onBlur={(e) => patch(d.id, { body_en: e.target.value || null })} />
           </div>
           <div className="flex flex-wrap items-end gap-4 text-xs text-muted">
-            <label>{a("% off")}<input type="number" min={1} max={90} className="input !w-20 !py-2" defaultValue={d.percent} onBlur={(e) => patch(d.id, { percent: Number(e.target.value) })} /></label>
-            <div className="flex gap-1">{dicts[lang].days.map((n, i) => { const on = d.days.includes(i); return <button key={n} onClick={() => patch(d.id, { days: on ? d.days.filter((x) => x !== i) : [...d.days, i].sort() })} className={`rounded-full border px-2.5 py-1.5 ${on ? "border-accent bg-accent text-accent-ink" : "border-line"}`}>{n}</button>; })}</div>
-            <label>{a("From")}<input type="time" className="input !w-28 !py-2" defaultValue={d.from_time?.slice(0, 5) ?? ""} onBlur={(e) => patch(d.id, { from_time: e.target.value || null })} /></label>
-            <label>{a("Until")}<input type="time" className="input !w-28 !py-2" defaultValue={d.to_time?.slice(0, 5) ?? ""} onBlur={(e) => patch(d.id, { to_time: e.target.value || null })} /></label>
-            <label>{a("First day")}<input type="date" className="input !w-40 !py-2" defaultValue={d.valid_from ?? ""} onBlur={(e) => patch(d.id, { valid_from: e.target.value || null })} /></label>
-            <label>{a("Last day")}<input type="date" className="input !w-40 !py-2" defaultValue={d.valid_to ?? ""} onBlur={(e) => patch(d.id, { valid_to: e.target.value || null })} /></label>
+            <label className="grid gap-1">{a("% off")}<input type="number" min={1} max={90} className="input !w-20 !py-2" defaultValue={d.percent} onBlur={(e) => patch(d.id, { percent: Number(e.target.value) })} /></label>
+            <div className="flex flex-wrap gap-1">{dicts[lang].days.map((n, i) => { const on = d.days.includes(i); return <button key={n} onClick={() => patch(d.id, { days: on ? d.days.filter((x) => x !== i) : [...d.days, i].sort() })} className={`rounded-full border px-2.5 py-1.5 ${on ? "border-accent bg-accent text-accent-ink" : "border-line"}`}>{n}</button>; })}</div>
+            <label className="grid gap-1">{a("From")}<input type="time" className="input !w-32 !py-2" defaultValue={d.from_time?.slice(0, 5) ?? ""} onBlur={(e) => patch(d.id, { from_time: e.target.value || null })} /></label>
+            <label className="grid gap-1">{a("Until")}<input type="time" className="input !w-32 !py-2" defaultValue={d.to_time?.slice(0, 5) ?? ""} onBlur={(e) => patch(d.id, { to_time: e.target.value || null })} /></label>
+            <label className="grid gap-1">{a("First day")}<input type="date" className="input !w-40 !py-2" defaultValue={d.valid_from ?? ""} onBlur={(e) => patch(d.id, { valid_from: e.target.value || null })} /></label>
+            <label className="grid gap-1">{a("Last day")}<input type="date" className="input !w-40 !py-2" defaultValue={d.valid_to ?? ""} onBlur={(e) => patch(d.id, { valid_to: e.target.value || null })} /></label>
           </div>
           <DealSlots slots={d.slots ?? []} onChange={(slots) => patch(d.id, { slots })} />
           <div className="flex flex-wrap items-center gap-5 text-sm">
@@ -203,9 +203,9 @@ function DealSlots({ slots, onChange }: { slots: DealSlot[]; onChange: (s: DealS
         <span key={x.d + x.f} className="chip">{slotLabel(x, locale(lang))}<button aria-label={a("Remove")} onClick={() => save(upcoming.filter((y) => y !== x))} className="ml-2 text-muted hover:text-ink">×</button></span>
       ))}</div>}
       <div className="flex flex-wrap items-end gap-2 text-xs text-muted">
-        <label>{a("Day")}<input type="date" min={today} className="input !w-40 !py-2" value={n.d} onChange={(e) => setN({ ...n, d: e.target.value })} /></label>
-        <label>{a("From")}<input type="time" step={900} className="input !w-28 !py-2" value={n.f} onChange={(e) => setN({ ...n, f: e.target.value })} /></label>
-        <label>{a("Until")}<input type="time" step={900} className="input !w-28 !py-2" value={n.t} onChange={(e) => setN({ ...n, t: e.target.value })} /></label>
+        <label className="grid gap-1">{a("Day")}<input type="date" min={today} className="input !w-40 !py-2" value={n.d} onChange={(e) => setN({ ...n, d: e.target.value })} /></label>
+        <label className="grid gap-1">{a("From")}<input type="time" step={900} className="input !w-32 !py-2" value={n.f} onChange={(e) => setN({ ...n, f: e.target.value })} /></label>
+        <label className="grid gap-1">{a("Until")}<input type="time" step={900} className="input !w-32 !py-2" value={n.t} onChange={(e) => setN({ ...n, t: e.target.value })} /></label>
         <button disabled={!n.d || n.t <= n.f} onClick={() => save([...upcoming, n])} className="btn-ghost !px-4 !py-2 text-sm">{a("+ Mark")}</button>
         {upcoming.length > 0 && <button onClick={repeatWeek} className="!py-2 text-sm text-accent underline underline-offset-4">{a("Repeat last week")}</button>}
       </div>

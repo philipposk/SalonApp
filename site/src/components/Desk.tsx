@@ -26,6 +26,12 @@ const FLAG: Record<string, string> = { two_mani: "two manicures", two_pedi: "two
 const REFRESH_MS = 30000;
 // Dates read in Greek when the site is in Greek.
 const useLoc = () => (useLang() === "el" ? "el-GR" : "en-GB");
+// Phones get one person's column at a time and a compact header; tablets and up see everyone side by side.
+function useNarrow(max = 767) {
+  const [n, setN] = useState(false);
+  useEffect(() => { const q = window.matchMedia(`(max-width: ${max}px)`); const f = () => setN(q.matches); f(); q.addEventListener("change", f); return () => q.removeEventListener("change", f); }, []);
+  return n;
+}
 
 const ymd = (date: Date): Ymd => { const p = tzParts(date); return { y: p.y, m: p.m, d: p.d }; };
 const noon = (k: Ymd, add = 0) => athens(k.y, k.m, k.d + add, 12);
@@ -270,6 +276,13 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
     return [Math.floor(Math.min(...starts) / 60) * 60, Math.min(1440, Math.ceil(Math.max(...ends) / 60) * 60)];
   }, [cols, shown]);
 
+  const narrow = useNarrow();
+  const midWidth = useNarrow(1179); // iPad portrait: one-line header with the compact date
+  const [focus, setFocus] = useState<string | null>(null);
+  // On a phone: the picked person, else yourself, else whoever has someone in the chair or next.
+  const focusId = cols.some((c) => c.s.id === focus) ? focus! : cols.find((c) => c.s.id === me?.id)?.s.id
+    ?? cols.find((c) => shown.some((r) => r.staff_id === c.s.id && r.status === "confirmed" && !isBlock(r) && new Date(r.starts_at) <= now && new Date(r.ends_at) > now))?.s.id
+    ?? cols.find((c) => shown.some((r) => r.staff_id === c.s.id && r.status === "confirmed" && !isBlock(r) && new Date(r.ends_at) > now))?.s.id ?? cols[0]?.s.id;
   const open = openId ? (rows ?? []).find((r) => r.id === openId) ?? null : null;
   const nameOf = (id: string) => team.find((s) => s.id === id)?.name ?? a("the team");
   const listed = useMemo(() => team.filter((s) => staff.some((x) => x.id === s.id)), [team, staff]);
@@ -283,15 +296,37 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
 
   return (
     <>
+      {narrow ? (
+        <header className="grid gap-2 border-b border-line bg-surface px-3 pb-2 pt-[max(env(safe-area-inset-top),8px)]">
+          <div className="flex items-center gap-2">
+            <DayNav compact day={day} isToday={isToday} today={today} onPick={(k) => setPicked(keyOf(k) === keyOf(today) ? null : k)} />
+            <a href="/admin" aria-label={a("Close the desk and go to admin")} className="btn-ghost h-11 w-11 shrink-0 !p-0"><CloseIcon size={20} /></a>
+          </div>
+          <div className="flex items-center gap-2">
+            <button onClick={() => setBlocking(true)} className="btn-ghost h-11 flex-1 justify-center !px-3 !text-base">{a("Block time")}</button>
+            <button onClick={() => setDraft({})} className="btn-primary h-11 flex-[1.3] justify-center !px-3 !text-base"><PlusIcon size={18} /> {a("New booking")}</button>
+          </div>
+          {cancelled.length > 0 && <button onClick={() => setShowCancelled(true)} className="justify-self-start text-sm text-muted underline underline-offset-4">{a("{0} cancelled", cancelled.length)}</button>}
+        </header>
+      ) : midWidth ? (
+        <header className="flex items-center gap-2 border-b border-line bg-surface px-3 py-2">
+          <DayNav compact day={day} isToday={isToday} today={today} onPick={(k) => setPicked(keyOf(k) === keyOf(today) ? null : k)} />
+          {cancelled.length > 0 && <button onClick={() => setShowCancelled(true)} className="h-12 shrink-0 px-2 text-sm text-muted underline underline-offset-4">{a("{0} cancelled", cancelled.length)}</button>}
+          <button onClick={() => setBlocking(true)} className="btn-ghost h-12 shrink-0 !px-4 !text-base">{a("Block time")}</button>
+          <button onClick={() => setDraft({})} className="btn-primary h-12 shrink-0 !px-5 !text-base"><PlusIcon size={20} /> {a("New booking")}</button>
+          <a href="/admin" aria-label={a("Close the desk and go to admin")} className="btn-ghost h-12 w-12 shrink-0 !p-0"><CloseIcon size={20} /></a>
+        </header>
+      ) : (
       <header className="flex flex-wrap items-center gap-3 border-b border-line bg-surface px-4 py-3">
         <DayNav day={day} isToday={isToday} today={today} onPick={(k) => setPicked(keyOf(k) === keyOf(today) ? null : k)} />
         <span className="flex-1" />
         {cancelled.length > 0 && <button onClick={() => setShowCancelled(true)} className="h-14 rounded-full px-4 text-base text-muted underline underline-offset-4">{a("{0} cancelled", cancelled.length)}</button>}
-        <div className="px-2 text-3xl font-light tabular-nums" aria-label={a("Time now")}>{fmtTime(now)}</div>
+        <div className="hidden px-2 text-3xl font-light tabular-nums lg:block" aria-label={a("Time now")}>{fmtTime(now)}</div>
         <button onClick={() => setBlocking(true)} className="btn-ghost h-14 !px-6 !text-lg">{a("Block time")}</button>
         <button onClick={() => setDraft({})} className="btn-primary h-14 !px-7 !text-lg"><PlusIcon size={22} /> {a("New booking")}</button>
         <a href="/admin" aria-label={a("Close the desk and go to admin")} className="btn-ghost h-14 w-14 !p-0"><CloseIcon size={22} /></a>
       </header>
+      )}
 
       {demo && <Bar>{a("Demo: these are sample bookings. Nothing you tap here is saved.")}</Bar>}
       {offline && <Bar strong>{a("No connection. Showing what was loaded last; it updates by itself when the internet is back.")}</Bar>}
@@ -303,8 +338,24 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
             {!isToday && <button onClick={() => setPicked(null)} className="btn-primary !px-8 !py-4 !text-base">{a("Back to today")}</button>}
           </Notice>
         ) : (
-          <Grid cols={cols} rows={shown} hidden={hidden} lo={lo} hi={hi} now={now} isToday={isToday} dayId={dayId} step={settings.slot_step_minutes}
+          <>
+          {narrow && cols.length > 1 && (
+            <div className="flex gap-2 overflow-x-auto border-b border-line bg-bg px-3 py-2 [scrollbar-width:none]" role="group" aria-label={a("Team")}>
+              {cols.map(({ s }) => {
+                const n = shown.filter((r) => r.staff_id === s.id && !isBlock(r)).length + hidden.filter((b) => b.staff_id === s.id).length;
+                const on = s.id === focusId;
+                return (
+                  <button key={s.id} aria-pressed={on} onClick={() => setFocus(s.id)}
+                    className={`flex h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-base ${on ? "border-accent bg-accent text-accent-ink" : "border-line bg-surface"}`}>
+                    {s.name}<span className={`rounded-full px-1.5 text-xs tabular-nums ${on ? "bg-accent-ink/20" : "bg-soft text-muted"}`}>{n}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          <Grid narrow={narrow} cols={narrow ? cols.filter((c) => c.s.id === focusId) : cols} rows={shown} hidden={hidden} lo={lo} hi={hi} now={now} isToday={isToday} dayId={dayId} step={settings.slot_step_minutes}
             onOpen={(r) => setOpenId(r.id)} onEmpty={(staffId, min) => setDraft({ staffId: listed.some((s) => s.id === staffId) ? staffId : undefined, min })} />
+          </>
         )}
 
       {open && isBlock(open) && <BlockDetails r={open} staffName={nameOf(open.staff_id)} onClose={() => setOpenId(null)} onRemove={() => setStatus(open, "cancelled")} />}
@@ -336,14 +387,27 @@ function Bar({ children, strong }: { children: React.ReactNode; strong?: boolean
 }
 
 // Day switcher: back, the date (tap for a calendar), forward, and a way home to today.
-function DayNav({ day, today, isToday, onPick }: { day: Ymd; today: Ymd; isToday: boolean; onPick: (k: Ymd) => void }) {
+function DayNav({ day, today, isToday, onPick, compact }: { day: Ymd; today: Ymd; isToday: boolean; onPick: (k: Ymd) => void; compact?: boolean }) {
   const a = useA();
   const loc = useLoc();
   const input = useRef<HTMLInputElement>(null);
   const diff = Math.round((noon(day).getTime() - noon(today).getTime()) / 86400000);
   const label = diff === 0 ? a("Today") : diff === 1 ? a("Tomorrow") : diff === -1 ? a("Yesterday") : fmtDate(noon(day), { weekday: "long" }, loc);
   const iso = `${day.y}-${String(day.m).padStart(2, "0")}-${String(day.d).padStart(2, "0")}`;
-  const arrow = "grid h-14 w-14 shrink-0 place-items-center rounded-full border border-line bg-surface active:bg-soft";
+  const arrow = `grid ${compact ? "h-11 w-11" : "h-14 w-14"} shrink-0 place-items-center rounded-full border border-line bg-surface active:bg-soft`;
+  if (compact) return (
+    <div className="flex min-w-0 flex-1 items-center gap-2">
+      <button className={arrow} aria-label={a("Previous day")} onClick={() => onPick(ymd(noon(day, -1)))}><ArrowLeftIcon size={20} /></button>
+      <button className="relative h-11 min-w-0 flex-1 rounded-2xl border border-line bg-surface px-3 text-center active:bg-soft" aria-label={a("Pick a date")}
+        onClick={() => { if (!isToday) return onPick(today); const el = input.current; if (!el) return; try { el.showPicker(); } catch { el.focus(); } }}>
+        <span className="block truncate text-base font-medium leading-tight">{label}</span>
+        <span className="block truncate text-xs leading-tight text-muted">{fmtDate(noon(day), { day: "numeric", month: "long" }, loc)}{isToday ? "" : ` · ${a("Back to today")}`}</span>
+        <input ref={input} type="date" tabIndex={-1} aria-hidden value={iso} className="pointer-events-none absolute bottom-0 left-4 h-0 w-0 opacity-0"
+          onChange={(e) => { const [y, m, d] = e.target.value.split("-").map(Number); if (y && m && d) onPick({ y, m, d }); }} />
+      </button>
+      <button className={arrow} aria-label={a("Next day")} onClick={() => onPick(ymd(noon(day, 1)))}><ArrowRightIcon size={20} /></button>
+    </div>
+  );
   return (
     <div className="flex flex-wrap items-center gap-2">
       <button className={arrow} aria-label={a("Previous day")} onClick={() => onPick(ymd(noon(day, -1)))}><ArrowLeftIcon size={24} /></button>
@@ -374,8 +438,8 @@ function layout(items: Omit<Block, "lane" | "of">[]): Block[] {
   return out;
 }
 
-function Grid({ cols, rows, hidden, lo, hi, now, isToday, dayId, step, onOpen, onEmpty }: {
-  cols: { s: Staff; hours: DayHours }[]; rows: Row[]; hidden: Busy[]; lo: number; hi: number; now: Date; isToday: boolean; dayId: string; step: number;
+function Grid({ cols, rows, hidden, lo, hi, now, isToday, dayId, step, onOpen, onEmpty, narrow }: {
+  narrow?: boolean; cols: { s: Staff; hours: DayHours }[]; rows: Row[]; hidden: Busy[]; lo: number; hi: number; now: Date; isToday: boolean; dayId: string; step: number;
   onOpen: (r: Row) => void; onEmpty: (staffId: string, min: number) => void;
 }) {
   const a = useA();
@@ -387,7 +451,7 @@ function Grid({ cols, rows, hidden, lo, hi, now, isToday, dayId, step, onOpen, o
     measure(); const ro = new ResizeObserver(measure); ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const HEAD = 84, PAD = 14;
+  const HEAD = narrow ? 64 : 84, PAD = 14, TIME = narrow ? 58 : 66, COL = narrow ? 0 : 150;
   // The whole day fits the screen when it can; otherwise it scrolls, so a half-hour visit stays readable.
   const scale = Math.max(1.8, room ? (room - HEAD - PAD * 2) / (hi - lo) : 0);
   const nowMin = minOf(now);
@@ -406,20 +470,20 @@ function Grid({ cols, rows, hidden, lo, hi, now, isToday, dayId, step, onOpen, o
 
   return (
     <div ref={scroller} className="min-h-0 flex-1 overflow-auto overscroll-contain">
-      <div style={{ minWidth: 72 + cols.length * 230 }}>
+      <div style={{ minWidth: TIME + cols.length * COL }}>
         {/* Who is working, and who they have now and next */}
         <div className="sticky top-0 z-30 flex border-b border-line bg-bg" style={{ height: HEAD }}>
-          <div className="sticky left-0 z-10 w-[72px] shrink-0 bg-bg" />
+          <div className="sticky left-0 z-10 shrink-0 bg-bg" style={{ width: TIME }} />
           {cols.map(({ s }) => {
             const mine = rows.filter((r) => r.staff_id === s.id && r.status === "confirmed" && !isBlock(r));
             const cur = isToday ? mine.find((r) => new Date(r.starts_at) <= now && new Date(r.ends_at) > now) : undefined;
             const next = isToday ? mine.find((r) => new Date(r.starts_at) > now) : undefined;
             const count = rows.filter((r) => r.staff_id === s.id && !isBlock(r)).length + hidden.filter((b) => b.staff_id === s.id).length;
             return (
-              <div key={s.id} className="flex min-w-[230px] flex-1 basis-0 items-center gap-3 border-l border-line px-4">
-                <Avatar name={s.name} src={s.photo_url} size={48} className="shrink-0" />
+              <div key={s.id} className="flex min-w-0 flex-1 basis-0 items-center gap-3 border-l border-line px-3 lg:px-4" style={{ minWidth: COL }}>
+                {!narrow && <Avatar name={s.name} src={s.photo_url} size={44} className="shrink-0" />}
                 <div className="min-w-0">
-                  <div className="truncate text-xl font-medium leading-tight">{s.name}</div>
+                  <div className={`truncate font-medium leading-tight ${narrow ? "text-lg" : "text-xl"}`}>{s.name}</div>
                   {!isToday ? <div className="truncate text-base text-muted">{count === 0 ? a("No clients") : a(count > 1 ? "{0} clients" : "{0} client", count)}</div>
                     : <>
                       {cur && <div className="truncate text-base leading-snug">{a("Now:")} <b className="font-semibold">{cur.customer_name}</b> <span className="text-muted">{a("until {0}", fmtTime(new Date(cur.ends_at)))}</span></div>}
@@ -437,8 +501,8 @@ function Grid({ cols, rows, hidden, lo, hi, now, isToday, dayId, step, onOpen, o
           {hours.map((m) => <div key={m} className="pointer-events-none absolute inset-x-0 border-t border-line" style={{ top: y(m) }} />)}
           {hours.slice(0, -1).map((m) => <div key={m} className="pointer-events-none absolute inset-x-0 border-t border-dashed border-line/60" style={{ top: y(m + 30) }} />)}
 
-          <div className="sticky left-0 z-20 w-[72px] shrink-0 bg-bg">
-            {hours.map((m) => <div key={m} className="absolute right-3 -translate-y-1/2 text-lg tabular-nums text-muted" style={{ top: y(m) }}>{clock(m)}</div>)}
+          <div className="sticky left-0 z-20 shrink-0 bg-bg" style={{ width: TIME }}>
+            {hours.map((m) => <div key={m} className={`absolute right-2 -translate-y-1/2 tabular-nums text-muted ${narrow ? "text-[15px]" : "text-lg"}`} style={{ top: y(m) }}>{clock(m)}</div>)}
           </div>
 
           {cols.map(({ s, hours: h }) => {
@@ -448,7 +512,7 @@ function Grid({ cols, rows, hidden, lo, hi, now, isToday, dayId, step, onOpen, o
               ...hidden.filter((b) => b.staff_id === s.id).map((b) => ({ key: `busy-${b.starts_at}`, ...span(b) })),
             ]);
             return (
-              <div key={s.id} className="relative min-w-[230px] flex-1 basis-0 border-l border-line">
+              <div key={s.id} className="relative flex-1 basis-0 border-l border-line" style={{ minWidth: COL }}>
                 {/* Outside this person's hours */}
                 {open[0] > lo && <div className="desk-off absolute inset-x-0" style={{ top: 0, height: y(open[0]) }} />}
                 {open[1] < hi && <div className="desk-off absolute inset-x-0 bottom-0" style={{ top: y(Math.max(open[1], lo)) }} />}
@@ -489,7 +553,7 @@ function Grid({ cols, rows, hidden, lo, hi, now, isToday, dayId, step, onOpen, o
 
           {nowIn && (
             <div className="pointer-events-none absolute inset-x-0 z-20 flex items-center" style={{ top: y(nowMin), transform: "translateY(-50%)" }}>
-              <span className="sticky left-0 w-[72px] shrink-0 text-right"><span className="mr-1 rounded-full bg-accent px-2 py-1 text-base font-semibold tabular-nums text-accent-ink">{clock(nowMin)}</span></span>
+              <span className="sticky left-0 shrink-0 text-right" style={{ width: TIME }}><span className="mr-1 rounded-full bg-accent px-2 py-1 text-base font-semibold tabular-nums text-accent-ink">{clock(nowMin)}</span></span>
               <span className="h-[3px] flex-1 bg-accent" />
             </div>
           )}
@@ -619,7 +683,7 @@ function BlockTime({ day, today, isToday, staff, hours, step, onPickDay, onClose
       <div className={`${h2} !mt-0`}>{tr("Who?")}</div>
       <div className="flex flex-wrap gap-2">{staff.map((s) => <button key={s.id} aria-pressed={staffId === s.id} onClick={() => setStaffId(s.id)} className={pill(staffId === s.id)}>{s.name}</button>)}</div>
       <div className={h2}>{tr("Which day?")}</div>
-      <DayNav day={day} today={today} isToday={isToday} onPick={onPickDay} />
+      <div className="flex"><DayNav compact day={day} today={today} isToday={isToday} onPick={onPickDay} /></div>
       <div className={h2}>{tr("From when to when?")}</div>
       <button aria-pressed={whole} onClick={() => { setFrom(first); setTo(last); }} className={`${pill(whole)} mb-3 w-full`}>{tr("The whole day ({0} to {1})", clock(first), clock(last))}</button>
       <div className="grid grid-cols-2 gap-3">
@@ -651,6 +715,7 @@ function NewBooking({ draft, day, today, isToday, now, services, staff, settings
   onBook: (b: { serviceIds: string[]; staffId: string | null; start: Date; name: string; phone: string; notes: string }) => Promise<string | undefined>;
 }) {
   const a = useA();
+  const wide = !useNarrow(1023);
   const loc = useLoc();
   const [picked, setPicked] = useState<string[]>([]);
   const [staffId, setStaffId] = useState<string>(draft.staffId ?? "any");
@@ -685,14 +750,14 @@ function NewBooking({ draft, day, today, isToday, now, services, staff, settings
   return (
     <div className="fixed inset-0 z-[90] flex flex-col bg-bg" role="dialog" aria-modal aria-label={a("New booking")}>
       <div className="flex flex-wrap items-center gap-3 border-b border-line bg-surface px-4 py-3">
-        <h2 className="pr-2 text-2xl font-medium">{a("New booking")}</h2>
-        <DayNav day={day} today={today} isToday={isToday} onPick={onPickDay} />
-        <span className="flex-1" />
-        <button onClick={onClose} className="btn-ghost h-14 !px-6 !text-lg"><CloseIcon size={20} /> {a("Close")}</button>
+        <h2 className="min-w-0 flex-1 pr-2 text-2xl font-medium lg:flex-none">{a("New booking")}</h2>
+        <div className="order-last flex w-full lg:order-none lg:w-auto">{wide ? <DayNav day={day} today={today} isToday={isToday} onPick={onPickDay} /> : <DayNav compact day={day} today={today} isToday={isToday} onPick={onPickDay} />}</div>
+        <span className="hidden flex-1 lg:block" />
+        <button onClick={onClose} className="btn-ghost h-12 !px-4 !text-lg sm:h-14 sm:!px-6"><CloseIcon size={20} /> {a("Close")}</button>
       </div>
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-2">
-        <div className="min-h-0 overflow-y-auto border-line p-5 md:border-r">
+      <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto md:grid-cols-2 md:overflow-hidden">
+        <div className="border-line p-4 sm:p-5 md:min-h-0 md:overflow-y-auto md:border-r">
           <div className={h2}><span className={num}>1</span> {a("What would they like?")}</div>
           {cats.map((cat) => (
             <div key={cat} className="mb-4">
@@ -712,7 +777,7 @@ function NewBooking({ draft, day, today, isToday, now, services, staff, settings
           ))}
         </div>
 
-        <div className="min-h-0 overflow-y-auto p-5">
+        <div className="border-t border-line p-4 sm:p-5 md:min-h-0 md:overflow-y-auto md:border-t-0">
           <div className={h2}><span className={num}>2</span> {a("With whom?")}</div>
           <div className="mb-6 flex flex-wrap gap-2">
             <button aria-pressed={who === "any"} onClick={() => setStaffId("any")} className={pill(who === "any")}>{a("Anyone free")}</button>
@@ -726,7 +791,7 @@ function NewBooking({ draft, day, today, isToday, now, services, staff, settings
               : !slots.length ? <p className="text-lg text-muted">{who !== "any" ? a("No free time left on this day with this person. Try “Anyone free” or another day.") : a("No free time left on this day. Try another day.")}</p>
               : <>
                 {min != null && !slot && <p className="mb-2 text-base text-accent">{a("{0} isn't free for this. Pick one of these:", clock(min))}</p>}
-                <div className="grid grid-cols-5 gap-2">
+                <div className="grid grid-cols-4 gap-2 sm:grid-cols-5">
                   {slots.map((s) => { const m = minOf(s.start), on = m === min; return <button key={m} aria-pressed={on} onClick={() => setMin(m)} className={`h-14 rounded-2xl border text-lg tabular-nums transition active:scale-[.98] ${on ? "border-accent bg-accent font-semibold text-accent-ink" : "border-line bg-surface"}`}>{clock(m)}</button>; })}
                 </div>
               </>}
@@ -741,13 +806,13 @@ function NewBooking({ draft, day, today, isToday, now, services, staff, settings
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-4 border-t border-line bg-surface px-5 py-4">
-        <div className="min-w-0 flex-1 text-lg">
+      <div className="flex flex-wrap items-center gap-3 border-t border-line bg-surface px-4 py-3 pb-[max(.75rem,env(safe-area-inset-bottom))] sm:gap-4 sm:px-5 sm:py-4">
+        <div className="min-w-0 flex-1 basis-full text-base sm:basis-0 sm:text-lg">
           {err ? <span className="font-medium text-accent">{err}</span>
             : missing ? <span className="text-muted">{a("{0} to finish.", missing)}</span>
             : <span><b className="font-semibold">{name.trim()}</b>{a(", {0} to {1}", clock(min!), clock(min! + duration))}{who !== "any" ? a(" with {0}", able.find((s) => s.id === who)?.name ?? "") : ""}{a(", from {0}", eur(chosen.reduce((t, s) => t + s.price, 0)))}</span>}
         </div>
-        <button disabled={!!missing || sending} onClick={submit} className="btn-primary h-16 !px-12 !text-xl">{sending ? a("Saving…") : a("Book it")}</button>
+        <button disabled={!!missing || sending} onClick={submit} className="btn-primary h-14 w-full !px-12 !text-xl sm:h-16 sm:w-auto">{sending ? a("Saving…") : a("Book it")}</button>
       </div>
     </div>
   );

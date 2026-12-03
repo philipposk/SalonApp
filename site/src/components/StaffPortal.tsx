@@ -354,9 +354,10 @@ function Bookings({ filter }: { filter?: string }) {
           <div className="mb-3 font-display text-xl">{fmtDay(new Date(list[0].starts_at), locale(lang))}</div>
           <div className="grid gap-2">
             {list.map((r) => (
-              <div key={r.id} className={`card flex flex-wrap items-center gap-4 p-4 ${r.status !== "confirmed" ? "opacity-50" : ""}`}>
-                <div className="w-24 font-display text-lg tabular-nums">{fmtTime(new Date(r.starts_at))}</div>
-                <div className="min-w-0 flex-1">
+              <div key={r.id} className={`card flex flex-wrap items-center gap-x-4 gap-y-2 p-4 ${r.status !== "confirmed" ? "opacity-50" : ""}`}>
+                <div className="font-display text-lg tabular-nums sm:w-24">{fmtTime(new Date(r.starts_at))}</div>
+                <span className="chip ml-auto sm:order-1 sm:ml-0">{dicts[lang].manage.status[r.status] ?? r.status}</span>
+                <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
                   <div className="font-medium">{r.customer_name}</div>
                   <div className="text-sm">{r.service_names}</div>
                   <div className="text-sm text-muted"><a href={`tel:${r.customer_phone}`} className="hover:text-ink">{r.customer_phone}</a>{!filter && `, ${a("with")} ${staff[r.staff_id] ?? "?"}`}</div>
@@ -364,10 +365,11 @@ function Bookings({ filter }: { filter?: string }) {
                   {!!r.flags?.length && r.status === "confirmed" && <div className="mt-1 flex flex-wrap items-center gap-2">{r.flags.map((f) => <span key={f} className="chip !border-accent !text-accent">{a("Check")}: {a(FLAG[f] ?? f)}</span>)}{r.flags.includes("new_client") && <button onClick={() => calledOk(r)} className="text-sm text-accent underline underline-offset-4">{a("Called, OK")}</button>}</div>}
                   {(r.member_id || !!Number(r.discount)) && <div className="mt-1 flex flex-wrap gap-2">{r.member_id && <span className="chip">{a("Club member")}</span>}{!!Number(r.discount) && <span className="chip !border-accent !text-accent">{a("Deal: {0} off, pays {1}", eur(Number(r.discount)), eur(Number(r.price) - Number(r.discount)))}</span>}</div>}
                 </div>
-                <span className="chip">{dicts[lang].manage.status[r.status] ?? r.status}</span>
-                {r.status === "confirmed" && new Date(r.starts_at) < new Date() && <button onClick={() => setStatus(r.id, "done")} className="btn-ghost !px-4 !py-2 text-sm">{a("Done")}{r.member_id ? ` ${a("(adds stamp)")}` : ""}</button>}
-                {r.status === "confirmed" && <button onClick={() => setStatus(r.id, "cancelled")} className="text-sm text-muted hover:text-ink">{a("Cancel")}</button>}
-                {r.status === "confirmed" && new Date(r.starts_at) < new Date() && <button onClick={() => setStatus(r.id, "no_show")} className="text-sm text-muted hover:text-ink">{a("No-show")}</button>}
+                {r.status === "confirmed" && <div className="flex basis-full flex-wrap items-center gap-x-5 gap-y-2 sm:order-2 sm:basis-auto sm:gap-x-4">
+                  {new Date(r.starts_at) < new Date() && <button onClick={() => setStatus(r.id, "done")} className="btn-ghost !px-4 !py-2 text-sm">{a("Done")}{r.member_id ? ` ${a("(adds stamp)")}` : ""}</button>}
+                  <button onClick={() => setStatus(r.id, "cancelled")} className="py-2 text-sm text-muted hover:text-ink">{a("Cancel")}</button>
+                  {new Date(r.starts_at) < new Date() && <button onClick={() => setStatus(r.id, "no_show")} className="py-2 text-sm text-muted hover:text-ink">{a("No-show")}</button>}
+                </div>}
               </div>
             ))}
           </div>
@@ -413,7 +415,7 @@ function TeamAdmin() {
         <div key={s.id} className="card flex flex-wrap items-center gap-4 p-4">
           <Avatar name={s.name} src={s.photo_url} size={44} />
           <div className="min-w-0 flex-1"><div className="font-medium">{s.name}</div><div className="truncate text-sm text-muted">{s.email || a("no email yet")}</div></div>
-          <input className="input !w-56 !py-2 text-sm" defaultValue={s.email ?? ""} placeholder={a("email")} onBlur={(e) => e.target.value !== (s.email ?? "") && patch(s.id, { email: e.target.value.toLowerCase() })} />
+          <input className="input !w-full !py-2 text-sm lg:!w-56" defaultValue={s.email ?? ""} placeholder={a("email")} onBlur={(e) => e.target.value !== (s.email ?? "") && patch(s.id, { email: e.target.value.toLowerCase() })} />
           {s.email && <button type="button" onClick={() => invite(s)} className="btn-ghost !px-3 !py-2 text-sm">{a("Send invite")}</button>}
           <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={!!s.is_admin} onChange={(e) => patch(s.id, { is_admin: e.target.checked })} /> {a("Admin")}</label>
           <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={s.listed !== false} onChange={(e) => patch(s.id, { listed: e.target.checked })} /> {a("On website")}</label>
@@ -434,19 +436,21 @@ function ServicesAdmin() {
   return (
     <div className="grid gap-3">
       {rows.map((s) => (
-        <div key={s.id} className="card grid gap-3 p-4 sm:grid-cols-[1.4fr_110px_90px_90px_auto] sm:items-center">
+        <div key={s.id} className="card grid gap-3 p-4 lg:grid-cols-[1.4fr_130px_90px_90px_auto] lg:items-center">
           <div className="grid gap-2">
             <input className="input !py-2 font-medium" defaultValue={s.name} onBlur={(e) => patch(s.id, { name: e.target.value })} />
             <input className="input !py-2 text-sm" defaultValue={s.description} onBlur={(e) => patch(s.id, { description: e.target.value })} />
           </div>
-          <select className="input !py-2 text-sm" defaultValue={s.category} onChange={(e) => patch(s.id, { category: e.target.value })}>
+          <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-[1fr_100px_100px_auto] lg:contents">
+          <select className="input col-span-2 !py-2 text-sm sm:col-span-1" defaultValue={s.category} onChange={(e) => patch(s.id, { category: e.target.value })}>
             {Array.from(new Set(["Μανικιούρ", "Πεντικιούρ", "Extra", s.category])).map((x) => <option key={x}>{x}</option>)}
           </select>
           <label className="text-xs text-muted">{a("€")}<input type="number" className="input !py-2" defaultValue={s.price} onBlur={(e) => patch(s.id, { price: Number(e.target.value) })} /></label>
           <label className="text-xs text-muted">{a("min")}<input type="number" step={5} className="input !py-2" defaultValue={s.duration} onBlur={(e) => patch(s.id, { duration: Number(e.target.value) })} /></label>
-          <div className="flex gap-3 text-sm">
+          <div className="col-span-2 flex gap-4 py-2 text-sm sm:col-span-1 lg:gap-3 lg:py-0">
             <label className="flex items-center gap-1"><input type="checkbox" checked={!!s.popular} onChange={(e) => patch(s.id, { popular: e.target.checked })} />{a("Popular")}</label>
             <label className="flex items-center gap-1"><input type="checkbox" checked={s.active} onChange={(e) => patch(s.id, { active: e.target.checked })} />{a("Shown")}</label>
+          </div>
           </div>
         </div>
       ))}
@@ -527,7 +531,7 @@ function ProductsAdmin({ uid }: { uid: string }) {
       <p className="text-sm text-muted">{a("Products show in the website shop. Customers reserve them and pay at the studio; reservations appear under Shop orders.")}</p>
       {msg && <p className="text-sm text-accent">{msg}</p>}
       {rows.map((p) => (
-        <div key={p.id} className="card grid gap-3 p-4 sm:grid-cols-[96px_1fr_150px_100px_auto] sm:items-center">
+        <div key={p.id} className="card grid grid-cols-[96px_1fr] gap-3 p-4 lg:grid-cols-[96px_1fr_150px_100px_auto] lg:items-center">
           <label className="relative block w-24 cursor-pointer" title={a("Change photo")}>
             <ProductImage p={p} small className="!rounded-xl" />
             <span className="absolute inset-x-1 bottom-1 rounded-md bg-surface/90 py-0.5 text-center text-[11px]">{a("Photo")}</span>
@@ -538,13 +542,15 @@ function ProductsAdmin({ uid }: { uid: string }) {
             <input className="input !py-2 text-sm" placeholder={a("Brand")} defaultValue={p.brand} onBlur={(e) => e.target.value !== p.brand && patch(p.id, { brand: e.target.value })} />
             <input className="input !py-2 text-sm" placeholder={a("Short description")} defaultValue={p.description} onBlur={(e) => e.target.value !== p.description && patch(p.id, { description: e.target.value })} />
           </div>
+          <div className="col-span-full grid grid-cols-[1fr_110px] items-end gap-3 sm:grid-cols-[1fr_110px_auto] lg:contents">
           <select className="input !py-2 text-sm" defaultValue={p.category} onChange={(e) => patch(p.id, { category: e.target.value })}>
             {cats.map((x) => <option key={x}>{x}</option>)}
           </select>
           <label className="text-xs text-muted">{a("€")}<input type="number" step="0.1" className="input !py-2" defaultValue={p.price} onBlur={(e) => { const v = e.target.value.trim(); const n = Number(v); if (!v || !(n > 0)) { e.target.value = String(p.price); return; } if (n !== Number(p.price)) patch(p.id, { price: n }); }} /></label>
-          <div className="flex gap-3 text-sm sm:flex-col sm:gap-1">
+          <div className="col-span-2 flex gap-4 py-2 text-sm sm:col-span-1 lg:flex-col lg:gap-1 lg:py-0">
             <label className="flex items-center gap-1"><input type="checkbox" checked={p.in_stock} onChange={(e) => patch(p.id, { in_stock: e.target.checked })} />{a("In stock")}</label>
             <label className="flex items-center gap-1"><input type="checkbox" checked={p.active !== false} onChange={(e) => patch(p.id, { active: e.target.checked })} />{a("Shown")}</label>
+          </div>
           </div>
         </div>
       ))}

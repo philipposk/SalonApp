@@ -76,7 +76,7 @@ export function EffectsAdmin({ mode, onOpen, onClose }: { mode: "closed" | "open
   // On phones the controls are a bottom sheet on top of everything, so the page above stays in view.
   const phone = typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches;
   const sheet = (
-        <section id="effects" className="card grid w-full max-w-xl gap-5 p-5 max-sm:!fixed max-sm:inset-x-2 max-sm:bottom-2 max-sm:z-50 max-sm:max-h-[54vh] max-sm:!overflow-y-auto max-sm:shadow-xl" style={{ background: "rgb(var(--surface) / .92)" }}>
+        <section id="effects" className="card grid w-full max-w-xl gap-5 p-5 max-sm:!fixed max-sm:inset-x-2 max-sm:bottom-2 max-sm:z-50 max-sm:max-h-[54vh] max-sm:!overflow-y-auto max-sm:shadow-xl" style={{ background: "rgb(var(--surface) / .97)" }}>
           <div>
             <div className="flex items-center justify-between gap-3"><h2 className="font-display text-xl">{a("Effects")}</h2><button className="btn-ghost !px-4 !py-1.5 text-sm" onClick={onClose}>{a("Done")}</button></div>
             <p className="mt-1 text-sm text-muted max-sm:hidden">{a("What falls and floats over the home page. Tap to switch on or off. You see it on this page straight away, and it saves by itself.")}</p>
