@@ -50,6 +50,15 @@ export type SalonSettings = {
   default_theme: string;
   club?: Partial<import("./club").ClubCfg>;
   verify_email?: boolean; // admin switch: email code before a website booking counts
+  tryon?: TryOnCfg; // nail try-on: hand retouch
+};
+
+/** Hand retouch ("beautify") in the nail try-on. `user` shows visitors a switch; level is 0-100. */
+export type TryOnCfg = { beautify?: "on" | "off" | "user"; level?: number; animated?: boolean };
+export const tryOnCfg = (s?: { tryon?: TryOnCfg }) => {
+  const t = s?.tryon ?? {};
+  const level = typeof t.level === "number" && isFinite(t.level) ? Math.max(0, Math.min(100, t.level)) : 60;
+  return { beautify: t.beautify === "off" || t.beautify === "user" ? t.beautify : ("on" as const), level, animated: !!t.animated };
 };
 
 export type Busy = { staff_id: string; starts_at: string; ends_at: string };
