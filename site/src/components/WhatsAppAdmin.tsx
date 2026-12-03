@@ -1,0 +1,69 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { sb } from "@/lib/supabase";
+
+// Admin > WhatsApp: link your phone to the salon's WhatsApp assistant with a one-time code,
+// see which numbers are linked, and unlink one. Only admins see this tab.
+const BOT = (process.env.NEXT_PUBLIC_WA_NUMBER || "").replace(/\D/g, "");
+
+type Linked = { phone: string; staff_id: string; staff_name: string; linked_at: string };
+
+export function WhatsAppAdmin() {
+  const c = sb()!;
+  const [rows, setRows] = useState<Linked[] | null>(null);
+  const [code, setCode] = useState("");
+  const [err, setErr] = useState("");
+  const load = useCallback(() => {
+    c.rpc("site_wa_admin_list").then(({ data, error }) => { if (error) setErr("Couldn't load the linked numbers."); setRows((data as Linked[]) ?? []); });
+  }, [c]);
+  useEffect(() => { load(); }, [load]);
+
+  const newCode = async () => {
+    setErr("");
+    const { data, error } = await c.rpc("site_wa_link_code");
+    if (error || !data) { setErr("Couldn't make a code. Are you signed in as an admin?"); return; }
+    setCode(String(data));
+  };
+  const remove = async (phone: string) => {
+    if (!confirm(`Unlink +${phone}? It will stop getting answers.`)) return;
+    const { error } = await c.rpc("site_wa_admin_remove", { p_phone: phone });
+    if (error) setErr("Couldn't unlink it."); else load();
+  };
+
+  return (
+    <div className="grid max-w-2xl gap-6 text-sm">
+      <section className="card grid gap-3 p-6">
+        <h2 className="font-display text-xl">WhatsApp assistant</h2>
+        <p className="text-muted">
+          Ask about bookings, the schedule, clients, Emily Club, revenue and the shop from WhatsApp, in Greek or English.
+          It only answers numbers linked here. It reads the data; to cancel a booking, mark a no-show or change stock it asks you to press Yes first.
+        </p>
+        {!code ? (
+          <button onClick={newCode} className="btn-primary w-fit">Link my phone</button>
+        ) : (
+          <div className="grid gap-2 rounded-xl border border-line p-4">
+            <p>Send this code from your phone{BOT ? <> to <span className="font-medium">+{BOT}</span></> : " to the salon's WhatsApp number"} within 15 minutes:</p>
+            <p className="font-display text-3xl tracking-[0.3em]">{code}</p>
+            {BOT && <a className="btn-primary w-fit" href={`https://wa.me/${BOT}?text=${encodeURIComponent(code)}`} target="_blank" rel="noreferrer">Open WhatsApp</a>}
+            <button onClick={() => { setCode(""); load(); }} className="btn-ghost w-fit">Done, refresh the list</button>
+          </div>
+        )}
+        {err && <p className="text-red-600">{err}</p>}
+      </section>
+      <section className="card grid gap-3 p-6">
+        <h3 className="font-medium">Linked numbers</h3>
+        {rows === null ? <p className="text-muted">Loading…</p> : rows.length === 0 ? <p className="text-muted">None yet.</p> : (
+          <ul className="grid gap-2">
+            {rows.map((r) => (
+              <li key={r.phone} className="flex items-center justify-between gap-3 rounded-xl border border-line px-4 py-3">
+                <span><span className="font-medium">+{r.phone}</span> <span className="text-muted">· {r.staff_name} · {new Date(r.linked_at).toLocaleDateString()}</span></span>
+                <button onClick={() => remove(r.phone)} className="btn-ghost">Unlink</button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}
