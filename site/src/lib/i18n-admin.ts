@@ -218,6 +218,14 @@ const el: Record<string, string> = {
   "Legal details (shown on the Terms and Privacy pages)": "Νομικά στοιχεία (εμφανίζονται στους Όρους χρήσης και στο Απόρρητο)",
   "Fill these in as they appear on your receipts. Empty lines are left out of the pages.": "Συμπληρώστε τα όπως εμφανίζονται στις αποδείξεις σας. Ό,τι μένει κενό δεν εμφανίζεται.",
   "Company name (as registered)": "Επωνυμία επιχείρησης", "Tax number (ΑΦΜ)": "ΑΦΜ", "Tax office (ΔΟΥ)": "ΔΟΥ", "GEMI number (ΓΕΜΗ)": "Αριθμός ΓΕΜΗ", "Email for privacy requests": "Email για θέματα δεδομένων",
+  // simple mode, desk, new clients, poster
+  "Simple mode": "Απλή λειτουργία",
+  "Keeps the site to booking, prices, the team, your work and the nail try-on. The shop, Emily Club, gift cards and hair try-on are hidden until you switch this off. Nothing is deleted.":
+    "Η σελίδα δείχνει μόνο ραντεβού, τιμές, την ομάδα, τις δουλειές σας και τη δοκιμή νυχιών. Το κατάστημα, το Emily Club, οι δωροκάρτες και η δοκιμή μαλλιών κρύβονται μέχρι να το απενεργοποιήσετε. Δεν διαγράφεται τίποτα.",
+  "Print a QR poster for the shop (opens the booking page)": "Εκτυπώστε αφίσα με QR για το κατάστημα (ανοίγει τη σελίδα ραντεβού)",
+  "Open today's schedule": "Το πρόγραμμα της ημέρας",
+  "Called, OK": "Πήραμε τηλέφωνο, εντάξει",
+  "new client, call to confirm": "νέα πελάτισσα, πάρτε τηλέφωνο να επιβεβαιώσετε",
 };
 
 // In English the theme side reads plainly.

@@ -7,7 +7,7 @@ import { hasBackend, sb } from "@/lib/supabase";
 import { dayKey, fmtDay, fmtTime } from "@/lib/slots";
 import dynamic from "next/dynamic";
 import { nailArts, nailCharms, nailLengths, nailShapes } from "@/lib/tryon";
-import { tryOnCfg, type Product, type SalonSettings, type Service, type Staff, type TryOnCfg, type WeekHours } from "@/lib/types";
+import { isSimple, tryOnCfg, type Product, type SalonSettings, type Service, type Staff, type TryOnCfg, type WeekHours } from "@/lib/types";
 import { eur } from "@/lib/money";
 import { dicts, locale } from "@/lib/i18n";
 import { nameOf, tryonDicts } from "@/lib/tryonText";
@@ -137,7 +137,10 @@ function Portal({ session, services }: { session: Session; services: Service[] }
           <Avatar name={me.name} src={me.photo_url} size={56} />
           <div><div className="text-sm text-muted">{a("Hi,")}</div><div className="font-display text-3xl">{me.name}</div></div>
         </div>
-        <button onClick={() => c.auth.signOut()} className="btn-ghost">{a("Sign out")}</button>
+        <div className="flex flex-wrap items-center gap-3">
+          <a href="/staff/today" className="btn-primary">{a("Open today's schedule")}</a>
+          <button onClick={() => c.auth.signOut()} className="btn-ghost">{a("Sign out")}</button>
+        </div>
       </div>
       <TabBar tabs={tabs} tab={tab} onPick={setTab} />
       <div className="mt-8">
@@ -323,7 +326,7 @@ export function ProfileEditor({ staff, services, uid, onSave }: { staff: Staff; 
 }
 
 // Same flags as the booking page hints (lib/checks.ts); set by the database when the booking is made.
-const FLAG: Record<string, string> = { two_mani: "two manicures", two_pedi: "two pedicures", two_same: "two similar services", extra_no_colour: "French or nail art without polish", two_removals: "two removals", remove_and_fill: "removal and refill together", same_day: "second booking that day" };
+const FLAG: Record<string, string> = { two_mani: "two manicures", two_pedi: "two pedicures", two_same: "two similar services", extra_no_colour: "French or nail art without polish", two_removals: "two removals", remove_and_fill: "removal and refill together", same_day: "second booking that day", new_client: "new client, call to confirm" };
 function Bookings({ filter }: { filter?: string }) {
   const a = useA();
   const lang = useLang();
@@ -334,11 +337,13 @@ function Bookings({ filter }: { filter?: string }) {
     let q = c.from("site_bookings").select("*").gte("starts_at", new Date(Date.now() - 86400000).toISOString()).order("starts_at").limit(300);
     if (filter) q = q.eq("staff_id", filter);
     const [{ data }, { data: st }] = await Promise.all([q, c.from("site_staff_public").select("id,name")]);
-    setRows((data as BookingRow[]) ?? []);
+    setRows(((data as (BookingRow & { kind?: string })[]) ?? []).filter((r) => r.kind !== "block")); // time off shows on the desk view, not here
     setStaff(Object.fromEntries((st ?? []).map((s: { id: string; name: string }) => [s.id, s.name])));
   }, [c, filter]);
   useEffect(() => { load(); }, [load]);
   async function setStatus(id: string, status: string) { await c.from("site_bookings").update({ status }).eq("id", id); load(); }
+  // New clients from the website: the salon calls once, then clears the mark.
+  async function calledOk(r: BookingRow) { await c.from("site_bookings").update({ flags: (r.flags ?? []).filter((f) => f !== "new_client") }).eq("id", r.id); load(); }
   if (!rows) return <Loading />;
   if (!rows.length) return <p className="text-muted">{a("No upcoming bookings.")}</p>;
   const byDay = rows.reduce<Record<string, BookingRow[]>>((m, r) => { const k = dayKey(new Date(r.starts_at)); (m[k] ||= []).push(r); return m; }, {});
@@ -356,7 +361,7 @@ function Bookings({ filter }: { filter?: string }) {
                   <div className="text-sm">{r.service_names}</div>
                   <div className="text-sm text-muted"><a href={`tel:${r.customer_phone}`} className="hover:text-ink">{r.customer_phone}</a>{!filter && `, ${a("with")} ${staff[r.staff_id] ?? "?"}`}</div>
                   {r.notes && <div className="text-sm italic text-muted">“{r.notes}”</div>}
-                  {!!r.flags?.length && r.status === "confirmed" && <div className="mt-1 flex flex-wrap gap-2">{r.flags.map((f) => <span key={f} className="chip !border-accent !text-accent">{a("Check")}: {a(FLAG[f] ?? f)}</span>)}</div>}
+                  {!!r.flags?.length && r.status === "confirmed" && <div className="mt-1 flex flex-wrap items-center gap-2">{r.flags.map((f) => <span key={f} className="chip !border-accent !text-accent">{a("Check")}: {a(FLAG[f] ?? f)}</span>)}{r.flags.includes("new_client") && <button onClick={() => calledOk(r)} className="text-sm text-accent underline underline-offset-4">{a("Called, OK")}</button>}</div>}
                   {(r.member_id || !!Number(r.discount)) && <div className="mt-1 flex flex-wrap gap-2">{r.member_id && <span className="chip">{a("Club member")}</span>}{!!Number(r.discount) && <span className="chip !border-accent !text-accent">{a("Deal: {0} off, pays {1}", eur(Number(r.discount)), eur(Number(r.price) - Number(r.discount)))}</span>}</div>}
                 </div>
                 <span className="chip">{dicts[lang].manage.status[r.status] ?? r.status}</span>
@@ -585,6 +590,11 @@ function SalonAdmin() {
           ))}
         </div>
       </fieldset>
+      <label className="flex items-start gap-3 rounded-xl border border-accent/40 bg-soft/50 p-4 text-sm">
+        <input type="checkbox" className="mt-1" checked={isSimple(s)} onChange={(e) => { setS({ ...s, simple: e.target.checked }); setSaved(false); }} />
+        <span><span className="font-medium">{a("Simple mode")}</span><br /><span className="text-muted">{a("Keeps the site to booking, prices, the team, your work and the nail try-on. The shop, Emily Club, gift cards and hair try-on are hidden until you switch this off. Nothing is deleted.")}</span></span>
+      </label>
+      <a href="/staff/poster" target="_blank" rel="noreferrer" className="justify-self-start text-sm text-accent underline underline-offset-4">{a("Print a QR poster for the shop (opens the booking page)")}</a>
       <label className="flex items-start gap-3 rounded-xl border border-line p-4 text-sm">
         <input type="checkbox" className="mt-1" checked={!!s.verify_email} onChange={(e) => { setS({ ...s, verify_email: e.target.checked }); setSaved(false); }} />
         <span><span className="font-medium">{a("Email code for online bookings")}</span><br /><span className="text-muted">{a("When on, customers must give an email and type the code we send them before the booking counts. Fake phone numbers and booking limits are always checked either way.")}</span></span>

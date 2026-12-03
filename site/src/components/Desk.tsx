@@ -1,0 +1,738 @@
+"use client";
+// The front-desk tablet: today's appointment book, one column per person working.
+// Opens at /staff/today (or /desk). Reads and writes the same bookings as Admin > bookings.
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { Session } from "@supabase/supabase-js";
+import { hasBackend, sb } from "@/lib/supabase";
+import { athens, canDo, fmtDate, fmtDay, fmtTime, intersect, slotsForDay, tzParts } from "@/lib/slots";
+import type { Busy, DayHours, SalonSettings, Service, Staff } from "@/lib/types";
+import { eur } from "@/lib/money";
+import { Avatar } from "./Avatar";
+import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, CloseIcon, PhoneIcon, PlusIcon } from "./Icons";
+
+type Row = {
+  id: string; staff_id: string; starts_at: string; ends_at: string; customer_name: string; customer_phone: string;
+  notes: string | null; status: string; service_names: string; price?: number | null; discount?: number | null;
+  member_id?: string | null; flags?: string[];
+  kind?: string; // "block" = time a team member is not available (no client)
+};
+type Ymd = { y: number; m: number; d: number };
+type Draft = { staffId?: string; min?: number };
+
+// Same wording as Admin > bookings.
+const FLAG: Record<string, string> = { two_mani: "two manicures", two_pedi: "two pedicures", two_same: "two similar services", extra_no_colour: "French or nail art without polish", two_removals: "two removals", remove_and_fill: "removal and refill together", same_day: "second booking that day", new_client: "First booking from this number: call once to check it's real" };
+const REFRESH_MS = 30000;
+
+const ymd = (date: Date): Ymd => { const p = tzParts(date); return { y: p.y, m: p.m, d: p.d }; };
+const noon = (k: Ymd, add = 0) => athens(k.y, k.m, k.d + add, 12);
+const keyOf = (k: Ymd) => `${k.y}-${k.m}-${k.d}`;
+const minOf = (date: Date) => { const p = tzParts(date); return p.h * 60 + p.min; };
+const toMin = (hhmm: string) => { const [h, m] = hhmm.split(":").map(Number); return h * 60 + m; };
+const clock = (n: number) => `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
+const hasPhone = (p: string) => p.replace(/\D/g, "").length >= 6;
+const isBlock = (r: Row) => r.kind === "block";
+const pays = (r: Row) => Number(r.price ?? 0) - Number(r.discount ?? 0);
+
+export function Desk({ services, staff, settings }: { services: Service[]; staff: Staff[]; settings: SalonSettings }) {
+  const [session, setSession] = useState<Session | null>(null);
+  // Nothing is drawn on the server: the clock and "now" line must come from the tablet itself.
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const c = sb(); if (!c) { setReady(true); return; }
+    c.auth.getSession().then(({ data }) => { setSession(data.session); setReady(true); });
+    const { data } = c.auth.onAuthStateChange((_e, s) => setSession(s));
+    return () => data.subscription.unsubscribe();
+  }, []);
+  // The desk covers the whole screen, so the page behind it must not scroll.
+  useEffect(() => { const o = document.body.style.overflow; document.body.style.overflow = "hidden"; return () => { document.body.style.overflow = o; }; }, []);
+
+  return (
+    <div className="fixed inset-0 z-[80] flex flex-col bg-bg text-ink">
+      {!ready ? <Notice title="Loading…" />
+        : hasBackend && !session ? (
+          <Notice title="Sign in to open the desk" text="This screen is for the salon team. Sign in once on this tablet and it stays signed in.">
+            <a href="/admin" className="btn-primary !px-8 !py-4 !text-base">Sign in</a>
+          </Notice>
+        ) : <Board services={services} staff={staff} settings={settings} email={session?.user.email ?? null} />}
+    </div>
+  );
+}
+
+function Notice({ title, text, children }: { title: string; text?: string; children?: React.ReactNode }) {
+  return (
+    <div className="m-auto max-w-lg p-8 text-center">
+      <h1 className="font-display text-4xl">{title}</h1>
+      {text && <p className="mt-4 text-lg text-muted">{text}</p>}
+      {children && <div className="mt-8 flex flex-wrap justify-center gap-3">{children}</div>}
+    </div>
+  );
+}
+
+// ---------- Sample day, used only when the site runs without a database ----------
+const DEMO_NAMES = ["Κατερίνα Π.", "Δήμητρα Α.", "Sofia M.", "Ελένη Κ.", "Ιωάννα Τ.", "Anna R.", "Μαρία Λ.", "Χριστίνα Β.", "Νίκη Σ.", "Βάσω Γ.", "Olga D.", "Γεωργία Μ."];
+function demoDay(k: Ymd, staff: Staff[], services: Service[], hours: DayHours[]): Row[] {
+  const dow = tzParts(noon(k)).dow, out: Row[] = [], now = Date.now();
+  staff.forEach((s, i) => {
+    const h = intersect(hours[dow], s.hours?.[dow] ?? null); if (!h) return;
+    let t = toMin(h.open) + [0, 30, 60][i % 3];
+    for (let j = 0; j < 6; j++) {
+      const sv = services[(i * 5 + j * 2 + k.d) % services.length];
+      const dur = Math.max(30, sv.duration);
+      if (t + dur > toMin(h.close)) break;
+      const st = athens(k.y, k.m, k.d, Math.floor(t / 60), t % 60), en = new Date(st.getTime() + dur * 60000);
+      const n = i * 4 + j;
+      out.push({
+        id: `demo-${keyOf(k)}-${i}-${j}`, staff_id: s.id, starts_at: st.toISOString(), ends_at: en.toISOString(),
+        customer_name: DEMO_NAMES[n % DEMO_NAMES.length], customer_phone: `69${String(40000000 + n * 1234567).slice(0, 8)}`,
+        notes: n % 5 === 1 ? "Θέλει κόκκινο, όπως την τελευταία φορά" : null, service_names: sv.name, price: sv.price,
+        status: en.getTime() < now - 20 * 60000 ? (n % 7 === 3 ? "no_show" : "done") : "confirmed",
+        member_id: n % 3 === 0 ? "demo-member" : null, discount: n % 6 === 2 ? 5 : null, flags: n % 6 === 4 ? ["same_day"] : [],
+      });
+      t += dur + [15, 0, 45, 30][(i + j) % 4];
+    }
+  });
+  return out;
+}
+
+// ---------- The board ----------
+function Board({ services, staff, settings, email }: { services: Service[]; staff: Staff[]; settings: SalonSettings; email: string | null }) {
+  const demo = !hasBackend;
+  const [now, setNow] = useState(() => new Date());
+  const [picked, setPicked] = useState<Ymd | null>(null); // null = today, and it follows the calendar overnight
+  const today = ymd(now);
+  const day = picked ?? today;
+  const isToday = keyOf(day) === keyOf(today);
+  const dayId = keyOf(day);
+
+  const [rows, setRows] = useState<Row[] | null>(null);
+  const [busy, setBusy] = useState<Busy[]>([]);
+  const [team, setTeam] = useState<Staff[]>(staff);
+  const [me, setMe] = useState<Staff | null | undefined>(demo ? null : undefined);
+  const [offline, setOffline] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [blocking, setBlocking] = useState(false);
+  const [showCancelled, setShowCancelled] = useState(false);
+  const [toast, setToast] = useState("");
+  const demoStore = useRef(new Map<string, Row[]>());
+  const req = useRef(0);
+
+  const say = useCallback((t: string) => { setToast(t); window.setTimeout(() => setToast((x) => (x === t ? "" : x)), 5000); }, []);
+
+  // Who is signed in, and any team member who is not on the public team list.
+  useEffect(() => {
+    const c = sb(); if (!c) return;
+    c.from("site_staff").select("*").order("sort").then(({ data }) => {
+      const all = ((data as Staff[]) ?? []).filter((s) => s.active !== false);
+      setMe(all.find((s) => (s.email ?? "").toLowerCase() === (email ?? "").toLowerCase()) ?? null);
+      setTeam((t) => [...t, ...all.filter((s) => !t.some((x) => x.id === s.id))]);
+    });
+  }, [email]);
+
+  const load = useCallback(async () => {
+    const [y, m, d] = dayId.split("-").map(Number);
+    const mine = ++req.current;
+    const c = sb();
+    if (!c) {
+      if (!demoStore.current.has(dayId)) demoStore.current.set(dayId, demoDay({ y, m, d }, staff, services, settings.hours));
+      const list = [...demoStore.current.get(dayId)!].sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+      setRows(list); setBusy(list.filter((r) => r.status === "confirmed"));
+      return;
+    }
+    const from = athens(y, m, d).toISOString(), to = athens(y, m, d + 1).toISOString();
+    const [b, z] = await Promise.all([
+      c.from("site_bookings").select("*").gte("starts_at", from).lt("starts_at", to).order("starts_at"),
+      c.rpc("site_busy", { range_start: from, range_end: to }),
+    ]);
+    if (mine !== req.current) return; // the day changed while this was loading
+    if (b.error) { setOffline(true); return; }
+    setOffline(false); setRows((b.data as Row[]) ?? []); setBusy((z.data as Busy[]) ?? []);
+  }, [dayId, staff, services, settings.hours]);
+
+  useEffect(() => { setRows(null); setOpenId(null); setShowCancelled(false); load(); }, [load]);
+  // Keep the clock and the bookings fresh while the tablet sits on the desk.
+  useEffect(() => {
+    const tick = () => { setNow(new Date()); load(); };
+    const id = window.setInterval(tick, REFRESH_MS);
+    const seen = () => { if (document.visibilityState === "visible") tick(); };
+    document.addEventListener("visibilitychange", seen); window.addEventListener("online", tick);
+    return () => { window.clearInterval(id); document.removeEventListener("visibilitychange", seen); window.removeEventListener("online", tick); };
+  }, [load]);
+  // Ask the tablet not to dim or lock while the desk is open (where the browser supports it).
+  useEffect(() => {
+    type Lock = { release: () => Promise<void> };
+    const nav = navigator as Navigator & { wakeLock?: { request: (t: "screen") => Promise<Lock> } };
+    let lock: Lock | null = null, gone = false;
+    const ask = () => { if (document.visibilityState === "visible") nav.wakeLock?.request("screen").then((l) => { if (gone) l.release(); else lock = l; }).catch(() => {}); };
+    ask(); document.addEventListener("visibilitychange", ask);
+    return () => { gone = true; document.removeEventListener("visibilitychange", ask); lock?.release().catch(() => {}); };
+  }, []);
+
+  async function setStatus(r: Row, status: string) {
+    const c = sb();
+    if (!c) { const list = demoStore.current.get(dayId) ?? []; demoStore.current.set(dayId, list.map((x) => (x.id === r.id ? { ...x, status } : x))); }
+    else {
+      const { error } = await c.from("site_bookings").update({ status }).eq("id", r.id);
+      if (error) { say(status === "confirmed" && error.message.includes("site_no_overlap") ? "Can't undo: that time now has another booking." : "That didn't save. Check the internet and try again."); return; }
+    }
+    setOpenId(null);
+    if (isBlock(r)) { say("Block removed. That time is free again."); load(); return; }
+    say({ done: `${r.customer_name}: done`, no_show: `${r.customer_name}: no-show`, cancelled: `${r.customer_name}: cancelled`, confirmed: `${r.customer_name}: back on the schedule` }[status] ?? "Saved");
+    load();
+  }
+
+  // New client from the website: after one call, the mark comes off.
+  async function calledOk(r: Row) {
+    const flags = (r.flags ?? []).filter((f) => f !== "new_client");
+    const c = sb();
+    if (!c) { const list = demoStore.current.get(dayId) ?? []; demoStore.current.set(dayId, list.map((x) => (x.id === r.id ? { ...x, flags } : x))); }
+    else {
+      const { error } = await c.from("site_bookings").update({ flags }).eq("id", r.id);
+      if (error) { say("That didn't save. Check the internet and try again."); return; }
+    }
+    say(`${r.customer_name}: checked`); load();
+  }
+
+  async function book(b: { serviceIds: string[]; staffId: string | null; start: Date; name: string; phone: string; notes: string }): Promise<string | undefined> {
+    const chosen = services.filter((s) => b.serviceIds.includes(s.id));
+    const dur = chosen.reduce((a, s) => a + s.duration, 0);
+    const c = sb();
+    let who = b.staffId;
+    if (!c) {
+      const list = demoStore.current.get(dayId) ?? [];
+      const st = b.start.getTime(), en = st + dur * 60000;
+      const free = (id: string) => !list.some((r) => r.staff_id === id && r.status === "confirmed" && new Date(r.starts_at).getTime() < en && new Date(r.ends_at).getTime() > st);
+      who = who ?? staff.find((s) => free(s.id))?.id ?? null;
+      if (!who || !free(who)) return "That time was just taken. Pick another time.";
+      demoStore.current.set(dayId, [...list, { id: `demo-new-${st}-${who}`, staff_id: who, starts_at: b.start.toISOString(), ends_at: new Date(en).toISOString(), customer_name: b.name, customer_phone: b.phone || "-", notes: b.notes || null, status: "confirmed", service_names: chosen.map((s) => s.name).join(" + "), price: chosen.reduce((a, s) => a + s.price, 0), flags: [] }]);
+    } else {
+      // The same booking function the website uses, so the double-booking and opening-hours rules are the same.
+      const { data, error } = await c.rpc("site_book", { p_service_ids: b.serviceIds, p_staff_id: b.staffId, p_starts_at: b.start.toISOString(), p_name: b.name, p_phone: b.phone || "-", p_email: "", p_notes: b.notes });
+      if (error) {
+        const m = error.message;
+        return m.includes("slot_taken") ? "That time was just taken. Pick another time." : m.includes("outside_hours") ? "That is outside working hours. Pick another time." : m.includes("past") ? "That time has already passed. Pick a later time." : "The booking didn't save. Check the internet and try again.";
+      }
+      const row = Array.isArray(data) ? data[0] : data;
+      who = row?.staff_id ?? who;
+    }
+    setDraft(null);
+    say(`Booked: ${b.name}, ${fmtTime(b.start)} with ${team.find((s) => s.id === who)?.name ?? "the team"}`);
+    load();
+    return undefined;
+  }
+
+  // One-off time off (a free afternoon, a doctor's visit). Saved as a booking row marked "block", so the website sees it as busy.
+  async function block(b: { staffId: string; from: Date; to: Date; reason: string }): Promise<string | undefined> {
+    const taken = "A client is already booked in that time. Move or cancel that booking first, or pick other hours.";
+    const c = sb();
+    if (!c) {
+      const list = demoStore.current.get(dayId) ?? [];
+      if (list.some((r) => r.staff_id === b.staffId && r.status === "confirmed" && new Date(r.starts_at) < b.to && new Date(r.ends_at) > b.from)) return taken;
+      demoStore.current.set(dayId, [...list, { id: `demo-block-${b.from.getTime()}-${b.staffId}`, kind: "block", staff_id: b.staffId, starts_at: b.from.toISOString(), ends_at: b.to.toISOString(), customer_name: "Not available", customer_phone: "-", notes: b.reason || null, status: "confirmed", service_names: "", flags: [] }]);
+    } else {
+      const { error } = await c.rpc("site_block_time", { p_staff_id: b.staffId, p_from: b.from.toISOString(), p_to: b.to.toISOString(), p_reason: b.reason });
+      if (error) {
+        const m = error.message;
+        if (error.code === "PGRST202" || m.includes("site_block_time")) return "Blocking time isn't switched on yet: the database needs one update. Ask whoever looks after the website.";
+        return m.includes("slot_taken") ? taken : m.includes("forbidden") ? "You can only block your own time. Emily can block anyone's." : "That didn't save. Check the internet and try again.";
+      }
+    }
+    setBlocking(false);
+    say(`Blocked: ${nameOf(b.staffId)}, ${fmtTime(b.from)} to ${fmtTime(b.to)}`);
+    load();
+    return undefined;
+  }
+
+  const dow = tzParts(noon(day)).dow;
+  const shown = useMemo(() => (rows ?? []).filter((r) => r.status !== "cancelled"), [rows]);
+  const cancelled = useMemo(() => (rows ?? []).filter((r) => r.status === "cancelled" && !isBlock(r)), [rows]);
+  // Booked times we may not read in full (another person's client, for someone who is not an admin).
+  const hidden = useMemo(() => busy.filter((b) => !(rows ?? []).some((r) => r.staff_id === b.staff_id && r.starts_at === b.starts_at)), [busy, rows]);
+
+  const cols = useMemo(() => {
+    const ids = new Set([...shown.map((r) => r.staff_id), ...hidden.map((b) => b.staff_id)]);
+    const known = team.map((s) => ({ s, hours: intersect(settings.hours[dow], s.hours?.[dow] ?? null) })).filter((c) => c.hours || ids.has(c.s.id));
+    const unknown = [...ids].filter((id) => !team.some((s) => s.id === id)).map((id) => ({ s: { id, name: "Team member", photo_url: null } as Staff, hours: null as DayHours }));
+    return [...known, ...unknown];
+  }, [team, settings.hours, dow, shown, hidden]);
+
+  const [lo, hi] = useMemo(() => {
+    const starts = [...cols.filter((c) => c.hours).map((c) => toMin(c.hours!.open)), ...shown.map((r) => minOf(new Date(r.starts_at)))];
+    const ends = [...cols.filter((c) => c.hours).map((c) => toMin(c.hours!.close)), ...shown.map((r) => minOf(new Date(r.starts_at)) + (new Date(r.ends_at).getTime() - new Date(r.starts_at).getTime()) / 60000)];
+    if (!starts.length) return [600, 1200];
+    return [Math.floor(Math.min(...starts) / 60) * 60, Math.min(1440, Math.ceil(Math.max(...ends) / 60) * 60)];
+  }, [cols, shown]);
+
+  const open = openId ? (rows ?? []).find((r) => r.id === openId) ?? null : null;
+  const nameOf = (id: string) => team.find((s) => s.id === id)?.name ?? "the team";
+  const listed = useMemo(() => team.filter((s) => staff.some((x) => x.id === s.id)), [team, staff]);
+
+  if (me === undefined) return <Notice title="Loading…" />;
+  if (!demo && me === null) return (
+    <Notice title="Almost there" text={`${email} isn't on the team list yet. Ask Emily to add this email under Team, then sign in again.`}>
+      <a href="/admin" className="btn-ghost !px-8 !py-4 !text-base">Back to admin</a>
+    </Notice>
+  );
+
+  return (
+    <>
+      <header className="flex flex-wrap items-center gap-3 border-b border-line bg-surface px-4 py-3">
+        <DayNav day={day} isToday={isToday} today={today} onPick={(k) => setPicked(keyOf(k) === keyOf(today) ? null : k)} />
+        <span className="flex-1" />
+        {cancelled.length > 0 && <button onClick={() => setShowCancelled(true)} className="h-14 rounded-full px-4 text-base text-muted underline underline-offset-4">{cancelled.length} cancelled</button>}
+        <div className="px-2 text-3xl font-light tabular-nums" aria-label="Time now">{fmtTime(now)}</div>
+        <button onClick={() => setBlocking(true)} className="btn-ghost h-14 !px-6 !text-lg">Block time</button>
+        <button onClick={() => setDraft({})} className="btn-primary h-14 !px-7 !text-lg"><PlusIcon size={22} /> New booking</button>
+        <a href="/admin" aria-label="Close the desk and go to admin" className="btn-ghost h-14 w-14 !p-0"><CloseIcon size={22} /></a>
+      </header>
+
+      {demo && <Bar>Demo: these are sample bookings. Nothing you tap here is saved.</Bar>}
+      {offline && <Bar strong>No connection. Showing what was loaded last; it updates by itself when the internet is back.</Bar>}
+      {!demo && me && !me.is_admin && <Bar>Signed in as {me.name}: you see your own clients. Other people&apos;s times show as “Booked”. Sign in as an admin on this tablet to see everyone.</Bar>}
+
+      {rows === null ? <Notice title="Loading…" />
+        : cols.length === 0 ? (
+          <Notice title="Closed" text={`Nobody is working on ${fmtDay(noon(day), "en-GB")} and there are no bookings.`}>
+            {!isToday && <button onClick={() => setPicked(null)} className="btn-primary !px-8 !py-4 !text-base">Back to today</button>}
+          </Notice>
+        ) : (
+          <Grid cols={cols} rows={shown} hidden={hidden} lo={lo} hi={hi} now={now} isToday={isToday} dayId={dayId} step={settings.slot_step_minutes}
+            onOpen={(r) => setOpenId(r.id)} onEmpty={(staffId, min) => setDraft({ staffId: listed.some((s) => s.id === staffId) ? staffId : undefined, min })} />
+        )}
+
+      {open && isBlock(open) && <BlockDetails r={open} staffName={nameOf(open.staff_id)} onClose={() => setOpenId(null)} onRemove={() => setStatus(open, "cancelled")} />}
+      {blocking && <BlockTime day={day} today={today} isToday={isToday} staff={me && !me.is_admin ? team.filter((s) => s.id === me.id) : team} hours={settings.hours} step={settings.slot_step_minutes}
+        onPickDay={(k) => setPicked(keyOf(k) === keyOf(today) ? null : k)} onClose={() => setBlocking(false)} onBlock={block} />}
+      {open && !isBlock(open) && <Details r={open} staffName={nameOf(open.staff_id)} now={now} onClose={() => setOpenId(null)} onStatus={(s) => setStatus(open, s)} onCalled={() => calledOk(open)} />}
+      {showCancelled && (
+        <Drawer title="Cancelled" onClose={() => setShowCancelled(false)}>
+          <div className="grid gap-3">
+            {cancelled.map((r) => (
+              <div key={r.id} className="rounded-2xl border border-line p-4">
+                <div className="text-lg font-medium">{fmtTime(new Date(r.starts_at))} · {r.customer_name}</div>
+                <div className="text-muted">{r.service_names}, with {nameOf(r.staff_id)}</div>
+                {hasPhone(r.customer_phone) && <a href={`tel:${r.customer_phone}`} className="mt-1 inline-block text-accent underline underline-offset-4">{r.customer_phone}</a>}
+              </div>
+            ))}
+          </div>
+        </Drawer>
+      )}
+      {draft && <NewBooking draft={draft} day={day} today={today} isToday={isToday} now={now} services={services} staff={listed} settings={settings} busy={busy}
+        onPickDay={(k) => setPicked(keyOf(k) === keyOf(today) ? null : k)} onClose={() => setDraft(null)} onBook={book} />}
+      {toast && <div role="status" className="pointer-events-none fixed inset-x-0 top-24 z-[95] flex justify-center px-4"><div className="rounded-full bg-ink px-6 py-4 text-lg text-bg shadow-xl">{toast}</div></div>}
+    </>
+  );
+}
+
+function Bar({ children, strong }: { children: React.ReactNode; strong?: boolean }) {
+  return <div className={`border-b border-line px-5 py-2 text-base ${strong ? "bg-accent text-accent-ink" : "bg-soft text-ink"}`}>{children}</div>;
+}
+
+// Day switcher: back, the date (tap for a calendar), forward, and a way home to today.
+function DayNav({ day, today, isToday, onPick }: { day: Ymd; today: Ymd; isToday: boolean; onPick: (k: Ymd) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const diff = Math.round((noon(day).getTime() - noon(today).getTime()) / 86400000);
+  const label = diff === 0 ? "Today" : diff === 1 ? "Tomorrow" : diff === -1 ? "Yesterday" : fmtDate(noon(day), { weekday: "long" }, "en-GB");
+  const iso = `${day.y}-${String(day.m).padStart(2, "0")}-${String(day.d).padStart(2, "0")}`;
+  const arrow = "grid h-14 w-14 shrink-0 place-items-center rounded-full border border-line bg-surface active:bg-soft";
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <button className={arrow} aria-label="Previous day" onClick={() => onPick(ymd(noon(day, -1)))}><ArrowLeftIcon size={24} /></button>
+      <button className="relative h-14 min-w-[15rem] rounded-2xl border border-line bg-surface px-5 text-left active:bg-soft" aria-label="Pick a date"
+        onClick={() => { const el = input.current; if (!el) return; try { el.showPicker(); } catch { el.focus(); } }}>
+        <span className="block text-xl font-medium leading-tight">{label}</span>
+        <span className="block text-sm leading-tight text-muted">{fmtDate(noon(day), { weekday: diff >= -1 && diff <= 1 ? "long" : undefined, day: "numeric", month: "long" }, "en-GB")} · tap for calendar</span>
+        <input ref={input} type="date" tabIndex={-1} aria-hidden value={iso} className="pointer-events-none absolute bottom-0 left-4 h-0 w-0 opacity-0"
+          onChange={(e) => { const [y, m, d] = e.target.value.split("-").map(Number); if (y && m && d) onPick({ y, m, d }); }} />
+      </button>
+      <button className={arrow} aria-label="Next day" onClick={() => onPick(ymd(noon(day, 1)))}><ArrowRightIcon size={24} /></button>
+      {!isToday && <button className="btn-primary h-14 !px-6 !text-lg" onClick={() => onPick(today)}>Back to today</button>}
+    </div>
+  );
+}
+
+// ---------- The time grid ----------
+type Block = { key: string; start: number; end: number; row?: Row; lane: number; of: number };
+function layout(items: Omit<Block, "lane" | "of">[]): Block[] {
+  const ends: number[] = [];
+  const out = [...items].sort((a, b) => a.start - b.start || a.end - b.end).map((it) => {
+    let lane = ends.findIndex((e) => e <= it.start);
+    if (lane < 0) { lane = ends.length; ends.push(0); }
+    ends[lane] = it.end;
+    return { ...it, lane, of: 1 };
+  });
+  for (const a of out) a.of = 1 + Math.max(...out.filter((b) => b.start < a.end && b.end > a.start).map((b) => b.lane));
+  return out;
+}
+
+function Grid({ cols, rows, hidden, lo, hi, now, isToday, dayId, step, onOpen, onEmpty }: {
+  cols: { s: Staff; hours: DayHours }[]; rows: Row[]; hidden: Busy[]; lo: number; hi: number; now: Date; isToday: boolean; dayId: string; step: number;
+  onOpen: (r: Row) => void; onEmpty: (staffId: string, min: number) => void;
+}) {
+  const scroller = useRef<HTMLDivElement>(null);
+  const [room, setRoom] = useState(0);
+  useEffect(() => {
+    const el = scroller.current; if (!el) return;
+    const measure = () => setRoom(el.clientHeight);
+    measure(); const ro = new ResizeObserver(measure); ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const HEAD = 84, PAD = 14;
+  // The whole day fits the screen when it can; otherwise it scrolls, so a half-hour visit stays readable.
+  const scale = Math.max(1.8, room ? (room - HEAD - PAD * 2) / (hi - lo) : 0);
+  const nowMin = minOf(now);
+  const nowIn = isToday && nowMin >= lo && nowMin <= hi;
+  // Open on the current time: once per day shown, after the size is known.
+  const placed = useRef("");
+  useEffect(() => {
+    const el = scroller.current; if (!el || !room || placed.current === dayId) return;
+    placed.current = dayId;
+    el.scrollTop = isToday ? Math.max(0, (nowMin - lo) * scale - room / 3) : 0;
+  }, [room, dayId, isToday, nowMin, lo, scale]);
+
+  const y = (m: number) => PAD + (m - lo) * scale;
+  const hours: number[] = []; for (let m = lo; m <= hi; m += 60) hours.push(m);
+  const span = (r: { starts_at: string; ends_at: string }) => { const start = minOf(new Date(r.starts_at)); return { start, end: start + (new Date(r.ends_at).getTime() - new Date(r.starts_at).getTime()) / 60000 }; };
+
+  return (
+    <div ref={scroller} className="min-h-0 flex-1 overflow-auto overscroll-contain">
+      <div style={{ minWidth: 72 + cols.length * 230 }}>
+        {/* Who is working, and who they have now and next */}
+        <div className="sticky top-0 z-30 flex border-b border-line bg-bg" style={{ height: HEAD }}>
+          <div className="sticky left-0 z-10 w-[72px] shrink-0 bg-bg" />
+          {cols.map(({ s }) => {
+            const mine = rows.filter((r) => r.staff_id === s.id && r.status === "confirmed" && !isBlock(r));
+            const cur = isToday ? mine.find((r) => new Date(r.starts_at) <= now && new Date(r.ends_at) > now) : undefined;
+            const next = isToday ? mine.find((r) => new Date(r.starts_at) > now) : undefined;
+            const count = rows.filter((r) => r.staff_id === s.id && !isBlock(r)).length + hidden.filter((b) => b.staff_id === s.id).length;
+            return (
+              <div key={s.id} className="flex min-w-[230px] flex-1 basis-0 items-center gap-3 border-l border-line px-4">
+                <Avatar name={s.name} src={s.photo_url} size={48} className="shrink-0" />
+                <div className="min-w-0">
+                  <div className="truncate text-xl font-medium leading-tight">{s.name}</div>
+                  {!isToday ? <div className="truncate text-base text-muted">{count === 0 ? "No clients" : `${count} client${count > 1 ? "s" : ""}`}</div>
+                    : <>
+                      {cur && <div className="truncate text-base leading-snug">Now: <b className="font-semibold">{cur.customer_name}</b> <span className="text-muted">until {fmtTime(new Date(cur.ends_at))}</span></div>}
+                      {next ? <div className="truncate text-base leading-snug">Next: <b className="font-semibold text-accent">{fmtTime(new Date(next.starts_at))}</b> {next.customer_name}</div>
+                        : <div className="truncate text-base leading-snug text-muted">{cur ? "Nobody after that" : "No more clients today"}</div>}
+                    </>}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="relative flex" style={{ height: (hi - lo) * scale + PAD * 2 }}>
+          {/* Hour lines run under every column */}
+          {hours.map((m) => <div key={m} className="pointer-events-none absolute inset-x-0 border-t border-line" style={{ top: y(m) }} />)}
+          {hours.slice(0, -1).map((m) => <div key={m} className="pointer-events-none absolute inset-x-0 border-t border-dashed border-line/60" style={{ top: y(m + 30) }} />)}
+
+          <div className="sticky left-0 z-20 w-[72px] shrink-0 bg-bg">
+            {hours.map((m) => <div key={m} className="absolute right-3 -translate-y-1/2 text-lg tabular-nums text-muted" style={{ top: y(m) }}>{clock(m)}</div>)}
+          </div>
+
+          {cols.map(({ s, hours: h }) => {
+            const open = h ? [toMin(h.open), toMin(h.close)] : [lo, lo];
+            const blocks = layout([
+              ...rows.filter((r) => r.staff_id === s.id).map((r) => ({ key: r.id, row: r, ...span(r) })),
+              ...hidden.filter((b) => b.staff_id === s.id).map((b) => ({ key: `busy-${b.starts_at}`, ...span(b) })),
+            ]);
+            return (
+              <div key={s.id} className="relative min-w-[230px] flex-1 basis-0 border-l border-line">
+                {/* Outside this person's hours */}
+                {open[0] > lo && <div className="desk-off absolute inset-x-0" style={{ top: 0, height: y(open[0]) }} />}
+                {open[1] < hi && <div className="desk-off absolute inset-x-0 bottom-0" style={{ top: y(Math.max(open[1], lo)) }} />}
+                {/* Tap a free spot to book it */}
+                <button aria-label={`New booking with ${s.name}`} className="absolute inset-0 block w-full cursor-pointer active:bg-accent/5"
+                  onClick={(e) => { const box = e.currentTarget.getBoundingClientRect(); const m = lo + (e.clientY - box.top - PAD) / scale; onEmpty(s.id, Math.max(lo, Math.floor(m / step) * step)); }} />
+                {blocks.map((b) => {
+                  const top = y(b.start), height = Math.max(28, (b.end - b.start) * scale - 3);
+                  const style = { top, height, left: `calc(${(b.lane / b.of) * 100}% + 4px)`, width: `calc(${100 / b.of}% - 8px)` };
+                  if (!b.row) return <div key={b.key} style={style} className="absolute overflow-hidden rounded-xl border border-line bg-surface px-3 py-1 text-base text-muted"><span className="tabular-nums">{clock(b.start)}</span> Booked</div>;
+                  const r = b.row, st = r.status;
+                  if (isBlock(r)) return (
+                    <button key={b.key} style={style} onClick={() => onOpen(r)} className="desk-off absolute overflow-hidden rounded-xl border-2 border-line px-3 py-1 text-left text-[17px] leading-tight text-ink active:scale-[.99]">
+                      <span className="font-semibold tabular-nums">{clock(b.start)}</span> Not available{r.notes ? <span className="text-muted"> · {r.notes}</span> : null}
+                    </button>
+                  );
+                  const live = st === "confirmed" && isToday && b.start <= nowMin && b.end > nowMin;
+                  const late = st === "confirmed" && new Date(r.ends_at) < now; // finished but nobody marked it
+                  const two = height >= 50;
+                  return (
+                    <button key={b.key} style={style} onClick={() => onOpen(r)}
+                      className={`absolute overflow-hidden rounded-xl px-3 text-left transition active:scale-[.99] ${two ? "py-1.5" : "py-0.5"} ${st === "confirmed" ? `border-l-[6px] border-accent bg-soft text-ink shadow-sm ${live ? "ring-2 ring-accent" : ""}` : st === "no_show" ? "border-2 border-dashed border-line bg-bg text-muted" : "border border-line bg-surface text-muted"}`}>
+                      <div className="flex items-center gap-2 text-[17px] leading-tight">
+                        <span className="font-semibold tabular-nums">{clock(b.start)}</span>
+                        <span className={`min-w-0 flex-1 truncate font-medium ${st === "no_show" ? "line-through" : ""}`}>{r.customer_name}</span>
+                        {st === "done" && <CheckIcon size={18} className="shrink-0" />}
+                        {st === "no_show" && <span className="shrink-0 text-sm">No-show</span>}
+                        {late && <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-accent-ink">Done?</span>}
+                        {st === "confirmed" && !!r.flags?.length && <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full border border-accent text-xs font-bold text-accent" aria-label="Needs a check">!</span>}
+                      </div>
+                      {two && <div className="mt-0.5 truncate text-[15px] leading-tight opacity-80">{r.service_names}{r.member_id ? " · Club" : ""}</div>}
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })}
+
+          {nowIn && (
+            <div className="pointer-events-none absolute inset-x-0 z-20 flex items-center" style={{ top: y(nowMin), transform: "translateY(-50%)" }}>
+              <span className="sticky left-0 w-[72px] shrink-0 text-right"><span className="mr-1 rounded-full bg-accent px-2 py-1 text-base font-semibold tabular-nums text-accent-ink">{clock(nowMin)}</span></span>
+              <span className="h-[3px] flex-1 bg-accent" />
+            </div>
+          )}
+        </div>
+      </div>
+      <style>{`.desk-off{background-image:repeating-linear-gradient(135deg,rgb(var(--line)/.55) 0 2px,transparent 2px 10px);background-color:rgb(var(--soft)/.35)}`}</style>
+    </div>
+  );
+}
+
+// ---------- Side panel ----------
+function Drawer({ title, onClose, children, footer }: { title: React.ReactNode; onClose: () => void; children: React.ReactNode; footer?: React.ReactNode }) {
+  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-[90] flex justify-end" role="dialog" aria-modal>
+      <button aria-label="Close" className="absolute inset-0 bg-black/40" onClick={onClose} />
+      <div className="relative flex h-full w-full max-w-[480px] flex-col border-l border-line bg-surface shadow-2xl">
+        <div className="flex items-start gap-3 border-b border-line p-5">
+          <div className="min-w-0 flex-1 text-2xl font-medium leading-tight">{title}</div>
+          <button onClick={onClose} aria-label="Close" className="btn-ghost h-14 w-14 shrink-0 !p-0"><CloseIcon size={22} /></button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto p-5">{children}</div>
+        {footer && <div className="grid gap-3 border-t border-line p-5">{footer}</div>}
+      </div>
+    </div>
+  );
+}
+
+function Details({ r, staffName, now, onClose, onStatus, onCalled }: { r: Row; staffName: string; now: Date; onClose: () => void; onStatus: (s: string) => Promise<void>; onCalled: () => Promise<void> }) {
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const go = async (s: string) => { setBusy(true); await onStatus(s); setBusy(false); };
+  const started = new Date(r.starts_at) <= now;
+  const big = "h-16 w-full rounded-2xl text-xl font-medium transition active:scale-[.99] disabled:opacity-40";
+  const label: Record<string, string> = { done: "Done", no_show: "No-show", cancelled: "Cancelled" };
+  return (
+    <Drawer onClose={onClose}
+      title={<>{r.customer_name}<div className="mt-1 text-lg font-normal text-muted">{fmtTime(new Date(r.starts_at))} to {fmtTime(new Date(r.ends_at))}, with {staffName}</div></>}
+      footer={r.status === "confirmed" ? (
+        confirm ? <>
+          <p className="text-lg">Cancel this booking? The time becomes free again, and the client gets an email if they left one.</p>
+          <button disabled={busy} onClick={() => go("cancelled")} className={`${big} bg-accent text-accent-ink`}>Yes, cancel it</button>
+          <button disabled={busy} onClick={() => setConfirm(false)} className={`${big} border border-line`}>No, keep it</button>
+        </> : <>
+          {started ? <>
+            <button disabled={busy} onClick={() => go("done")} className={`${big} flex items-center justify-center gap-2 bg-accent text-accent-ink`}><CheckIcon size={24} /> Done{r.member_id ? " (adds a Club stamp)" : ""}</button>
+            <button disabled={busy} onClick={() => go("no_show")} className={`${big} border border-line`}>Didn&apos;t come (no-show)</button>
+          </> : <p className="text-base text-muted">Done and No-show appear here once the appointment has started.</p>}
+          <button disabled={busy} onClick={() => setConfirm(true)} className={`${big} border border-line text-muted`}>Cancel booking</button>
+        </>
+      ) : r.status !== "cancelled" ? (
+        <>
+          <p className="text-lg">Marked as <b>{label[r.status] ?? r.status}</b>.</p>
+          <button disabled={busy} onClick={() => go("confirmed")} className={`${big} border border-line`}>Undo, it was a mistake</button>
+        </>
+      ) : <p className="text-lg">This booking was cancelled.</p>}>
+      <div className="grid gap-5 text-lg">
+        {hasPhone(r.customer_phone)
+          ? <a href={`tel:${r.customer_phone}`} className="flex h-16 items-center justify-center gap-3 rounded-2xl border border-line text-xl font-medium active:bg-soft"><PhoneIcon size={22} /> Call {r.customer_phone}</a>
+          : <div className="text-muted">No phone number</div>}
+        <Field label="Services">{r.service_names}</Field>
+        {r.price != null && <Field label="Price">{Number(r.discount) ? <>{eur(pays(r))} <span className="text-muted">(deal: {eur(Number(r.discount))} off {eur(Number(r.price))})</span></> : <>from {eur(Number(r.price))}</>}</Field>}
+        {r.notes && <Field label="Note from the client"><span className="italic">“{r.notes}”</span></Field>}
+        {r.member_id && <Field label="Club"><span className="chip !px-4 !py-1.5 !text-base !text-ink">Club member</span></Field>}
+        {!!r.flags?.length && r.status === "confirmed" && (
+          <div className="rounded-2xl border-2 border-accent p-4">
+            <div className="font-semibold text-accent">Please check with the client</div>
+            <ul className="mt-1 list-disc pl-5">{r.flags.map((f) => <li key={f}>{FLAG[f] ?? f}</li>)}</ul>
+            {r.flags.includes("new_client") && <button onClick={onCalled} className="mt-3 h-14 w-full rounded-2xl border border-accent text-lg font-medium text-accent active:scale-[.99]">Called, it&apos;s OK</button>}
+          </div>
+        )}
+      </div>
+    </Drawer>
+  );
+}
+
+function BlockDetails({ r, staffName, onClose, onRemove }: { r: Row; staffName: string; onClose: () => void; onRemove: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <Drawer onClose={onClose}
+      title={<>Not available<div className="mt-1 text-lg font-normal text-muted">{staffName}, {fmtTime(new Date(r.starts_at))} to {fmtTime(new Date(r.ends_at))}</div></>}
+      footer={<button disabled={busy} onClick={async () => { setBusy(true); await onRemove(); setBusy(false); }} className="h-16 w-full rounded-2xl border border-line text-xl font-medium active:scale-[.99] disabled:opacity-40">Remove this block</button>}>
+      <div className="grid gap-5 text-lg">
+        {r.notes && <Field label="Reason">{r.notes}</Field>}
+        <p className="text-muted">Clients can&apos;t book this time online. Remove the block to open it again.</p>
+      </div>
+    </Drawer>
+  );
+}
+
+// One-off time off, on top of the weekly hours each person sets in their profile.
+function BlockTime({ day, today, isToday, staff, hours, step, onPickDay, onClose, onBlock }: {
+  day: Ymd; today: Ymd; isToday: boolean; staff: Staff[]; hours: DayHours[]; step: number;
+  onPickDay: (k: Ymd) => void; onClose: () => void; onBlock: (b: { staffId: string; from: Date; to: Date; reason: string }) => Promise<string | undefined>;
+}) {
+  const dow = tzParts(noon(day)).dow;
+  const [staffId, setStaffId] = useState(staff.length === 1 ? staff[0].id : "");
+  const person = staff.find((s) => s.id === staffId);
+  const work = (person && intersect(hours[dow], person.hours?.[dow] ?? null)) || hours[dow] || { open: "09:00", close: "21:00" };
+  const first = toMin(work.open), last = toMin(work.close), gap = Math.max(15, step || 30);
+  const times: number[] = []; for (let m = first; m <= last; m += gap) times.push(m);
+  if (times[times.length - 1] !== last) times.push(last);
+  const [from, setFrom] = useState<number | null>(null); const [to, setTo] = useState<number | null>(null);
+  const [reason, setReason] = useState(""); const [sending, setSending] = useState(false); const [err, setErr] = useState("");
+  const a = from != null && times.includes(from) ? from : null, b = to != null && a != null && to > a && times.includes(to) ? to : null;
+  const whole = a === first && b === last;
+  const pill = (on: boolean) => `min-h-[56px] rounded-2xl border px-5 text-lg transition active:scale-[.99] ${on ? "border-accent bg-accent text-accent-ink" : "border-line bg-surface"}`;
+  const h2 = "mb-3 mt-6 text-sm font-semibold uppercase tracking-wider text-muted";
+  const sel = "input !py-4 !text-xl tabular-nums";
+  async function submit() {
+    if (!person || a == null || b == null) return;
+    setSending(true); setErr("");
+    const at = (m: number) => athens(day.y, day.m, day.d, Math.floor(m / 60), m % 60);
+    const e = await onBlock({ staffId: person.id, from: at(a), to: at(b), reason: reason.trim() });
+    setSending(false); if (e) setErr(e);
+  }
+  return (
+    <Drawer title={<>Block time<div className="mt-1 text-lg font-normal text-muted">For time off. Clients can&apos;t book it online.</div></>} onClose={onClose}
+      footer={<>
+        {err && <p className="text-lg font-medium text-accent">{err}</p>}
+        <button disabled={!person || a == null || b == null || sending} onClick={submit} className="btn-primary h-16 w-full !text-xl">{sending ? "Saving…" : person && a != null && b != null ? `Block ${clock(a)} to ${clock(b)} for ${person.name}` : "Block this time"}</button>
+      </>}>
+      <div className={`${h2} !mt-0`}>Who?</div>
+      <div className="flex flex-wrap gap-2">{staff.map((s) => <button key={s.id} aria-pressed={staffId === s.id} onClick={() => setStaffId(s.id)} className={pill(staffId === s.id)}>{s.name}</button>)}</div>
+      <div className={h2}>Which day?</div>
+      <DayNav day={day} today={today} isToday={isToday} onPick={onPickDay} />
+      <div className={h2}>From when to when?</div>
+      <button aria-pressed={whole} onClick={() => { setFrom(first); setTo(last); }} className={`${pill(whole)} mb-3 w-full`}>The whole day ({clock(first)} to {clock(last)})</button>
+      <div className="grid grid-cols-2 gap-3">
+        <label className="text-base text-muted">From
+          <select className={sel} value={a ?? ""} onChange={(e) => setFrom(e.target.value ? Number(e.target.value) : null)}>
+            <option value="">Pick</option>{times.slice(0, -1).map((m) => <option key={m} value={m}>{clock(m)}</option>)}
+          </select>
+        </label>
+        <label className="text-base text-muted">To
+          <select className={sel} value={b ?? ""} disabled={a == null} onChange={(e) => setTo(e.target.value ? Number(e.target.value) : null)}>
+            <option value="">Pick</option>{times.filter((m) => a != null && m > a).map((m) => <option key={m} value={m}>{clock(m)}</option>)}
+          </select>
+        </label>
+      </div>
+      <div className={h2}>Reason (optional)</div>
+      <input className="input !py-4 !text-lg" placeholder="For example: doctor" autoComplete="off" value={reason} onChange={(e) => setReason(e.target.value)} />
+    </Drawer>
+  );
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return <div><div className="text-sm font-semibold uppercase tracking-wider text-muted">{label}</div><div className="mt-1">{children}</div></div>;
+}
+
+// ---------- New booking: everything on one screen, top to bottom ----------
+function NewBooking({ draft, day, today, isToday, now, services, staff, settings, busy, onPickDay, onClose, onBook }: {
+  draft: Draft; day: Ymd; today: Ymd; isToday: boolean; now: Date; services: Service[]; staff: Staff[]; settings: SalonSettings; busy: Busy[];
+  onPickDay: (k: Ymd) => void; onClose: () => void;
+  onBook: (b: { serviceIds: string[]; staffId: string | null; start: Date; name: string; phone: string; notes: string }) => Promise<string | undefined>;
+}) {
+  const [picked, setPicked] = useState<string[]>([]);
+  const [staffId, setStaffId] = useState<string>(draft.staffId ?? "any");
+  const [min, setMin] = useState<number | null>(draft.min ?? null);
+  const [name, setName] = useState(""); const [phone, setPhone] = useState(""); const [notes, setNotes] = useState("");
+  const [sending, setSending] = useState(false); const [err, setErr] = useState("");
+  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [onClose]);
+
+  const chosen = services.filter((s) => picked.includes(s.id));
+  const duration = chosen.reduce((a, s) => a + s.duration, 0);
+  const able = staff.filter((s) => canDo(s, picked));
+  const who = staffId !== "any" && able.some((s) => s.id === staffId) ? staffId : "any";
+  // The website asks for 30 minutes' notice; at the desk a client can sit down straight away.
+  const slots = useMemo(() => slotsForDay({ day: noon(day), duration, step: settings.slot_step_minutes, salonHours: settings.hours, staff: who === "any" ? able : able.filter((s) => s.id === who), busy, now: new Date(now.getTime() - 30 * 60000) }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [keyOf(day), duration, who, picked.join(), busy, settings, Math.floor(now.getTime() / 60000)]);
+  const slot = slots.find((s) => minOf(s.start) === min) ?? null;
+  const cats = Array.from(new Set(services.map((s) => s.category)));
+  const past = noon(day).getTime() < noon(today).getTime();
+
+  async function submit() {
+    if (!slot || !name.trim()) return;
+    setSending(true); setErr("");
+    const e = await onBook({ serviceIds: picked, staffId: who === "any" ? null : who, start: slot.start, name: name.trim(), phone: phone.trim(), notes: notes.trim() });
+    setSending(false); if (e) setErr(e);
+  }
+  const missing = !picked.length ? "Pick a service" : !slot ? "Pick a time" : !name.trim() ? "Type the client's name" : "";
+  const pill = (on: boolean) => `min-h-[56px] rounded-2xl border px-4 text-left text-lg transition active:scale-[.99] ${on ? "border-accent bg-accent text-accent-ink" : "border-line bg-surface"}`;
+  const h2 = "mb-3 flex items-baseline gap-3 text-sm font-semibold uppercase tracking-wider text-muted";
+  const num = "grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent text-sm text-accent-ink";
+
+  return (
+    <div className="fixed inset-0 z-[90] flex flex-col bg-bg" role="dialog" aria-modal aria-label="New booking">
+      <div className="flex flex-wrap items-center gap-3 border-b border-line bg-surface px-4 py-3">
+        <h2 className="pr-2 text-2xl font-medium">New booking</h2>
+        <DayNav day={day} today={today} isToday={isToday} onPick={onPickDay} />
+        <span className="flex-1" />
+        <button onClick={onClose} className="btn-ghost h-14 !px-6 !text-lg"><CloseIcon size={20} /> Close</button>
+      </div>
+
+      <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-2">
+        <div className="min-h-0 overflow-y-auto border-line p-5 md:border-r">
+          <div className={h2}><span className={num}>1</span> What would they like?</div>
+          {cats.map((cat) => (
+            <div key={cat} className="mb-4">
+              <div className="mb-2 text-base text-muted">{cat}</div>
+              <div className="grid grid-cols-2 gap-2">
+                {services.filter((s) => s.category === cat).map((s) => {
+                  const on = picked.includes(s.id);
+                  return (
+                    <button key={s.id} aria-pressed={on} onClick={() => setPicked(on ? picked.filter((x) => x !== s.id) : [...picked, s.id])} className={`${pill(on)} py-2`}>
+                      <span className="block text-[17px] font-medium leading-snug">{s.name}</span>
+                      <span className={`block text-sm ${on ? "opacity-80" : "text-muted"}`}>{s.duration} min · {eur(s.price)}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="min-h-0 overflow-y-auto p-5">
+          <div className={h2}><span className={num}>2</span> With whom?</div>
+          <div className="mb-6 flex flex-wrap gap-2">
+            <button aria-pressed={who === "any"} onClick={() => setStaffId("any")} className={pill(who === "any")}>Anyone free</button>
+            {able.map((s) => <button key={s.id} aria-pressed={who === s.id} onClick={() => setStaffId(s.id)} className={pill(who === s.id)}>{s.name}</button>)}
+          </div>
+
+          <div className={h2}><span className={num}>3</span> What time? <span className="normal-case tracking-normal">{fmtDay(noon(day), "en-GB")}{duration ? `, takes ${duration} min` : ""}</span></div>
+          <div className="mb-6">
+            {!picked.length ? <p className="text-lg text-muted">Pick a service first{min != null ? `, then ${clock(min)} is chosen for you if it fits` : ""}.</p>
+              : past ? <p className="text-lg text-muted">This day has passed. Pick today or a later day at the top.</p>
+              : !slots.length ? <p className="text-lg text-muted">No free time left on this day{who !== "any" ? " with this person. Try “Anyone free” or another day" : ". Try another day"}.</p>
+              : <>
+                {min != null && !slot && <p className="mb-2 text-base text-accent">{clock(min)} isn&apos;t free for this. Pick one of these:</p>}
+                <div className="grid grid-cols-5 gap-2">
+                  {slots.map((s) => { const m = minOf(s.start), on = m === min; return <button key={m} aria-pressed={on} onClick={() => setMin(m)} className={`h-14 rounded-2xl border text-lg tabular-nums transition active:scale-[.98] ${on ? "border-accent bg-accent font-semibold text-accent-ink" : "border-line bg-surface"}`}>{clock(m)}</button>; })}
+                </div>
+              </>}
+          </div>
+
+          <div className={h2}><span className={num}>4</span> Who is it for?</div>
+          <div className="grid gap-3">
+            <input className="input !py-4 !text-xl" placeholder="Client's name" autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />
+            <input className="input !py-4 !text-xl" placeholder="Phone (if you have it)" type="tel" inputMode="tel" autoComplete="off" value={phone} onChange={(e) => setPhone(e.target.value)} />
+            <input className="input !py-4 !text-lg" placeholder="Note (optional)" autoComplete="off" value={notes} onChange={(e) => setNotes(e.target.value)} />
+          </div>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-4 border-t border-line bg-surface px-5 py-4">
+        <div className="min-w-0 flex-1 text-lg">
+          {err ? <span className="font-medium text-accent">{err}</span>
+            : missing ? <span className="text-muted">{missing} to finish.</span>
+            : <span><b className="font-semibold">{name.trim()}</b>, {clock(min!)} to {clock(min! + duration)}{who !== "any" ? ` with ${able.find((s) => s.id === who)?.name}` : ""}, from {eur(chosen.reduce((a, s) => a + s.price, 0))}</span>}
+        </div>
+        <button disabled={!!missing || sending} onClick={submit} className="btn-primary h-16 !px-12 !text-xl">{sending ? "Saving…" : "Book it"}</button>
+      </div>
+    </div>
+  );
+}

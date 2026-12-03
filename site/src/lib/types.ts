@@ -55,7 +55,9 @@ export type SalonSettings = {
   mail?: { client?: boolean; salon?: boolean }; // booking emails (sent by the database); both on unless switched off
   legal?: import("./legal").LegalInfo; // Admin > Salon info: company name, tax number... for Terms and Privacy
   home_fx?: import("./homeFx").HomeFx; // admin switch: what floats and falls over the home page
+  simple?: boolean; // admin switch: simple mode (on unless switched off) hides the shop, club, gift cards and hair try-on
 };
+export const isSimple = (s?: { simple?: boolean }) => s?.simple !== false;
 
 /**
  * Nail try-on. Hand retouch ("beautify"): `user` shows visitors a switch; level is 0-100.
