@@ -52,7 +52,7 @@ export function ThemesAdmin() {
     const su2 = themeSetup(next, fallback), sheet = document.getElementById("theme-sheet");
     if (sheet) sheet.textContent = themeSheet(su2);
     setOffer(themeOffer(su2));
-    if (show) setChoice(show);
+    if (show) setChoice(su2[show].id);
     setNote(done); return true;
   }
 
@@ -65,7 +65,7 @@ export function ThemesAdmin() {
   // Saving a theme also puts it in use, so the admin sees the result everywhere at once.
   async function saveTheme(th: Theme) {
     const rest = custom.filter((x) => x.id !== th.id), side = luminance(th.vars.bg) < 0.2 ? "dark" : "light";
-    if (await save({ ...cfg, custom: [...rest, th], [side]: th.id }, a(side === "dark" ? "\"{0}\" saved and in use as your dark theme." : "\"{0}\" saved and in use as your light theme.", th.name), side)) setDraft(null);
+    if (await save({ ...cfg, custom: [...rest, th], [side]: th.id, ...(side === "dark" ? { dark_default_version: 2 as const } : {}) }, a(side === "dark" ? "\"{0}\" saved and in use as your dark theme." : "\"{0}\" saved and in use as your light theme.", th.name), side)) setDraft(null);
   }
   const remove = (id: string) => save({ ...cfg, custom: custom.filter((x) => x.id !== id) }, isBuiltIn(id) ? a("Back to the original.") : a("Theme deleted."));
   const start = (th: Theme, copy: boolean) => {
@@ -98,7 +98,7 @@ export function ThemesAdmin() {
               const side = x.dark ? "dark" : "light";
               return (
                 <div key={x.id} className={`overflow-hidden rounded-2xl border-2 ${on ? "border-accent" : "border-line"}`} style={{ background: rgb(x.vars.bg), color: rgb(x.vars.ink) }}>
-                  <button className="block w-full text-left" aria-pressed={on} onClick={() => save({ ...cfg, [side]: x.id }, a(side === "dark" ? "\"{0}\" is now your dark theme." : "\"{0}\" is now your light theme.", x.name), side)}>
+                  <button className="block w-full text-left" aria-pressed={on} onClick={() => save({ ...cfg, [side]: x.id, ...(side === "dark" ? { dark_default_version: 2 as const } : {}) }, a(side === "dark" ? "\"{0}\" is now your dark theme." : "\"{0}\" is now your light theme.", x.name), side)}>
                     <div className="flex h-14">
                       <span className="flex-[3]" style={{ background: rgb(x.vars.accent) }} /><span className="flex-[2]" style={{ background: rgb(x.vars.soft) }} />
                       <span className="flex-1" style={{ background: rgb(x.vars.gold) }} /><span className="flex-1" style={{ background: rgb(x.vars.ink) }} />
@@ -126,7 +126,7 @@ export function ThemesAdmin() {
               </label>
               <label className="flex items-start gap-3">
                 <input type="checkbox" className="mt-1" checked={!!cfg.allow_all} onChange={(e) => save({ ...cfg, allow_all: e.target.checked })} />
-                <span><span className="font-medium">{a("Let visitors choose from every theme")}</span><br /><span className="text-muted">{a("Adds a colour picker to the home page. When off, visitors only switch between your light and dark theme.")}</span></span>
+                <span><span className="font-medium">{a("Show the full theme palette on the homepage")}</span><br /><span className="text-muted">{a("Visitors can always switch themes from the header.")}</span></span>
               </label>
             </div>
           </details>
