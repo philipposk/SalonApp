@@ -15,7 +15,7 @@ function limit(value: string | undefined, defaultValue: number, max: number) {
   return Number.isInteger(n) && n > 0 ? Math.min(n, max) : defaultValue;
 }
 const PER_VISITOR = limit(process.env.TRYON_PER_VISITOR_DAY, 2, 4);
-const CAP = limit(process.env.TRYON_DAILY_CAP, 8, 20);
+const CAP = limit(process.env.TRYON_DAILY_CAP, 8, 60);
 const MONTH_CAP = limit(process.env.TRYON_PAID_MONTHLY_ATTEMPTS, 4, 16);
 const PAID_CAP = {
   openai: limit(process.env.TRYON_OPENAI_MONTHLY_ATTEMPTS, 4, 16),
