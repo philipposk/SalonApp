@@ -27,7 +27,7 @@ export function TryOnTabs({ initial, cfg, nailsOnly, hairServices, hairMode, liv
         ))}
       </div>}
       {/* both stay mounted so photos and previews survive switching tabs */}
-      <div className="mt-4" hidden={tab !== "nails"} role="tabpanel" aria-labelledby={!nailsOnly ? "try-on-tab-nails" : undefined}><NailTryOn cfg={cfg} /></div>
+      <div className="mt-4" hidden={tab !== "nails"} role="tabpanel" aria-labelledby={!nailsOnly ? "try-on-tab-nails" : undefined}><NailTryOn cfg={cfg} visible={tab === "nails"} /></div>
       {!nailsOnly && <div className="mt-4" hidden={tab !== "hair"} role="tabpanel" aria-labelledby="try-on-tab-hair"><HairTryOn hairServices={hairServices} initialMode={hairMode} liveEnabled={liveEnabled} visible={tab === "hair"} /></div>}
     </>
   );
