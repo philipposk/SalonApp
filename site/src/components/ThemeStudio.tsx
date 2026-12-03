@@ -110,7 +110,7 @@ export function ThemesAdmin() {
                       <span className="rounded-full px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider" style={on ? { background: rgb(x.vars.accent), color: rgb(x.vars["accent-ink"]) } : { color: rgb(x.vars.muted) }}>{on ? `${a("In use")}, ${a(side === "dark" ? "dark" : "light theme")}` : a(side === "dark" ? "dark" : "light theme")}</span>
                     </div>
                   </button>
-                  <div className="flex flex-wrap gap-x-4 gap-y-1 px-3 pb-2.5 pt-1.5 text-xs font-medium underline underline-offset-4" style={{ color: rgb(x.vars.muted) }}>
+                  <div className="flex flex-wrap gap-x-4 gap-y-1 px-3 pb-2.5 pt-1.5 text-xs font-medium" style={{ color: rgb(x.vars.muted) }}>
                     <button onClick={() => start(x, false)}>{a("Change colours")}</button>
                     {edited && <button onClick={() => remove(x.id)}>{a("Undo my changes")}</button>}
                     {!isBuiltIn(x.id) && <button onClick={() => { if (window.confirm(a("Delete \"{0}\"?", x.name))) remove(x.id); }}>{a("Delete")}</button>}
