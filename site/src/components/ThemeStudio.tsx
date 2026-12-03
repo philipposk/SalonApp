@@ -9,6 +9,7 @@ import { CHECKS, HARMONIES, buildPalette, fixContrast, randomSeed, seedFromImage
 import { MARBLE_FRAG, marbleLook, marbleVars, type MarbleLook } from "./immersive/marble";
 import type { SalonSettings } from "@/lib/types";
 import { useTheme } from "./ThemeProvider";
+import { useLang } from "./Lang";
 import { useA } from "@/lib/i18n-admin";
 import { EffectsAdmin } from "./EffectsAdmin";
 
@@ -20,6 +21,7 @@ const newId = () => "c-" + Math.random().toString(36).slice(2, 8);
 
 export function ThemesAdmin() {
   const a = useA();
+  const el = useLang() === "el";
   const c = sb()!;
   const [cfg, setCfg] = useState<ThemeSettings | null>(null);
   const [fallback, setFallback] = useState<string | undefined>();
@@ -52,7 +54,7 @@ export function ThemesAdmin() {
     const su2 = themeSetup(next, fallback), sheet = document.getElementById("theme-sheet");
     if (sheet) sheet.textContent = themeSheet(su2);
     setOffer(themeOffer(su2));
-    if (show) setChoice(su2[show].id);
+    if (show) setChoice(`mode:${show}`);
     setNote(done); return true;
   }
 
@@ -126,7 +128,7 @@ export function ThemesAdmin() {
               </label>
               <label className="flex items-start gap-3">
                 <input type="checkbox" className="mt-1" checked={!!cfg.allow_all} onChange={(e) => save({ ...cfg, allow_all: e.target.checked })} />
-                <span><span className="font-medium">{a("Show the full theme palette on the homepage")}</span><br /><span className="text-muted">{a("Visitors can always switch themes from the header.")}</span></span>
+                <span><span className="font-medium">{el ? "Να μπορούν οι επισκέπτες να διαλέγουν θέμα" : "Let visitors choose any theme"}</span><br /><span className="text-muted">{el ? "Το κουμπί ανοίγει όλα τα θέματα. Αλλιώς εναλλάσσει μόνο το ανοιχτό και το σκούρο θέμα σας." : "The header button opens the full palette. Otherwise it only switches between your light and dark themes."}</span></span>
               </label>
             </div>
           </details>

@@ -210,8 +210,6 @@ export function NailTryOn({ cfg }: { cfg: ReturnType<typeof tryOnCfg> }) {
             <div className="absolute inset-0 grid place-items-center p-8 text-center">
               <div>
                 <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-soft text-accent" aria-hidden><HandIcon size={28} /></div>
-                <div className="mt-4 font-display text-2xl">{t.idleTitle}</div>
-                <p className="mx-auto mt-2 max-w-xs text-sm text-muted">{t.idleText}</p>
                 <button onClick={() => startCamera(facing)} className="btn-primary mt-6 gap-2"><CameraIcon size={18} />{t.startCamera}</button>
                 <div><button onClick={() => fileRef.current?.click()} className="mt-3 text-sm text-muted underline-offset-4 hover:text-accent hover:underline">{t.orPhoto}</button></div>
               </div>
@@ -357,7 +355,6 @@ export function NailTryOn({ cfg }: { cfg: ReturnType<typeof tryOnCfg> }) {
           </div>
           <Link href={`/book?service=${length.cm > 0 ? "acrylic-nails" : design.service}`} className="btn-primary shrink-0">{t.book}</Link>
         </div>
-        <p className="mt-4 text-xs text-muted">{t.note} (<a className="underline" href="https://huggingface.co/mnemic/nails_seg_yolov8" target="_blank" rel="noreferrer">nails_seg_yolov8</a>, CC BY 4.0).</p>
       </div>
     </div>
   );

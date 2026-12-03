@@ -89,7 +89,6 @@ export function HairColourPreview({ canBook }: { canBook: boolean }) {
       </div>
       <div>
         <h2 id="hair-colour-title" className="font-display text-3xl">{t.title}</h2>
-        <p className="mt-2 text-sm text-muted">{t.private}</p>
         <div className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-3" role="group" aria-label={t.shades} aria-busy={busy}>
           {hairColours.map((c) => (
             <button key={c.id} type="button" disabled={!original || busy} aria-pressed={chosen === c.id} onClick={() => apply(c)}
@@ -101,7 +100,6 @@ export function HairColourPreview({ canBook }: { canBook: boolean }) {
         </div>
         {busy && <p role="status" className="mt-3 text-sm text-muted">{t.detecting}</p>}
         {error && <p role="alert" className="mt-3 text-sm text-accent">{error}</p>}
-        <p className="mt-5 text-xs text-muted">{t.guide}</p>
         {canBook && <Link href="/book?service=haircut" className="btn-ghost mt-3">{t.booking}</Link>}
       </div>
     </section>
