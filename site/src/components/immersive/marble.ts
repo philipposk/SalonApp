@@ -102,7 +102,7 @@ export type MarbleLook = { dark: boolean; base: V3; soft: V3; vein: V3; vein2: V
 // Turns a theme's colours and stone settings into what the shader draws (display sRGB, 0 to 1).
 // `get` returns a CSS variable's value, e.g. from getComputedStyle or straight from a theme.
 export function marbleLook(get: (name: string) => string | undefined): MarbleLook {
-  const bg = parse(get("--bg"), "250 241 237"), soft = parse(get("--soft"), "240 220 211"), accent = parse(get("--accent"), "96 23 29"), rose = parse(get("--gold"), "160 88 98");
+  const bg = parse(get("--bg"), "250 243 238"), soft = parse(get("--soft"), "242 223 212"), accent = parse(get("--accent"), "96 23 29"), rose = parse(get("--gold"), "160 88 76");
   const dark = 0.2126 * bg[0] + 0.7152 * bg[1] + 0.0722 * bg[2] < 0.2;
   const own = get("--mb-vein"); const ownVein = own && /\d/.test(own) ? parse(own, "0 0 0") : null;
   const num = (k: string, d: number, lo: number, hi: number) => { const n = parseFloat(get(k) ?? ""); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };

@@ -1,8 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Great_Vibes } from "next/font/google";
 import "./globals.css";
-import { ThemeProvider, type ThemeLite } from "@/components/ThemeProvider";
-import { rgbToHex, themeBootScript, themeSetup, themeSheet } from "@/lib/themes";
+import { ThemeProvider } from "@/components/ThemeProvider";
+import { rgbToHex, themeBootScript, themeOffer, themeSetup, themeSheet } from "@/lib/themes";
 import { ThemeFab } from "@/components/ThemeFab";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
@@ -41,7 +41,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const settings = await getSettings(); const lang = getLang();
   // The salon's chosen themes become one small stylesheet; nothing about the editor ships to visitors.
   const su = themeSetup(settings.themes, settings.default_theme);
-  const lite: ThemeLite[] = su.offered.map((x) => ({ id: x.id, name: x.name, mood: x.mood, dark: !!x.dark, bg: x.vars.bg, accent: x.vars.accent, soft: x.vars.soft, ink: x.vars.ink, muted: x.vars.muted }));
+  const offer = themeOffer(su);
   return (
     <html lang={lang} className={`${sans.variable} ${script.variable}`} suppressHydrationWarning>
       <head>
@@ -53,7 +53,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <Backdrop fx={settings.home_fx} />
         <Motion />
         <LangProvider lang={lang}>
-        <ThemeProvider themes={lite} lightId={su.light.id} darkId={su.dark.id} allowAll={su.allowAll}>
+        <ThemeProvider {...offer}>
           <Header name={settings.name} phone={settings.phone} club={settings.club?.enabled !== false} />
           <main>{children}</main>
           <Footer settings={settings} />

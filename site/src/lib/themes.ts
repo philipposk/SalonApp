@@ -23,9 +23,10 @@ const t = (id: string, name: string, mood: string, v: string, dark = false): The
 };
 
 // bg | surface | ink | muted | line | accent | accent-ink | soft | gold (ornament and small labels)
-// Every pair that carries text is kept at 4.5:1 or better.
+// Every pair that carries text is kept at 4.5:1 or better. The studio pair (marble, bordeaux)
+// stays on the warm side: nude and blush with red-brown wine, no mauve or violet cast.
 export const themes: Theme[] = [
-  t("marble", "Blush Marble", "The studio look: blush marble and burgundy", "250 241 237 | 255 251 248 | 60 20 27 | 124 88 90 | 235 214 205 | 96 23 29 | 255 247 244 | 240 220 211 | 160 88 98"),
+  t("marble", "Blush Marble", "The studio look: blush marble and burgundy", "250 243 238 | 255 252 249 | 58 22 22 | 120 90 82 | 236 217 206 | 96 23 29 | 255 248 244 | 242 223 212 | 160 88 76"),
   t("rose-gold", "Rose Gold", "Warm, soft and classic", "253 248 245 | 255 255 255 | 43 31 33 | 120 99 101 | 236 223 219 | 158 84 97 | 255 255 255 | 248 232 230 | 160 96 84"),
   t("blush", "Pastel Pink", "Sweet and playful", "255 246 249 | 255 255 255 | 58 30 44 | 128 92 110 | 245 220 232 | 190 58 116 | 255 255 255 | 255 226 238 | 172 82 122"),
   t("lavender", "Lavender", "Calm and dreamy", "248 246 255 | 255 255 255 | 37 31 60 | 102 94 130 | 228 222 245 | 118 86 190 | 255 255 255 | 236 230 255 | 128 100 176"),
@@ -33,10 +34,12 @@ export const themes: Theme[] = [
   t("coral", "Coral", "Sunny and fresh", "255 249 246 | 255 255 255 | 51 30 24 | 125 96 86 | 247 224 214 | 192 72 46 | 255 255 255 | 255 230 220 | 176 92 70"),
   t("emerald", "Emerald", "Natural and serene", "245 250 247 | 255 255 255 | 22 40 32 | 84 110 98 | 214 232 222 | 30 120 82 | 255 255 255 | 219 240 228 | 64 118 94"),
   t("sapphire", "Sapphire", "Crisp and modern", "246 248 253 | 255 255 255 | 22 30 54 | 86 98 128 | 220 227 243 | 40 84 190 | 255 255 255 | 224 233 252 | 78 104 170"),
-  t("bordeaux", "Burgundy Night", "The studio look after dark: deep wine and blush", "31 12 17 | 45 20 26 | 250 236 230 | 204 170 168 | 78 42 49 | 238 186 186 | 62 16 25 | 64 29 37 | 222 158 164", true),
+  t("bordeaux", "Burgundy Night", "The studio look after dark: deep wine and blush", "30 13 14 | 44 21 22 | 250 237 230 | 204 172 164 | 78 44 44 | 240 190 182 | 62 17 20 | 64 31 32 | 224 162 150", true),
   t("noir", "Charcoal", "Bold, after-dark", "22 20 22 | 34 31 34 | 244 238 236 | 176 164 164 | 62 55 58 | 226 160 170 | 34 20 24 | 52 42 46 | 208 150 158", true),
   t("midnight", "Navy", "Deep and polished", "14 21 38 | 22 31 52 | 236 240 250 | 160 172 200 | 44 56 86 | 232 196 120 | 28 24 12 | 34 46 74 | 208 178 112", true),
 ];
+// The studio stone gets warm rose-brown veins of its own, so it never drifts towards mauve.
+themes[0].marble = { vein: "176 116 102" };
 export const DEFAULT_LIGHT = "marble", DEFAULT_DARK = "bordeaux", MAX_CUSTOM = 24;
 
 // ---- Reading what the admin saved. Everything here ends up inside a <style> tag, so each
@@ -122,3 +125,9 @@ export function themeBootScript(su: ThemeSetup) {
 
 export const rgbToHex = (v: string) => "#" + v.split(" ").map((n) => Number(n).toString(16).padStart(2, "0")).join("");
 export const hexToRgb = (h: string) => { const m = h.replace("#", "").match(/^([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i); return m ? m.slice(1).map((x) => parseInt(x, 16)).join(" ") : "0 0 0"; };
+
+// The slice of a setup that the visitor-side provider needs (see components/ThemeProvider).
+export const themeOffer = (su: ThemeSetup) => ({
+  themes: su.offered.map((x) => ({ id: x.id, name: x.name, mood: x.mood, dark: !!x.dark, bg: x.vars.bg, accent: x.vars.accent, soft: x.vars.soft, ink: x.vars.ink, muted: x.vars.muted })),
+  lightId: su.light.id, darkId: su.dark.id, allowAll: su.allowAll,
+});
