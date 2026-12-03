@@ -52,21 +52,24 @@ async function quota(visitor: string, delta: 0 | 1 | -1): Promise<Quota> {
   return { ok: true, left: Math.min(PER_VISITOR - mine, CAP - total) - delta };
 }
 
-const enabled = () => Boolean(imageEditConfigured && (SECRET || !sb()));
+const enabled = () => Boolean(imageEditConfigured && (sb() ? SECRET : process.env.NODE_ENV === "development"));
 
 export async function GET(req: NextRequest) {
   if (!enabled()) return NextResponse.json({ enabled: false, left: 0 });
   const q = await quota(visitorId(req), 0);
-  if (q.reason === "unavailable") return NextResponse.json({ enabled: false, left: 0 });
+  if (q.reason === "unavailable" || q.reason === "unauthorized") return NextResponse.json({ enabled: false, left: 0 });
   return NextResponse.json({ enabled: true, left: q.ok ? q.left : 0, reason: q.reason });
 }
 
 export async function POST(req: NextRequest) {
   if (!enabled()) return NextResponse.json({ error: "AI previews aren't switched on yet." }, { status: 503 });
-  let body: { kind?: string; style?: string; design?: string; shape?: string; length?: string; image?: string };
+  let body: { kind?: string; style?: string; design?: string; shape?: string; length?: string; image?: string; consent?: boolean };
+  if (Number(req.headers.get("content-length")) > MAX_B64 + 1024) return NextResponse.json({ error: "That photo is too large." }, { status: 413 });
   try { body = await req.json(); } catch { return NextResponse.json({ error: "Bad request." }, { status: 400 }); }
   if (!body || typeof body !== "object") return NextResponse.json({ error: "Bad request." }, { status: 400 });
   const nails = body.kind === "nails";
+  if (!nails && body.kind !== "hair") return NextResponse.json({ error: "Bad request." }, { status: 400 });
+  if (!nails && body.consent !== true) return NextResponse.json({ error: "Consent is required for AI photo processing." }, { status: 400 });
   // The prompt is always built here from known ids; no visitor text reaches the model.
   let prompt = "";
   if (nails) {
@@ -86,7 +89,7 @@ export async function POST(req: NextRequest) {
   const visitor = visitorId(req);
   const q = await quota(visitor, 1);
   if (!q.ok) {
-    if (q.reason === "unavailable") return NextResponse.json({ error: "AI previews are taking a break. Please try again later.", left: 0 }, { status: 503 });
+    if (q.reason === "unavailable" || q.reason === "unauthorized") return NextResponse.json({ error: "AI previews are taking a break. Please try again later.", left: 0 }, { status: 503 });
     const msg = q.reason === "cap"
       ? "We've hit today's limit for previews. Please try again tomorrow."
       : "You've used today's previews. Come back tomorrow for more!";
@@ -94,7 +97,7 @@ export async function POST(req: NextRequest) {
   }
 
   const res = await editImage(m[1], m[2], prompt);
-  if (res.ok) return NextResponse.json({ image: res.image, left: q.left });
+  if (res.ok) return NextResponse.json({ image: res.image, left: q.left }, { headers: { "Cache-Control": "private, no-store" } });
   console.error("[try-on] failed", res.kind, res.detail);
   const back = await quota(visitor, -1);
   return res.kind === "refused"
