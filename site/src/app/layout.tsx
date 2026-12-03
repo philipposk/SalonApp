@@ -50,7 +50,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </head>
       <body className="min-h-screen font-sans">
         <script dangerouslySetInnerHTML={{ __html: fxBootScript }} />
-        <Backdrop />
+        <Backdrop fx={settings.home_fx} />
         <Motion />
         <LangProvider lang={lang}>
         <ThemeProvider themes={lite} lightId={su.light.id} darkId={su.dark.id} allowAll={su.allowAll}>

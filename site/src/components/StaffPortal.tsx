@@ -5,7 +5,7 @@ import type { Session } from "@supabase/supabase-js";
 import { hasBackend, sb } from "@/lib/supabase";
 import { dayKey, fmtDay, fmtTime } from "@/lib/slots";
 import dynamic from "next/dynamic";
-import type { Product, SalonSettings, Service, Staff, WeekHours } from "@/lib/types";
+import { defaultHomeFx, type HomeFx, type Product, type SalonSettings, type Service, type Staff, type WeekHours } from "@/lib/types";
 import { eur } from "@/lib/money";
 import { ProductImage } from "./ProductImage";
 import { Avatar } from "./Avatar";
@@ -525,6 +525,7 @@ function SalonAdmin() {
         <input type="checkbox" className="mt-1" checked={!!s.verify_email} onChange={(e) => { setS({ ...s, verify_email: e.target.checked }); setSaved(false); }} />
         <span><span className="font-medium">Email code for online bookings</span><br /><span className="text-muted">When on, customers must give an email and type the code we send them before the booking counts. Fake phone numbers and booking limits are always checked either way.</span></span>
       </label>
+      <HomeFxAdmin value={s.home_fx} onChange={(home_fx) => { setS({ ...s, home_fx }); setSaved(false); }} />
       <button onClick={async () => {
         setSaveErr("");
         // Merge onto the latest stored copy so keys not on this form (hours, booking window...) are kept.
@@ -535,6 +536,39 @@ function SalonAdmin() {
       }} className="btn-primary justify-self-start">Save</button>
       {saved && <p className="text-sm text-accent">Saved. The site updates within a minute.</p>}
       {saveErr && <p className="text-sm text-accent">{saveErr}</p>}
+    </div>
+  );
+}
+
+// Home page effects: any mix of floating nails, pearls, falling glitter and snow.
+function HomeFxAdmin({ value, onChange }: { value?: HomeFx; onChange: (v: HomeFx) => void }) {
+  const v = { ...defaultHomeFx, ...(value ?? {}) };
+  const opts: { k: "nails" | "pearls" | "glitter" | "snow"; label: string; hint: string }[] = [
+    { k: "nails", label: "Floating nails", hint: "Glossy nail tips drifting beside the page" },
+    { k: "pearls", label: "Pearls", hint: "A few floating pearls" },
+    { k: "glitter", label: "Glitter", hint: "Falling glitter that sticks to the nails for a moment" },
+    { k: "snow", label: "Snow", hint: "Soft falling snow" },
+  ];
+  const on = opts.filter((o) => v[o.k]).map((o) => o.k);
+  const preview = `/?fx=force&effects=${[...on, v.nail_shape === "pointy" ? "pointy" : ""].filter(Boolean).join(",")}`;
+  return (
+    <div className="grid gap-3 rounded-xl border border-line p-4 text-sm">
+      <div><span className="font-medium">Home page effects</span><br /><span className="text-muted">What floats and falls over the home page. Turn them all off for just the marble. Phones and slow devices get a lighter version automatically.</span></div>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {opts.map((o) => (
+          <label key={o.k} className="flex items-start gap-2.5 rounded-lg border border-line px-3 py-2">
+            <input type="checkbox" className="mt-1" checked={v[o.k]} onChange={(e) => onChange({ ...v, [o.k]: e.target.checked })} />
+            <span><span className="font-medium">{o.label}</span><br /><span className="text-xs text-muted">{o.hint}</span></span>
+          </label>
+        ))}
+      </div>
+      <label className="grid gap-1.5 font-medium">Nail shape
+        <select className="input" value={v.nail_shape} disabled={!v.nails} onChange={(e) => onChange({ ...v, nail_shape: e.target.value as HomeFx["nail_shape"] })}>
+          <option value="natural">Natural (everyday)</option>
+          <option value="pointy">Long pointy almond (Halloween)</option>
+        </select>
+      </label>
+      <a href={preview} target="_blank" rel="noreferrer" className="justify-self-start text-accent underline underline-offset-4">Preview this mix before saving</a>
     </div>
   );
 }
