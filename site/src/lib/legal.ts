@@ -55,7 +55,6 @@ export function privacyDoc(s: SalonSettings, lang: Lang): LegalDoc {
         [
           "Supabase (βάση δεδομένων και σύνδεση με κωδικό). Τα δεδομένα αποθηκεύονται στη Φρανκφούρτη, Γερμανία (ΕΕ).",
           "Vercel (φιλοξενία του ιστότοπου και ανώνυμα στατιστικά).",
-          "OpenStreetMap (προεπισκόπηση χάρτη στη σελίδα επικοινωνίας).",
           "Resend (αποστολή email).",
           "Stripe (ηλεκτρονικές πληρωμές, όταν είναι ενεργές).",
           "Vercel AI Gateway και Google Vertex AI ή ο ήδη ρυθμισμένος πάροχος Google Gemini / OpenRouter (μόνο για προεπισκόπηση κουρέματος, μετά τη συγκατάθεσή σας).",
@@ -115,7 +114,6 @@ export function privacyDoc(s: SalonSettings, lang: Lang): LegalDoc {
         [
           "Supabase (database and code sign-in). Data is stored in Frankfurt, Germany (EU).",
           "Vercel (website hosting and anonymous statistics).",
-          "OpenStreetMap (map preview on the contact page).",
           "Resend (sending emails).",
           "Stripe (online payments, when switched on).",
           "Vercel AI Gateway and Google Vertex AI, or the configured Google Gemini API / OpenRouter provider (only for haircut previews after you give consent).",
