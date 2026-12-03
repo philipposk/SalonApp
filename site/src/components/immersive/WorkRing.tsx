@@ -46,6 +46,7 @@ function Ring({ items, alt, by, lang }: Props) {
   // next photo while it is turned away, so any number of photos fit on a ring of the same size.
   const n = items.length, slots = Math.min(n, 16), stepDeg = 360 / slots;
   const mod = (v: number) => ((v % n) + n) % n;
+  const [slotItem, setSlotItem] = useState<number[]>(() => Array.from({ length: slots }, (_, i) => i));
   const el = lang === "el";
 
   useEffect(() => {
@@ -65,24 +66,20 @@ function Ring({ items, alt, by, lang }: Props) {
     };
     const paint = () => {
       st.style.transform = `translateZ(${-radius}px) rotateX(-2.5deg) rotateY(${angle}deg)`;
-      let best = 0, bestD = 999;
+      let best = 0, bestD = 999, swapped = false;
       for (let i = 0; i < slots; i++) {
         const c = cards.current[i]; if (!c) continue;
         const raw = i * stepDeg + angle, lap = -Math.round(raw / 360);
         const rel = raw + lap * 360; // -180..180, 0 = facing us
         const d = Math.abs(rel);
         const idx = mod(i + lap * slots); // which photo this card shows on this turn
-        if (shownIdx[i] !== idx) {
-          shownIdx[i] = idx;
-          const g = items[idx], img = c.firstElementChild as HTMLImageElement | null;
-          if (img) img.src = g.src;
-          c.setAttribute("href", href(g)); c.setAttribute("aria-label", `${alt} ${idx + 1}/${n}`);
-        }
+        if (shownIdx[i] !== idx) { shownIdx[i] = idx; swapped = true; }
         if (d < bestD) { bestD = d; best = idx; }
         const on = d < 96;
         c.style.visibility = on ? "visible" : "hidden";
         if (on) { c.style.opacity = String(0.18 + 0.82 * Math.pow(Math.cos((d * Math.PI) / 180 * 0.94), 1.6)); c.style.pointerEvents = d < 62 ? "auto" : "none"; }
       }
+      if (swapped) setSlotItem(shownIdx.slice()); // re-render so each card's photo and link follow its new item
       if (best !== shown) { shown = best; setFront(best); }
     };
     const tick = (now: number) => {
@@ -137,18 +134,18 @@ function Ring({ items, alt, by, lang }: Props) {
       w.removeEventListener("click", click, true); w.removeEventListener("keydown", key);
       window.removeEventListener("scroll", scroll);
     };
-  }, [n, slots, stepDeg, items, alt]);
+  }, [n, slots, stepDeg]);
 
   const cur = items[front];
   return (
     <div className="mt-10">
       <div ref={wrap} className="fx-ring" role="group" aria-roledescription="carousel" aria-label={alt}>
         <div ref={stage} className="fx-ring-stage">
-          {items.slice(0, slots).map((g, i) => (
-            <Link key={i} href={href(g)} ref={(c) => { cards.current[i] = c; }} className="fx-ring-card" draggable={false} aria-label={`${alt} ${i + 1}/${n}`}>
+          {slotItem.map((idx, i) => { const g = items[idx] ?? items[0]; return (
+            <Link key={i} href={href(g)} ref={(c) => { cards.current[i] = c; }} className="fx-ring-card" draggable={false} aria-label={`${alt} ${idx + 1}/${n}`}>
               <img src={g.src} alt="" draggable={false} loading={i < 4 || i > slots - 4 ? "eager" : "lazy"} decoding="async" />
             </Link>
-          ))}
+          ); })}
         </div>
       </div>
       <div className="mt-2 flex items-center justify-center gap-5">

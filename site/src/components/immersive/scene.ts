@@ -306,20 +306,21 @@ export function createScene({ canvas, lite, force, onFail, fx: cfgIn }: SceneOpt
     const glitter = kind === "glitter";
     const geo = new THREE.BufferGeometry();
     const pos = new Float32Array(count * 3), size = new Float32Array(count), phase = new Float32Array(count), alpha = new Float32Array(count), color = new Float32Array(count * 3);
-    const vy = new Float32Array(count), sway = new Float32Array(count), stuck = new Int8Array(count).fill(-1), until = new Float32Array(count);
+    const vy = new Float32Array(count), baseVy = new Float32Array(count), cool = new Float32Array(count), sway = new Float32Array(count), stuck = new Int8Array(count).fill(-1), until = new Float32Array(count);
     const loc = new Float32Array(count * 3);
     const place = (i: number, anywhere: boolean) => {
       const z = -4 + Math.random() * 6.5, vh = viewHAt(z), vw = vh * camera.aspect;
       pos[i * 3] = (Math.random() - 0.5) * vw * 1.05;
       pos[i * 3 + 1] = anywhere ? (Math.random() - 0.5) * vh : vh / 2 + 0.2 + Math.random() * 0.4;
       pos[i * 3 + 2] = z;
+      vy[i] = baseVy[i];
     };
     for (let i = 0; i < count; i++) {
       place(i, true);
       size[i] = glitter ? 0.04 + Math.pow(Math.random(), 1.5) * 0.06 : 0.035 + Math.pow(Math.random(), 2) * 0.09;
       phase[i] = Math.random();
       alpha[i] = glitter ? 0.75 + Math.random() * 0.25 : 0.55 + Math.random() * 0.4;
-      vy[i] = glitter ? 0.16 + Math.random() * 0.22 : 0.22 + Math.random() * 0.3;
+      vy[i] = baseVy[i] = glitter ? 0.16 + Math.random() * 0.22 : 0.22 + Math.random() * 0.3;
       sway[i] = glitter ? 0.05 + Math.random() * 0.08 : 0.12 + Math.random() * 0.2;
     }
     const pAttr = new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage);
@@ -352,7 +353,7 @@ export function createScene({ canvas, lite, force, onFail, fx: cfgIn }: SceneOpt
         const j = stuck[i];
         if (j >= 0) {
           const t = tips[j];
-          if (time > until[i] || t.scale.x < 0.02) { stuck[i] = -1; stuckOn[j]--; vy[i] *= 0.6; }
+          if (time > until[i] || t.scale.x < 0.02) { stuck[i] = -1; stuckOn[j]--; vy[i] = baseVy[i] * 0.6; cool[i] = time + 2.5; } // slides off; can't land again straight away
           else { v.set(loc[o], loc[o + 1], loc[o + 2]).applyMatrix4(t.matrixWorld); pos[o] = v.x; pos[o + 1] = v.y; pos[o + 2] = v.z; continue; }
         }
         const z = pos[o + 2], vh = viewHAt(z);
@@ -360,7 +361,7 @@ export function createScene({ canvas, lite, force, onFail, fx: cfgIn }: SceneOpt
         pos[o] += Math.sin(time * (0.5 + phase[i]) + phase[i] * 6.28) * sway[i] * dt;
         if (pos[o + 1] < -vh / 2 - 0.4) place(i, false);
         else if (pos[o + 1] > vh / 2 + 0.7) { place(i, false); pos[o + 1] = -vh / 2 - 0.3; }
-        if (!canStick || objects < 0.5) continue;
+        if (!canStick || objects < 0.5 || time < cool[i]) continue;
         // Glitter that drifts onto a nail settles on its lacquer for a few seconds, then slides off.
         for (let k = 0; k < tips.length; k++) {
           const t = tips[k];
