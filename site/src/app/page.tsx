@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getSettings, getStaff } from "@/lib/data";
 import { salonWorkPhotos } from "@/lib/photos";
-import { WorkRing } from "@/components/immersive/WorkRing";
+import { WorkGallery } from "@/components/immersive/WorkGallery";
 import { ArrowRightIcon } from "@/components/Icons";
 import { HeroNails } from "@/components/immersive/HeroNails";
 import { LegacyHomeLinks } from "@/components/LegacyHomeLinks";
@@ -32,7 +32,7 @@ export default async function Home({ searchParams }: { searchParams?: { effects?
       <section id="gallery" className="salon-home-gallery salon-home-marble scroll-mt-20" aria-labelledby="salon-home-work">
         <div className="container-x">
           <h2 id="salon-home-work" className="sr-only">{home.galleryTitle}</h2>
-          <WorkRing items={work} alt={home.nailsAlt} by={home.by} lang={lang} defaultHref="/about#gallery" />
+          <WorkGallery layout={settings.gallery_layouts?.home} items={work} alt={home.nailsAlt} by={home.by} lang={lang} defaultHref="/about#gallery" />
         </div>
       </section>
     )}
