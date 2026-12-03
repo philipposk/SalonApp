@@ -91,3 +91,52 @@ html.fx [data-hero] [aria-hidden] > .arch:nth-child(3) { animation-delay: .42s; 
 @supports (animation-timeline: view()) {
   html.fx #studio img { animation: fx-glide linear both; animation-timeline: view(); }
 }
+
+/* Gift card faces. One fixed look (blush marble and burgundy) in every theme, sized by the card's own width. */
+.gc { --gb: #60171d; --gbl: #f0dcd3; --gr: #a86069; position: relative; aspect-ratio: 1.586; width: 100%; border-radius: 18px; overflow: hidden; container-type: inline-size;
+  box-shadow: 0 18px 40px -22px rgba(96, 23, 29, .55), 0 1px 0 rgba(255, 255, 255, .6) inset; display: grid; text-align: left; }
+.gc > *, .gc::before { grid-area: 1 / 1; min-width: 0; }
+.gc .in { position: relative; display: flex; flex-direction: column; justify-content: space-between; padding: 7cqw 7.5cqw; }
+.gc .logo { line-height: .8; }
+.gc .logo b { display: block; font-family: var(--font-script), cursive; font-weight: 400; font-size: 15cqw; }
+.gc .logo i { display: block; font-style: normal; font-size: 2.6cqw; font-weight: 500; letter-spacing: .42em; text-transform: uppercase; margin-top: 2cqw; padding-left: .5cqw; }
+.gc .row { display: flex; justify-content: space-between; align-items: flex-end; gap: 4cqw; }
+.gc .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 4cqw; }
+.gc .amt { font-size: 11cqw; font-weight: 300; line-height: 1; font-variant-numeric: tabular-nums; }
+.gc .amt.t { font-size: 4.6cqw; letter-spacing: .12em; text-transform: uppercase; line-height: 1.25; max-width: 52cqw; }
+.gc .lab { font-size: 2.5cqw; letter-spacing: .3em; text-transform: uppercase; font-weight: 500; white-space: nowrap; }
+.gc .code { font-size: 3.2cqw; letter-spacing: .28em; font-variant-numeric: tabular-nums; margin-top: 1.6cqw; white-space: nowrap; }
+.gc .to { font-size: 4.4cqw; font-weight: 300; letter-spacing: .06em; line-height: 1.2; text-align: right; overflow-wrap: anywhere; max-width: 34cqw; }
+.gc.marble { color: var(--gb); background:
+  radial-gradient(60% 90% at 85% 0%, rgba(255, 255, 255, .85), transparent 60%),
+  linear-gradient(118deg, transparent 31%, rgba(96, 23, 29, .20) 31.6%, transparent 32.6%),
+  linear-gradient(104deg, transparent 54%, rgba(168, 96, 105, .30) 54.5%, transparent 56%),
+  linear-gradient(131deg, transparent 70%, rgba(96, 23, 29, .14) 70.4%, transparent 71.2%),
+  linear-gradient(96deg, transparent 12%, rgba(168, 96, 105, .18) 12.6%, transparent 14%),
+  linear-gradient(160deg, #fbeee8, #f0dcd3 55%, #f7e6df); }
+.gc.deep { color: #fff7f4; background:
+  radial-gradient(80% 120% at 100% 0%, #7d2530, transparent 60%),
+  linear-gradient(121deg, transparent 62%, rgba(240, 220, 211, .16) 62.5%, transparent 63.6%),
+  linear-gradient(109deg, transparent 22%, rgba(240, 220, 211, .10) 22.5%, transparent 23.4%),
+  #60171d; }
+.gc.deep .logo b, .gc.deep .to { color: var(--gbl); }
+.gc.ribbon { color: var(--gb); background: linear-gradient(160deg, #fffbf8, #f7e6df); }
+.gc.ribbon::before { content: ""; background:
+  linear-gradient(90deg, transparent 71%, var(--gb) 71%, var(--gb) 79%, transparent 79%),
+  linear-gradient(0deg, transparent 50%, rgba(96, 23, 29, .9) 50%, rgba(96, 23, 29, .9) 54.5%, transparent 54.5%); }
+.gc.ribbon svg { position: absolute; left: 75%; top: 47.8%; width: 26cqw; transform: translate(-50%, -50%); }
+.gc.ribbon .amt { font-size: 9cqw; }
+.gc.ribbon .amt.t { font-size: 4.2cqw; max-width: 58cqw; margin-top: 1.2cqw; }
+.gc.note { color: var(--gb); background: #fffbf8; border: 1px solid #ebd6cd; }
+.gc.note::before { content: ""; margin: 3.2cqw; border: 1px solid rgba(168, 96, 105, .55); border-radius: 12px; }
+.gc.note .in { align-items: center; justify-content: center; text-align: center; gap: 2.4cqw; }
+.gc.note .big { font-size: 8cqw; font-weight: 300; letter-spacing: .14em; text-transform: uppercase; line-height: 1.15; color: var(--gr); overflow-wrap: anywhere; }
+.gc.note .amt { font-size: 8cqw; }
+.gc.note .amt.t { font-size: 4.6cqw; max-width: 80cqw; }
+.gc.note .code { margin-top: 0; }
+
+@media print {
+  header, footer, .no-print, .fixed, .fx-canvas { display: none !important; }
+  body { background: #fff !important; }
+  .gc { box-shadow: none; border: 1px solid #ebd6cd; width: 86mm; margin: 0 auto; break-inside: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

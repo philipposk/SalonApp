@@ -19,14 +19,16 @@ export type Deal = {
   service_ids: string[]; days: number[]; from_time: string | null; to_time: string | null;
   valid_from: string | null; valid_to: string | null; members_only: boolean; group_min: number; active: boolean; sort: number;
 };
-export type Plan = { id: string; kind: "topup" | "gift" | "subscription"; name: string; name_en: string | null; price: number; credit: number; active: boolean; sort: number };
+export type Plan = { id: string; kind: "topup" | "gift" | "subscription"; name: string; name_en: string | null; price: number; credit: number; active: boolean; sort: number; description?: string | null; description_en?: string | null };
+export type GiftExtras = { recipient?: string; style?: string; message?: string };
+export type GiftCardView = { code: string; amount: number; style: string; recipient: string | null; message: string | null; from: string | null; title: string | null; used: boolean; expires: string | null };
 
 export type Member = {
   id: string; email: string; name: string; phone: string; birth_day: number | null; birth_month: number | null;
   marketing: boolean; card_code: string; stamps: number; credit: number; birthday_now: boolean | null;
   circle: { name: string; invite_code: string; owner: boolean; members: { name: string; me: boolean }[] } | null;
   sub: { status: string; plan_id: string; period_end: string | null; cancel: boolean } | null;
-  gifts: { code: string; amount: number; used: boolean; recipient: string | null }[];
+  gifts: { code: string; amount: number; used: boolean; recipient: string | null; title?: string | null; style?: string | null }[];
   ledger: { kind: "stamp" | "credit"; delta: number; reason: string; created_at: string }[];
 };
 export type MemberBooking = { id: string; starts_at: string; status: string; services: string; service_ids: string[]; staff_id: string; staff_name: string; token: string; price: number | null; discount: number | null };
@@ -72,6 +74,12 @@ export const createCircle = (name: string) => call("site_circle_create", { p_nam
 export const joinCircle = (invite: string) => call("site_circle_join", { p_code: invite });
 export const leaveCircle = () => call("site_circle_leave");
 export const leaveClub = () => call("site_club_leave");
+// What a gift link shows. Works without an account: the code in the link is the key.
+export async function getGift(giftCode: string): Promise<GiftCardView | null> {
+  const c = sb(); if (!c) return null;
+  const { data, error } = await c.rpc("site_gift_view", { p_code: giftCode });
+  return error || !data ? null : ({ ...data, amount: Number(data.amount) } as GiftCardView);
+}
 export async function redeemGift(giftCode: string): Promise<{ ok: true; amount: number } | { ok: false; error: string }> {
   const c = sb(); if (!c) return { ok: false, error: "generic" };
   const { data, error } = await c.rpc("site_gift_redeem", { p_code: giftCode });
@@ -79,12 +87,12 @@ export async function redeemGift(giftCode: string): Promise<{ ok: true; amount: 
 }
 
 // Card payments go through the site's server, which asks Stripe for a hosted checkout page.
-export async function startCheckout(planId: string, recipient?: string): Promise<string> {
+export async function startCheckout(planId: string, gift?: GiftExtras): Promise<string> {
   const c = sb(); if (!c) return "generic";
   const { data } = await c.auth.getSession();
   const token = data.session?.access_token; if (!token) return "not_member";
   try {
-    const r = await fetch("/api/club/checkout", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ plan: planId, recipient }) });
+    const r = await fetch("/api/club/checkout", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify({ plan: planId, ...gift }) });
     const j = await r.json();
     if (j.url) { window.location.href = j.url; return ""; }
     return j.error === "off" ? "off" : "generic";

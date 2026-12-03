@@ -10,7 +10,7 @@ export async function POST(req: Request) {
   if (!payReady) return NextResponse.json({ error: "off" }, { status: 503 });
   const uid = await userFromRequest(req);
   if (!uid) return NextResponse.json({ error: "not_member" }, { status: 401 });
-  let body: { plan?: string; recipient?: string } = {};
+  let body: { plan?: string; recipient?: string; style?: string; message?: string } = {};
   try { body = await req.json(); } catch {}
   if (!body.plan) return NextResponse.json({ error: "bad_request" }, { status: 400 });
 
@@ -20,7 +20,8 @@ export async function POST(req: Request) {
   if (plan.kind === "subscription" && ctx.subscription) return NextResponse.json({ error: "already" }, { status: 409 });
 
   const origin = new URL(req.url).origin;
-  const meta = { member_id: uid, plan_id: plan.id, kind: plan.kind, recipient: (body.recipient ?? "").slice(0, 80) };
+  const meta = { member_id: uid, plan_id: plan.id, kind: plan.kind, recipient: String(body.recipient ?? "").slice(0, 80),
+    ...(plan.kind === "gift" ? { style: String(body.style ?? "").slice(0, 20), message: String(body.message ?? "").slice(0, 200) } : {}) };
   const back = plan.kind === "gift" ? "/gift" : "/account";
   try {
     const session = await stripe("POST", "checkout/sessions", {

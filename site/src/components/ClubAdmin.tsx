@@ -3,16 +3,72 @@ import { useCallback, useEffect, useState } from "react";
 import { sb } from "@/lib/supabase";
 import { clubDefaults, type ClubCfg, type Deal, type Plan } from "@/lib/club";
 import { eur } from "@/lib/money";
+import { GiftCardFace, giftCodeText } from "./GiftCard";
 
 // Admin screens for Emily Club: members (stamps, credit, gift cards), deals, and the club rules.
 
 type Row = { id: string; name: string; phone: string; email: string; card_code: string; stamps: number; credit: number; birthday_now: boolean; sub_status: string | null; grp: string | null; joined: string };
 const DAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
+type GiftRow = { code: string; amount: number; title: string | null; style: string; buyer_name: string | null; recipient_name: string | null; redeemed_at: string | null; created_at: string };
+
+// Gift cards at the till: choose the card, create it, then print it or send its link.
+function GiftAdmin() {
+  const c = sb()!;
+  const [plans, setPlans] = useState<Plan[]>([]); const [rows, setRows] = useState<GiftRow[]>([]);
+  const [f, setF] = useState({ what: "", amount: "30", buyer: "", recipient: "", style: "marble", message: "" });
+  const [made, setMade] = useState(""); const [msg, setMsg] = useState(""); const [copied, setCopied] = useState("");
+  const load = useCallback(async () => {
+    const { data } = await c.from("site_gift_cards").select("code,amount,title,style,buyer_name,recipient_name,redeemed_at,created_at").order("created_at", { ascending: false }).limit(30);
+    setRows((data ?? []) as GiftRow[]);
+  }, [c]);
+  useEffect(() => { load(); c.from("site_plans").select("*").eq("kind", "gift").eq("active", true).order("sort").then(({ data }) => setPlans((data ?? []) as Plan[])); }, [c, load]);
+  const plan = plans.find((p) => p.id === f.what);
+  const link = (code: string) => `${window.location.origin}/gift/${code}`;
+  const copy = async (code: string) => { try { await navigator.clipboard.writeText(link(code)); setCopied(code); } catch {} };
+  async function sell(e: React.FormEvent) {
+    e.preventDefault(); setMade(""); setMsg("");
+    const { data, error } = await c.rpc("site_gift_sell", { p_amount: plan ? null : Number(f.amount), p_plan: plan?.id ?? null, p_buyer: f.buyer || null, p_recipient: f.recipient || null, p_style: f.style, p_message: f.message || null });
+    if (error) setMsg("Couldn't create the gift card. The amount must be between 5 and 500."); else { setMade(String(data)); setF({ ...f, buyer: "", recipient: "", message: "" }); load(); }
+  }
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
+  return (
+    <div className="grid gap-6 lg:grid-cols-2">
+      <form onSubmit={sell} className="card grid gap-3 p-5">
+        <div className="font-medium">Sell a gift card at the till</div>
+        <div className="mx-auto w-full max-w-xs"><GiftCardFace style={f.style} amount={plan ? Number(plan.credit) : Number(f.amount) || 0} title={plan?.description ? plan.name : null} to={f.recipient} lang="el" /></div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="text-xs text-muted">Card<select className="input !py-2" value={f.style} onChange={set("style")}><option value="marble">Marble</option><option value="deep">Burgundy</option><option value="ribbon">Ribbon (December)</option><option value="note">With love</option></select></label>
+          <label className="text-xs text-muted">Gift<select className="input !py-2" value={f.what} onChange={set("what")}><option value="">An amount I type</option>{plans.map((p) => <option key={p.id} value={p.id}>{p.description ? `${p.name} (${eur(Number(p.price))})` : p.name}</option>)}</select></label>
+          {!plan && <label className="text-xs text-muted">Amount €<input type="number" min={5} max={500} required className="input !py-2" value={f.amount} onChange={set("amount")} /></label>}
+          <label className="text-xs text-muted">For<input className="input !py-2" maxLength={40} value={f.recipient} onChange={set("recipient")} /></label>
+          <label className="text-xs text-muted">From<input className="input !py-2" maxLength={40} value={f.buyer} onChange={set("buyer")} /></label>
+        </div>
+        <label className="text-xs text-muted">A few words on the card page (optional)<textarea className="input !py-2" maxLength={200} value={f.message} onChange={set("message")} /></label>
+        <button className="btn-primary justify-self-start !px-5 !py-2.5">Create the gift card{plan ? `, take ${eur(Number(plan.price))}` : f.amount ? `, take ${eur(Number(f.amount))}` : ""}</button>
+        {msg && <p className="text-sm text-accent">{msg}</p>}
+        {made && <div className="rounded-xl bg-soft p-4 text-sm">
+          <div>Gift card ready. Code: <b className="tracking-[.2em]">{giftCodeText(made)}</b>. Valid for 12 months.</div>
+          <div className="mt-3 flex flex-wrap gap-3"><a className="btn-ghost !px-4 !py-2" href={`/gift/${made}`} target="_blank" rel="noreferrer">Open and print</a><button type="button" className="btn-ghost !px-4 !py-2" onClick={() => copy(made)}>{copied === made ? "Link copied" : "Copy the link to send"}</button></div>
+        </div>}
+      </form>
+      <div className="card p-5 text-sm">
+        <div className="font-medium">Latest gift cards</div>
+        {!rows.length && <p className="mt-3 text-muted">No gift cards yet.</p>}
+        <ul className="mt-3 divide-y divide-line">{rows.map((g) => (
+          <li key={g.code} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+            <span className={g.redeemed_at ? "text-muted" : ""}>{g.title ?? eur(Number(g.amount))}{g.recipient_name ? `, for ${g.recipient_name}` : ""}<span className="block text-xs text-muted">{giftCodeText(g.code)}, {new Date(g.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}{g.buyer_name ? `, from ${g.buyer_name}` : ""}</span></span>
+            {g.redeemed_at ? <span className="text-xs text-muted">used</span> : <span className="flex gap-3 text-xs"><a className="text-accent underline" href={`/gift/${g.code}`} target="_blank" rel="noreferrer">Open</a><button type="button" className="text-accent underline" onClick={() => copy(g.code)}>{copied === g.code ? "Copied" : "Copy link"}</button></span>}
+          </li>))}</ul>
+      </div>
+    </div>
+  );
+}
+
 export function MembersAdmin({ isAdmin }: { isAdmin: boolean }) {
   const c = sb()!;
   const [q, setQ] = useState(""); const [rows, setRows] = useState<Row[] | null>(null); const [plans, setPlans] = useState<Plan[]>([]);
-  const [msg, setMsg] = useState(""); const [gift, setGift] = useState({ amount: "30", buyer: "", recipient: "" }); const [giftCode, setGiftCode] = useState("");
+  const [msg, setMsg] = useState("");
   const load = useCallback(async (term: string) => {
     const { data, error } = await c.rpc("site_staff_members", { p_q: term });
     setRows(error ? [] : ((data ?? []) as Row[])); if (error) setMsg("Couldn't load members.");
@@ -34,12 +90,6 @@ export function MembersAdmin({ isAdmin }: { isAdmin: boolean }) {
     const note = v ? prompt("Reason (kept in the history):") ?? "" : "";
     if (v) act(m, kind, { p_amount: v, p_note: note }, "corrected.");
   }
-  async function sellGift(e: React.FormEvent) {
-    e.preventDefault(); setGiftCode("");
-    const { data, error } = await c.rpc("site_staff_gift", { p_amount: Number(gift.amount), p_buyer: gift.buyer || null, p_recipient: gift.recipient || null });
-    if (error) setMsg("Couldn't create the gift card. Amount must be between 5 and 500."); else setGiftCode(String(data));
-  }
-
   return (
     <div className="grid gap-8">
       <div>
@@ -75,16 +125,7 @@ export function MembersAdmin({ isAdmin }: { isAdmin: boolean }) {
         </div>
       </div>
 
-      <form onSubmit={sellGift} className="card grid max-w-2xl gap-3 p-5">
-        <div className="font-medium">Sell a gift card at the till</div>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <label className="text-xs text-muted">Amount €<input type="number" min={5} max={500} required className="input !py-2" value={gift.amount} onChange={(e) => setGift({ ...gift, amount: e.target.value })} /></label>
-          <label className="text-xs text-muted">Bought by<input className="input !py-2" value={gift.buyer} onChange={(e) => setGift({ ...gift, buyer: e.target.value })} /></label>
-          <label className="text-xs text-muted">For<input className="input !py-2" value={gift.recipient} onChange={(e) => setGift({ ...gift, recipient: e.target.value })} /></label>
-        </div>
-        <button className="btn-ghost justify-self-start">Create gift card code</button>
-        {giftCode && <p className="text-sm">Write this code on the gift card: <b className="text-lg tracking-[.25em]">{giftCode}</b>. The person adds it at emily site, Gift cards. Valid for 12 months.</p>}
-      </form>
+      <GiftAdmin />
     </div>
   );
 }
@@ -168,7 +209,7 @@ export function ClubSettingsAdmin() {
         <p className="text-sm text-muted">What the client pays, and what they get to spend. For the monthly plan both are per month.</p>
         {plans.map((p) => (
           <div key={p.id} className={`card grid gap-3 p-4 sm:grid-cols-[1.4fr_110px_110px_auto] sm:items-center ${p.active ? "" : "opacity-60"}`}>
-            <div><input className="input !py-2 font-medium" defaultValue={p.name} onBlur={(e) => patchPlan(p.id, { name: e.target.value })} /><div className="mt-1 text-xs text-muted">{p.kind === "topup" ? "Prepaid card" : p.kind === "gift" ? "Gift card" : "Monthly plan"}</div></div>
+            <div><input className="input !py-2 font-medium" defaultValue={p.name} onBlur={(e) => patchPlan(p.id, { name: e.target.value })} /><div className="mt-1 text-xs text-muted">{p.kind === "topup" ? "Prepaid card" : p.kind === "gift" ? (p.description ? "Gift treat" : "Gift card") : "Monthly plan"}</div></div>
             <label className="text-xs text-muted">Pays €<input type="number" min={1} className="input !py-2" defaultValue={Number(p.price)} onBlur={(e) => patchPlan(p.id, { price: Number(e.target.value) })} /></label>
             <label className="text-xs text-muted">Gets €<input type="number" min={1} className="input !py-2" defaultValue={Number(p.credit)} onBlur={(e) => patchPlan(p.id, { credit: Number(e.target.value) })} /></label>
             <label className="flex items-center gap-1.5 text-sm"><input type="checkbox" checked={p.active} onChange={(e) => patchPlan(p.id, { active: e.target.checked })} />Shown</label>

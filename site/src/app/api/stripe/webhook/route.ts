@@ -24,7 +24,7 @@ export async function POST(req: Request) {
       if (!m.member_id || !m.plan_id) return NextResponse.json({ ok: true, skipped: true });
       if (o.customer) await apply("customer", String(o.customer), m.member_id, null);
       if (o.mode === "payment" && o.payment_status === "paid") {
-        const { data, error } = await apply(m.kind === "gift" ? "gift" : "topup", `stripe:${o.payment_intent ?? o.id}`, m.member_id, m.plan_id, { recipient: m.recipient ?? "" });
+        const { data, error } = await apply(m.kind === "gift" ? "gift" : "topup", `stripe:${o.payment_intent ?? o.id}`, m.member_id, m.plan_id, { recipient: m.recipient ?? "", style: m.style ?? "", message: m.message ?? "" });
         if (error || !data?.ok) throw new Error(error?.message ?? data?.reason ?? "apply failed");
       }
       // Subscriptions are credited from invoice.paid below (first month and every renewal).
