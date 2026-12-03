@@ -17,8 +17,8 @@ export default async function Home({ searchParams }: { searchParams?: { effects?
   const preview = fxFromQuery(typeof searchParams?.effects === "string" ? searchParams.effects : null);
   const showPreviewNails = preview?.hero_nails === true;
   return (
-    <>
-    <section data-hero className="salon-landing salon-home-marble" aria-labelledby="salon-home-title">
+    <div className="salon-home-marble">
+    <section data-hero className="salon-landing" aria-labelledby="salon-home-title">
       <LegacyHomeLinks />
       <div className="salon-landing__center">
         <h1 id="salon-home-title" className="sr-only">{settings.name}</h1>
@@ -29,13 +29,13 @@ export default async function Home({ searchParams }: { searchParams?: { effects?
       </div>
     </section>
     {work.length > 0 && (
-      <section id="gallery" className="salon-home-gallery salon-home-marble scroll-mt-20" aria-labelledby="salon-home-work">
+      <section id="gallery" className="salon-home-gallery scroll-mt-20" aria-labelledby="salon-home-work">
         <div className="container-x">
           <h2 id="salon-home-work" className="sr-only">{home.galleryTitle}</h2>
           <WorkGallery layout={settings.gallery_layouts?.home} items={work} alt={home.nailsAlt} by={home.by} lang={lang} defaultHref="/about#gallery" />
         </div>
       </section>
     )}
-    </>
+    </div>
   );
 }
