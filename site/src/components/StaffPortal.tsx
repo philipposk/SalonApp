@@ -18,6 +18,7 @@ import { Avatar } from "./Avatar";
 import { BookingNote } from "./BookingNote";
 import { StaffGalleryFields, StaffPortraitFields, useStaffMedia } from "./StaffMediaEditor";
 import { StaffSocialFields, useStaffSocialEditor } from "./StaffSocialEditor";
+import { GalleryLayoutAdmin } from "./GalleryLayoutAdmin";
 import { ArrowUpRightIcon, CloseIcon } from "./Icons";
 import { ClubSettingsAdmin, DealsAdmin, MembersAdmin } from "./ClubAdmin";
 import { WhatsAppAdmin } from "./WhatsAppAdmin";
@@ -132,7 +133,7 @@ function Portal({ session, services }: { session: Session; services: Service[] }
     </Shell>
   );
 
-  const tabs = [["profile", "My profile"], ["bookings", "My bookings"], ...(me.is_admin ? [["all", "All bookings"], ["traffic", "Traffic"], ["members", "Members"], ["deals", "Deals"], ["club", "Club"], ["team", "Team"], ["services", "Services"], ["orders", "Shop orders"], ["products", "Products"], ["salon", "Salon info"], ["themes", "Themes and effects"], ["whatsapp", "WhatsApp"]] : [])].map(([k, l]) => [k, a(l)]);
+  const tabs = [["profile", "My profile"], ["bookings", "My bookings"], ...(me.is_admin ? [["all", "All bookings"], ["traffic", "Traffic"], ["members", "Members"], ["deals", "Deals"], ["club", "Club"], ["team", "Team"], ["services", "Services"], ["orders", "Shop orders"], ["products", "Products"], ["salon", "Salon info"], ["gallery", "Gallery styles"], ["themes", "Themes and effects"], ["whatsapp", "WhatsApp"]] : [])].map(([k, l]) => [k, a(l)]);
   return (
     <Shell wide>
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -164,7 +165,8 @@ function Portal({ session, services }: { session: Session; services: Service[] }
         {tab === "services" && <ServicesAdmin />}
         {tab === "orders" && <OrdersAdmin />}
         {tab === "products" && <ProductsAdmin uid={session.user.id} />}
-        {tab === "salon" && <SalonAdmin />}
+        {me.is_admin && tab === "salon" && <SalonAdmin />}
+        {me.is_admin && tab === "gallery" && <GalleryLayoutAdmin />}
         {me.is_admin && tab === "themes" && <ThemesAdmin />}
         {me.is_admin && tab === "whatsapp" && <WhatsAppAdmin />}
       </div>
@@ -763,7 +765,9 @@ function SalonAdmin() {
         // Merge onto the latest stored copy so keys not on this form (hours, booking window...) are kept.
         const { data: cur, error } = await c.from("site_settings").select("data").eq("id", 1).single();
         if (error || !cur) { setSaveErr(a("Couldn't save. Please try again.")); return; }
-        const { error: e2 } = await c.from("site_settings").update({ data: { ...(cur.data as object), ...s } }).eq("id", 1);
+        // Gallery styles are edited independently; do not overwrite newer choices from that tab.
+      const { gallery_layouts: _galleryLayouts, ...formValues } = s;
+      const { error: e2 } = await c.from("site_settings").update({ data: { ...(cur.data as object), ...formValues } }).eq("id", 1);
         if (e2) setSaveErr(a("Couldn't save. Please try again.")); else setSaved(true);
       }} className="btn-primary justify-self-start">{a("Save")}</button>
       {saved && <p className="text-sm text-accent">{a("Saved. The site updates within a minute.")}</p>}
