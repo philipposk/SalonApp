@@ -13,22 +13,22 @@ const LiveHairPreview = dynamic(() => import("./LiveHairPreview").then((m) => m.
 const cuts = hairStyles.filter((s) => !["balayage", "copper", "platinum"].includes(s.id));
 const copy = {
   en: {
-    haircut: "Haircuts", live: "Live styles", colour: "Hair colour", mode: "Hair try-on mode",
-    unavailable: "Haircut preview is currently unavailable.", loading: "Checking availability…",
+    haircut: "Haircut", live: "Live", colour: "Colour", mode: "Hair try-on mode",
+    unavailable: "AI haircuts are off for now.", loading: "Checking…", useColour: "Try colour",
     title: "Try a haircut", styling: "Creating your preview…", result: "Haircut preview",
     consent: "I agree to send my photo to Vercel AI Gateway and Google to create my haircut preview.",
     privacy: "Privacy policy", make: "Preview haircut", noTries: "No haircut previews left today.",
-    before: "Show original", after: "Show haircut",
+    before: "Before", after: "After",
     refused: "Try a clear, front-facing photo in good light.", busy: "The preview couldn't be made. Try again later.",
     first: "Use a front-facing photo with all of your hair visible.",
   },
   el: {
-    haircut: "Κουρέματα", live: "Ζωντανή δοκιμή", colour: "Χρώμα μαλλιών", mode: "Επιλογές δοκιμής μαλλιών",
-    unavailable: "Η δοκιμή κουρέματος δεν είναι διαθέσιμη αυτή τη στιγμή.", loading: "Έλεγχος διαθεσιμότητας…",
+    haircut: "Κούρεμα", live: "Ζωντανά", colour: "Χρώμα", mode: "Επιλογές δοκιμής μαλλιών",
+    unavailable: "Τα κουρέματα AI δεν είναι ενεργά ακόμα.", loading: "Έλεγχος…", useColour: "Δοκιμή χρώματος",
     title: "Δοκιμάστε ένα κούρεμα", styling: "Ετοιμάζουμε τη δοκιμή…", result: "Προεπισκόπηση κουρέματος",
     consent: "Συμφωνώ να σταλεί η φωτογραφία μου σε Vercel AI Gateway και Google για τη δοκιμή κουρέματος.",
     privacy: "Πολιτική απορρήτου", make: "Δοκιμή κουρέματος", noTries: "Δεν απομένουν δοκιμές κουρέματος για σήμερα.",
-    before: "Αρχική φωτογραφία", after: "Δείτε το κούρεμα",
+    before: "Πριν", after: "Μετά",
     refused: "Δοκιμάστε μια καθαρή, μετωπική φωτογραφία με καλό φωτισμό.", busy: "Η δοκιμή δεν ολοκληρώθηκε. Προσπαθήστε αργότερα.",
     first: "Χρησιμοποιήστε μια μετωπική φωτογραφία όπου φαίνονται όλα τα μαλλιά σας.",
   },
@@ -43,12 +43,15 @@ export function HairTryOn({ hairServices, initialMode = "style", liveEnabled = f
   const address = useGreekAddress();
   const c = lang === "el" && address === "singular" ? {
     ...copy.el,
-    title: "Δοκίμασε ένα κούρεμα", after: "Δες το κούρεμα",
+    title: "Δοκίμασε ένα κούρεμα",
     refused: "Δοκίμασε μια καθαρή, μετωπική φωτογραφία με καλό φωτισμό.",
     busy: "Η δοκιμή δεν ολοκληρώθηκε. Προσπάθησε αργότερα.",
     first: "Χρησιμοποίησε μια μετωπική φωτογραφία, με όλα τα μαλλιά σου ορατά.",
   } : copy[lang];
-  const [mode, setMode] = useState<Mode>(initialMode);
+  const [mode, setMode] = useState<Mode>(initialMode === "style" ? "colour" : initialMode);
+  useEffect(() => {
+    if (new URL(window.location.href).searchParams.get("mode") === "style") setMode("style");
+  }, []);
   const [info, setInfo] = useState<Info | null>(null);
   const [photo, setPhoto] = useState("");
   const [selected, setSelected] = useState(cuts[0].id);
@@ -65,12 +68,13 @@ export function HairTryOn({ hairServices, initialMode = "style", liveEnabled = f
   const bookings = active.id === "updo" && hairServices.includes("coiffure") ? "coiffure" : hairServices.includes("haircut") ? "haircut" : null;
 
   useEffect(() => {
+    if (!visible || info) return;
     const controller = new AbortController();
     fetch("/api/try-on", { signal: controller.signal, cache: "no-store" })
       .then(async (r) => { if (!r.ok) throw new Error(); return r.json() as Promise<Info>; })
       .then(setInfo).catch(() => { if (!controller.signal.aborted) setInfo({ enabled: false, left: 0 }); });
     return () => controller.abort();
-  }, []);
+  }, [visible, info]);
 
   function changeMode(next: Mode) {
     setMode(next);
@@ -111,12 +115,12 @@ export function HairTryOn({ hairServices, initialMode = "style", liveEnabled = f
     finally { if (gen === photoGen.current) setBusy(false); }
   }
 
-  const modes: Mode[] = liveEnabled ? (info?.enabled ? ["live", "style", "colour"] : ["live", "colour"]) : ["style", "colour"];
-  const currentMode = modes.includes(mode) ? mode : liveEnabled ? "live" : "style";
+  const modes: Mode[] = liveEnabled ? ["colour", "style", "live"] : ["colour", "style"];
+  const currentMode = modes.includes(mode) ? mode : "colour";
 
   return (
-    <div className="space-y-5">
-      <div role="group" aria-label={c.mode} className="flex flex-wrap gap-2">
+    <div className="space-y-3 sm:space-y-4">
+      <div role="group" aria-label={c.mode} className="flex flex-wrap justify-center gap-2">
         {modes.map((value) => (
           <button key={value} type="button" aria-pressed={currentMode === value} onClick={() => changeMode(value)}
             className={currentMode === value ? "btn-primary !py-2" : "btn-ghost !py-2"}>{value === "style" ? c.haircut : value === "live" ? c.live : c.colour}</button>
@@ -124,7 +128,14 @@ export function HairTryOn({ hairServices, initialMode = "style", liveEnabled = f
       </div>
       {liveEnabled && visible && currentMode === "live" && <LiveHairPreview />}
       <section hidden={currentMode !== "style"} aria-label={c.title}>
-        {!info?.enabled ? <p role="status" className="py-2 text-sm text-muted">{info ? c.unavailable : c.loading}</p> : (
+        {!info?.enabled ? (
+          <div className="grid min-h-40 place-items-center rounded-[1.65rem] border border-line bg-surface px-6 py-7 text-center">
+            <div className="space-y-3">
+              <p role="status" className="text-sm text-muted">{info ? c.unavailable : c.loading}</p>
+              <button type="button" className="btn-ghost min-h-11" onClick={() => changeMode("colour")}>{c.useColour}</button>
+            </div>
+          </div>
+        ) : (
           <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr] [&>*]:min-w-0">
             <div>
               {photo ? (
@@ -151,7 +162,7 @@ export function HairTryOn({ hairServices, initialMode = "style", liveEnabled = f
                     className={`card flex cursor-pointer items-start gap-2 p-2.5 text-sm focus-within:ring-2 focus-within:ring-accent/30 ${selected === s.id ? "!border-accent" : ""}`}>
                     <input type="radio" name="haircut" value={s.id} checked={selected === s.id}
                       onChange={() => { setSelected(s.id); setBefore(false); setError(""); }} className="mt-1 accent-accent" />
-                    <span><span className="block font-medium">{hn(s)}</span><span className="text-xs text-muted">{t.hairHints[s.id] ?? s.hint}</span></span>
+                    <span><span className="block font-medium">{hn(s)}</span></span>
                   </label>)}
                 </div>
               </fieldset>

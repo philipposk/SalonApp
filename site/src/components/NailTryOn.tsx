@@ -49,6 +49,9 @@ export function NailTryOn({ cfg, visible = true }: { cfg: ReturnType<typeof tryO
   const fileRef = useRef<HTMLInputElement>(null);
   const engineRef = useRef<NailEngine | null>(null);
   const enginePromise = useRef<Promise<NailEngine> | null>(null);
+  const lifecycle = useRef(0); // invalidates lazy imports/initialisation on unmount
+  const panelVisible = useRef(visible);
+  panelVisible.current = visible;
   const streamRef = useRef<MediaStream | null>(null);
   const ticket = useRef(0); // newest start wins
   const torchRequest = useRef<MediaStreamTrack | null>(null);
@@ -83,7 +86,6 @@ export function NailTryOn({ cfg, visible = true }: { cfg: ReturnType<typeof tryO
   const lookKey = JSON.stringify(look);
   const nm = (kind: string, o: { id: string; name: string }) => nameOf(t, kind ? `${kind}:${o.id}` : o.id, o.name);
   const dn = nm("", design);
-  const extras = [shape.id !== "natural" && nm("shape", shape), length.id !== "natural" && nm("length", length).toLowerCase(), look.art !== "none" && nm("art", nailArts.find((a) => a.id === look.art)!).toLowerCase(), look.charm !== "none" && nm("charm", nailCharms.find((c) => c.id === look.charm)!).toLowerCase()].filter(Boolean) as string[];
   const tabs: Tab[] = ["shade"];
   if (shapes.length > 1 || lengths.length > 1) tabs.push("shape");
   if (arts.length > 1) tabs.push("art");
@@ -92,6 +94,7 @@ export function NailTryOn({ cfg, visible = true }: { cfg: ReturnType<typeof tryO
   const [canFlip, setCanFlip] = useState(false);
   const [canLight, setCanLight] = useState(false);
   const [lightOn, setLightOn] = useState(false);
+  const [compare, setCompare] = useState(false);
   const [lightBusy, setLightBusy] = useState(false);
   const [lightFailed, setLightFailed] = useState(false);
   const lightLabel = lang === "el" ? "Φως κάμερας" : "Camera light";
@@ -111,36 +114,63 @@ export function NailTryOn({ cfg, visible = true }: { cfg: ReturnType<typeof tryO
     }
   }, []);
 
-  useEffect(() => () => { ticket.current++; stopCamera(false); engineRef.current?.destroy(); engineRef.current = null; }, [stopCamera]);
-
-  // Keep uploaded photos, but never leave a camera/light running out of view.
-  useEffect(() => {
-    if (visible || (mode !== "camera" && mode !== "frozen")) return;
+  useEffect(() => () => {
+    lifecycle.current++;
     ticket.current++;
-    engineRef.current?.stop();
-    stopCamera(); setMode("idle");
+    stopCamera(false);
+    engineRef.current?.destroy();
+    engineRef.current = null;
+    enginePromise.current = null;
+  }, [stopCamera]);
+
+  // Keep uploaded photos in the studio, but suspend them when not visible.
+  useEffect(() => {
+    if (!visible) {
+      engineRef.current?.stop();
+      if (mode === "camera" || mode === "frozen") {
+        ticket.current++;
+        stopCamera(); setMode("idle");
+      }
+    } else if (mode === "photo" && !document.hidden) engineRef.current?.start();
   }, [visible, mode, stopCamera]);
 
-  // Release the camera when the tab is hidden; the visitor restarts it with one tap.
   useEffect(() => {
-    const onHide = () => { if (document.hidden && (mode === "camera" || mode === "frozen")) { ticket.current++; engineRef.current?.stop(); stopCamera(); setMode("idle"); } };
-    document.addEventListener("visibilitychange", onHide);
-    return () => document.removeEventListener("visibilitychange", onHide);
-  }, [mode, stopCamera]);
+    const onVisibility = () => {
+      if (document.hidden) {
+        engineRef.current?.stop();
+        if (mode === "camera" || mode === "frozen") {
+          ticket.current++;
+          stopCamera(); setMode("idle");
+        }
+      } else if (visible && mode === "photo") engineRef.current?.start();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [visible, mode, stopCamera]);
 
   const getEngine = useCallback(() => {
     if (!enginePromise.current) {
+      const session = lifecycle.current;
       setLoad("loading");
       enginePromise.current = (async () => {
         const { NailEngine } = await import("@/lib/nailEngine");
-        const e = new NailEngine(canvasRef.current!, setHint, (m) => setError(m));
-        await e.init();
+        if (lifecycle.current !== session || !canvasRef.current) throw new Error("Nail studio closed.");
+        const e = new NailEngine(canvasRef.current, setHint, (message) => setError(message));
+        try {
+          await e.init();
+          if (lifecycle.current !== session) throw new Error("Nail studio closed.");
+        } catch (error) {
+          e.destroy();
+          throw error;
+        }
         engineRef.current = e;
         if (process.env.NODE_ENV !== "production") (window as unknown as { __nails?: NailEngine }).__nails = e;
         setLoad("ready");
         return e;
       })();
-      enginePromise.current.catch(() => { enginePromise.current = null; setLoad("failed"); });
+      enginePromise.current.catch(() => {
+        if (lifecycle.current === session) { enginePromise.current = null; setLoad("failed"); }
+      });
     }
     return enginePromise.current;
   }, []);
@@ -153,7 +183,7 @@ export function NailTryOn({ cfg, visible = true }: { cfg: ReturnType<typeof tryO
 
   const startCamera = useCallback(async (want: "environment" | "user") => {
     const id = ++ticket.current;
-    setError(""); setHint("loading");
+    setError(""); setHint("loading"); setCompare(false);
     if (!navigator.mediaDevices?.getUserMedia) { setError(tr.current.errNoCamera); return; }
     engineRef.current?.stop(); stopCamera();
     setMode("camera");
@@ -190,7 +220,7 @@ export function NailTryOn({ cfg, visible = true }: { cfg: ReturnType<typeof tryO
     if (fileRef.current) fileRef.current.value = "";
     if (!file) return;
     const id = ++ticket.current;
-    setError(""); setHint("loading");
+    setError(""); setHint("loading"); setCompare(false);
     try {
       const photo = await loadImage(file, 1600);
       if (id !== ticket.current) return;
@@ -198,14 +228,15 @@ export function NailTryOn({ cfg, visible = true }: { cfg: ReturnType<typeof tryO
       setMode("photo"); setMirror(false);
       const e = await getEngine();
       if (id !== ticket.current) return;
-      e.setSource(photo, false); e.setCompare(false); e.start();
+      e.setSource(photo, false); e.setCompare(false);
+      if (panelVisible.current && !document.hidden) e.start();
     } catch (err) {
       if (id !== ticket.current) return;
       setError(err instanceof Error ? err.message : tr.current.errPhoto);
     }
   }, [getEngine, stopCamera]);
 
-  const close = () => { ticket.current++; engineRef.current?.stop(); stopCamera(); setMode("idle"); setError(""); };
+  const close = () => { ticket.current++; engineRef.current?.stop(); stopCamera(); setMode("idle"); setError(""); setCompare(false); };
   const toggleLight = async () => {
     const track = streamRef.current?.getVideoTracks()[0];
     if (!track || track.readyState !== "live" || !canLight || torchRequest.current) return;
@@ -226,28 +257,26 @@ export function NailTryOn({ cfg, visible = true }: { cfg: ReturnType<typeof tryO
 
   const freeze = () => {
     if (torchRequest.current) return;
-    engineRef.current?.stop(); setMode("frozen");
-    const track = streamRef.current?.getVideoTracks()[0];
-    if (lightOn && track) {
-      torchRequest.current = track;
-      setLightBusy(true);
-      // The snapshot is already on the canvas. Release the camera if the LED refuses to turn off.
-      void setTrackLight(track, false).then(() => {
-        if (torchRequest.current === track) {
-          torchRequest.current = null;
-          setLightOn(false); setLightBusy(false);
-        }
-      }, () => { if (torchRequest.current === track) stopCamera(); });
-    }
+    engineRef.current?.stop();
+    stopCamera(); // The frozen frame is already in the engine, so no camera or LED stays on.
+    setMode("frozen");
   };
-  const unfreeze = () => {
-    if (torchRequest.current) return;
-    if (!streamRef.current) { void startCamera(facing); return; }
-    engineRef.current?.start(); setMode("camera");
-  };
+  const unfreeze = () => { void startCamera(facing); };
+
+  useEffect(() => {
+    const engine = engineRef.current;
+    engine?.setCompare(compare);
+    if (mode === "frozen") engine?.redrawSnapshot();
+  }, [compare, mode, design, lookKey, retouch, load]);
 
   const save = async (share: boolean) => {
-    const blob = await engineRef.current?.snapshot();
+    const engine = engineRef.current;
+    if (!engine) return;
+    // Export the design even when previewing the original.
+    engine.setCompare(false); engine.redrawSnapshot();
+    const blob = await engine.snapshot();
+    engine.setCompare(compare);
+    if (mode === "frozen") engine.redrawSnapshot();
     if (!blob) return;
     const name = `emily-nails-${design.id}.jpg`;
     const file = new File([blob], name, { type: "image/jpeg" });
@@ -259,13 +288,6 @@ export function NailTryOn({ cfg, visible = true }: { cfg: ReturnType<typeof tryO
     setTimeout(() => URL.revokeObjectURL(url), 2000);
   };
 
-  const hold = {
-    onPointerDown: () => engineRef.current?.setCompare(true), onPointerUp: () => engineRef.current?.setCompare(false),
-    onPointerLeave: () => engineRef.current?.setCompare(false), onPointerCancel: () => engineRef.current?.setCompare(false),
-    onKeyDown: (e: React.KeyboardEvent) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); engineRef.current?.setCompare(true); } },
-    onKeyUp: () => engineRef.current?.setCompare(false), onBlur: () => engineRef.current?.setCompare(false),
-    onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
-  };
 
   const active = mode !== "idle";
   const live = mode === "camera";
@@ -276,20 +298,23 @@ export function NailTryOn({ cfg, visible = true }: { cfg: ReturnType<typeof tryO
   const round = "grid h-11 w-11 place-items-center rounded-full bg-black/45 text-white backdrop-blur transition hover:bg-black/60";
 
   return (
-    <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1.1fr_1fr] [&>*]:min-w-0">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.08fr_1fr] lg:gap-8 [&>*]:min-w-0">
       <div>
         <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => onPhoto(e.target.files?.[0])} />
-        <div className={`relative mx-auto aspect-[3/4] max-h-[74vh] w-full overflow-hidden rounded-xl2 border border-line ${active ? "bg-black" : "bg-surface"}`}>
+        <div className={`relative mx-auto w-full overflow-hidden rounded-[1.65rem] border border-line shadow-sm ${active ? "h-[clamp(16rem,48svh,32rem)] bg-black sm:h-[clamp(23rem,57svh,38rem)]" : "min-h-52 bg-gradient-to-br from-surface to-soft sm:min-h-64"}`}>
           {/* raw camera shows until the painted view is ready */}
           <video ref={videoRef} playsInline muted className={`absolute inset-0 h-full w-full object-cover ${live && load !== "ready" ? "" : "invisible"} ${mirror ? "-scale-x-100" : ""}`} />
           <canvas ref={canvasRef} className={`absolute inset-0 h-full w-full ${mode === "photo" ? "object-contain" : "object-cover"} ${active && load === "ready" ? "" : "invisible"}`} data-nails aria-label={t.canvasAlt(dn)} />
 
           {!active && (
-            <div className="absolute inset-0 grid place-items-center p-8 text-center">
+            <div className="absolute inset-0 grid place-items-center p-4 text-center sm:p-8">
               <div>
                 <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-soft text-accent" aria-hidden><HandIcon size={28} /></div>
-                <button onClick={() => startCamera(facing)} className="btn-primary mt-6 gap-2"><CameraIcon size={18} />{t.startCamera}</button>
-                <div><button onClick={() => fileRef.current?.click()} className="mt-3 text-sm text-muted underline-offset-4 hover:text-accent hover:underline">{t.orPhoto}</button></div>
+                <div className="mt-4 flex flex-wrap justify-center gap-2">
+                  <button type="button" onClick={() => startCamera(facing)} aria-label={t.startCamera} className="btn-primary min-h-11 gap-2"><CameraIcon size={17} />{lang === "el" ? "Ζωντανά" : "Live"}</button>
+                  <button type="button" onClick={() => fileRef.current?.click()} aria-label={t.usePhoto} className="btn-ghost min-h-11 gap-2"><PhotoIcon />{lang === "el" ? "Φωτογραφία" : "Photo"}</button>
+                </div>
+                <p className="mt-2 text-[11px] text-muted">{lang === "el" ? "Χωρίς μεταφόρτωση" : "Nothing uploaded"}</p>
               </div>
             </div>
           )}
@@ -315,7 +340,7 @@ export function NailTryOn({ cfg, visible = true }: { cfg: ReturnType<typeof tryO
 
           {active && (
             <>
-              <button onClick={close} className={`${round} absolute right-3 top-3`} aria-label={t.close}><CloseIcon size={20} /></button>
+              <button onClick={close} className={`${round} absolute right-3 top-3`} aria-label={lang === "el" ? "Κλείσιμο κάμερας ή φωτογραφίας" : "Close camera or photo"}><CloseIcon size={20} /></button>
               {live && (canFlip || canLight) && (
                 <div className="absolute left-3 top-3 grid gap-2">
                   {canFlip && <button type="button" onClick={() => startCamera(facing === "user" ? "environment" : "user")} className={round} aria-label={t.switchCamera}><FlipIcon /></button>}
@@ -326,7 +351,9 @@ export function NailTryOn({ cfg, visible = true }: { cfg: ReturnType<typeof tryO
               )}
               {load === "ready" && (
                 <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 bg-gradient-to-t from-black/45 to-transparent p-4 pt-10">
-                  <button {...hold} className="select-none rounded-full bg-black/45 px-3.5 py-2 text-xs text-white backdrop-blur [-webkit-touch-callout:none]">{t.holdBefore}</button>
+                  <button type="button" onClick={() => setCompare(!compare)} aria-pressed={compare} className="min-h-11 select-none rounded-full bg-black/55 px-3.5 py-2 text-xs text-white backdrop-blur">
+                    {compare ? (lang === "el" ? "Μετά" : "After") : (lang === "el" ? "Πριν" : "Before")}
+                  </button>
                   {live && <button onClick={freeze} disabled={lightBusy} className="grid h-16 w-16 place-items-center rounded-full border-4 border-white/90 bg-white/25 backdrop-blur transition active:scale-95" aria-label={t.takePicture}><span className="h-11 w-11 rounded-full bg-white" /></button>}
                   <button onClick={() => fileRef.current?.click()} className={round} aria-label={t.usePhoto}><PhotoIcon /></button>
                 </div>
@@ -356,7 +383,6 @@ export function NailTryOn({ cfg, visible = true }: { cfg: ReturnType<typeof tryO
         )}
         <div className="mb-3 flex items-baseline justify-between gap-3">
           <div className="text-sm font-semibold">{t.heads[tab]}</div>
-          <div className="truncate text-xs text-muted">{[dn, ...extras].join(" · ")}</div>
         </div>
 
         {tab === "shade" && (
@@ -436,9 +462,8 @@ export function NailTryOn({ cfg, visible = true }: { cfg: ReturnType<typeof tryO
           <input type="checkbox" checked={beautify} onChange={(e) => setBeautify(e.target.checked)} className="h-5 w-5 accent-[rgb(var(--accent))]" />
         </label>}
 
-        <div className="card mt-5 flex flex-wrap items-center justify-between gap-4 p-5">
-          <div className="font-display text-xl">{t.love(dn)}</div>
-          <Link className="btn-primary shrink-0" href={nailBookingHref(
+        <div className="mt-4 flex justify-end">
+          <Link className="btn-primary w-full justify-center sm:w-auto" href={nailBookingHref(
             length.cm > 0 ? "acrylic-nails" : design.service,
             { design: design.id, shape: shape.id, length: length.id, art: look.art, charm: look.charm, artColour: colour, accent },
           )}>{t.book}</Link>
