@@ -20,7 +20,7 @@ export function Header({ name, phone, club, simple }: { name: string; phone?: st
     { href: "/services", label: t.nav.services },
     ...(simple ? [] : [{ href: "/shop", label: t.nav.shop }]),
     { href: "/try-on", label: t.nav.tryon },
-    ...(simple ? [{ href: "/try-on?for=hair", label: lang === "el" ? "Δοκιμή χρώματος μαλλιών" : "Hair colour try-on" }] : []),
+    ...(simple ? [{ href: "/try-on?for=hair", label: lang === "el" ? "Δοκιμή μαλλιών" : "Hair try-on" }] : []),
     { href: "/visit", label: t.nav.visit },
   ];
   useEffect(() => {

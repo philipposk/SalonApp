@@ -1,6 +1,6 @@
 // Words on the try-on page, in English and Greek. Names of shades, shapes and so on are keyed by id;
 // anything missing falls back to the English name kept with the option itself (see tryon.ts).
-import type { Lang } from "./i18n";
+import { greekAddress, type GreekAddress, type Lang } from "./i18n";
 
 const en = {
   metaTitle: "Try it on", metaDesc: "See nail designs and new hairstyles on your own photo before you book.",
@@ -81,6 +81,35 @@ const el: typeof en = {
   hairHints: { "long-layers": "Απαλά, γύρω από το πρόσωπο", "curtain-bangs": "Αφέλειες με χωρίστρα", bob: "Στο ύψος του πιγουνιού", pixie: "Κοντό και κομψό", "beach-waves": "Χαλαροί κυματισμοί", curls: "Όγκος και κίνηση",
     balayage: "Ηλιόλουστο χρώμα", copper: "Ζεστό και τολμηρό", platinum: "Παγωμένο και φωτεινό", updo: "Κομψός κότσος" },
 };
+
+const elSingular: typeof en = {
+  ...el,
+  metaTitle: "Δοκίμασέ το", metaDesc: "Δες σχέδια νυχιών και νέα χτενίσματα πάνω σου πριν κλείσεις ραντεβού.",
+  title: "Δες το πάνω σου",
+  intro: "Κράτησε το χέρι σου μπροστά στην κάμερα και δοκίμασε σχέδια ή βγάλε μια selfie για νέο κούρεμα.",
+  hints: { ...el.hints, loading: "Ετοιμάζουμε τον καθρέφτη σου…", nohand: "Δείξε το πάνω μέρος του χεριού σου", closer: "Φέρε το χέρι πιο κοντά", farther: "Απομάκρυνε λίγο το χέρι", nonails: "Γύρισε το χέρι ώστε τα νύχια να βλέπουν την κάμερα", dark: "Βρες ένα πιο φωτεινό σημείο" },
+  idleTitle: "Δοκίμασε ένα look στα νύχια σου", idleText: "Κράτησε το χέρι σου μπροστά στην κάμερα και δοκίμασε αποχρώσεις, σχήματα και σχέδια.",
+  orPhoto: "ή χρησιμοποίησε μια φωτογραφία", holdBefore: "Κράτησε για το πριν",
+  loadFail: "Η δοκιμή δεν φόρτωσε. Έλεγξε τη σύνδεσή σου και δοκίμασε ξανά.", tryAgain: "Δοκίμασε ξανά",
+  errNoCamera: "Αυτός ο browser δεν μπορεί να ανοίξει την κάμερα. Δοκίμασε με φωτογραφία.",
+  errBlocked: "Η κάμερα είναι μπλοκαρισμένη. Επίτρεψέ τη στις ρυθμίσεις ή δοκίμασε με φωτογραφία.",
+  errNotFound: "Δεν βρέθηκε κάμερα. Δοκίμασε με φωτογραφία.", errStart: "Η κάμερα δεν ξεκίνησε. Δοκίμασε με φωτογραφία.",
+  canvasAlt: (n) => `Το χέρι σου με νύχια ${n}`,
+  tabsLabel: "Τι θα δοκιμάσεις;", heads: { ...el.heads, shade: "Διάλεξε απόχρωση" },
+  love: (n) => `Σου άρεσε το ${n};`,
+  mention: "Πες το στο ραντεβού και θα το έχουμε έτοιμο.", tellUs: (s) => `Πες μας «${s}» όταν κλείσεις.`,
+  hairSoonText: "Στο μεταξύ, κλείσε ένα ραντεβού με την κομμώτριά μας.", bookHaircut: "Κλείσε κούρεμα",
+  addSelfie: "Πρόσθεσε μια selfie", selfieTip: "Κοίταξε την κάμερα με καλό φως.", choosePhoto: "Βγάλε ή διάλεξε φωτογραφία",
+  youWith: (n) => `Εσύ με ${n}`, yourPhoto: "Η φωτογραφία σου",
+  holdSeeBefore: "Κράτησε για το πριν", pickStyle: "Διάλεξε στυλ",
+  selfieFirst: "Πρόσθεσε μια selfie και διάλεξε στυλ.", loveThe: (n) => `Σου άρεσε το ${n};`, foundLook: "Βρήκες το look σου;",
+  showStylist: "Δείξε την προεπισκόπηση στην κομμώτριά σου στο ραντεβού.",
+  hairNote: "Οι προεπισκοπήσεις είναι ενδεικτικές: το αποτέλεσμα εξαρτάται από τον τύπο και το μήκος των μαλλιών σου.",
+};
+
+export function tryOnDict(lang: Lang, address?: GreekAddress): typeof en {
+  return lang === "en" ? en : greekAddress(address) === "plural" ? el : elSingular;
+}
 
 export const tryonDicts: Record<Lang, typeof en> = { en, el };
 /** The name of an option in this language, or the English one it came with. */

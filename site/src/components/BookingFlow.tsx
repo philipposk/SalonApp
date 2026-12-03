@@ -17,6 +17,7 @@ import { eur } from "@/lib/money";
 import { useClubT, useMember } from "./Club";
 import { sb } from "@/lib/supabase";
 import { emailFix, pickFlags } from "@/lib/checks";
+import { nailBookingNote } from "@/lib/tryOnBooking";
 
 type Step = 0 | 1 | 2 | 3;
 
@@ -36,12 +37,12 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
   });
   const rid = params.get("reschedule"); const rtoken = params.get("token") ?? "";
   const [moving, setMoving] = useState<BookingInfo | null>(null);
-  const [step, setStep] = useState<Step>(() => (rid ? 2 : params.get("service") ? (params.get("staff") ? 2 : 1) : 0));
+  const [step, setStep] = useState<Step>(() => (rid ? 2 : picked.length ? (params.get("staff") ? 2 : 1) : 0));
   const [day, setDay] = useState<Date | null>(null);
   const [slot, setSlot] = useState<Slot | null>(null);
   const [busy, setBusy] = useState<Busy[] | null>(null);
   const [busyErr, setBusyErr] = useState(false);
-  const [form, setForm] = useState({ name: "", phone: "", email: "", notes: "" });
+  const [form, setForm] = useState(() => ({ name: "", phone: "", email: "", notes: rid ? "" : nailBookingNote(params.get("nailLook"), lang) }));
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<BookingResult | null>(null);
   // Emily Club: optional. A signed-in member gets details filled in, a stamp and any deal that fits.
@@ -61,7 +62,12 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
   }, [rid, rtoken, router]);
 
   useEffect(() => {
-    try { const saved = JSON.parse(localStorage.getItem("emily-details") || "null"); if (saved) setForm((f) => ({ ...f, ...saved, notes: "" })); } catch {}
+    try { const saved = JSON.parse(localStorage.getItem("emily-details") || "null"); if (saved) setForm((f) => ({
+      ...f,
+      name: f.name || (typeof saved.name === "string" ? saved.name : ""),
+      phone: f.phone || (typeof saved.phone === "string" ? saved.phone : ""),
+      email: f.email || (typeof saved.email === "string" ? saved.email : ""),
+    })); } catch {}
   }, []);
 
   const chosen = services.filter((s) => picked.includes(s.id));
@@ -311,7 +317,10 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
                 </div>
               )}
               {codeErr && <p className="text-sm text-accent">{codeErr}</p>}
-              <Field label={b.notes}><textarea rows={3} placeholder={b.notes} className="input" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></Field>
+              <div className="grid gap-2">
+                <Field label={b.notes}><textarea rows={3} placeholder={b.notesPh} className="input" value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} /></Field>
+                {form.notes && params.has("nailLook") && <button type="button" className="justify-self-start text-sm text-muted underline underline-offset-4 hover:text-ink" onClick={() => setForm((f) => ({ ...f, notes: "" }))}>{lang === "el" ? "Αφαίρεση σημείωσης" : "Remove note"}</button>}
+              </div>
               <button disabled={sending} className="btn-primary mt-2 hidden !py-4 lg:inline-flex">{sending ? b.booking : codeFor && codeFor === form.email.trim().toLowerCase() ? b.codeConfirm : b.confirmBooking}</button>
               <LegalNote kind="book" />
             </form>
@@ -345,10 +354,10 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
 
 function NextButton({ step, canNext, sending, onNext, onMove }: { step: Step; canNext: boolean; sending: boolean; onNext: () => void; onMove?: () => void }) {
   const b = useT().book;
-  if (onMove) return <button onClick={onMove} disabled={!canNext || sending} className="btn-primary w-full lg:mt-6">{sending ? b.booking : b.confirmMove}</button>;
-  if (step === 3) return <button form="details" disabled={sending} className="btn-primary mt-0 w-full lg:mt-6">{sending ? b.booking : b.confirm}</button>;
-  if (step === 1) return <button onClick={onNext} className="btn-ghost w-full lg:mt-6">{b.skip}</button>;
-  return <button onClick={onNext} disabled={!canNext} className="btn-primary w-full lg:mt-6">{b.next}</button>;
+  if (onMove) return <button key="move" type="button" onClick={onMove} disabled={!canNext || sending} className="btn-primary w-full lg:mt-6">{sending ? b.booking : b.confirmMove}</button>;
+  if (step === 3) return <button key="submit" type="submit" form="details" disabled={sending} className="btn-primary mt-0 w-full lg:mt-6">{sending ? b.booking : b.confirm}</button>;
+  if (step === 1) return <button key="advance" type="button" onClick={(event) => { event.preventDefault(); onNext(); }} className="btn-ghost w-full lg:mt-6">{b.skip}</button>;
+  return <button key="advance" type="button" onClick={(event) => { event.preventDefault(); onNext(); }} disabled={!canNext} className="btn-primary w-full lg:mt-6">{b.next}</button>;
 }
 
 function Summary({ chosen, duration, price, person, slot, deal }: { chosen: Service[]; duration: number; price: number; person?: Staff; slot: Slot | null; deal?: { deal: Deal; discount: number } | null }) {

@@ -50,6 +50,8 @@ export type SalonSettings = {
   default_theme: string; // older single setting, still read as the light theme when `themes` is empty
   themes?: import("./themes").ThemeSettings; // Admin > Themes
   club?: Partial<import("./club").ClubCfg>;
+  hair_live_preview?: boolean; // Opt-in camera hair overlay; still-photo hairstyle generation is separate.
+  greek_address?: import("./i18n").GreekAddress; // Public text: singular by default; admin can select plural.
   verify_email?: boolean; // admin switch: email code before a website booking counts
   tryon?: TryOnCfg; // nail try-on: hand retouch and what the salon offers
   mail?: { client?: boolean; salon?: boolean }; // booking emails (sent by the database); both on unless switched off
@@ -57,6 +59,7 @@ export type SalonSettings = {
   home_fx?: import("./homeFx").HomeFx; // admin switch: what floats and falls over the home page
   simple?: boolean; // admin switch: simple mode (on unless switched off) hides the shop, club, gift cards and hair try-on
 };
+export const hairLivePreviewEnabled = (s?: Pick<SalonSettings, "hair_live_preview">) => s?.hair_live_preview === true;
 export const isSimple = (s?: { simple?: boolean }) => s?.simple !== false;
 
 /**

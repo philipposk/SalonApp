@@ -1,18 +1,20 @@
 /* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
-import { getStaff } from "@/lib/data";
-import { dicts } from "@/lib/i18n";
+import { getSettings, getStaff } from "@/lib/data";
+import { visitorDict } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
 import { salonPhotos } from "@/lib/photos";
 
-export function generateMetadata() {
-  const { nav, home } = dicts[getLang()];
+export async function generateMetadata() {
+  const lang = getLang();
+  const { nav, home } = visitorDict(lang, (await getSettings()).greek_address);
   return { title: nav.about, description: home.aboutText };
 }
 
 export default async function AboutPage() {
-  const staff = await getStaff();
-  const { home: h, nav } = dicts[getLang()];
+  const lang = getLang();
+  const [settings, staff] = await Promise.all([getSettings(), getStaff()]);
+  const { home: h, nav } = visitorDict(lang, settings.greek_address);
   const photos = salonPhotos();
   const work = [
     ...staff.flatMap((person) => person.gallery.slice(0, 1).map((src) => ({ src, alt: `${h.nailsAlt}: ${person.name}` }))),

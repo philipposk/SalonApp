@@ -7,12 +7,12 @@ import { HeroNails } from "@/components/immersive/HeroNails";
 import { LegacyHomeLinks } from "@/components/LegacyHomeLinks";
 import { fxFromQuery } from "@/lib/homeFx";
 import { getLang } from "@/lib/lang";
-import { dicts } from "@/lib/i18n";
+import { visitorDict } from "@/lib/i18n";
 
 export default async function Home({ searchParams }: { searchParams?: { effects?: string } }) {
   const [settings, staff] = await Promise.all([getSettings(), getStaff()]);
   const lang = getLang();
-  const { home } = dicts[lang];
+  const { home } = visitorDict(lang, settings.greek_address);
   const photos = [
     ...staff.flatMap((person) => person.gallery.map((src) => ({ src, by: person.name, slug: person.slug }))),
     ...salonPhotos().filter((photo) => photo.kind === "work").map((photo) => ({ src: photo.file, by: null, slug: null })),

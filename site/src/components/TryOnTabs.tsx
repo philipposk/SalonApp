@@ -4,12 +4,11 @@ import { NailTryOn } from "./NailTryOn";
 import { HairTryOn } from "./HairTryOn";
 import type { tryOnCfg } from "@/lib/types";
 import { HandIcon, ScissorsIcon } from "./Icons";
-import { useLang } from "./Lang";
-import { tryonDicts } from "@/lib/tryonText";
+import { useTryOnT } from "./Lang";
 
-export function TryOnTabs({ initial, cfg, nailsOnly, hairServices, hairMode }: { initial: "nails" | "hair"; cfg: ReturnType<typeof tryOnCfg>; nailsOnly?: boolean; hairServices: string[]; hairMode: "style" | "colour" }) {
+export function TryOnTabs({ initial, cfg, nailsOnly, hairServices, hairMode, liveEnabled }: { initial: "nails" | "hair"; cfg: ReturnType<typeof tryOnCfg>; nailsOnly?: boolean; hairServices: string[]; hairMode: "style" | "colour" | "live"; liveEnabled: boolean }) {
   const [tab, setTab] = useState(initial);
-  const t = tryonDicts[useLang()];
+  const t = useTryOnT();
   useEffect(() => {
     if (!nailsOnly) {
       const url = new URL(window.location.href);
@@ -29,7 +28,7 @@ export function TryOnTabs({ initial, cfg, nailsOnly, hairServices, hairMode }: {
       </div>}
       {/* both stay mounted so photos and previews survive switching tabs */}
       <div className="mt-4" hidden={tab !== "nails"} role="tabpanel" aria-labelledby={!nailsOnly ? "try-on-tab-nails" : undefined}><NailTryOn cfg={cfg} /></div>
-      {!nailsOnly && <div className="mt-4" hidden={tab !== "hair"} role="tabpanel" aria-labelledby="try-on-tab-hair"><HairTryOn hairServices={hairServices} initialMode={hairMode} /></div>}
+      {!nailsOnly && <div className="mt-4" hidden={tab !== "hair"} role="tabpanel" aria-labelledby="try-on-tab-hair"><HairTryOn hairServices={hairServices} initialMode={hairMode} liveEnabled={liveEnabled} visible={tab === "hair"} /></div>}
     </>
   );
 }

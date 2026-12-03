@@ -27,6 +27,11 @@ const el: Record<string, string> = {
   "Earlier tabs": "Προηγούμενες καρτέλες",
   // tabs
   "My profile": "Το προφίλ μου", "My bookings": "Τα ραντεβού μου", "All bookings": "Όλα τα ραντεβού", "Members": "Μέλη", "Deals": "Προσφορές", "Club": "Club",
+  "Live hair try-on (experimental)": "Ζωντανή δοκιμή μαλλιών (πειραματική)",
+  "Show the live camera hair preview to visitors. Photo-based haircuts and nail try-on are unchanged.": "Εμφανίζει στους επισκέπτες τη δοκιμή μαλλιών με ζωντανή κάμερα. Δεν αλλάζει τη δοκιμή κουρέματος με φωτογραφία ή τη δοκιμή νυχιών.",
+  "Greek wording on the public site": "Προσφώνηση στον ιστότοπο",
+  "Singular (Κλείσε ραντεβού)": "Ενικός (Κλείσε ραντεβού)",
+  "Plural (Κλείστε ραντεβού)": "Πληθυντικός (Κλείστε ραντεβού)",
   "Team": "Ομάδα", "Services": "Υπηρεσίες", "Shop orders": "Παραγγελίες", "Products": "Προϊόντα", "Salon info": "Στοιχεία καταστήματος", "Themes and effects": "Θέματα και εφέ",
   // profile
   "{0} photo(s) didn't upload. Please try again.": "{0} φωτογραφίες δεν ανέβηκαν. Δοκιμάστε ξανά.",

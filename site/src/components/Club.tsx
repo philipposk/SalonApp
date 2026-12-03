@@ -6,15 +6,15 @@ import { useCallback, useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { hasBackend, sb } from "@/lib/supabase";
 import { cancelPlan, createCircle, getMe, getMyBookings, joinCircle, joinClub, leaveCircle, leaveClub, redeemGift, startCheckout, type ClubCfg, type GiftExtras, type Member, type MemberBooking, type Plan } from "@/lib/club";
-import { clubDicts } from "@/lib/i18n-club";
+import { visitorClubDict } from "@/lib/i18n-club";
 import { locale, pick } from "@/lib/i18n";
 import { eur } from "@/lib/money";
 import { fmtDay, fmtTime } from "@/lib/slots";
 import { GIFT_STYLES, GiftCardFace } from "./GiftCard";
 import { CheckIcon } from "./Icons";
-import { useLang } from "./Lang";
+import { useGreekAddress, useLang } from "./Lang";
 
-export const useClubT = () => clubDicts[useLang()];
+export const useClubT = () => visitorClubDict(useLang(), useGreekAddress());
 
 // The signed-in visitor and their club card (null = signed in but no card yet).
 export function useMember() {

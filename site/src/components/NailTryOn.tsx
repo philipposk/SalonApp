@@ -6,8 +6,9 @@ import type { Hint, NailEngine } from "@/lib/nailEngine";
 import type { tryOnCfg } from "@/lib/types";
 import { loadImage } from "./PhotoPicker";
 import { CameraIcon, CloseIcon, HandIcon } from "./Icons";
-import { useLang } from "./Lang";
-import { nameOf, tryonDicts } from "@/lib/tryonText";
+import { useLang, useTryOnT } from "./Lang";
+import { nameOf } from "@/lib/tryonText";
+import { nailBookingHref } from "@/lib/tryOnBooking";
 
 // Live nail try-on: the camera feed (or a photo) is tracked and painted in the browser by NailEngine.
 // Nothing leaves the visitor's phone.
@@ -21,7 +22,7 @@ const FlipIcon = () => (<svg {...icon}><path d="M4 9a8 8 0 0 1 14.2-3.6L20 7.5M2
 const PhotoIcon = () => (<svg {...icon}><rect x="3.5" y="4.5" width="17" height="15" rx="2.5" /><circle cx="9" cy="10" r="1.6" /><path d="m4.5 17 4.6-4.2 3.3 2.9 2.7-2.3 4.4 3.8" /></svg>);
 
 export function NailTryOn({ cfg }: { cfg: ReturnType<typeof tryOnCfg> }) {
-  const lang = useLang(); const t = tryonDicts[lang];
+  const lang = useLang(); const t = useTryOnT();
   const HINTS: Record<Hint, string> = t.hints;
   const tr = useRef(t); tr.current = t; // newest words for callbacks
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -348,12 +349,12 @@ export function NailTryOn({ cfg }: { cfg: ReturnType<typeof tryOnCfg> }) {
           <input type="checkbox" checked={beautify} onChange={(e) => setBeautify(e.target.checked)} className="h-5 w-5 accent-[rgb(var(--accent))]" />
         </label>}
 
-        <div className="card mt-5 flex items-center justify-between gap-4 p-5">
-          <div>
-            <div className="font-display text-xl">{t.love(dn)}</div>
-            <div className="text-sm text-muted">{extras.length ? t.tellUs([dn, ...extras].join(", ")) : t.mention}</div>
-          </div>
-          <Link href={`/book?service=${length.cm > 0 ? "acrylic-nails" : design.service}`} className="btn-primary shrink-0">{t.book}</Link>
+        <div className="card mt-5 flex flex-wrap items-center justify-between gap-4 p-5">
+          <div className="font-display text-xl">{t.love(dn)}</div>
+          <Link className="btn-primary shrink-0" href={nailBookingHref(
+            length.cm > 0 ? "acrylic-nails" : design.service,
+            { design: design.id, shape: shape.id, length: length.id, art: look.art, charm: look.charm, artColour: colour, accent },
+          )}>{t.book}</Link>
         </div>
       </div>
     </div>

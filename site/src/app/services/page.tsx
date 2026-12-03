@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getServices, getSettings } from "@/lib/data";
-import { dicts, pick, type Dict, type Lang } from "@/lib/i18n";
+import { visitorDict, dicts, pick, type Dict, type Lang } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
 import type { Service } from "@/lib/types";
 
@@ -10,7 +10,7 @@ export function generateMetadata() {
 
 export default async function ServicesPage() {
   const [settings, services] = await Promise.all([getSettings(), getServices()]);
-  const lang = getLang(); const t = dicts[lang]; const h = t.home;
+  const lang = getLang(); const t = visitorDict(lang, settings.greek_address); const h = t.home;
   const popular = services.filter((s) => s.popular).slice(0, 4);
   const categories = Array.from(new Set(services.map((s) => s.category)));
   return (

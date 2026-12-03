@@ -152,7 +152,7 @@ function Ring({ items, alt, by, lang, defaultHref = "/book" }: Props) {
         <button type="button" onClick={() => api.current.step(1)} aria-label={el ? "Προηγούμενη" : "Previous"} className="grid h-11 w-11 place-items-center rounded-full border border-line bg-surface text-ink transition hover:border-accent hover:text-accent"><ArrowLeftIcon size={18} /></button>
         <div className="min-w-[9.5rem] text-center" aria-live="polite">
           <div className="text-sm tabular-nums tracking-[.25em] text-muted">{String(front + 1).padStart(2, "0")} <span className="text-gold">/</span> {String(n).padStart(2, "0")}</div>
-          <div className="mt-0.5 h-5 text-xs text-muted">{cur?.by ? `${by} ${cur.by}` : el ? "Σύρετε για να γυρίσει" : "Drag to turn"}</div>
+          <div className="mt-0.5 h-5 text-xs text-muted">{cur?.by ? `${by} ${cur.by}` : el ? "Περιστροφή με σύρσιμο" : "Drag to turn"}</div>
         </div>
         <button type="button" onClick={() => api.current.step(-1)} aria-label={el ? "Επόμενη" : "Next"} className="grid h-11 w-11 place-items-center rounded-full border border-line bg-surface text-ink transition hover:border-accent hover:text-accent"><ArrowRightIcon size={18} /></button>
       </div>

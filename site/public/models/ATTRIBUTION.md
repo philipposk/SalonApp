@@ -13,3 +13,7 @@
 `hair-segmenter-v1.tflite` is the [MediaPipe HairSegmenter](https://developers.google.com/edge/mediapipe/solutions/vision/image_segmenter#hair_segmentation_model), published by Google and [distributed under Apache-2.0](https://huggingface.co/litert-community/MediaPipe-ImageSegmenter-Hair). This unmodified v1 model is from Google's MediaPipe model bucket (SHA-256 `2628cf3ce5f695f604cbea2841e00befcaa3624bf80caf3664bef2656d59bf84`). The preview computes its mask in the browser.
 
 [Apache License, Version 2.0](https://www.apache.org/licenses/LICENSE-2.0).
+
+## Experimental live hairstyle preview
+
+`face-landmarker-v1.task` is the [MediaPipe Face Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker) by Google. This bundled, unmodified [float16 v1 model](https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task) has SHA-256 `64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff`. The [distribution includes upstream Google model cards](https://huggingface.co/litert-community/MediaPipe-FaceLandmarker) documenting Apache-2.0; see [license](./APACHE-2.0.txt). It runs locally on the device for face geometry only; no face identification or storage. The wig outlines and strand paths are original to this project.
