@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { getVercelOidcToken } from "@vercel/functions/oidc";
 import { sb } from "@/lib/supabase";
-import { hairPrompt, hairStyles } from "@/lib/tryon";
+import { haircutColours, hairPrompt, hairStyles } from "@/lib/tryon";
 import { boundedJson, isHairImage, viaHairGateway } from "@/lib/hairGateway";
 import { isPaidHairPhoto, viaOpenAi, viaOpenRouter } from "@/lib/hairPaidProviders";
 
@@ -137,19 +137,21 @@ export async function POST(req: NextRequest) {
   if (origin && origin !== req.nextUrl.origin) return json({ error: "origin" }, 403);
   if (req.headers.get("content-type")?.split(";")[0] !== "application/json") return json({ error: "bad_request" }, 415);
   if (Number(req.headers.get("content-length")) > MAX_BODY) return json({ error: "too_large" }, 413);
-  let body: { kind?: string; style?: string; image?: unknown; consent?: boolean; policy?: string } | null;
+  let body: { kind?: string; style?: string; colour?: unknown; image?: unknown; consent?: boolean; policy?: string } | null;
   try { body = await boundedJson(req.body, MAX_BODY) as typeof body; }
   catch (e) { return e instanceof RangeError ? json({ error: "too_large" }, 413) : json({ error: "bad_request" }, 400); }
   if (!body || body.kind !== "hair") return json({ error: "bad_request" }, 400);
   if (body.consent !== true || body.policy !== config.policy) return json({ error: "consent_required" }, 400);
   const style = hairStyles.find((s) => s.id === body.style && !["balayage", "copper", "platinum"].includes(s.id));
+  const colour = body.colour === undefined ? undefined : haircutColours.find((preset) => preset.id === body.colour);
+  if (body.colour !== undefined && !colour) return json({ error: "bad_colour" }, 400);
   const image = body.image;
   if (!style || !isHairImage(image, MAX_PHOTO) || (config.provider !== "gateway" && !isPaidHairPhoto(image))) return json({ error: "bad_photo_or_style" }, 400);
 
   const q = await quota(visitorId(req), 1);
   if (!q) return json({ error: "unavailable" }, 503);
   if (!q.ok) return json({ error: "quota", left: 0 }, 429);
-  const prompt = hairPrompt(style);
+  const prompt = hairPrompt(style, colour);
   let left = q.left;
 
   const providerResult = async () => {
