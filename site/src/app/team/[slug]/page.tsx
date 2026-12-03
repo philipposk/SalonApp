@@ -22,7 +22,7 @@ export default async function Profile({ params }: { params: { slug: string } }) 
   const offers = p.service_ids?.length ? services.filter((s) => p.service_ids.includes(s.id)) : services;
   return (
     <div className="container-x pb-10 pt-8">
-      <Link href="/#team" className="text-sm text-muted hover:text-ink inline-flex items-center gap-1.5"><ArrowLeftIcon size={15} />{tm.back}</Link>
+      <Link href="/about#team" className="text-sm text-muted hover:text-ink inline-flex items-center gap-1.5"><ArrowLeftIcon size={15} />{tm.back}</Link>
       <div className="mt-8 grid gap-12 md:grid-cols-[320px_1fr]">
         <aside>
           <Avatar name={p.name} src={p.photo_url} size={160} />
