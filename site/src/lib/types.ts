@@ -51,17 +51,25 @@ export type SalonSettings = {
   themes?: import("./themes").ThemeSettings; // Admin > Themes
   club?: Partial<import("./club").ClubCfg>;
   verify_email?: boolean; // admin switch: email code before a website booking counts
-  tryon?: TryOnCfg; // nail try-on: hand retouch
+  tryon?: TryOnCfg; // nail try-on: hand retouch and what the salon offers
   mail?: { client?: boolean; salon?: boolean }; // booking emails (sent by the database); both on unless switched off
   home_fx?: HomeFx; // admin switch: what floats and falls over the home page
 };
 
-/** Hand retouch ("beautify") in the nail try-on. `user` shows visitors a switch; level is 0-100. */
-export type TryOnCfg = { beautify?: "on" | "off" | "user"; level?: number; animated?: boolean };
+/**
+ * Nail try-on. Hand retouch ("beautify"): `user` shows visitors a switch; level is 0-100.
+ * What the salon offers: `shapes`, `arts`, `charms` list what is switched OFF (so new options show
+ * up by themselves); `lengths` holds each length's cm past the nail tip, 0 = not offered.
+ */
+export type TryOnCfg = { beautify?: "on" | "off" | "user"; level?: number; animated?: boolean; no_shapes?: string[]; no_arts?: string[]; no_charms?: string[]; lengths?: Record<string, number> };
+export const defaultLengths: Record<string, number> = { short: 0.3, medium: 0.7, long: 1.2, xl: 1.8 };
 export const tryOnCfg = (s?: { tryon?: TryOnCfg }) => {
   const t = s?.tryon ?? {};
   const level = typeof t.level === "number" && isFinite(t.level) ? Math.max(0, Math.min(100, t.level)) : 60;
-  return { beautify: t.beautify === "off" || t.beautify === "user" ? t.beautify : ("on" as const), level, animated: !!t.animated };
+  const list = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+  const lengths: Record<string, number> = {};
+  for (const k of Object.keys(defaultLengths)) { const v = t.lengths?.[k]; lengths[k] = typeof v === "number" && isFinite(v) ? Math.max(0, Math.min(4, v)) : defaultLengths[k]; }
+  return { beautify: t.beautify === "off" || t.beautify === "user" ? t.beautify : ("on" as const), level, animated: !!t.animated, no_shapes: list(t.no_shapes), no_arts: list(t.no_arts), no_charms: list(t.no_charms), lengths };
 };
 
 // Home page effects. Any mix can be on; all off leaves only the marble.
