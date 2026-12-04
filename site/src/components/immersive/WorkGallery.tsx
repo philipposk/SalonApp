@@ -26,7 +26,7 @@ export function WorkGallery(props: Props) {
   } };
   return <>
     {layout === "grid" ? <PhotoGrid {...gallery} />
-      : layout === "filmstrip" || items.length < 8 ? <Filmstrip {...gallery} />
+      : layout === "filmstrip" ? <Filmstrip {...gallery} />
       : <WorkRing {...gallery} paused={selected !== null} />}
     {selected !== null && <WorkLightbox items={items} index={selected % items.length} alt={alt} by={by} lang={lang}
       opener={opener.current} onClose={() => setSelected(null)}

@@ -17,7 +17,7 @@ const labels = {
     restore: "Restore photos", save: "Publish", saved: "Gallery published.", loading: "Loading…", retry: "Reload",
     loadError: "Couldn’t load the homepage galleries.", conflict: "Someone changed this gallery. Reload before saving.",
     saveError: "Couldn’t publish. Try again.", max: "You can add up to 120 photos per gallery.",
-    fewPhotos: "The wheel uses a filmstrip until there are eight photos.",
+    matchNails: "Match Nails",
   },
   el: {
     hair: "Μαλλιά στην αρχική", nails: "Νύχια στην αρχική", layout: "Εμφάνιση", hidden: "Κρυφή",
@@ -25,7 +25,7 @@ const labels = {
     restore: "Επαναφορά φωτογραφιών", save: "Δημοσίευση", saved: "Η συλλογή δημοσιεύτηκε.", loading: "Φόρτωση…", retry: "Επαναφόρτωση",
     loadError: "Δεν φορτώθηκαν οι συλλογές της αρχικής.", conflict: "Η συλλογή άλλαξε. Φόρτωσέ την ξανά πριν τη δημοσίευση.",
     saveError: "Δεν έγινε η δημοσίευση. Δοκίμασε ξανά.", max: "Μπορείς να προσθέσεις έως 120 φωτογραφίες ανά συλλογή.",
-    fewPhotos: "Ο τροχός εμφανίζεται ως λωρίδα μέχρι να προστεθούν οκτώ φωτογραφίες.",
+    matchNails: "Όπως τα Νύχια",
   },
 };
 
@@ -36,9 +36,9 @@ function Editor({ initial, base, uid, legacyNailLayout }: {
   const router = useRouter();
   const [row, setRow] = useState(initial);
   const editor = useStaffMedia({ photo_url: null, gallery: homeGalleryItems(base, initial).map(({ src }) => src) });
-  const originalLayout = homeGalleryLayout(row.kind, row.layout, legacyNailLayout);
-  const initialDisplay = row.visible ? originalLayout : "hidden";
-  const [display, setDisplay] = useState<GalleryLayout | "hidden">(initialDisplay);
+  const originalLayout = homeGalleryLayout(row.layout, legacyNailLayout);
+  const initialDisplay = !row.visible ? "hidden" : row.kind === "hair" && row.layout === null ? "match" : originalLayout;
+  const [display, setDisplay] = useState<GalleryLayout | "hidden" | "match">(initialDisplay);
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error" | "conflict" | "max">("idle");
   const inFlight = useRef(false);
   const dirty = display !== initialDisplay || editor.dirty;
@@ -58,7 +58,7 @@ function Editor({ initial, base, uid, legacyNailLayout }: {
       const { added, hidden } = homeGalleryDelta(base, gallery, row.hidden);
       if (added.length > MAX_ADDED_PHOTOS) { setStatus("max"); return; }
       const update = { added, hidden, visible: display !== "hidden", layout: display === "hidden" ? row.layout
-        : display === originalLayout ? row.layout : display, revision: row.revision + 1 };
+        : display === "match" ? null : row.kind === "nails" && display === originalLayout ? row.layout : display, revision: row.revision + 1 };
       const data = await updateSiteSettings(c, (latest) => {
         if (readHomeGalleryRow(latest, row.kind).revision !== row.revision) throw new SettingsConflict();
         const existing = latest.home_galleries;
@@ -79,15 +79,15 @@ function Editor({ initial, base, uid, legacyNailLayout }: {
     <label className="grid gap-1 text-sm font-medium">{t.layout}
       <select className="input max-w-sm" disabled={status === "saving"} value={display} onChange={(event) => {
         const next = event.target.value;
-        if (next === "hidden" || next === "wheel" || next === "grid" || next === "filmstrip") setDisplay(next);
+        if (next === "hidden" || next === "wheel" || next === "grid" || next === "filmstrip" || (row.kind === "hair" && next === "match")) setDisplay(next);
       }}>
         <option value="hidden">{t.hidden}</option>
+        {row.kind === "hair" && <option value="match">{t.matchNails}</option>}
         <option value="filmstrip">{t.filmstrip}</option>
         <option value="wheel">{t.wheel}</option>
         <option value="grid">{t.grid}</option>
       </select>
     </label>
-    {display === "wheel" && editor.gallery.length < 8 && <p className="text-xs text-muted">{t.fewPhotos}</p>}
     <details className="rounded-xl border border-line p-3">
       <summary className="cursor-pointer font-medium">{t.photos} ({editor.gallery.length})</summary>
       <div className="mt-3"><StaffGalleryFields editor={editor} saving={status === "saving"} /></div>

@@ -15,7 +15,90 @@ export function WorkRing(props: Props) {
   const [ring, setRing] = useState(false);
   useEffect(() => { setRing(document.documentElement.classList.contains("fx") && items.length >= 8); }, [items.length]);
   if (!items.length) return null;
+  if (items.length < 8) return <CompactRing {...props} items={items} />;
   return ring && items.length >= 8 ? <Ring {...props} items={items} /> : <Wall {...props} items={items} />;
+}
+
+// Preserve the familiar arched cards even when there aren't enough photos for
+// the 3D ring. At most three real neighbours; no duplicated cards or idle loop.
+function CompactRing({ items, alt, by, lang, onOpen, paused = false }: Props) {
+  const [index, setIndex] = useState(0);
+  const gesture = useRef<{ id: number; x: number; y: number } | null>(null);
+  const suppressClick = useRef(false);
+  const keyFocus = useRef(false);
+  const center = useRef<HTMLButtonElement>(null);
+  const ringId = useId();
+  const count = items.length, active = Math.min(index, count - 1);
+  const el = lang === "el";
+  const previous = el ? "Προηγούμενη φωτογραφία" : "Previous photo";
+  const next = el ? "Επόμενη φωτογραφία" : "Next photo";
+  const wrap = count >= 3;
+  const canStep = (by: number) => count > 1 && (wrap || (active + by >= 0 && active + by < count));
+  function step(by: number, focus = false) {
+    if (paused || !canStep(by)) return;
+    keyFocus.current = focus;
+    setIndex((active + by + count) % count);
+  }
+  useEffect(() => {
+    if (keyFocus.current) {
+      keyFocus.current = false;
+      center.current?.focus({ preventScroll: true });
+    }
+  }, [active]);
+  const arrowClass = "grid size-11 place-items-center text-ink transition hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-30";
+  return <div data-gallery-layout="compact-wheel" className="portfolio-wheel-clip mx-auto mt-2 w-full min-w-0 max-w-full sm:mt-4">
+    <div id={ringId} role="group" aria-roledescription={count > 1 ? (el ? "καρουζέλ" : "carousel") : undefined} aria-label={alt}
+      className={`fx-ring [--card:clamp(8.25rem,43vw,16rem)] ${count === 1 ? "!cursor-default" : ""}`}
+      onKeyDown={(event) => {
+        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+        if (count < 2) return;
+        event.preventDefault(); step(event.key === "ArrowLeft" ? -1 : 1, true);
+      }}
+      onPointerDown={(event) => {
+        suppressClick.current = false;
+        if (count < 2 || paused || !event.isPrimary || event.button !== 0) return;
+        gesture.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+      }}
+      onPointerCancel={() => { gesture.current = null; }}
+      onPointerUp={(event) => {
+        const start = gesture.current;
+        gesture.current = null;
+        if (!start || start.id !== event.pointerId) return;
+        const dx = event.clientX - start.x, dy = Math.abs(event.clientY - start.y);
+        if (Math.abs(dx) < 38 || Math.abs(dx) <= dy * 1.65) return;
+        suppressClick.current = true;
+        step(dx < 0 ? 1 : -1);
+      }}
+      onClickCapture={(event) => {
+        if (!suppressClick.current || event.detail === 0) return;
+        event.preventDefault(); event.stopPropagation(); suppressClick.current = false;
+      }}>
+      <div className="fx-ring-stage !will-change-auto">
+        {items.map((item, i) => {
+          let offset = i - active;
+          if (wrap && offset > count / 2) offset -= count;
+          if (wrap && offset < -count / 2) offset += count;
+          if (Math.abs(offset) > 1) return null;
+          return <button key={i} type="button" className="fx-ring-card" aria-haspopup="dialog" draggable={false}
+            ref={offset === 0 ? center : undefined}
+            aria-label={`${alt}, ${i + 1}/${count}${item.by ? `, ${by} ${item.by}` : ""}`}
+            onClick={(event) => onOpen(i, event.currentTarget)}
+            style={offset === 0 ? { zIndex: 2 } : {
+              zIndex: 1, opacity: .83, transform: `translateX(${offset * 66}%) translateY(11%) rotateY(${offset * -14}deg) scale(.83)`,
+            }}>
+            <img src={item.src} alt="" draggable={false} loading="lazy" decoding="async" />
+          </button>;
+        })}
+      </div>
+    </div>
+    {count > 1 && <>
+      <span className="sr-only" aria-live="polite">{active + 1}/{count}</span>
+      <div className="flex items-center justify-center gap-5">
+        <button type="button" aria-controls={ringId} aria-label={previous} disabled={!canStep(-1)} onClick={() => step(-1)} className={arrowClass}><ArrowLeftIcon size={18} /></button>
+        <button type="button" aria-controls={ringId} aria-label={next} disabled={!canStep(1)} onClick={() => step(1)} className={arrowClass}><ArrowRightIcon size={18} /></button>
+      </div>
+    </>}
+  </div>;
 }
 
 function Wall({ items, alt, by, lang, onOpen }: Props) {
