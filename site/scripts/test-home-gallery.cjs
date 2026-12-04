@@ -19,25 +19,28 @@ const { homeGalleryItems, homeGalleryDelta, homeGalleryLayout, readHomeGalleryRo
 const { updateSiteSettings, SettingsConflict } = load("lib/updateSiteSettings.ts");
 const { homeGalleryDefaults, salonWorkPhotos } = load("lib/photos.ts");
 const actualHair = "/salon/more/work-DIMYp25szuk-1.jpg";
-const heldHair = "/salon/work-Dc_qY-rjLRN.jpg";
+const linkedHair = "/salon/work-Dc_qY-rjLRN.jpg";
 const uploaded = "https://salon.example.test/storage/v1/object/public/salon-media/admin-id/new.jpg";
 const legacyNails = { src: "/salon/work-DfxXqR_x5U5.jpg", by: "Artist", slug: "artist" };
 
-test("the verified archive hair image appears only in the new home hair category", () => {
+test("the verified archive and owner-linked hair photos appear only in the home hair category", () => {
   const galleries = homeGalleryDefaults([]);
-  assert.deepEqual(galleries.hair, [{ src: actualHair, by: null, slug: null }]);
+  assert.deepEqual(galleries.hair.map(({src}) => src).slice(-2), [actualHair, linkedHair]);
   assert.ok(existsSync(path.resolve(__dirname, "..", "public", actualHair.slice(1))));
+  assert.ok(existsSync(path.resolve(__dirname, "..", "public", linkedHair.slice(1))));
   assert.ok(galleries.nails.length > 10);
-  assert.ok(!galleries.nails.some(({ src }) => [actualHair, heldHair].includes(src)));
+  assert.ok(!galleries.nails.some(({ src }) => [actualHair, linkedHair].includes(src)));
   assert.ok(salonWorkPhotos([]).some(({ src }) => src === actualHair), "About gallery unchanged");
 });
 
-test("layouts keep the legacy nail setting and have independent defaults", () => {
-  assert.equal(homeGalleryLayout("hair"), "filmstrip");
-  assert.equal(homeGalleryLayout("nails"), "wheel");
-  assert.equal(homeGalleryLayout("nails", null, "grid"), "grid");
-  assert.equal(homeGalleryLayout("nails", "wheel", "grid"), "wheel");
-  assert.equal(homeGalleryLayout("hair", "invalid"), "filmstrip");
+test("unconfigured hair follows nails while explicit gallery layouts remain independent", () => {
+  const legacyNailLayout = homeGalleryLayout(null, "grid");
+  assert.equal(legacyNailLayout, "grid");
+  assert.equal(homeGalleryLayout(null, legacyNailLayout), "grid");
+  assert.equal(homeGalleryLayout("filmstrip", legacyNailLayout), "filmstrip");
+  assert.equal(homeGalleryLayout("wheel", legacyNailLayout), "wheel");
+  assert.equal(homeGalleryLayout(), "wheel");
+  assert.equal(homeGalleryLayout("invalid"), "wheel");
 });
 
 test("published upload leads; detach removes a single inherited item without changing source attribution", () => {
