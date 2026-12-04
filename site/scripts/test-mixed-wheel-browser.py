@@ -2,8 +2,11 @@
 
 Generate short synthetic patterns (do not commit these files):
   mkdir -p public/salon/local-viewer-fixtures
-  ffmpeg -hide_banner -loglevel error -n -f lavfi -i testsrc2=size=128x192:rate=12 +    -t 7 -an -c:v libvpx public/salon/local-viewer-fixtures/hair.webm
-  ffmpeg -hide_banner -loglevel error -n -f lavfi -i color=red:size=128x192:rate=12 +    -t 7 -an -c:v libvpx public/salon/local-viewer-fixtures/nails.webm
+  ffmpeg -hide_banner -loglevel error -y -f lavfi -i testsrc2=size=128x192:rate=12 \
+    -t 7 -an -c:v libvpx public/salon/local-viewer-fixtures/test.webm
+  for g in hair nails; do for n in {0..4}; do
+    cp public/salon/local-viewer-fixtures/{test,$g-$n}.webm
+  done; done
 
 Start Next, with fake credentials pointing at this script's loopback backend:
   NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:3975 NEXT_PUBLIC_SUPABASE_ANON_KEY=local-fixture-key +    npm run dev -- --hostname 127.0.0.1 --port 3984
@@ -24,17 +27,19 @@ from playwright.sync_api import expect, sync_playwright
 
 origin = sys.argv[1]
 assert urlparse(origin).hostname in ("127.0.0.1", "localhost")
-hair_src = "/salon/local-viewer-fixtures/hair.webm"
-nail_src = "/salon/local-viewer-fixtures/nails.webm"
+hair_src = "/salon/local-viewer-fixtures/hair-0.webm"
+nail_src = "/salon/local-viewer-fixtures/nails-0.webm"
 person = {"id": "test-stylist", "slug": "test-stylist", "name": "Test stylist", "title": "Technician",
           "bio": "", "specialties": [], "service_ids": [], "photo_url": None, "gallery": [],
           "hours": [None] * 7, "sort": 1}
 data = {"gallery_media": {"revision": 0, "items": [
-    {"id": "00000000-0000-4000-8000-000000000001", "kind": "video", "src": hair_src,
-     "poster": "/salon/more/work-DIMYp25szuk-1.jpg", "title": "Fixture hair",
-     "serviceGroup": "hair", "technicianId": person["id"], "showHome": True, "showAbout": True},
-    {"id": "00000000-0000-4000-8000-000000000002", "kind": "video", "src": nail_src,
-     "title": "Fixture nails", "serviceGroup": "nails", "showHome": True, "showAbout": True},
+    {"id": f"00000000-0000-4000-8000-{g * 5 + i + 1:012}", "kind": "video",
+     "src": f"/salon/local-viewer-fixtures/{group}-{i}.webm",
+     "poster": "/salon/more/work-DIMYp25szuk-1.jpg",
+     "title": f"Fixture {group} {i}", "serviceGroup": group,
+     "technicianId": person["id"] if group == "hair" else None,
+     "showHome": True, "showAbout": True}
+    for g, group in enumerate(["hair", "nails"]) for i in range(5)
 ]}}
 
 
@@ -78,56 +83,42 @@ with sync_playwright() as pw:
 
     visit("/?fx=off")
     hair, nails = page.locator("#hair-gallery"), page.locator("#gallery")
-    expect(hair.get_by_role("button", name=re.compile("Fixture hair, video"))).to_be_visible()
-    expect(nails.get_by_role("button", name=re.compile("Fixture nails, video"))).to_be_visible()
-    assert not requested_videos
-    assert not page.locator("video").count()
-    hair.get_by_role("button", name=re.compile("Fixture hair, video")).click()
-    dialog = page.get_by_role("dialog")
-    player = dialog.locator("video")
-    expect(player).to_have_count(1)
-    assert player.evaluate("(v) => v.controls && v.paused && !v.autoplay && v.playsInline && v.preload === 'none'")
-    player.evaluate("(v) => { v.muted = true; void v.play().catch(e => { window.fixtureVideoError = String(e); }); }")
-    try:
-        page.wait_for_function("document.querySelector('dialog video').currentTime > .1", timeout=12000)
-    except Exception:
-        print(player.evaluate("(v) => ({state:v.readyState,network:v.networkState,mediaError:v.error?.message,playError:window.fixtureVideoError,src:v.currentSrc})"))
-        print("Video requests:", requested_videos)
-        raise
-    assert hair_src in requested_videos and nail_src not in requested_videos
-    player.focus()
-    page.keyboard.press("ArrowRight")
+    player = hair.locator("video").first
     expect(player).to_have_attribute("src", hair_src)
-    dialog.get_by_role("button", name="Next item").click()
-    expect(dialog.locator("video")).to_have_count(0)
-    page.keyboard.press("Escape")
+    assert player.evaluate("(v) => v.controls && v.paused && !v.autoplay && v.playsInline && v.preload === 'none'")
+    assert not requested_videos
+    player.evaluate("(v) => { v.muted = true; void v.play(); }")
+    page.wait_for_function("document.querySelector('#hair-gallery video').currentTime > .1", timeout=12000)
     expect(page.get_by_role("dialog")).to_have_count(0)
+    assert hair_src in requested_videos and nail_src not in requested_videos
 
     for path in ["/about?fx=off", "/team/test-stylist?fx=off"]:
         visit(path)
-        page.get_by_role("button", name=re.compile("Fixture hair, video")).first.click()
+        page.get_by_role("button", name=re.compile("Fixture hair 0, video")).first.click()
         expect(page.get_by_role("dialog").locator("video")).to_have_attribute("src", hair_src)
         expect(page.get_by_role("link", name=re.compile("Test stylist")).last).to_be_visible()
         page.get_by_role("button", name="Close video").click()
-    print("Poster-only tiles; full playable, credited originals on Home, About and technician profile; no neighbor preloads.")
-
     for width in [390, 1280]:
         page.set_viewport_size({"width":width, "height":850})
         visit("/?fx=force")
-        requested_videos.clear()
         stage = hair.locator(".fx-ring")
         stage.evaluate("(el) => el.scrollIntoView({block:'center', behavior:'instant'})")
-        expect(stage.locator("video")).to_have_count(1, timeout=10000)
-        page.wait_for_function("() => {const v=document.querySelector('#hair-gallery .fx-ring video');return v && v.muted && v.playsInline && !v.paused && v.currentTime > .05;}")
-        assert page.locator("video").count() == 1
-        assert set(requested_videos) <= {hair_src}
-        assert stage.locator("video").evaluate("(v) => !v.controls")
-        stage.get_by_role("button", name=re.compile("Fixture hair, video")).click()
-        expect(page.get_by_role("dialog").locator("video")).to_have_count(1)
-        assert page.locator("video").count() == 1
-        page.get_by_role("button", name="Close video").click()
+        expect(stage.locator("video")).to_have_count(2, timeout=10000)
         hair.get_by_role("button", name="Next photo").click()
-        expect(stage.locator("video")).to_have_count(0)
-        print(f"{width}px: one muted centered player, no neighboring transfer; modal/arrow releases preview.")
+        expect(stage.locator("video")).to_have_count(3, timeout=10000)
+        page.wait_for_function("""() => [...document.querySelectorAll('#hair-gallery video')].filter(v => v.muted && v.playsInline && !v.paused && v.currentTime > .05).length === 3""")
+        stage.get_by_role("button", name=re.compile("Fixture hair 1, video")).click()
+        expect(page.get_by_role("dialog")).to_have_count(0)
+        expect(stage.get_by_role("button", name=re.compile("Fixture hair 1, video"))).not_to_have_attribute("aria-haspopup", "dialog")
+
+        nails.locator(".fx-ring").evaluate("(el) => el.scrollIntoView({block:'center', behavior:'instant'})")
+        nails.get_by_role("button", name="Next photo").click(click_count=2)
+        expect(nails.locator("video")).to_have_count(5, timeout=10000)
+        page.wait_for_function("""() => [...document.querySelectorAll('#gallery video')].filter(v => v.muted && !v.paused && v.currentTime > .05).length === 5""")
+        nails.get_by_role("button", name=re.compile("Fixture nails 2, video")).click()
+        expect(page.get_by_role("dialog")).to_have_count(0)
+        page.evaluate("window.scrollTo({top:0, behavior:'instant'})")
+        expect(nails.locator("video")).to_have_count(0)
+        print(f"{width}px: 3 hair / 5 nails muted players, no homepage video dialog, offscreen clips released.")
     browser.close()
 backend.shutdown()
