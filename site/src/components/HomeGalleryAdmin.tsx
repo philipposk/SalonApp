@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { homeGalleryDelta, homeGalleryItems, homeGalleryLayout, MAX_ADDED_PHOTOS, readHomeGalleryRow, type HomeGalleryItem, type HomeGalleryKind, type HomeGalleryRow } from "@/lib/homeGallery";
-import { readHomePresentation, sameHomePresentation, type HomePresentation } from "@/lib/homePresentation";
+import { homeRotationSpeeds, isHomeRotationSpeed, readHomePresentation, sameHomePresentation, type HomePresentation } from "@/lib/homePresentation";
 import type { GalleryLayout } from "@/lib/types";
 import { sb } from "@/lib/supabase";
 import { SettingsConflict, updateSiteSettings } from "@/lib/updateSiteSettings";
@@ -24,6 +24,8 @@ const labels = {
     aboveBooking: "Gallery above booking", firstGallery: "First gallery below booking",
     hairShort: "Hair", nailsShort: "Nails", hairSize: "Hair gallery size", nailsSize: "Nail gallery size",
     small: "Small", normal: "Normal", large: "Large",
+    hairRotation: "Hair rotation", nailsRotation: "Nail rotation",
+    rotation: { off: "Off", "video-slow": "Slower on videos", slow: "Slow", normal: "Normal", fast: "Fast" },
     publishPresentation: "Publish home layout", presentationSaved: "Home layout published.",
     presentationConflict: "The home layout changed. Reload it before publishing.",
   },
@@ -39,6 +41,8 @@ const labels = {
     aboveBooking: "Συλλογή πάνω από το κουμπί κράτησης", firstGallery: "Πρώτη συλλογή κάτω από το κουμπί κράτησης",
     hairShort: "Μαλλιά", nailsShort: "Νύχια", hairSize: "Μέγεθος συλλογής μαλλιών", nailsSize: "Μέγεθος συλλογής νυχιών",
     small: "Μικρό", normal: "Κανονικό", large: "Μεγάλο",
+    hairRotation: "Περιστροφή μαλλιών", nailsRotation: "Περιστροφή νυχιών",
+    rotation: { off: "Κλειστή", "video-slow": "Πιο αργή στα βίντεο", slow: "Αργή", normal: "Κανονική", fast: "Γρήγορη" },
     publishPresentation: "Δημοσίευση διάταξης", presentationSaved: "Η διάταξη της αρχικής δημοσιεύτηκε.",
     presentationConflict: "Η διάταξη της αρχικής άλλαξε. Φόρτωσέ την ξανά πριν τη δημοσίευση.",
   },
@@ -131,6 +135,14 @@ function PresentationEditor({ initial }: { initial: HomePresentation }) {
           <option value="small">{t.small}</option>
           <option value="normal">{t.normal}</option>
           <option value="large">{t.large}</option>
+        </select>
+      </label>)}
+      {(["hairRotation", "nailsRotation"] as const).map((field) => <label key={field} className="grid gap-1 text-sm font-medium">{t[field]}
+        <select className="input min-h-11" disabled={busy || needsReload} value={draft[field]} onChange={(event) => {
+          const value = event.target.value;
+          if (isHomeRotationSpeed(value)) change(field, value);
+        }}>
+          {homeRotationSpeeds.map((speed) => <option key={speed} value={speed}>{t.rotation[speed]}</option>)}
         </select>
       </label>)}
     </div>

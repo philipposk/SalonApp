@@ -1,5 +1,6 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
+import type { HomeRotationSpeed } from "@/lib/homePresentation";
 import { useId, useRef, useState } from "react";
 import { ArrowLeftIcon, ArrowRightIcon } from "@/components/Icons";
 import { WorkRing, type WorkItem } from "./WorkRing";
@@ -9,7 +10,7 @@ import { playableWork, workLabel, workStill, WorkPlayMark, InlineWorkVideo } fro
 type Layout = "wheel" | "grid" | "filmstrip";
 type Props = {
   items: WorkItem[]; alt: string; by: string; lang: string; layout?: Layout;
-  defaultHref?: string; openUncreditedPhoto?: boolean; physicalWheel?: boolean; inlineVideos?: boolean; frontVideoSlots?: number;
+  defaultHref?: string; openUncreditedPhoto?: boolean; physicalWheel?: boolean; inlineVideos?: boolean; frontVideoSlots?: number; rotationSpeed?: HomeRotationSpeed;
 };
 
 type GalleryProps = Props & { onOpen: (index: number, opener: HTMLElement) => void };
@@ -69,11 +70,11 @@ function Filmstrip(props: GalleryProps) {
     if (!element || !first) return;
     element.scrollBy({ left: direction * (first.getBoundingClientRect().width + 12), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
   }
-  return <div data-gallery-layout="filmstrip" className="mt-8 min-w-0">
+  return <div data-gallery-layout="filmstrip" className="relative mt-8 min-w-0">
     <ul ref={strip} id={id} aria-label={props.alt} className="flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pb-3">
       {props.items.map((item, position) => <li key={position} className="w-[66%] flex-none snap-start sm:w-[42%] md:w-[35%] lg:w-[27%]"><PhotoLink item={item} props={props} position={position} /></li>)}
     </ul>
-    {props.items.length > 1 && <div className="mt-2 flex justify-center gap-4">
+    {props.items.length > 1 && <div className={`mt-2 flex justify-center gap-4 ${props.inlineVideos ? "home-gallery-controls" : ""}`}>
       <button type="button" aria-controls={id} aria-label={el ? "Προηγούμενη φωτογραφία" : "Previous photo"} onClick={() => step(-1)} className="grid size-11 place-items-center text-ink hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"><ArrowLeftIcon size={18} /></button>
       <button type="button" aria-controls={id} aria-label={el ? "Επόμενη φωτογραφία" : "Next photo"} onClick={() => step(1)} className="grid size-11 place-items-center text-ink hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"><ArrowRightIcon size={18} /></button>
     </div>}

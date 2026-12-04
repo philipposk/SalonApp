@@ -1,13 +1,16 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { claimInlinePreview, inlinePreviewAllowed, isPreviewOwner, playableWork, releaseInlinePreview, workLabel, workStill, WorkPlayMark, InlineWorkVideo, homeClipPosition, type WorkItem } from "./workItem";
+import { resolveHomeRotation, type HomeRotationSpeed } from "@/lib/homePresentation";
 import { ArrowLeftIcon, ArrowRightIcon } from "@/components/Icons";
 
 export type { WorkItem } from "./workItem";
-type Props = { items: WorkItem[]; alt: string; by: string; lang: string; onOpen: (index: number, opener: HTMLElement) => void; paused?: boolean; physicalWheel?: boolean; inlineVideos?: boolean; frontVideoSlots?: number };
+type Props = { items: WorkItem[]; alt: string; by: string; lang: string; onOpen: (index: number, opener: HTMLElement) => void; paused?: boolean; physicalWheel?: boolean; inlineVideos?: boolean; frontVideoSlots?: number; rotationSpeed?: HomeRotationSpeed };
 const initiallyWarm = (i: number, slots: number) => Math.min(i, slots - i) <= 2;
-const homeDwellMs = 4800;
+// Controls remain available to keyboard and assistive-technology users without
+// a visible toolbar beneath the salon's homepage galleries.
+const homeControls = "home-gallery-controls";
 function openingClip(items: WorkItem[], count: number) {
   const firstStill = items.findIndex((item) => item.kind !== "video");
   const leadingClips = firstStill < 0 ? items.length : firstStill;
@@ -35,6 +38,28 @@ function CompactRing({ items, alt, by, lang, onOpen, paused = false, inlineVideo
   const suppressClick = useRef(false);
   const keyFocus = useRef(false);
   const center = useRef<HTMLButtonElement>(null);
+  const compact = useRef<HTMLDivElement>(null);
+  const [auto, setAuto] = useState(false);
+  const [inView, setInView] = useState(false);
+  useEffect(() => {
+    const element = compact.current;
+    if (!inlineVideos || !element) return;
+    const motion = matchMedia("(prefers-reduced-motion: reduce)");
+    const connection = (navigator as Navigator & { connection?: EventTarget & { saveData?: boolean } }).connection;
+    const sync = () => setAuto(!motion.matches && !connection?.saveData);
+    sync();
+    motion.addEventListener("change", sync);
+    connection?.addEventListener("change", sync);
+    const observer = new IntersectionObserver(([entry]) => {
+      setInView(entry.isIntersecting && entry.intersectionRatio > .35);
+    }, { threshold: [.35001] });
+    observer.observe(element);
+    return () => {
+      motion.removeEventListener("change", sync);
+      connection?.removeEventListener("change", sync);
+      observer.disconnect();
+    };
+  }, [inlineVideos]);
   const ringId = useId();
   const count = items.length, active = Math.min(index, count - 1);
   const el = lang === "el";
@@ -54,8 +79,8 @@ function CompactRing({ items, alt, by, lang, onOpen, paused = false, inlineVideo
     }
   }, [active]);
   const arrowClass = "grid size-11 place-items-center text-ink transition hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-30";
-  return <div data-gallery-layout="compact-wheel" className="portfolio-wheel-clip mx-auto mt-2 w-full min-w-0 max-w-full sm:mt-4">
-    <div id={ringId} role="group" aria-roledescription={count > 1 ? (el ? "καρουζέλ" : "carousel") : undefined} aria-label={alt}
+  return <div data-gallery-layout="compact-wheel" className="portfolio-wheel-clip relative mx-auto mt-2 w-full min-w-0 max-w-full sm:mt-4">
+    <div ref={compact} id={ringId} role="group" aria-roledescription={count > 1 ? (el ? "καρουζέλ" : "carousel") : undefined} aria-label={alt}
       className={`fx-ring [--card:clamp(8.25rem,43vw,16rem)] ${count === 1 ? "!cursor-default" : ""}`}
       onKeyDown={(event) => {
         if (event.target instanceof HTMLVideoElement) return; // Native player arrows seek; the gallery arrows remain available.
@@ -90,7 +115,10 @@ function CompactRing({ items, alt, by, lang, onOpen, paused = false, inlineVideo
           if (Math.abs(offset) > 1) return null;
           const still = workStill(item);
           if (inlineVideos && item.kind === "video" && offset === 0) return <div key={i} className="fx-ring-card" style={{ zIndex: 2 }}>
-            <InlineWorkVideo item={item} label={workLabel(item, {alt, by, lang}, i, count)} />
+            {auto ? inView && !paused
+              ? <HomepageClip item={item} poster={still} />
+              : still && <img src={still} alt="" draggable={false} style={{ objectPosition: homeClipPosition(item) }} />
+              : <InlineWorkVideo item={item} label={workLabel(item, {alt, by, lang}, i, count)} />}
           </div>;
           return <button key={i} type="button" className="fx-ring-card" aria-haspopup={inlineVideos && item.kind === "video" ? undefined : "dialog"} draggable={false}
             ref={offset === 0 ? center : undefined}
@@ -107,7 +135,7 @@ function CompactRing({ items, alt, by, lang, onOpen, paused = false, inlineVideo
     </div>
     {count > 1 && <>
       <span className="sr-only" aria-live="polite">{active + 1}/{count}</span>
-      <div className="flex items-center justify-center gap-5">
+      <div className={`flex items-center justify-center gap-5 ${inlineVideos ? homeControls : ""}`}>
         <button type="button" aria-controls={ringId} aria-label={previous} disabled={!canStep(-1)} onClick={() => step(-1)} className={arrowClass}><ArrowLeftIcon size={18} /></button>
         <button type="button" aria-controls={ringId} aria-label={next} disabled={!canStep(1)} onClick={() => step(1)} className={arrowClass}><ArrowRightIcon size={18} /></button>
       </div>
@@ -140,21 +168,23 @@ function Wall({ items, alt, by, lang, onOpen, inlineVideos = false }: Props) {
 }
 
 function HomepageClip({ item, poster }: { item: WorkItem; poster?: string }) {
-  const ref = useRef<HTMLVideoElement>(null);
-  useEffect(() => {
-    const clip = ref.current;
+  const prepare = useCallback((clip: HTMLVideoElement | null) => {
     if (!clip) return;
+    // Safari must see a muted, inline element before it starts loading an MP4
+    // with an audio track. React's muted prop sets the property, not the attribute.
+    clip.defaultMuted = true;
     clip.muted = true;
-    void clip.play().catch(() => {});
-    return () => { clip.pause(); };
+    clip.playsInline = true;
+    clip.src = item.src;
+    void clip.play().catch(() => { /* Keep the poster when the browser blocks autoplay. */ });
   }, [item.src]);
-  return <video ref={ref} src={item.src} poster={poster} autoPlay muted loop playsInline preload="auto"
+  return <video ref={prepare} poster={poster} autoPlay muted loop playsInline preload="auto"
     disablePictureInPicture aria-hidden="true" tabIndex={-1}
     style={{ objectPosition: homeClipPosition(item) }}
-    className="pointer-events-none absolute inset-[5px] z-[1] h-[calc(100%-10px)] w-[calc(100%-10px)] rounded-t-[999px] rounded-b-[.85rem] object-cover" />;
+    className="home-inline-clip pointer-events-none absolute inset-[5px] z-[1] h-[calc(100%-10px)] w-[calc(100%-10px)] rounded-t-[999px] rounded-b-[.85rem] object-cover" />;
 }
 
-function Ring({ items, alt, by, lang, onOpen, paused = false, inlineVideos = false, frontVideoSlots = 5 }: Props) {
+function Ring({ items, alt, by, lang, onOpen, paused = false, inlineVideos = false, frontVideoSlots = 5, rotationSpeed = "normal" }: Props) {
   const portfolio = useRef<HTMLDivElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -200,10 +230,12 @@ function Ring({ items, alt, by, lang, onOpen, paused = false, inlineVideos = fal
     let previousFront = "";
     const planned = Array.from({ length: slots }, (_, idx) => ({ idx, warm: initiallyWarm(idx, slots) }));
     let dragging = false, moved = false, downX = 0, lastX = 0, lastT = 0, lastScroll = window.scrollY;
-    let automaticTarget = false, idleSince: number | null = null, lastFrame = 0;
+    let automaticTarget = false, automaticEase = 300, idleSince: number | null = null, lastFrame = 0;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
     const hoverCapability = window.matchMedia("(any-hover: hover)");
     const resetIdle = () => { idleSince = null; };
+    let openingWait: number | null = null;
+    let openingSettled = false;
     const visibilityChanged = () => { resetIdle(); updatePreview(); };
 
     const projection = (i: number) => {
@@ -294,18 +326,29 @@ function Ring({ items, alt, by, lang, onOpen, paused = false, inlineVideos = fal
       if (!visible || hold.current) { resetIdle(); return; }
       const focused = document.activeElement;
       const interactiveFocus = focused !== rotationButton.current && (portfolio.current?.contains(focused) ?? false);
-      const canRotate = inlineVideos && mostlyVisible && !document.hidden && !reduced.matches && !rotationHold.current && !interactiveFocus && !(hoverCapability.matches && w.matches(":hover"));
-      if (!canRotate || dragging || target !== null || Math.abs(vel) > .02) resetIdle();
+      const canRotate = rotationSpeed !== "off" && inlineVideos && mostlyVisible && !document.hidden && !reduced.matches && !rotationHold.current && !interactiveFocus && !(hoverCapability.matches && w.matches(":hover"));
+      // On a cold mobile visit, let the opening clip begin before the first
+      // advance swaps it out. A failed request must not stop the wheel.
+      const centre = Math.round(-angle / stepDeg);
+      const isVideo = media.current[mod(centre)]?.kind === "video";
+      const timing = resolveHomeRotation(rotationSpeed, isVideo);
+      if (canRotate && !openingSettled) {
+        openingWait ??= now;
+        const player = cards.current[((centre % slots) + slots) % slots]?.querySelector("video");
+        openingSettled = !isVideo || !!player?.currentTime || now - openingWait >= 7000;
+      }
+      if (!canRotate || !openingSettled || dragging || target !== null || Math.abs(vel) > .02) resetIdle();
       else if (idleSince === null) idleSince = now;
-      else if (now - idleSince >= homeDwellMs) {
+      else if (timing && now - idleSince >= timing.dwell) {
         target = (Math.round(angle / stepDeg) - 1) * stepDeg;
         automaticTarget = true;
+        automaticEase = timing.easing;
         resetIdle();
       }
       if (!dragging) {
         if (target !== null) {
           if (!automaticTarget || canRotate) {
-            angle += (target - angle) * (automaticTarget ? 1 - Math.exp(-gap / 300) : .09);
+            angle += (target - angle) * (automaticTarget ? 1 - Math.exp(-gap / automaticEase) : .09);
             if (Math.abs(target - angle) < (inlineVideos ? .25 : .02)) { angle = target; target = null; automaticTarget = false; }
           }
         } else if (Math.abs(vel) > 0.02) {
@@ -390,10 +433,10 @@ function Ring({ items, alt, by, lang, onOpen, paused = false, inlineVideos = fal
       window.removeEventListener("scroll", scroll);
       if (inlineVideos) window.removeEventListener("resize", resize);
     };
-  }, [n, slots, stepDeg, inlineVideos, frontVideoSlots, start]);
+  }, [n, slots, stepDeg, inlineVideos, frontVideoSlots, start, rotationSpeed]);
 
   return (
-    <div ref={portfolio} className="portfolio-wheel-clip mt-10 w-full min-w-0 max-w-full">
+    <div ref={portfolio} className="portfolio-wheel-clip relative mt-10 w-full min-w-0 max-w-full">
       <div ref={wrap} id={ringId} className="fx-ring" role="group" aria-roledescription="carousel" aria-label={alt}>
         <div ref={stage} className="fx-ring-stage">
           {frame.map(({ idx, warm }, i) => {
@@ -449,9 +492,9 @@ function Ring({ items, alt, by, lang, onOpen, paused = false, inlineVideos = fal
           })}
         </div>
       </div>
-      <div className="mt-2 flex items-center justify-center gap-5">
+      <div className={`mt-2 flex items-center justify-center gap-5 ${inlineVideos ? homeControls : ""}`}>
         <button type="button" onClick={() => api.current.step(1)} aria-label={el ? "Προηγούμενη φωτογραφία" : "Previous photo"} aria-controls={ringId} className="grid h-11 w-11 place-items-center text-ink transition hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"><ArrowLeftIcon size={18} /></button>
-        {inlineVideos && <button ref={rotationButton} type="button" aria-controls={ringId}
+        {inlineVideos && rotationSpeed !== "off" && <button ref={rotationButton} type="button" aria-controls={ringId}
           aria-label={rotationPaused ? (el ? "Συνέχιση περιστροφής" : "Resume rotation") : (el ? "Παύση περιστροφής" : "Pause rotation")}
           onClick={() => { rotationHold.current = !rotationHold.current; setRotationPaused(rotationHold.current); }}
           className="grid size-11 place-items-center text-muted transition hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
