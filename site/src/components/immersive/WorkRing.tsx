@@ -1,6 +1,6 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { claimInlinePreview, inlinePreviewAllowed, isPreviewOwner, playableWork, releaseInlinePreview, workLabel, workStill, WorkPlayMark, InlineWorkVideo, homeClipPosition, type WorkItem } from "./workItem";
 import { resolveHomeRotation, type HomeRotationSpeed } from "@/lib/homePresentation";
 import { ArrowLeftIcon, ArrowRightIcon } from "@/components/Icons";
@@ -116,7 +116,7 @@ function CompactRing({ items, alt, by, lang, onOpen, paused = false, inlineVideo
           const still = workStill(item);
           if (inlineVideos && item.kind === "video" && offset === 0) return <div key={i} className="fx-ring-card" style={{ zIndex: 2 }}>
             {auto ? inView && !paused
-              ? <HomepageClip item={item} poster={still} />
+              ? <HomepageClip key={item.src} item={item} poster={still} />
               : still && <img src={still} alt="" draggable={false} style={{ objectPosition: homeClipPosition(item) }} />
               : <InlineWorkVideo item={item} label={workLabel(item, {alt, by, lang}, i, count)} />}
           </div>;
@@ -168,20 +168,63 @@ function Wall({ items, alt, by, lang, onOpen, inlineVideos = false }: Props) {
 }
 
 function HomepageClip({ item, poster }: { item: WorkItem; poster?: string }) {
-  const prepare = useCallback((clip: HTMLVideoElement | null) => {
+  const ref = useRef<HTMLVideoElement>(null);
+  const [started, setStarted] = useState(false);
+  useEffect(() => {
+    const clip = ref.current;
     if (!clip) return;
-    // Safari must see a muted, inline element before it starts loading an MP4
-    // with an audio track. React's muted prop sets the property, not the attribute.
+    let disposed = false, inFlight = false, needsGesture = false;
+    const showFrame = () => {
+      if (!disposed && !clip.paused && clip.readyState >= 2 && clip.currentTime > 0) setStarted(true);
+    };
+    const showCover = () => { if (!disposed) setStarted(false); };
+    const start = (fromGesture = false) => {
+      if (disposed || document.hidden || inFlight || (!fromGesture && needsGesture) || !clip.paused || clip.error) return;
+      clip.muted = true;
+      inFlight = true;
+      void clip.play().then(() => { needsGesture = false; }, (error: unknown) => {
+        if (error instanceof DOMException && error.name === "NotAllowedError") needsGesture = true;
+        showCover();
+      }).finally(() => { inFlight = false; });
+    };
+    const resume = () => start();
+    const onGesture = (event: Event) => { if (event.isTrusted && needsGesture) start(true); };
+    clip.addEventListener("timeupdate", showFrame);
+    clip.addEventListener("playing", showFrame);
+    clip.addEventListener("pause", showCover);
+    clip.addEventListener("error", showCover);
+    clip.addEventListener("canplay", resume);
+    document.addEventListener("visibilitychange", resume);
+    window.addEventListener("pageshow", resume);
+    window.addEventListener("click", onGesture, true);
+    // An autoplay attribute can paint a native play button on iOS before the
+    // first frame, even without controls. Ask for muted inline playback in JS
+    // and keep the native element invisible until advancing frames exist.
     clip.defaultMuted = true;
     clip.muted = true;
     clip.playsInline = true;
     clip.src = item.src;
-    void clip.play().catch(() => { /* Keep the poster when the browser blocks autoplay. */ });
+    start();
+    return () => {
+      disposed = true;
+      clip.removeEventListener("timeupdate", showFrame);
+      clip.removeEventListener("playing", showFrame);
+      clip.removeEventListener("pause", showCover);
+      clip.removeEventListener("error", showCover);
+      clip.removeEventListener("canplay", resume);
+      document.removeEventListener("visibilitychange", resume);
+      window.removeEventListener("pageshow", resume);
+      window.removeEventListener("click", onGesture, true);
+      clip.pause();
+    };
   }, [item.src]);
-  return <video ref={prepare} poster={poster} autoPlay muted loop playsInline preload="auto"
-    disablePictureInPicture aria-hidden="true" tabIndex={-1}
-    style={{ objectPosition: homeClipPosition(item) }}
-    className="home-inline-clip pointer-events-none absolute inset-[5px] z-[1] h-[calc(100%-10px)] w-[calc(100%-10px)] rounded-t-[999px] rounded-b-[.85rem] object-cover" />;
+  return <span aria-hidden="true" className="pointer-events-none absolute inset-[5px] z-[1] overflow-hidden rounded-t-[999px] rounded-b-[.85rem]">
+    {poster && !started && <img src={poster} alt="" draggable={false} style={{ objectPosition: homeClipPosition(item) }} />}
+    <video ref={ref} muted loop playsInline preload="auto" disablePictureInPicture disableRemotePlayback tabIndex={-1}
+      data-home-video-ready={started ? "true" : "false"}
+      style={{ objectPosition: homeClipPosition(item), opacity: started ? 1 : 0 }}
+      className="home-inline-clip absolute inset-0 h-full w-full object-cover" />
+  </span>;
 }
 
 function Ring({ items, alt, by, lang, onOpen, paused = false, inlineVideos = false, frontVideoSlots = 5, rotationSpeed = "normal" }: Props) {
