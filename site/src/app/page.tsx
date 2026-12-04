@@ -39,7 +39,7 @@ export default async function Home({ searchParams }: { searchParams?: { effects?
       <section id="hair-gallery" className="salon-home-gallery scroll-mt-20" aria-labelledby="salon-home-hair">
         <div className="container-x">
           <h2 id="salon-home-hair" className="sr-only">{hairTitle}</h2>
-          <WorkGallery layout={homeGalleryLayout(hair.layout, nailsLayout)} items={hairWork} lang={lang}
+          <WorkGallery layout={homeGalleryLayout(hair.layout, nailsLayout)} items={hairWork} lang={lang} physicalWheel
             alt={hairTitle} by={home.by} />
         </div>
       </section>

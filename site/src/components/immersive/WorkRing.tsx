@@ -5,7 +5,7 @@ import { allowedWorkMedia } from "./workMedia";
 import { ArrowLeftIcon, ArrowRightIcon } from "@/components/Icons";
 
 export type WorkItem = { src: string; by: string | null; slug: string | null };
-type Props = { items: WorkItem[]; alt: string; by: string; lang: string; onOpen: (index: number, opener: HTMLElement) => void; paused?: boolean };
+type Props = { items: WorkItem[]; alt: string; by: string; lang: string; onOpen: (index: number, opener: HTMLElement) => void; paused?: boolean; physicalWheel?: boolean };
 const initiallyWarm = (i: number, slots: number) => Math.min(i, slots - i) <= 2;
 
 // The salon's work. Without motion it is the plain photo wall; with motion the same
@@ -13,10 +13,12 @@ const initiallyWarm = (i: number, slots: number) => Math.min(i, slots - i) <= 2;
 export function WorkRing(props: Props) {
   const items = props.items.filter(({ src }) => allowedWorkMedia(src));
   const [ring, setRing] = useState(false);
-  useEffect(() => { setRing(document.documentElement.classList.contains("fx") && items.length >= 8); }, [items.length]);
+  const canUseRing = items.length >= 8 || (!!props.physicalWheel && items.length >= 2);
+  useEffect(() => { setRing(document.documentElement.classList.contains("fx") && canUseRing); }, [canUseRing]);
   if (!items.length) return null;
+  if (ring && canUseRing) return <Ring {...props} items={items} />;
   if (items.length < 8) return <CompactRing {...props} items={items} />;
-  return ring && items.length >= 8 ? <Ring {...props} items={items} /> : <Wall {...props} items={items} />;
+  return <Wall {...props} items={items} />;
 }
 
 // Preserve the familiar arched cards even when there aren't enough photos for
@@ -130,7 +132,7 @@ function Ring({ items, alt, by, lang, onOpen, paused = false }: Props) {
   const ringId = useId();
   // The ring has a fixed number of cards; with more photos than cards, each card swaps to the
   // next photo while it is turned away, so any number of photos fit on a ring of the same size.
-  const n = items.length, slots = Math.min(n, 16), stepDeg = 360 / slots;
+  const n = items.length, slots = Math.max(8, Math.min(n, 16)), stepDeg = 360 / slots;
   const mod = (v: number) => ((v % n) + n) % n;
   const [frame, setFrame] = useState(() => Array.from({ length: slots }, (_, idx) => ({ idx, warm: initiallyWarm(idx, slots) })));
   const wanted = useRef(frame);
@@ -157,12 +159,22 @@ function Ring({ items, alt, by, lang, onOpen, paused = false }: Props) {
       paintedAngle = angle;
       st.style.transform = `translateZ(${-radius}px) rotateX(-2.5deg) rotateY(${angle}deg)`;
       let changed = false;
+      const projection = (i: number) => {
+        const raw = i * stepDeg + angle, lap = -Math.round(raw / 360);
+        return { idx: mod(i + lap * slots), distance: Math.abs(raw + lap * 360) };
+      };
+      // Fewer than eight photos: preserve Ring's spacing with virtual slots,
+      // but never expose two copies of the same photo at once. Keep whichever
+      // slot is nearest the center; others cannot be clicked or tabbed to.
+      const closest = slots > n ? new Map<number, { i: number; d: number }>() : null;
+      if (closest) for (let i = 0; i < slots; i++) {
+        const { idx, distance: d } = projection(i);
+        const prior = closest.get(idx);
+        if (!prior || d < prior.d) closest.set(idx, { i, d });
+      }
       for (let i = 0; i < slots; i++) {
         const c = cards.current[i]; if (!c) continue;
-        const raw = i * stepDeg + angle, lap = -Math.round(raw / 360);
-        const rel = raw + lap * 360; // -180..180, 0 = facing us
-        const d = Math.abs(rel);
-        const idx = mod(i + lap * slots); // which photo this card shows on this turn
+        const { idx, distance: d } = projection(i);
         // Load approaching photos before they face the shopper. Native lazy-loading
         // can defer hidden/transformed images until after a 3D card becomes visible.
         const warm = (planned[i].idx === idx && planned[i].warm) || (visible && d <= 145);
@@ -170,7 +182,7 @@ function Ring({ items, alt, by, lang, onOpen, paused = false }: Props) {
           planned[i] = { idx, warm };
           changed = true;
         }
-        const on = d < 96;
+        const on = d < 96 && (!closest || closest.get(idx)?.i === i);
         c.style.visibility = on ? "visible" : "hidden";
         if (on) { c.style.opacity = String(0.18 + 0.82 * Math.pow(Math.max(0, Math.cos((d * Math.PI) / 180 * 0.94)), 1.6)); c.style.pointerEvents = d < 62 ? "auto" : "none"; }
       }

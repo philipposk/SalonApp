@@ -9,7 +9,7 @@ import { allowedWorkMedia } from "./workMedia";
 type Layout = "wheel" | "grid" | "filmstrip";
 type Props = {
   items: WorkItem[]; alt: string; by: string; lang: string; layout?: Layout;
-  defaultHref?: string; openUncreditedPhoto?: boolean;
+  defaultHref?: string; openUncreditedPhoto?: boolean; physicalWheel?: boolean;
 };
 
 type GalleryProps = Props & { onOpen: (index: number, opener: HTMLElement) => void };
