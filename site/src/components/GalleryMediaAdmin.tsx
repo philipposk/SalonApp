@@ -2,27 +2,27 @@
 /* eslint-disable @next/next/no-img-element */
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
-import { galleryUploadFormat, homeMediaGroup, initialGalleryMedia, MAX_GALLERY_MEDIA, prependGalleryBatch, readGalleryMedia, SERVICE_GROUPS, uploadGalleryOriginal,
+import { galleryUploadFormat, homeMediaEligible, initialGalleryMedia, MAX_GALLERY_MEDIA, prependGalleryBatch, readGalleryMedia, SERVICE_GROUPS, uploadGalleryOriginal,
   type GalleryMediaCatalog, type GalleryMediaEntry, type GalleryServiceGroup, type PublicGalleryTechnician } from "@/lib/galleryMedia";
 import { sb } from "@/lib/supabase";
 import { SettingsConflict, updateSiteSettings } from "@/lib/updateSiteSettings";
 import { useLang } from "./Lang";
 
 const copy = {
-  en: { heading:"Salon photos and videos", description:"Only upload work approved for public use. Original files are stored as-is. New additions appear first; removing an item unlinks it without deleting the original.",
+  en: { heading:"Salon photos and videos", description:"Only upload work approved for public use. Original files are stored as-is. New additions appear first in their group; removing an item unlinks it without deleting the original.",
     group:"Service group for new uploads", add:"Add photos or videos", uploading:"Uploading original files…", video:"Video", image:"Photo", imageAlt:"Gallery preview", up:"Move up", down:"Move down",
     remove:"Remove item", name:"Public title (optional)", home:"Homepage", about:"About", service:"Service gallery", person:"Technician credit", unassigned:"Salon work (no individual credit)", poster:"Choose video cover",
     publish:"Publish media", saved:"Media published.", loading:"Loading media…", retry:"Reload", noItems:"No managed photos or videos yet.", conflict:"Another admin changed the media. Reload before publishing.",
     uploadError:"One or more originals could not be uploaded. Supported: JPG, PNG, GIF, WebP, AVIF, MP4, WebM, MOV, subject to storage limits.", error:"Couldn’t save the media.", max:"Too many items. The gallery holds up to 120 managed items.",
     groups:{nails:"Nails",hair:"Hair",brows:"Brows",lashes:"Lashes",other:"Other"} },
-  el: { heading:"Φωτογραφίες και βίντεο του σαλονιού", description:"Ανέβασε μόνο έργα για δημόσια προβολή. Τα πρωτότυπα αρχεία μένουν αναλλοίωτα. Οι νέες προσθήκες εμφανίζονται πρώτες· η αφαίρεση δεν διαγράφει το πρωτότυπο.",
+  el: { heading:"Φωτογραφίες και βίντεο του σαλονιού", description:"Ανέβασε μόνο έργα για δημόσια προβολή. Τα πρωτότυπα αρχεία μένουν αναλλοίωτα. Οι νέες προσθήκες εμφανίζονται πρώτες στην κατηγορία τους· η αφαίρεση δεν διαγράφει το πρωτότυπο.",
     group:"Κατηγορία νέων αρχείων", add:"Πρόσθεσε φωτογραφίες ή βίντεο", uploading:"Ανέβασμα πρωτότυπων αρχείων…", video:"Βίντεο", image:"Φωτογραφία", imageAlt:"Προεπισκόπηση συλλογής", up:"Μετακίνηση πάνω", down:"Μετακίνηση κάτω",
     remove:"Αφαίρεση", name:"Δημόσιος τίτλος (προαιρετικός)", home:"Αρχική", about:"Σχετικά", service:"Συλλογή υπηρεσίας", person:"Απόδοση σε τεχνίτρια", unassigned:"Έργο σαλονιού (χωρίς όνομα)", poster:"Διάλεξε εξώφυλλο βίντεο",
     publish:"Δημοσίευση", saved:"Η συλλογή δημοσιεύτηκε.", loading:"Φόρτωση συλλογής…", retry:"Επαναφόρτωση", noItems:"Δεν υπάρχουν ακόμη αρχεία στη συλλογή.", conflict:"Άλλος διαχειριστής άλλαξε τη συλλογή. Φόρτωσέ την ξανά.",
     uploadError:"Κάποια αρχεία δεν ανέβηκαν. Επιτρέπονται JPG, PNG, GIF, WebP, AVIF, MP4, WebM, MOV, ανάλογα με τα όρια αποθήκευσης.", error:"Δεν έγινε η δημοσίευση.", max:"Έως 120 αρχεία στη συλλογή.",
     groups:{nails:"Νύχια",hair:"Μαλλιά",brows:"Φρύδια",lashes:"Βλεφαρίδες",other:"Άλλο"} },
 };
-const empty: GalleryMediaCatalog = { revision:0, items:[] };
+const empty: GalleryMediaCatalog = { revision:0, homePlacementVersion:1, items:[] };
 const IMAGE_ACCEPT = ".jpg,.jpeg,.png,.gif,.webp,.avif";
 
 export function GalleryMediaAdmin({ uid }: { uid: string }) {
@@ -87,7 +87,7 @@ export function GalleryMediaAdmin({ uid }: { uid: string }) {
           const {src} = await uploadGalleryOriginal(bucket,uid,id,file);
           if (coverId) setDraft((items) => items.map((item) => item.id === coverId ? {...item,poster:src}:item));
           else added.push({id,src,kind:format.kind,title:"",serviceGroup:group,technicianId:null,
-            showHome:homeMediaGroup(group),showAbout:true,showService:group !== "other"});
+            showHome:homeMediaEligible(group, format.kind),showAbout:true,showService:group !== "other"});
         } catch { failed = true; }
       }
     } catch {failed = true;}
@@ -99,7 +99,7 @@ export function GalleryMediaAdmin({ uid }: { uid: string }) {
   async function publish() {
     const client = sb();
     if (!client || !book || !dirty || mutex.current || status === "conflict") return;
-    const catalog = readGalleryMedia({gallery_media:{revision:book.revision+1,items:draft}});
+    const catalog = readGalleryMedia({gallery_media:{revision:book.revision+1,homePlacementVersion:1,items:draft}});
     // Never silently drop a draft row through normalization.
     if (!catalog || catalog.items.length !== draft.length) { setStatus("error"); return; }
     mutex.current = true; setStatus("saving");
@@ -136,7 +136,7 @@ export function GalleryMediaAdmin({ uid }: { uid: string }) {
             <label className="grid gap-1 text-sm">{t.name}<input className="input" maxLength={90} value={item.title} onChange={(event) => update(item.id,{title:event.target.value})} /></label>
             <div className="flex flex-wrap gap-2">
               <label className="grid flex-1 gap-1 text-sm">{t.group}<select className="input" value={item.serviceGroup}
-                onChange={(event) => {const value=SERVICE_GROUPS.find((candidate) => candidate===event.target.value);if(value)update(item.id,{serviceGroup:value,showHome:item.showHome&&homeMediaGroup(value)});}}>
+                onChange={(event) => {const value=SERVICE_GROUPS.find((candidate) => candidate===event.target.value);if(value)update(item.id,{serviceGroup:value,showHome:item.showHome&&homeMediaEligible(value, item.kind)});}}>
                 {SERVICE_GROUPS.map((value) => <option key={value} value={value}>{t.groups[value]}</option>)}
               </select></label>
               <label className="grid min-w-0 flex-1 gap-1 text-sm">{t.person}<select className="input" value={item.technicianId ?? ""}
@@ -145,7 +145,7 @@ export function GalleryMediaAdmin({ uid }: { uid: string }) {
               </select></label>
             </div>
             <div className="flex flex-wrap gap-3 text-sm">
-              <label><input type="checkbox" disabled={!homeMediaGroup(item.serviceGroup)} checked={item.showHome} onChange={(event) => update(item.id,{showHome:event.target.checked})} /> {t.home}</label>
+              <label><input type="checkbox" disabled={!homeMediaEligible(item.serviceGroup, item.kind)} checked={item.showHome} onChange={(event) => update(item.id,{showHome:event.target.checked})} /> {t.home}</label>
               <label><input type="checkbox" checked={item.showAbout} onChange={(event) => update(item.id,{showAbout:event.target.checked})} /> {t.about}</label>
               <label><input type="checkbox" checked={item.showService} onChange={(event) => update(item.id,{showService:event.target.checked})} /> {t.service}</label>
             </div>
