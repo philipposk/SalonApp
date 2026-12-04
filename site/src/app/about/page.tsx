@@ -3,6 +3,7 @@ import { StaffProfilePreview } from "@/components/StaffProfilePreview";
 import { Avatar } from "@/components/Avatar";
 import { staffTitle } from "@/lib/staff-title";
 import { getSettings, getStaff } from "@/lib/data";
+import { getGalleryMedia } from "@/lib/galleryMedia";
 import { visitorDict } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
 import { salonInspirationByStaff, salonWorkPhotos } from "@/lib/photos";
@@ -17,9 +18,10 @@ export async function generateMetadata() {
 export default async function AboutPage() {
   const lang = getLang();
   const [settings, staff] = await Promise.all([getSettings(), getStaff()]);
+  const media = await getGalleryMedia(settings, staff);
   const { home: h } = visitorDict(lang, settings.greek_address);
   const about = lang === "el" ? settings.about?.trim() || h.aboutText : h.aboutText;
-  const work = salonWorkPhotos(staff);
+  const work = [...(media?.about ?? []), ...salonWorkPhotos(staff)];
   const inspiration = salonInspirationByStaff(staff);
   return (
     <>
@@ -56,7 +58,7 @@ export default async function AboutPage() {
         <section id="gallery" aria-labelledby="salon-about-work" className="scroll-mt-24 overflow-hidden pb-12 pt-5 sm:pb-16">
           <div className="container-x">
             <h2 id="salon-about-work" className="sr-only">{h.galleryTitle}</h2>
-            <WorkGallery layout={settings.gallery_layouts?.about} items={work} alt={h.nailsAlt} by={h.by} lang={lang} openUncreditedPhoto />
+            <WorkGallery layout={settings.gallery_layouts?.about} items={work} alt={media?.about.length ? h.galleryTitle : h.nailsAlt} by={h.by} lang={lang} openUncreditedPhoto />
           </div>
         </section>
       )}
