@@ -269,3 +269,16 @@ export const dicts: Record<Lang, Dict> = { el, en };
 
 // Services and products store Greek text; English lives in the *_en columns.
 export const pick = (lang: Lang, elText: string, enText?: string | null) => (lang === "en" && enText ? enText : elText);
+
+// Older rows stored a single About field and often contained English seed copy.
+export function legacyGreekAbout(value: unknown): string {
+  if (typeof value !== "string") return "";
+  const greek = value.match(/\p{Script=Greek}/gu)?.length ?? 0;
+  const latin = value.match(/\p{Script=Latin}/gu)?.length ?? 0;
+  return greek > latin ? value.trim() : "";
+}
+
+export function salonAboutText(lang: Lang, settings: { about?: string; about_el?: string; about_en?: string; greek_address?: GreekAddress }) {
+  const preferred = lang === "en" ? settings.about_en : settings.about_el ?? legacyGreekAbout(settings.about);
+  return (typeof preferred === "string" && preferred.trim()) || visitorDict(lang, settings.greek_address).home.aboutText;
+}

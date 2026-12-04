@@ -42,7 +42,9 @@ export type SalonSettings = {
   gallery_layouts?: Partial<Record<GalleryLocation, GalleryLayout>>;
   name: string;
   tagline: string;
-  about: string;
+  about: string; // Legacy untyped description.
+  about_el?: string;
+  about_en?: string;
   phone: string;
   email: string;
   address: string;
