@@ -20,6 +20,7 @@ export default async function Home({ searchParams }: { searchParams?: { effects?
   const hairWork = homeGalleryItems(base.hair, hair);
   const work = homeGalleryItems(base.nails, nails);
   const hairTitle = lang === "el" ? "Δουλειές του κομμωτηρίου" : "Hair portfolio";
+  const nailsLayout = homeGalleryLayout(nails.layout, settings.gallery_layouts?.home);
   const preview = fxFromQuery(typeof searchParams?.effects === "string" ? searchParams.effects : null);
   const showPreviewNails = preview?.hero_nails === true;
   return (
@@ -38,10 +39,8 @@ export default async function Home({ searchParams }: { searchParams?: { effects?
       <section id="hair-gallery" className="salon-home-gallery scroll-mt-20" aria-labelledby="salon-home-hair">
         <div className="container-x">
           <h2 id="salon-home-hair" className="sr-only">{hairTitle}</h2>
-          <div className={hairWork.length === 1 ? "mx-auto max-w-[13rem] sm:max-w-[15rem] [&_li]:!w-full" : undefined}>
-            <WorkGallery layout={hairWork.length === 1 ? "filmstrip" : homeGalleryLayout("hair", hair.layout)} items={hairWork} lang={lang}
-              alt={hairTitle} by={home.by} />
-          </div>
+          <WorkGallery layout={homeGalleryLayout(hair.layout, nailsLayout)} items={hairWork} lang={lang}
+            alt={hairTitle} by={home.by} />
         </div>
       </section>
     )}
@@ -49,7 +48,7 @@ export default async function Home({ searchParams }: { searchParams?: { effects?
       <section id="gallery" className="salon-home-gallery scroll-mt-20" aria-labelledby="salon-home-work">
         <div className="container-x">
           <h2 id="salon-home-work" className="sr-only">{home.galleryTitle}</h2>
-          <WorkGallery layout={homeGalleryLayout("nails", nails.layout, settings.gallery_layouts?.home)} items={work} alt={home.nailsAlt} by={home.by} lang={lang} defaultHref="/about#gallery" />
+          <WorkGallery layout={nailsLayout} items={work} alt={home.nailsAlt} by={home.by} lang={lang} defaultHref="/about#gallery" />
         </div>
       </section>
     )}
