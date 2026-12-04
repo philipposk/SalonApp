@@ -88,12 +88,32 @@ with sync_playwright() as pw:
     player = hair.locator("video").first
     expect(hair.locator("video")).to_have_count(1)
     expect(player).to_have_attribute("src", home_hair_src)
-    assert player.evaluate("(v) => v.controls && v.paused && !v.autoplay && v.playsInline && v.preload === 'none'")
-    assert not requested_videos
-    player.evaluate("(v) => { v.muted = true; void v.play(); }")
+    assert player.evaluate("(v) => !v.controls && v.autoplay && v.defaultMuted && v.muted && v.playsInline")
     page.wait_for_function("document.querySelector('#hair-gallery video').currentTime > .1", timeout=12000)
     expect(page.get_by_role("dialog")).to_have_count(0)
-    assert home_hair_src in requested_videos and nail_src not in requested_videos
+    assert home_hair_src in requested_videos
+
+    # Fresh touch browser, with no user gestures, should not show a toolbar.
+    phone = browser.new_context(viewport={"width": 402, "height": 744}, is_mobile=True, has_touch=True, device_scale_factor=3)
+    phone.route("**/*", local_only)
+    mobile = phone.new_page()
+    mobile.goto(origin, wait_until="domcontentloaded")
+    mobile.wait_for_function("""() => ['#hair-gallery', '#gallery'].every((id, i) =>
+      [...document.querySelectorAll(id + ' video')].filter(v =>
+        v.currentTime > .08 && v.defaultMuted && v.muted && v.playsInline && !v.controls).length === (i === 0 ? 3 : 5))""")
+    assert mobile.locator(".home-gallery-controls").evaluate_all("els => els.length === 2 && els.every(el => el.getBoundingClientRect().height <= 1)")
+    phone.close()
+
+    data["home_presentation"] = {"hairRotation": "off", "nailsRotation": "fast"}
+    visit("/")
+    h_stage = hair.locator(".fx-ring-stage")
+    n_stage = nails.locator(".fx-ring-stage")
+    initial_h = h_stage.get_attribute("style")
+    initial_n = n_stage.get_attribute("style")
+    page.wait_for_function("""initial => document.querySelector('#gallery .fx-ring-stage').getAttribute('style') !== initial""", arg=initial_n, timeout=10000)
+    assert h_stage.get_attribute("style") == initial_h
+    assert hair.locator("video").first.evaluate("v => !v.paused && v.currentTime > 0")
+    del data["home_presentation"]
 
     for path in ["/about?fx=off", "/team/test-stylist?fx=off"]:
         visit(path)
@@ -135,13 +155,14 @@ with sync_playwright() as pw:
             page.wait_for_timeout(5200)
             assert page.evaluate(angle) == initial, (initial, page.evaluate(angle))
             page.mouse.move(2, 2)
-            page.wait_for_function(f"() => ({angle})() < {initial - 1}", timeout=7000)
+            page.wait_for_function(f"() => ({angle})() < {initial - 1}", timeout=12000)
             step = 360 / stage.locator(".fx-ring-card").count()
             page.wait_for_function(f"""() => {{
                 const current = ({angle})();
                 return current < {initial - 1} && Math.abs(current / {step} - Math.round(current / {step})) < .001;
-            }}""", timeout=10000)
-            hair.get_by_role("button", name="Pause rotation").click()
+            }}""", timeout=25000)
+            hair.get_by_role("button", name="Pause rotation").focus()
+            hair.get_by_role("button", name="Pause rotation").press("Enter")
             expect(hair.get_by_role("button", name="Resume rotation")).to_be_visible()
             progressed = page.evaluate(angle)
             page.wait_for_timeout(5200)

@@ -15,8 +15,8 @@ function load(file, dependencies = {}, appended = "") {
   return exports;
 }
 
-const defaults = { layout: "sandwich", top: "hair", hairSize: "small", nailsSize: "normal" };
-const changed = { layout: "below", top: "nails", hairSize: "large", nailsSize: "small" };
+const defaults = { layout: "sandwich", top: "hair", hairSize: "small", nailsSize: "normal", hairRotation: "video-slow", nailsRotation: "normal" };
+const changed = { layout: "below", top: "nails", hairSize: "large", nailsSize: "small", hairRotation: "off", nailsRotation: "fast" };
 const presentation = load("lib/homePresentation.ts");
 const { readHomePresentation, sameHomePresentation } = presentation;
 const cas = load("lib/updateSiteSettings.ts");
@@ -30,8 +30,8 @@ test("missing and legacy settings use Hair above booking, with a smaller Hair ga
 
 test("valid fields round-trip independently; invalid settings never become presentation options", () => {
   assert.deepEqual(readHomePresentation({ home_presentation: changed }), changed);
-  assert.deepEqual(readHomePresentation({ home_presentation: { layout: "inline", top: "nails", hairSize: "shrink", nailsSize: "large", unexpected: "ignored" } }),
-    { layout: "sandwich", top: "nails", hairSize: "small", nailsSize: "large" });
+  assert.deepEqual(readHomePresentation({ home_presentation: { layout: "inline", top: "nails", hairSize: "shrink", nailsSize: "large", hairRotation: -2, nailsRotation: "faster", unexpected: "ignored" } }),
+    { layout: "sandwich", top: "nails", hairSize: "small", nailsSize: "large", hairRotation: "video-slow", nailsRotation: "normal" });
   assert.equal(sameHomePresentation(defaults, { ...defaults }), true);
   for (const key of Object.keys(defaults)) assert.equal(sameHomePresentation(defaults, { ...defaults, [key]: changed[key] }), false);
 });
@@ -164,4 +164,18 @@ test("a conflicting layout doesn't overwrite another admin, and only its card ne
   assert.deepEqual(controls(view).map(({ props }) => props.value), Object.values(remote));
   assert.doesNotMatch(content(view), /home layout changed/);
   assert.equal(store.writes(), 0);
+});
+
+test("rotation Off never schedules a turn; slow and fast change both dwell and ease", () => {
+  const { homeRotationTiming: { off, slow, normal, fast } } = presentation;
+  assert.equal(off, null);
+  assert.ok(slow.dwell > normal.dwell && normal.dwell > fast.dwell);
+  assert.ok(slow.easing > normal.easing && normal.easing > fast.easing);
+});
+
+test("adaptive Hair rotation dwells on video and keeps the existing pace on photos", () => {
+  const { resolveHomeRotation, homeRotationTiming } = presentation;
+  assert.equal(resolveHomeRotation("video-slow", true), homeRotationTiming.slow);
+  assert.equal(resolveHomeRotation("video-slow", false), homeRotationTiming.normal);
+  assert.deepEqual(homeRotationTiming.normal, { dwell: 4800, easing: 300 });
 });
