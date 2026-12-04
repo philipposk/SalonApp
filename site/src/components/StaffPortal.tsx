@@ -794,7 +794,7 @@ function SalonAdmin() {
         setSaveErr("");
         // Other tabs own these settings; don't spread stale values from when
         // Salon Info was opened even when the publication CAS retries.
-        const { gallery_layouts: _galleryLayouts, home_galleries: _homeGalleries, gallery_media: _galleryMedia, themes: _themes, home_fx: _effects, club: _club,
+        const { gallery_layouts: _galleryLayouts, home_galleries: _homeGalleries, home_presentation: _homePresentation, gallery_media: _galleryMedia, themes: _themes, home_fx: _effects, club: _club,
           about: _legacyAbout, about_el: _aboutEl, about_en: _aboutEn, ...formValues } = s as Partial<SalonSettings> & { gallery_media?: unknown };
         const descriptionPatch = dirtyAbout.current;
         try {

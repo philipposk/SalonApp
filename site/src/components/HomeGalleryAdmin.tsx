@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { homeGalleryDelta, homeGalleryItems, homeGalleryLayout, MAX_ADDED_PHOTOS, readHomeGalleryRow, type HomeGalleryItem, type HomeGalleryKind, type HomeGalleryRow } from "@/lib/homeGallery";
+import { readHomePresentation, sameHomePresentation, type HomePresentation } from "@/lib/homePresentation";
 import type { GalleryLayout } from "@/lib/types";
 import { sb } from "@/lib/supabase";
 import { SettingsConflict, updateSiteSettings } from "@/lib/updateSiteSettings";
@@ -18,6 +19,13 @@ const labels = {
     loadError: "Couldn’t load the homepage galleries.", conflict: "Someone changed this gallery. Reload before saving.",
     saveError: "Couldn’t publish. Try again.", max: "You can add up to 120 photos per gallery.",
     matchNails: "Match Nails",
+    presentation: "Home layout", placement: "Gallery placement",
+    sandwich: "One above and one below booking", below: "Both below booking",
+    aboveBooking: "Gallery above booking", firstGallery: "First gallery below booking",
+    hairShort: "Hair", nailsShort: "Nails", hairSize: "Hair gallery size", nailsSize: "Nail gallery size",
+    small: "Small", normal: "Normal", large: "Large",
+    publishPresentation: "Publish home layout", presentationSaved: "Home layout published.",
+    presentationConflict: "The home layout changed. Reload it before publishing.",
   },
   el: {
     hair: "Μαλλιά στην αρχική", nails: "Νύχια στην αρχική", layout: "Εμφάνιση", hidden: "Κρυφή",
@@ -26,8 +34,117 @@ const labels = {
     loadError: "Δεν φορτώθηκαν οι συλλογές της αρχικής.", conflict: "Η συλλογή άλλαξε. Φόρτωσέ την ξανά πριν τη δημοσίευση.",
     saveError: "Δεν έγινε η δημοσίευση. Δοκίμασε ξανά.", max: "Μπορείς να προσθέσεις έως 120 φωτογραφίες ανά συλλογή.",
     matchNails: "Όπως τα Νύχια",
+    presentation: "Διάταξη αρχικής", placement: "Θέση συλλογών",
+    sandwich: "Μία πάνω και μία κάτω από το κουμπί κράτησης", below: "Και οι δύο κάτω από το κουμπί κράτησης",
+    aboveBooking: "Συλλογή πάνω από το κουμπί κράτησης", firstGallery: "Πρώτη συλλογή κάτω από το κουμπί κράτησης",
+    hairShort: "Μαλλιά", nailsShort: "Νύχια", hairSize: "Μέγεθος συλλογής μαλλιών", nailsSize: "Μέγεθος συλλογής νυχιών",
+    small: "Μικρό", normal: "Κανονικό", large: "Μεγάλο",
+    publishPresentation: "Δημοσίευση διάταξης", presentationSaved: "Η διάταξη της αρχικής δημοσιεύτηκε.",
+    presentationConflict: "Η διάταξη της αρχικής άλλαξε. Φόρτωσέ την ξανά πριν τη δημοσίευση.",
   },
 };
+
+async function fetchHomeGallerySettings() {
+  const c = sb();
+  if (!c) throw new Error("Cannot read settings");
+  const { data, error } = await c.from("site_settings").select("data").eq("id", 1).single();
+  if (error || !data?.data || typeof data.data !== "object" || Array.isArray(data.data)) throw new Error("Cannot read settings");
+  return data.data;
+}
+
+function PresentationEditor({ initial }: { initial: HomePresentation }) {
+  const t = labels[useLang()];
+  const router = useRouter();
+  const [saved, setSaved] = useState(initial);
+  const [draft, setDraft] = useState(initial);
+  const [status, setStatus] = useState<"idle" | "saving" | "saved" | "loading" | "error" | "conflict" | "reloadError">("idle");
+  const inFlight = useRef(false);
+  const dirty = !sameHomePresentation(saved, draft);
+  const busy = status === "saving" || status === "loading";
+  const needsReload = status === "conflict" || status === "reloadError";
+
+  function change<K extends keyof HomePresentation>(key: K, value: HomePresentation[K]) {
+    setDraft((current) => ({ ...current, [key]: value }));
+    if (status === "saved" || status === "error") setStatus("idle");
+  }
+
+  async function save() {
+    if (!dirty || needsReload || inFlight.current) return;
+    const c = sb();
+    if (!c) { setStatus("error"); return; }
+    inFlight.current = true;
+    setStatus("saving");
+    try {
+      const data = await updateSiteSettings(c, (latest) => {
+        if (!sameHomePresentation(readHomePresentation(latest), saved)) throw new SettingsConflict();
+        return { ...latest, home_presentation: draft };
+      });
+      const published = readHomePresentation(data);
+      setSaved(published);
+      setDraft(published);
+      setStatus("saved");
+      router.refresh();
+    } catch (error) {
+      setStatus(error instanceof SettingsConflict ? "conflict" : "error");
+    } finally { inFlight.current = false; }
+  }
+
+  async function reload() {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setStatus("loading");
+    try {
+      const latest = readHomePresentation(await fetchHomeGallerySettings());
+      setSaved(latest);
+      setDraft(latest);
+      setStatus("idle");
+    } catch { setStatus("reloadError"); }
+    finally { inFlight.current = false; }
+  }
+
+  return <section className="card grid gap-3 p-4 sm:p-5" aria-label={t.presentation}>
+    <h2 className="font-display text-xl">{t.presentation}</h2>
+    <div className="grid gap-3 sm:grid-cols-2">
+      <label className="grid gap-1 text-sm font-medium">{t.placement}
+        <select className="input min-h-11" disabled={busy || needsReload} value={draft.layout} onChange={(event) => {
+          const value = event.target.value;
+          if (value === "sandwich" || value === "below") change("layout", value);
+        }}>
+          <option value="sandwich">{t.sandwich}</option>
+          <option value="below">{t.below}</option>
+        </select>
+      </label>
+      <label className="grid gap-1 text-sm font-medium">{draft.layout === "sandwich" ? t.aboveBooking : t.firstGallery}
+        <select className="input min-h-11" disabled={busy || needsReload} value={draft.top} onChange={(event) => {
+          const value = event.target.value;
+          if (value === "hair" || value === "nails") change("top", value);
+        }}>
+          <option value="hair">{t.hairShort}</option>
+          <option value="nails">{t.nailsShort}</option>
+        </select>
+      </label>
+      {(["hairSize", "nailsSize"] as const).map((field) => <label key={field} className="grid gap-1 text-sm font-medium">{t[field]}
+        <select className="input min-h-11" disabled={busy || needsReload} value={draft[field]} onChange={(event) => {
+          const value = event.target.value;
+          if (value === "small" || value === "normal" || value === "large") change(field, value);
+        }}>
+          <option value="small">{t.small}</option>
+          <option value="normal">{t.normal}</option>
+          <option value="large">{t.large}</option>
+        </select>
+      </label>)}
+    </div>
+    <button type="button" className="btn-primary min-h-11 justify-self-start" disabled={!dirty || busy || needsReload}
+      onClick={() => void save()}>{status === "saving" ? t.loading : t.publishPresentation}</button>
+    {status === "saved" && !dirty && <p role="status" className="text-sm text-accent">{t.presentationSaved}</p>}
+    {status === "error" && <p role="alert" className="text-sm text-accent">{t.saveError}</p>}
+    {status === "loading" && <p role="status" className="text-sm">{t.loading}</p>}
+    {needsReload && <div>
+      <p role="alert" className="text-sm text-accent">{status === "conflict" ? t.presentationConflict : t.loadError}</p>
+      <button type="button" className="btn-ghost min-h-11" onClick={() => void reload()}>{t.retry}</button>
+    </div>}
+  </section>;
+}
 
 function Editor({ initial, base, uid, legacyNailLayout }: {
   initial: HomeGalleryRow; base: HomeGalleryItem[]; uid: string; legacyNailLayout?: GalleryLayout;
@@ -105,22 +222,20 @@ function Editor({ initial, base, uid, legacyNailLayout }: {
 
 export function HomeGalleryAdmin({ uid, bases, legacyNailLayout }: Props) {
   const t = labels[useLang()];
-  const [rows, setRows] = useState<HomeGalleryRow[] | null>(null);
+  const [initial, setInitial] = useState<{ presentation: HomePresentation; rows: HomeGalleryRow[] } | null>(null);
   const [failed, setFailed] = useState(false);
   const load = useCallback(async () => {
-    setRows(null); setFailed(false);
+    setInitial(null); setFailed(false);
     try {
-      const c = sb();
-      if (!c) throw new Error();
-      const { data, error } = await c.from("site_settings").select("data").eq("id", 1).single();
-      if (error || !data?.data) throw new Error();
-      setRows([readHomeGalleryRow(data.data, "hair"), readHomeGalleryRow(data.data, "nails")]);
+      const settings = await fetchHomeGallerySettings();
+      setInitial({ presentation: readHomePresentation(settings), rows: [readHomeGalleryRow(settings, "hair"), readHomeGalleryRow(settings, "nails")] });
     } catch { setFailed(true); }
   }, []);
   useEffect(() => { void load(); }, [load]);
   if (failed) return <div><p role="alert">{t.loadError}</p><button className="btn-ghost" onClick={() => void load()}>{t.retry}</button></div>;
-  if (!rows) return <p role="status">{t.loading}</p>;
+  if (!initial) return <p role="status">{t.loading}</p>;
   return <div className="grid gap-4">
-    {rows.map((row) => <Editor key={row.kind} initial={row} base={bases[row.kind]} uid={uid} legacyNailLayout={legacyNailLayout} />)}
+    <PresentationEditor initial={initial.presentation} />
+    {initial.rows.map((row) => <Editor key={row.kind} initial={row} base={bases[row.kind]} uid={uid} legacyNailLayout={legacyNailLayout} />)}
   </div>;
 }
