@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getSettings, getStaff } from "@/lib/data";
 import { homeGalleryDefaults } from "@/lib/photos";
 import { homeGalleryItems, homeGalleryLayout, readHomeGalleryRow } from "@/lib/homeGallery";
+import { getGalleryMedia } from "@/lib/galleryMedia";
 import { WorkGallery } from "@/components/immersive/WorkGallery";
 import { ArrowRightIcon } from "@/components/Icons";
 import { HeroNails } from "@/components/immersive/HeroNails";
@@ -12,13 +13,14 @@ import { visitorDict } from "@/lib/i18n";
 
 export default async function Home({ searchParams }: { searchParams?: { effects?: string } }) {
   const [settings, staff] = await Promise.all([getSettings(), getStaff()]);
+  const media = await getGalleryMedia(settings, staff);
   const lang = getLang();
   const { home } = visitorDict(lang, settings.greek_address);
   const hair = readHomeGalleryRow(settings, "hair");
   const nails = readHomeGalleryRow(settings, "nails");
   const base = homeGalleryDefaults(staff);
-  const hairWork = homeGalleryItems(base.hair, hair);
-  const work = homeGalleryItems(base.nails, nails);
+  const hairWork = [...(media?.home.filter((item) => item.serviceGroup === "hair") ?? []), ...homeGalleryItems(base.hair, hair)];
+  const work = [...(media?.home.filter((item) => item.serviceGroup === "nails") ?? []), ...homeGalleryItems(base.nails, nails)];
   const hairTitle = lang === "el" ? "Δουλειές του κομμωτηρίου" : "Hair portfolio";
   const nailsLayout = homeGalleryLayout(nails.layout, settings.gallery_layouts?.home);
   const preview = fxFromQuery(typeof searchParams?.effects === "string" ? searchParams.effects : null);

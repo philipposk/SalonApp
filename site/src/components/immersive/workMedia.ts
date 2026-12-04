@@ -1,14 +1,19 @@
-// Staff gallery values are editable. Never turn arbitrary stored strings into links.
-export function allowedWorkMedia(src: string): boolean {
-  if (typeof src !== "string" || /[\s\\]/u.test(src)) return false;
-  if (src.startsWith("/salon/")) {
-    return /^\/salon\/[a-zA-Z0-9][a-zA-Z0-9_./-]*\.(?:png|jpe?g|webp|gif|avif)$/i.test(src)
-      && !src.split("/").some((part) => part === "." || part === "..");
-  }
+// Persisted staff and salon gallery strings are never arbitrary media URLs.
+export type WorkMediaKind = "image" | "video";
+const IMAGE = /\.(?:png|jpe?g|webp|gif|avif)$/i;
+const VIDEO = /\.(?:mp4|webm|mov)$/i;
+const PATH = /^[a-z\d][a-z\d_./-]*$/i;
+
+// Array.filter historically passes this predicate by name, so ignore its index.
+export function allowedWorkMedia(src: unknown, kind: WorkMediaKind | number = "image"): src is string {
+  if (typeof src !== "string" || src.length > 2000 || /[\s\\]/u.test(src)) return false;
+  const extension = kind === "video" ? VIDEO : IMAGE;
+  const safePath = (path: string) => PATH.test(path) && extension.test(path)
+    && !path.split("/").some((part) => !part || part === "." || part === "..");
+  if (src.startsWith("/salon/")) return safePath(src.slice("/salon/".length));
   try {
-    const url = new URL(src);
     const storage = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL || "");
-    return url.protocol === "https:" && url.origin === storage.origin && !url.username && !url.password
-      && url.pathname.startsWith("/storage/v1/object/public/salon-media/");
+    const prefix = `${storage.origin}/storage/v1/object/public/salon-media/`;
+    return storage.protocol === "https:" && src.startsWith(prefix) && safePath(src.slice(prefix.length));
   } catch { return false; }
 }

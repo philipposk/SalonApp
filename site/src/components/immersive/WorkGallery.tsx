@@ -4,7 +4,7 @@ import { useId, useRef, useState } from "react";
 import { ArrowLeftIcon, ArrowRightIcon } from "@/components/Icons";
 import { WorkRing, type WorkItem } from "./WorkRing";
 import { WorkLightbox } from "./WorkLightbox";
-import { allowedWorkMedia } from "./workMedia";
+import { playableWork, workLabel, workStill, WorkPlayMark } from "./workItem";
 
 type Layout = "wheel" | "grid" | "filmstrip";
 type Props = {
@@ -16,7 +16,7 @@ type GalleryProps = Props & { onOpen: (index: number, opener: HTMLElement) => vo
 
 export function WorkGallery(props: Props) {
   const { layout, alt, by, lang } = props;
-  const items = props.items.filter(({ src }) => allowedWorkMedia(src));
+  const items = playableWork(props.items);
   const [selected, setSelected] = useState<number | null>(null);
   const opener = useRef<HTMLElement | null>(null);
   if (!items.length) return null;
@@ -35,11 +35,14 @@ export function WorkGallery(props: Props) {
 }
 
 function PhotoLink({ item, props, position }: { item: WorkItem; props: GalleryProps; position: number }) {
-  const { alt, by, items, onOpen } = props;
+  const { items, onOpen } = props;
+  const still = workStill(item);
   return <button type="button" aria-haspopup="dialog" onClick={(event) => onOpen(position, event.currentTarget)}
     className="group relative block w-full overflow-hidden rounded-xl border border-line bg-surface focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
-    aria-label={`${alt}, ${position + 1}/${items.length}${item.by ? `, ${by} ${item.by}` : ""}`}>
-    <img src={item.src} alt="" draggable={false} loading="lazy" decoding="async" className="aspect-[4/5] w-full object-cover motion-safe:transition-transform motion-safe:group-hover:scale-[1.035]" />
+    aria-label={workLabel(item, props, position, items.length)}>
+    {still ? <img src={still} alt="" draggable={false} loading="lazy" decoding="async" className="aspect-[4/5] w-full object-cover motion-safe:transition-transform motion-safe:group-hover:scale-[1.035]" />
+      : <span aria-hidden="true" className="block aspect-[4/5] w-full bg-gradient-to-br from-soft to-surface" />}
+    {item.kind === "video" && <WorkPlayMark />}
   </button>;
 }
 
