@@ -7,6 +7,12 @@ import { ArrowLeftIcon, ArrowRightIcon } from "@/components/Icons";
 export type { WorkItem } from "./workItem";
 type Props = { items: WorkItem[]; alt: string; by: string; lang: string; onOpen: (index: number, opener: HTMLElement) => void; paused?: boolean; physicalWheel?: boolean; inlineVideos?: boolean; frontVideoSlots?: number };
 const initiallyWarm = (i: number, slots: number) => Math.min(i, slots - i) <= 2;
+const homeDwellMs = 4800;
+function openingClip(items: WorkItem[], count: number) {
+  const firstStill = items.findIndex((item) => item.kind !== "video");
+  const leadingClips = firstStill < 0 ? items.length : firstStill;
+  return Math.min(Math.floor(Math.max(0, leadingClips - 1) / 2), Math.floor(count / 2));
+}
 
 // The salon's work. Without motion it is the plain photo wall; with motion the same
 // photos stand on a slowly turning ring that can be dragged, swiped or stepped through.
@@ -17,14 +23,14 @@ export function WorkRing(props: Props) {
   useEffect(() => { setRing(document.documentElement.classList.contains("fx") && canUseRing); }, [canUseRing]);
   if (!items.length) return null;
   if (ring && canUseRing) return <Ring {...props} items={items} />;
-  if (items.length < 8) return <CompactRing {...props} items={items} />;
+  if (props.inlineVideos || items.length < 8) return <CompactRing {...props} items={items} />;
   return <Wall {...props} items={items} />;
 }
 
 // Preserve the familiar arched cards even when there aren't enough photos for
 // the 3D ring. At most three real neighbours; no duplicated cards or idle loop.
-function CompactRing({ items, alt, by, lang, onOpen, paused = false, inlineVideos = false }: Props) {
-  const [index, setIndex] = useState(0);
+function CompactRing({ items, alt, by, lang, onOpen, paused = false, inlineVideos = false, frontVideoSlots = 5 }: Props) {
+  const [index, setIndex] = useState(() => inlineVideos ? openingClip(items, frontVideoSlots) : 0);
   const gesture = useRef<{ id: number; x: number; y: number } | null>(null);
   const suppressClick = useRef(false);
   const keyFocus = useRef(false);
@@ -52,6 +58,7 @@ function CompactRing({ items, alt, by, lang, onOpen, paused = false, inlineVideo
     <div id={ringId} role="group" aria-roledescription={count > 1 ? (el ? "καρουζέλ" : "carousel") : undefined} aria-label={alt}
       className={`fx-ring [--card:clamp(8.25rem,43vw,16rem)] ${count === 1 ? "!cursor-default" : ""}`}
       onKeyDown={(event) => {
+        if (event.target instanceof HTMLVideoElement) return; // Native player arrows seek; the gallery arrows remain available.
         if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
         if (count < 2) return;
         event.preventDefault(); step(event.key === "ArrowLeft" ? -1 : 1, true);
@@ -148,8 +155,12 @@ function HomepageClip({ item, poster }: { item: WorkItem; poster?: string }) {
 }
 
 function Ring({ items, alt, by, lang, onOpen, paused = false, inlineVideos = false, frontVideoSlots = 5 }: Props) {
+  const portfolio = useRef<HTMLDivElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
+  const rotationButton = useRef<HTMLButtonElement>(null);
+  const [rotationPaused, setRotationPaused] = useState(false);
+  const rotationHold = useRef(false);
   const cards = useRef<(HTMLButtonElement | null)[]>([]);
   const hold = useRef(false);
   const media = useRef(items);
@@ -174,6 +185,7 @@ function Ring({ items, alt, by, lang, onOpen, paused = false, inlineVideos = fal
   // The ring has a fixed number of cards; with more photos than cards, each card swaps to the
   // next photo while it is turned away, so any number of photos fit on a ring of the same size.
   const n = items.length, slots = Math.max(8, Math.min(n, 16)), stepDeg = 360 / slots;
+  const start = inlineVideos ? openingClip(items, frontVideoSlots) : 0;
   const mod = (v: number) => ((v % n) + n) % n;
   const [frame, setFrame] = useState(() => Array.from({ length: slots }, (_, idx) => ({ idx, warm: initiallyWarm(idx, slots) })));
   const wanted = useRef(frame);
@@ -183,11 +195,16 @@ function Ring({ items, alt, by, lang, onOpen, paused = false, inlineVideos = fal
   useEffect(() => {
     const w = wrap.current, st = stage.current;
     if (!w || !st) return;
-    let angle = 0, vel = 0, target: number | null = null, radius = 600, cardW = 220, raf = 0, visible = false;
+    let angle = -start * stepDeg, vel = 0, target: number | null = null, radius = 600, cardW = 220, raf = 0, visible = false;
     let mostlyVisible = false, previousCandidate = "";
     let previousFront = "";
     const planned = Array.from({ length: slots }, (_, idx) => ({ idx, warm: initiallyWarm(idx, slots) }));
     let dragging = false, moved = false, downX = 0, lastX = 0, lastT = 0, lastScroll = window.scrollY;
+    let automaticTarget = false, idleSince: number | null = null, lastFrame = 0;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const hoverCapability = window.matchMedia("(any-hover: hover)");
+    const resetIdle = () => { idleSince = null; };
+    const visibilityChanged = () => { resetIdle(); updatePreview(); };
 
     const projection = (i: number) => {
       const raw = i * stepDeg + angle, lap = -Math.round(raw / 360);
@@ -228,7 +245,9 @@ function Ring({ items, alt, by, lang, onOpen, paused = false, inlineVideos = fal
     syncPreview.current = updatePreview;
     const layout = () => {
       const width = w.clientWidth;
-      cardW = Math.round(Math.min(260, Math.max(150, width * (width < 640 ? 0.46 : 0.21))));
+      const factor = inlineVideos ? Number.parseFloat(window.getComputedStyle(w).getPropertyValue("--home-gallery-scale")) : 1;
+      const scale = Number.isFinite(factor) ? Math.min(1.2, Math.max(.72, factor)) : 1;
+      cardW = Math.round(Math.min(260, Math.max(150, width * (width < 640 ? 0.46 : 0.21))) * scale);
       radius = (cardW / 2 / Math.tan(Math.PI / slots)) * 1.14;
       w.style.setProperty("--card", `${cardW}px`);
       w.style.perspective = `${width < 640 ? 760 : 1250}px`;
@@ -268,13 +287,27 @@ function Ring({ items, alt, by, lang, onOpen, paused = false, inlineVideos = fal
       }
       updatePreview();
     };
-    const tick = () => {
+    const tick = (now: number) => {
       raf = requestAnimationFrame(tick);
-      if (!visible || hold.current) return;
+      const gap = Math.min(34, now - lastFrame);
+      lastFrame = now;
+      if (!visible || hold.current) { resetIdle(); return; }
+      const focused = document.activeElement;
+      const interactiveFocus = focused !== rotationButton.current && (portfolio.current?.contains(focused) ?? false);
+      const canRotate = inlineVideos && mostlyVisible && !document.hidden && !reduced.matches && !rotationHold.current && !interactiveFocus && !(hoverCapability.matches && w.matches(":hover"));
+      if (!canRotate || dragging || target !== null || Math.abs(vel) > .02) resetIdle();
+      else if (idleSince === null) idleSince = now;
+      else if (now - idleSince >= homeDwellMs) {
+        target = (Math.round(angle / stepDeg) - 1) * stepDeg;
+        automaticTarget = true;
+        resetIdle();
+      }
       if (!dragging) {
         if (target !== null) {
-          angle += (target - angle) * 0.09;
-          if (Math.abs(target - angle) < (inlineVideos ? .25 : .02)) { angle = target; target = null; }
+          if (!automaticTarget || canRotate) {
+            angle += (target - angle) * (automaticTarget ? 1 - Math.exp(-gap / 300) : .09);
+            if (Math.abs(target - angle) < (inlineVideos ? .25 : .02)) { angle = target; target = null; automaticTarget = false; }
+          }
         } else if (Math.abs(vel) > 0.02) {
           angle += vel; vel *= 0.945;
           if (Math.abs(vel) <= 0.02) target = Math.round(angle / stepDeg) * stepDeg; // settle on a photo
@@ -283,7 +316,11 @@ function Ring({ items, alt, by, lang, onOpen, paused = false, inlineVideos = fal
       if (angle !== paintedAngle) paint();
     };
     const perPx = () => 360 / (2 * Math.PI * radius) * 1.15;
-    const down = (e: PointerEvent) => { dragging = true; moved = false; downX = lastX = e.clientX; lastT = e.timeStamp; vel = 0; target = null; if (!inlineVideos) updatePreview(); };
+    const down = (e: PointerEvent) => {
+      if (!e.isPrimary || e.button !== 0) return;
+      resetIdle(); automaticTarget = false; dragging = true; moved = false; downX = lastX = e.clientX; lastT = e.timeStamp; vel = 0; target = null;
+      if (!inlineVideos) updatePreview();
+    };
     const move = (e: PointerEvent) => {
       if (!dragging) return;
       const dx = e.clientX - lastX;
@@ -301,25 +338,33 @@ function Ring({ items, alt, by, lang, onOpen, paused = false, inlineVideos = fal
       if (Math.abs(vel) <= 0.02) target = Math.round(angle / stepDeg) * stepDeg;
     };
     const click = (e: MouseEvent) => { if (moved) { e.preventDefault(); e.stopPropagation(); moved = false; } };
-    const scroll = () => { const y = window.scrollY; if (visible && !hold.current && !dragging && target === null && !(inlineVideos ? mostlyVisible : isPreviewOwner(owner.current))) angle -= (y - lastScroll) * 0.035; lastScroll = y; };
-    const key = (e: KeyboardEvent) => { if (e.key === "ArrowLeft") api.current.step(1); if (e.key === "ArrowRight") api.current.step(-1); };
-    api.current.step = (d) => { const base = target ?? Math.round(angle / stepDeg) * stepDeg; target = base + d * stepDeg; vel = 0; updatePreview(); };
+    const scroll = () => { const y = window.scrollY; if (!inlineVideos && visible && !hold.current && !dragging && target === null && !isPreviewOwner(owner.current)) angle -= (y - lastScroll) * 0.035; lastScroll = y; };
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      e.preventDefault(); api.current.step(e.key === "ArrowLeft" ? 1 : -1);
+    };
+    api.current.step = (d) => {
+      const base = (!automaticTarget ? target : null) ?? Math.round(angle / stepDeg) * stepDeg;
+      targeted(base + d * stepDeg);
+    };
+    function targeted(angle: number) { resetIdle(); automaticTarget = false; target = angle; vel = 0; updatePreview(); }
 
     api.current.centerSlot = (slot) => {
       const currentAngle = slot * stepDeg + angle;
-      target = angle - (currentAngle - 360 * Math.round(currentAngle / 360));
-      vel = 0;
-      updatePreview();
+      targeted(angle - (currentAngle - 360 * Math.round(currentAngle / 360)));
     };
 
     layout(); paint();
-    const ro = new ResizeObserver(() => { layout(); paint(); }); ro.observe(w);
+    const resize = () => { layout(); paint(); };
+    const ro = new ResizeObserver(resize); ro.observe(w);
+    if (inlineVideos) window.addEventListener("resize", resize);
     const io = new IntersectionObserver(([en]) => {
       if (visible === en.isIntersecting) return;
       visible = en.isIntersecting;
       if (visible) paint();
     }, { rootMargin: "120px" }); io.observe(w);
     const watchVideo = new IntersectionObserver(([entry]) => {
+      resetIdle();
       mostlyVisible = entry.isIntersecting && (inlineVideos ? entry.intersectionRatio > .35 : entry.intersectionRatio >= .55);
       if (mostlyVisible && !dragging && target === null && media.current.some(({ kind }) => kind === "video")) {
         const snapped = Math.round(angle / stepDeg) * stepDeg;
@@ -328,7 +373,7 @@ function Ring({ items, alt, by, lang, onOpen, paused = false, inlineVideos = fal
       updatePreview();
     }, { threshold: [inlineVideos ? .35001 : .55] });
     watchVideo.observe(w);
-    document.addEventListener("visibilitychange", updatePreview);
+    document.addEventListener("visibilitychange", visibilityChanged);
     w.addEventListener("pointerdown", down); w.addEventListener("pointermove", move);
     w.addEventListener("pointerup", up); w.addEventListener("pointercancel", up);
     w.addEventListener("click", click, true); w.addEventListener("keydown", key);
@@ -336,18 +381,19 @@ function Ring({ items, alt, by, lang, onOpen, paused = false, inlineVideos = fal
     raf = requestAnimationFrame(tick);
     return () => {
       cancelAnimationFrame(raf); ro.disconnect(); io.disconnect();
-      watchVideo.disconnect(); document.removeEventListener("visibilitychange", updatePreview);
+      watchVideo.disconnect(); document.removeEventListener("visibilitychange", visibilityChanged);
       syncPreview.current = () => {};
       if (isPreviewOwner(owner.current)) stopPreview();
       w.removeEventListener("pointerdown", down); w.removeEventListener("pointermove", move);
       w.removeEventListener("pointerup", up); w.removeEventListener("pointercancel", up);
       w.removeEventListener("click", click, true); w.removeEventListener("keydown", key);
       window.removeEventListener("scroll", scroll);
+      if (inlineVideos) window.removeEventListener("resize", resize);
     };
-  }, [n, slots, stepDeg, inlineVideos, frontVideoSlots]);
+  }, [n, slots, stepDeg, inlineVideos, frontVideoSlots, start]);
 
   return (
-    <div className="portfolio-wheel-clip mt-10 w-full min-w-0 max-w-full">
+    <div ref={portfolio} className="portfolio-wheel-clip mt-10 w-full min-w-0 max-w-full">
       <div ref={wrap} id={ringId} className="fx-ring" role="group" aria-roledescription="carousel" aria-label={alt}>
         <div ref={stage} className="fx-ring-stage">
           {frame.map(({ idx, warm }, i) => {
@@ -405,6 +451,14 @@ function Ring({ items, alt, by, lang, onOpen, paused = false, inlineVideos = fal
       </div>
       <div className="mt-2 flex items-center justify-center gap-5">
         <button type="button" onClick={() => api.current.step(1)} aria-label={el ? "Προηγούμενη φωτογραφία" : "Previous photo"} aria-controls={ringId} className="grid h-11 w-11 place-items-center text-ink transition hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"><ArrowLeftIcon size={18} /></button>
+        {inlineVideos && <button ref={rotationButton} type="button" aria-controls={ringId}
+          aria-label={rotationPaused ? (el ? "Συνέχιση περιστροφής" : "Resume rotation") : (el ? "Παύση περιστροφής" : "Pause rotation")}
+          onClick={() => { rotationHold.current = !rotationHold.current; setRotationPaused(rotationHold.current); }}
+          className="grid size-11 place-items-center text-muted transition hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
+          <svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+            {rotationPaused ? <path d="M5.5 3.5 12 8l-6.5 4.5z" /> : <path d="M6 4v8m4-8v8" />}
+          </svg>
+        </button>}
         <button type="button" onClick={() => api.current.step(-1)} aria-label={el ? "Επόμενη φωτογραφία" : "Next photo"} aria-controls={ringId} className="grid h-11 w-11 place-items-center text-ink transition hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"><ArrowRightIcon size={18} /></button>
       </div>
     </div>

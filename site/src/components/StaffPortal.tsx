@@ -10,7 +10,7 @@ import dynamic from "next/dynamic";
 import { nailArts, nailCharms, nailLengths, nailShapes } from "@/lib/tryon";
 import { isSimple, tryOnCfg, type Product, type SalonSettings, type Service, type Staff, type TryOnCfg, type WeekHours } from "@/lib/types";
 import { eur } from "@/lib/money";
-import { dicts, locale } from "@/lib/i18n";
+import { dicts, legacyGreekAbout, locale } from "@/lib/i18n";
 import { nameOf, tryonDicts } from "@/lib/tryonText";
 import { useA } from "@/lib/i18n-admin";
 import { useLang } from "./Lang";
@@ -658,20 +658,28 @@ function ProductsAdmin({ uid }: { uid: string }) {
 
 function SalonAdmin() {
   const a = useA();
-  const tt = tryonDicts[useLang()];
+  const lang = useLang();
+  const tt = tryonDicts[lang];
   const c = sb()!;
   const [s, setS] = useState<Partial<SalonSettings> | null>(null); const [saved, setSaved] = useState(false);
+  const dirtyAbout = useRef<Partial<Pick<SalonSettings, "about_el" | "about_en">>>({});
   const [loadErr, setLoadErr] = useState(false); const [saveErr, setSaveErr] = useState("");
   const load = useCallback(() => {
     setLoadErr(false);
     c.from("site_settings").select("data").eq("id", 1).single().then(({ data, error }) => {
       if (error || !data) { setS(null); setLoadErr(true); return; }
+      dirtyAbout.current = {};
       setS((data.data as Partial<SalonSettings>) ?? {});
     });
   }, [c]);
   useEffect(() => { load(); }, [load]);
   if (loadErr) return <div><p className="text-muted">{a("Couldn't load the salon info.")}</p><button onClick={load} className="btn-ghost mt-3">{a("Try again")}</button></div>;
   if (!s) return <Loading />;
+  const setAbout = (key: "about_el" | "about_en", value: string) => {
+    dirtyAbout.current = { ...dirtyAbout.current, [key]: value };
+    setS({ ...s, [key]: value });
+    setSaved(false);
+  };
   const tc = tryOnCfg(s);
   const setTry = (p: TryOnCfg) => { setS({ ...s, tryon: { ...tc, ...p } }); setSaved(false); };
   const f = (k: keyof SalonSettings, label: string) => (
@@ -680,7 +688,16 @@ function SalonAdmin() {
   return (
     <div className="grid max-w-2xl gap-4">
       {f("name", a("Salon name"))}{f("tagline", a("Headline"))}
-      <L label={a("About text")}><textarea rows={3} className="input" value={s.about ?? ""} onChange={(e) => setS({ ...s, about: e.target.value })} /></L>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <L label={lang === "el" ? "Περιγραφή (Ελληνικά)" : "Description (Greek)"}>
+          <textarea rows={3} lang="el" className="input" value={s.about_el ?? legacyGreekAbout(s.about)}
+            onChange={(e) => setAbout("about_el", e.target.value)} />
+        </L>
+        <L label={lang === "el" ? "Περιγραφή (Αγγλικά)" : "Description (English)"}>
+          <textarea rows={3} lang="en" className="input" value={s.about_en ?? ""}
+            onChange={(e) => setAbout("about_en", e.target.value)} />
+        </L>
+      </div>
       <div className="grid gap-4 sm:grid-cols-2">{f("phone", a("Phone"))}{f("email", "Email")}</div>
       {f("address", a("Address"))}{f("map_url", a("Google Maps link"))}
       <div className="grid gap-4 sm:grid-cols-3">{f("instagram", "Instagram")}{f("facebook", "Facebook")}{f("tiktok", "TikTok")}</div>
@@ -777,8 +794,13 @@ function SalonAdmin() {
         setSaveErr("");
         // Other tabs own these settings; don't spread stale values from when
         // Salon Info was opened even when the publication CAS retries.
-        const { gallery_layouts: _galleryLayouts, home_galleries: _homeGalleries, themes: _themes, home_fx: _effects, club: _club, ...formValues } = s;
-        try { await updateSiteSettings(c, (latest) => ({ ...latest, ...formValues })); setSaved(true); }
+        const { gallery_layouts: _galleryLayouts, home_galleries: _homeGalleries, home_presentation: _homePresentation, gallery_media: _galleryMedia, themes: _themes, home_fx: _effects, club: _club,
+          about: _legacyAbout, about_el: _aboutEl, about_en: _aboutEn, ...formValues } = s as Partial<SalonSettings> & { gallery_media?: unknown };
+        const descriptionPatch = dirtyAbout.current;
+        try {
+          await updateSiteSettings(c, (latest) => ({ ...latest, ...formValues, ...descriptionPatch }));
+          if (dirtyAbout.current === descriptionPatch) { dirtyAbout.current = {}; setSaved(true); }
+        }
         catch { setSaveErr(a("Couldn't save. Please try again.")); }
       }} className="btn-primary justify-self-start">{a("Save")}</button>
       {saved && <p className="text-sm text-accent">{a("Saved. The site updates within a minute.")}</p>}

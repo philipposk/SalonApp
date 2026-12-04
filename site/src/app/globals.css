@@ -13,9 +13,38 @@ body { isolation: isolate; background: rgb(var(--bg)); color: rgb(var(--ink)); -
 ::selection { background: rgb(var(--accent) / .25); }
 
 @layer components {
-  .btn { @apply inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-medium transition active:scale-[.98] disabled:opacity-40 disabled:pointer-events-none; }
-  .btn-primary { @apply btn bg-accent text-accent-ink hover:brightness-110 shadow-[0_8px_24px_-12px_rgb(var(--accent))]; }
-  .btn-ghost { @apply btn border border-line bg-surface hover:border-accent hover:text-accent; }
+  .btn { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-medium disabled:opacity-40 disabled:pointer-events-none; }
+  .btn-primary {
+    @apply btn bg-accent text-accent-ink;
+    background-image: linear-gradient(180deg, rgb(var(--accent-ink) / .12), transparent 65%);
+    box-shadow: inset 0 1px 0 rgb(var(--accent-ink) / .2), 0 2px 3px rgb(var(--ink) / .09), 0 6px 14px -7px rgb(var(--accent) / .55);
+  }
+  .btn-ghost {
+    @apply btn border border-line bg-surface hover:border-accent hover:text-accent;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / .08), 0 1px 2px rgb(var(--ink) / .06);
+  }
+  .salon-control { box-shadow: inset 0 1px 0 rgb(255 255 255 / .08), 0 1px 2px rgb(var(--ink) / .07); }
+  :is(.btn, .btn-primary, .btn-ghost, .salon-control) {
+    touch-action: manipulation;
+    transition: background-color 170ms ease-out, border-color 170ms ease-out, box-shadow 170ms ease-out, color 170ms ease-out,
+      filter 170ms ease-out, scale 170ms cubic-bezier(.2,.8,.2,1);
+  }
+  :is(.btn, .btn-primary, .btn-ghost, .salon-control):focus-visible {
+    outline: 2px solid rgb(var(--ink));
+    outline-offset: 3px;
+  }
+  @media (hover: hover) {
+    .btn-primary:not(:disabled, [aria-disabled="true"]):hover { filter: brightness(1.055); }
+  }
+  :is(.btn, .btn-primary, .btn-ghost, .salon-control):not(:disabled, [aria-disabled="true"]):active {
+    scale: .98;
+    filter: brightness(.94);
+    transition-duration: 85ms;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :is(.btn, .btn-primary, .btn-ghost, .salon-control) { transition: none; }
+    :is(.btn, .btn-primary, .btn-ghost, .salon-control):not(:disabled, [aria-disabled="true"]):active { scale: 1; }
+  }
   .card { @apply rounded-xl2 border border-line bg-surface; }
   .eyebrow { @apply text-xs font-semibold uppercase tracking-[.3em] text-gold; }
   .input { @apply w-full rounded-xl border border-line bg-surface px-4 py-3 text-ink placeholder:text-muted/70 outline-none focus:border-accent focus:ring-4 focus:ring-accent/15; }
@@ -216,8 +245,17 @@ html.fx [data-hero] [data-hero-photos] > *:nth-child(3) { animation-delay: .42s;
 
 }
 .salon-landing__center { display: grid; place-items: center; }
-.salon-landing__book { min-height: 3.75rem; padding: .8rem 1.65rem; font-size: 1rem; font-weight: 600; }
-.salon-landing__book:focus-visible { outline: 2px solid rgb(var(--accent)); outline-offset: 4px; }
+.salon-landing__book {
+  min-height: 3.5rem;
+  padding: .75rem 1.85rem;
+  font-size: 1rem;
+  font-weight: 600;
+  box-shadow: inset 0 1px 0 rgb(var(--accent-ink) / .28), 0 3px 6px -2px rgb(var(--ink) / .25), 0 12px 24px -11px rgb(var(--accent) / .48);
+}
+.salon-landing__book:active {
+  box-shadow: inset 0 1px 0 rgb(var(--accent-ink) / .16), 0 1px 3px rgb(var(--ink) / .15), 0 5px 13px -7px rgb(var(--accent) / .35);
+}
+.salon-landing__book:focus-visible { outline-offset: 4px; }
 .salon-footer { margin-top: 3rem; border-top: 1px solid rgb(var(--line)); }
 body:has(.salon-landing) .salon-footer { margin-top: 0; }
 
@@ -228,8 +266,35 @@ html[data-marble="normal"].fx-gl .salon-home-marble {
   background-position: center top;
   background-repeat: no-repeat;
 }
-.salon-home-gallery { overflow: hidden; padding-block: 1.5rem clamp(2.5rem, 6vw, 5rem); }
-.salon-home-gallery .fx-ring { margin-top: -.5rem; }
+/* Let the galleries and booking button share the first phone screen without
+   scaling the arrow hit targets or hiding a gallery chosen by the salon. */
+.salon-home-marble:not([data-home-layout="empty"]) { padding-block: .35rem clamp(.8rem, 2.5vh, 1.6rem); }
+.salon-home-marble[data-home-layout="sandwich"] .salon-landing { min-height: 0; padding: .55rem 1rem .75rem; }
+.salon-home-marble[data-home-layout="below"] .salon-landing { min-height: clamp(5.5rem, 14svh, 8rem); padding: .75rem 1rem; }
+.salon-home-gallery { --home-gallery-scale: 1; overflow: hidden; padding-block: .2rem .4rem; }
+.salon-home-gallery[data-home-size="small"] { --home-gallery-scale: .8; }
+.salon-home-gallery[data-home-size="large"] { --home-gallery-scale: 1.16; }
+.salon-home-gallery .portfolio-wheel-clip { margin-top: 0; }
+.salon-home-gallery .portfolio-wheel-clip > .flex { margin-top: 0; }
+.salon-home-gallery .fx-ring {
+  --card: calc(clamp(8.25rem, 43vw, 16rem) * var(--home-gallery-scale));
+  height: calc(var(--card) * 1.36 + 27px);
+  margin-top: 0;
+}
+.salon-home-gallery .fx-ring-stage { top: 12px; }
+@media (min-width: 768px) {
+  .salon-home-marble[data-home-layout="sandwich"] .salon-landing { padding-block: 1rem 1.15rem; }
+  .salon-home-gallery .fx-ring { height: calc(var(--card) * 1.36 + 39px); }
+  .salon-home-gallery .fx-ring-stage { top: 19px; }
+}
+@media (max-width: 767px) and (max-height: 775px) {
+  .salon-home-marble[data-home-layout="below"] .salon-landing { min-height: 5.2rem; }
+  .salon-home-gallery { --home-gallery-scale: .9; }
+  .salon-home-gallery[data-home-size="small"] { --home-gallery-scale: .72; }
+  .salon-home-gallery[data-home-size="large"] { --home-gallery-scale: 1.044; }
+  .salon-home-gallery .fx-ring { height: calc(var(--card) * 1.34 + 18px); }
+  .salon-home-gallery .fx-ring-stage { top: 6px; }
+}
 
 /* Keep projected 3D cards from widening the document on narrow Safari. */
 .portfolio-wheel-clip { overflow: hidden; overflow: clip; }

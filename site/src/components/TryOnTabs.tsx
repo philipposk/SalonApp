@@ -23,7 +23,7 @@ function StudioExample({ tab, greek }: { tab: Tab; greek: boolean }) {
     ? (greek ? "Το ίδιο καρέ σε φυσικό χάλκινο κόκκινο" : "The same bob in a natural copper-red shade")
     : (greek ? "Το ίδιο χέρι με μακρύτερα βυσσινί νύχια και λεπτές λευκές ρίγες" : "The same hand with longer burgundy nails and fine ivory stripes");
   return <details data-studio-example className="group mx-auto mb-4 w-fit max-w-[25rem] rounded-2xl border border-line bg-surface/75 text-sm open:w-full sm:mb-5">
-    <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 font-medium marker:content-none [&::-webkit-details-marker]:hidden">
+    <summary className="salon-control flex min-h-11 cursor-pointer list-none rounded-2xl items-center justify-between gap-3 px-4 font-medium marker:content-none [&::-webkit-details-marker]:hidden">
       <span className="sr-only group-open:hidden">{compareLabel}</span>
       <span className="sr-only hidden group-open:block">{greek ? "Κλείσιμο προεπισκόπησης" : "Close preview"}</span>
       <span className="ml-auto flex items-center gap-2" aria-hidden="true">
@@ -113,11 +113,8 @@ export function TryOnTabs({ initial, cfg, hairServices, hairMode, liveEnabled }:
       <div className="sticky top-0 z-30 border-b border-line bg-bg/95 pt-[env(safe-area-inset-top)] backdrop-blur-md">
         <div className="pointer-events-none absolute inset-0 -z-10 opacity-[.14] [background-image:url('/marble.svg')] [background-size:680px_auto]" aria-hidden />
         <div className="mx-auto flex min-h-16 w-full max-w-6xl items-center justify-between gap-3 px-4 sm:px-7">
-          <div className="flex items-center gap-3">
-            <span className="font-script text-[2rem] leading-none text-accent" aria-hidden>Emily</span>
-            <span className="border-l border-line pl-3 text-[11px] font-semibold uppercase tracking-[.15em] text-muted">{studioTitle}</span>
-          </div>
-          <Link ref={closeRef} href="/" aria-label={greek ? "Κλείσιμο στούντιο" : "Close studio"} className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line bg-surface text-ink transition hover:border-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+          <span className="font-script text-[2rem] leading-none text-accent" aria-hidden>Emily</span>
+          <Link ref={closeRef} href="/" aria-label={greek ? "Κλείσιμο στούντιο" : "Close studio"} className="salon-control grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line bg-surface text-ink hover:border-accent">
             <CloseIcon size={20} />
           </Link>
         </div>
@@ -133,7 +130,7 @@ export function TryOnTabs({ initial, cfg, hairServices, hairMode, liveEnabled }:
                   const next = event.key === "Home" ? "nails" : event.key === "End" ? "hair" : tab === "nails" ? "hair" : "nails";
                   select(next); controls.current[next]?.focus();
                 }}
-                className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-3 text-sm transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent ${tab === id ? "bg-accent text-accent-ink shadow-sm" : "text-muted hover:bg-soft hover:text-ink"}`}>
+                className={`salon-control inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-3 text-sm ${tab === id ? "bg-accent text-accent-ink shadow-sm" : "text-muted hover:bg-soft hover:text-ink"}`}>
                 {id === "nails" ? <HandIcon size={17} /> : <ScissorsIcon size={17} />}{t[id]}
               </button>
             ))}

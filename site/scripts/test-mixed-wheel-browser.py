@@ -9,7 +9,8 @@ Generate short synthetic patterns (do not commit these files):
   done; done
 
 Start Next, with fake credentials pointing at this script's loopback backend:
-  NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:3975 NEXT_PUBLIC_SUPABASE_ANON_KEY=local-fixture-key +    npm run dev -- --hostname 127.0.0.1 --port 3984
+  NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:3975 NEXT_PUBLIC_SUPABASE_ANON_KEY=local-fixture-key \
+    npm run dev -- --hostname 127.0.0.1 --port 3984
 Then:
   python scripts/test-mixed-wheel-browser.py http://127.0.0.1:3984
 Set CHROMIUM_PATH only if not using Playwright's installed/default browser.
@@ -28,6 +29,7 @@ from playwright.sync_api import expect, sync_playwright
 origin = sys.argv[1]
 assert urlparse(origin).hostname in ("127.0.0.1", "localhost")
 hair_src = "/salon/local-viewer-fixtures/hair-0.webm"
+home_hair_src = "/salon/local-viewer-fixtures/hair-1.webm"
 nail_src = "/salon/local-viewer-fixtures/nails-0.webm"
 person = {"id": "test-stylist", "slug": "test-stylist", "name": "Test stylist", "title": "Technician",
           "bio": "", "specialties": [], "service_ids": [], "photo_url": None, "gallery": [],
@@ -84,13 +86,14 @@ with sync_playwright() as pw:
     visit("/?fx=off")
     hair, nails = page.locator("#hair-gallery"), page.locator("#gallery")
     player = hair.locator("video").first
-    expect(player).to_have_attribute("src", hair_src)
+    expect(hair.locator("video")).to_have_count(1)
+    expect(player).to_have_attribute("src", home_hair_src)
     assert player.evaluate("(v) => v.controls && v.paused && !v.autoplay && v.playsInline && v.preload === 'none'")
     assert not requested_videos
     player.evaluate("(v) => { v.muted = true; void v.play(); }")
     page.wait_for_function("document.querySelector('#hair-gallery video').currentTime > .1", timeout=12000)
     expect(page.get_by_role("dialog")).to_have_count(0)
-    assert hair_src in requested_videos and nail_src not in requested_videos
+    assert home_hair_src in requested_videos and nail_src not in requested_videos
 
     for path in ["/about?fx=off", "/team/test-stylist?fx=off"]:
         visit(path)
@@ -103,22 +106,84 @@ with sync_playwright() as pw:
         visit("/?fx=force")
         stage = hair.locator(".fx-ring")
         stage.evaluate("(el) => el.scrollIntoView({block:'center', behavior:'instant'})")
-        expect(stage.locator("video")).to_have_count(2, timeout=10000)
-        hair.get_by_role("button", name="Next photo").click()
+        hair_videos = [f"/salon/local-viewer-fixtures/hair-{i}.webm" for i in range(3)]
         expect(stage.locator("video")).to_have_count(3, timeout=10000)
+        assert sorted(stage.locator("video").evaluate_all("vs => vs.map(v => v.getAttribute('src'))")) == hair_videos
         page.wait_for_function("""() => [...document.querySelectorAll('#hair-gallery video')].filter(v => v.muted && v.playsInline && !v.paused && v.currentTime > .05).length === 3""")
+        if width == 1280:
+            measured = stage.evaluate("""el => {
+                const wrapper = el.closest('section');
+                const initial = parseFloat(el.style.getPropertyValue('--card'));
+                wrapper.style.setProperty('--home-gallery-scale', '0.72');
+                window.dispatchEvent(new Event('resize'));
+                const small = parseFloat(el.style.getPropertyValue('--card'));
+                wrapper.style.setProperty('--home-gallery-scale', '9');
+                window.dispatchEvent(new Event('resize'));
+                const clamped = parseFloat(el.style.getPropertyValue('--card'));
+                wrapper.style.removeProperty('--home-gallery-scale');
+                window.dispatchEvent(new Event('resize'));
+                return {initial, small, clamped};
+            }""")
+            assert measured['small'] < measured['clamped'] <= measured['small'] * 1.68, measured
+            angle = "() => +(document.querySelector('#hair-gallery .fx-ring-stage').style.transform.match(/rotateY\\((-?[\\d.]+)deg\\)/)?.[1])"
+            # Hover prevents the first turn. Leaving gives a full dwell, then
+            # one smooth step. Opting out holds the next step, not the arrows.
+            stage.hover()
+            assert stage.evaluate("el => el.matches(':hover')")
+            initial = page.evaluate(angle)
+            assert initial is not None, stage.locator(".fx-ring-stage").get_attribute("style")
+            page.wait_for_timeout(5200)
+            assert page.evaluate(angle) == initial, (initial, page.evaluate(angle))
+            page.mouse.move(2, 2)
+            page.wait_for_function(f"() => ({angle})() < {initial - 1}", timeout=7000)
+            step = 360 / stage.locator(".fx-ring-card").count()
+            page.wait_for_function(f"""() => {{
+                const current = ({angle})();
+                return current < {initial - 1} && Math.abs(current / {step} - Math.round(current / {step})) < .001;
+            }}""", timeout=10000)
+            hair.get_by_role("button", name="Pause rotation").click()
+            expect(hair.get_by_role("button", name="Resume rotation")).to_be_visible()
+            progressed = page.evaluate(angle)
+            page.wait_for_timeout(5200)
+            assert page.evaluate(angle) == progressed, (progressed, page.evaluate(angle))
+            hair.get_by_role("button", name="Previous photo").click()
+            previous = progressed + step
+            page.wait_for_function(f"() => Math.abs(({angle})() - ({previous})) < .05")
+            page.keyboard.press("Tab")
+            expect(hair.get_by_role("button", name="Resume rotation")).to_be_focused()
         stage.get_by_role("button", name=re.compile("Fixture hair 1, video")).click()
         expect(page.get_by_role("dialog")).to_have_count(0)
         expect(stage.get_by_role("button", name=re.compile("Fixture hair 1, video"))).not_to_have_attribute("aria-haspopup", "dialog")
 
+        # Nails can be visible and turn while Hair's timed checks run. A fresh
+        # visit checks Nails' opening frame rather than its later position.
+        if width == 1280:
+            visit("/?fx=force")
         nails.locator(".fx-ring").evaluate("(el) => el.scrollIntoView({block:'center', behavior:'instant'})")
-        nails.get_by_role("button", name="Next photo").click(click_count=2)
         expect(nails.locator("video")).to_have_count(5, timeout=10000)
+        assert sorted(nails.locator("video").evaluate_all("vs => vs.map(v => v.getAttribute('src'))")) == [f"/salon/local-viewer-fixtures/nails-{i}.webm" for i in range(5)]
         page.wait_for_function("""() => [...document.querySelectorAll('#gallery video')].filter(v => v.muted && !v.paused && v.currentTime > .05).length === 5""")
         nails.get_by_role("button", name=re.compile("Fixture nails 2, video")).click()
         expect(page.get_by_role("dialog")).to_have_count(0)
-        page.evaluate("window.scrollTo({top:0, behavior:'instant'})")
+        # Both wheels can now fit in the first viewport. Insert a test-only
+        # spacer so this assertion really takes both galleries offscreen.
+        page.evaluate("""() => {
+            const spacer = document.createElement('div');
+            spacer.style.height = '200vh';
+            document.body.append(spacer);
+            window.scrollTo({top:document.documentElement.scrollHeight, behavior:'instant'});
+        }""")
         expect(nails.locator("video")).to_have_count(0)
         print(f"{width}px: 3 hair / 5 nails muted players, no homepage video dialog, offscreen clips released.")
+    page.emulate_media(reduced_motion="reduce")
+    visit("/")
+    expect(page.locator(".fx-ring-stage[style*='rotateY']")).to_have_count(0)
+    expect(hair.locator('[data-gallery-layout="compact-wheel"]')).to_have_count(1)
+    expect(nails.locator('[data-gallery-layout="compact-wheel"]')).to_have_count(1)
+    expect(hair.locator("video")).to_have_count(1)
+    expect(nails.locator("video")).to_have_count(1)
+    assert hair.locator("video").evaluate("v => v.controls && v.paused && !v.autoplay")
+    expect(page.get_by_role("button", name="Pause rotation")).to_have_count(0)
+    print("Autoplay/hover/pause/arrows, inherited size and clamping, and reduced-motion height/manual native playback verified.")
     browser.close()
 backend.shutdown()

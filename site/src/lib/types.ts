@@ -39,10 +39,13 @@ export type GalleryLayout = "wheel" | "grid" | "filmstrip";
 
 export type SalonSettings = {
   home_galleries?: unknown;
+  home_presentation?: unknown;
   gallery_layouts?: Partial<Record<GalleryLocation, GalleryLayout>>;
   name: string;
   tagline: string;
-  about: string;
+  about: string; // Legacy untyped description.
+  about_el?: string;
+  about_en?: string;
   phone: string;
   email: string;
   address: string;

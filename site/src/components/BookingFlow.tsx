@@ -231,7 +231,7 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
             <h1 id="book-services-title" className="sr-only">{b.whatTitle}</h1>
             <div className="flex gap-2 overflow-x-auto pb-1">
               {["*", ...Array.from(new Set(services.map((s) => s.category)))].map((c) => (
-                <button key={c} onClick={() => setCat(c)} className={`whitespace-nowrap rounded-full border px-4 py-2 text-sm ${cat === c ? "border-accent bg-accent text-accent-ink" : "border-line bg-surface"}`}>{c === "*" ? b.all : t.cat[c] ?? c}</button>
+                <button key={c} onClick={() => setCat(c)} aria-pressed={cat === c} className={`salon-control min-h-11 whitespace-nowrap rounded-full border px-4 py-2 text-sm ${cat === c ? "border-accent bg-accent text-accent-ink" : "border-line bg-surface"}`}>{c === "*" ? b.all : t.cat[c] ?? c}</button>
               ))}
             </div>
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
@@ -239,7 +239,7 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
                 const on = picked.includes(s.id);
                 return (
                   <button key={s.id} onClick={() => toggle(s.id)} aria-pressed={on}
-                    className={`card flex items-start gap-4 p-5 text-left transition ${on ? "!border-accent ring-2 ring-accent/30" : "hover:border-accent/50"}`}>
+                    className={`salon-control card flex items-start gap-4 p-5 text-left ${on ? "!border-accent ring-2 ring-accent/30" : "hover:border-accent/50"}`}>
                     <span className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full border text-xs ${on ? "border-accent bg-accent text-accent-ink" : "border-line"}`}>{on ? <CheckIcon size={14} /> : null}</span>
                     <span className="flex-1">
                       <span className="flex items-baseline justify-between gap-3">
@@ -302,8 +302,8 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
                     const n = slotsByDay.get(d.getTime())?.length ?? 0;
                     const on = day?.getTime() === d.getTime();
                     return (
-                      <button key={d.getTime()} disabled={!n} onClick={() => { setDay(d); setSlot(null); }}
-                        className={`flex w-16 shrink-0 flex-col items-center rounded-2xl border py-3 transition ${on ? "border-accent bg-accent text-accent-ink" : "border-line bg-surface"} disabled:opacity-35`}>
+                      <button key={d.getTime()} disabled={!n} aria-pressed={on} onClick={() => { setDay(d); setSlot(null); }}
+                        className={`salon-control flex w-16 shrink-0 flex-col items-center rounded-2xl border py-3 ${on ? "border-accent bg-accent text-accent-ink" : "border-line bg-surface"} disabled:opacity-35`}>
                         <span className="text-[11px] uppercase tracking-wider opacity-80">{fmtDate(d, { weekday: "short" }, loc)}</span>
                         <span className="text-xl font-light">{tzParts(d).d}</span>
                         <span className="text-[10px] opacity-80">{fmtDate(d, { month: "short" }, loc)}</span>
@@ -322,8 +322,8 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
                         const on = slot?.start.getTime() === s.start.getTime();
                         const sd = slotDeal(s);
                         return (
-                          <button key={s.start.getTime()} onClick={() => setSlot(s)}
-                            className={`relative rounded-xl border py-2.5 text-sm tabular-nums transition ${on ? "border-accent bg-accent text-accent-ink" : sd ? "border-accent/60 bg-surface hover:border-accent" : "border-line bg-surface hover:border-accent"}`}>
+                          <button key={s.start.getTime()} onClick={() => setSlot(s)} aria-pressed={on}
+                            className={`salon-control relative min-h-11 rounded-xl border py-2.5 text-sm tabular-nums ${on ? "border-accent bg-accent text-accent-ink" : sd ? "border-accent/60 bg-surface hover:border-accent" : "border-line bg-surface hover:border-accent"}`}>
                             {fmtTime(s.start)}
                             {sd && <span className={`absolute -top-2 right-1 rounded-full px-1.5 text-[10px] leading-4 ${on ? "bg-accent-ink text-accent" : "bg-accent text-accent-ink"}`}>-{sd.deal.percent}%</span>}
                           </button>
@@ -428,7 +428,7 @@ const Field = ({ label, children }: { label: string; children: React.ReactNode }
 
 function StaffChoice({ active, onClick, title, sub, icon }: { active: boolean; onClick: () => void; title: string; sub: string; icon: React.ReactNode }) {
   return (
-    <button onClick={onClick} className={`card flex items-center gap-4 p-4 text-left transition ${active ? "!border-accent ring-2 ring-accent/30" : "hover:border-accent/50"}`}>
+    <button onClick={onClick} aria-pressed={active} className={`salon-control card flex items-center gap-4 p-4 text-left ${active ? "!border-accent ring-2 ring-accent/30" : "hover:border-accent/50"}`}>
       {icon}
       <span><span className="block font-medium">{title}</span><span className="block text-sm text-muted">{sub}</span></span>
     </button>
