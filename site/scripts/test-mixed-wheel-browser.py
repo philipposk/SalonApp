@@ -63,7 +63,8 @@ class Fixture(BaseHTTPRequestHandler):
 backend = ThreadingHTTPServer(("127.0.0.1", 3975), Fixture)
 threading.Thread(target=backend.serve_forever, daemon=True).start()
 with sync_playwright() as pw:
-    browser = pw.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH"), args=["--no-sandbox"])
+    browser_type = getattr(pw, os.environ.get("BROWSER_ENGINE", "chromium"))
+    browser = browser_type.launch(**({"executable_path": os.environ.get("CHROMIUM_PATH"), "args": ["--no-sandbox"]} if browser_type.name == "chromium" else {}))
     context = browser.new_context(viewport={"width": 390, "height": 850})
     context.add_cookies([{"name": "lang", "value": "en", "url": origin}])
     requested_videos = []
@@ -88,7 +89,7 @@ with sync_playwright() as pw:
     player = hair.locator("video").first
     expect(hair.locator("video")).to_have_count(1)
     expect(player).to_have_attribute("src", home_hair_src)
-    assert player.evaluate("(v) => !v.controls && v.autoplay && v.defaultMuted && v.muted && v.playsInline")
+    assert player.evaluate("(v) => !v.controls && !v.autoplay && v.defaultMuted && v.muted && v.playsInline")
     page.wait_for_function("document.querySelector('#hair-gallery video').currentTime > .1", timeout=12000)
     expect(page.get_by_role("dialog")).to_have_count(0)
     assert home_hair_src in requested_videos
@@ -98,11 +99,46 @@ with sync_playwright() as pw:
     phone.route("**/*", local_only)
     mobile = phone.new_page()
     mobile.goto(origin, wait_until="domcontentloaded")
-    mobile.wait_for_function("""() => ['#hair-gallery', '#gallery'].every((id, i) =>
+    # WebKit can defer edge clips whose 3D projection is clipped. Check
+    # that the center of each row runs there; Chromium exercises all slots.
+    mobile.wait_for_function("""minimums => ['#hair-gallery', '#gallery'].every((id, i) =>
       [...document.querySelectorAll(id + ' video')].filter(v =>
-        v.currentTime > .08 && v.defaultMuted && v.muted && v.playsInline && !v.controls).length === (i === 0 ? 3 : 5))""")
+        v.currentTime > .08 && v.defaultMuted && v.muted && v.playsInline && !v.controls &&
+        v.dataset.homeVideoReady === 'true').length >= minimums[i])""",
+        arg=[1, 1] if browser_type.name == "webkit" else [3, 5])
     assert mobile.locator(".home-gallery-controls").evaluate_all("els => els.length === 2 && els.every(el => el.getBoundingClientRect().height <= 1)")
     phone.close()
+
+    # Reproduce an iPhone media-policy rejection without relying on iOS
+    # settings. The covers stay visible (no native video chrome), and any
+    # normal click can retry the previews if the browser now grants playback.
+    policy_context = browser.new_context(viewport={"width": 402, "height": 744}, is_mobile=True, has_touch=True)
+    policy_context.route("**/*", local_only)
+    policy_page = policy_context.new_page()
+    policy_page.add_init_script("""(() => {
+        let allowed = false;
+        window.addEventListener('click', () => { allowed = true; }, true);
+        const play = HTMLMediaElement.prototype.play;
+        HTMLMediaElement.prototype.play = function() {
+            if (!allowed) return Promise.reject(new DOMException('Gesture required', 'NotAllowedError'));
+            return play.call(this);
+        };
+    })()""")
+    policy_page.goto(origin, wait_until="domcontentloaded")
+    policy_page.wait_for_function("""() => [...document.querySelectorAll('video[data-home-video-ready]')].length === 8""")
+    assert policy_page.locator('video[data-home-video-ready]').evaluate_all("""vs => vs.every(v =>
+       !v.autoplay && !v.controls && v.muted && v.dataset.homeVideoReady === 'false' &&
+       getComputedStyle(v).opacity === '0' && v.parentElement.querySelector('img'))""")
+    # Tap a card rather than a native play control.
+    policy_page.locator("#hair-gallery .fx-ring-stage").evaluate("""el => {
+        const card = Array.from(el.querySelectorAll('button')).find(b => b.querySelector('video'));
+        card?.setAttribute('data-play-policy-tap','yes');
+    }""")
+    policy_page.locator("#hair-gallery button[data-play-policy-tap]").tap(force=True)
+    policy_page.wait_for_function("""() => ['#hair-gallery','#gallery'].every(id =>
+       [...document.querySelectorAll(id + ' video')].some(v=>v.dataset.homeVideoReady === 'true' &&
+             getComputedStyle(v).opacity === '1' && v.currentTime > 0 && v.muted))""")
+    policy_context.close()
 
     data["home_presentation"] = {"hairRotation": "off", "nailsRotation": "fast"}
     visit("/")
