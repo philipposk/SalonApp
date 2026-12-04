@@ -21,6 +21,8 @@ import { StaffGalleryFields, StaffPortraitFields, useStaffMedia } from "./StaffM
 import { StaffSocialFields, useStaffSocialEditor } from "./StaffSocialEditor";
 import { GalleryLayoutAdmin } from "./GalleryLayoutAdmin";
 import { HomeGalleryAdmin, type HomeGalleryBases } from "./HomeGalleryAdmin";
+import { GalleryMediaAdmin } from "./GalleryMediaAdmin";
+import { GalleryClaims } from "./GalleryClaims";
 import type { GalleryLayout } from "@/lib/types";
 import { ArrowUpRightIcon, CloseIcon } from "./Icons";
 import { ClubSettingsAdmin, DealsAdmin, MembersAdmin } from "./ClubAdmin";
@@ -119,6 +121,7 @@ function SignIn() {
 
 function Portal({ session, services, homeGalleries, legacyNailLayout }: { session: Session; services: Service[] } & GalleryProps) {
   const a = useA();
+  const lang = useLang();
   const c = sb()!;
   const [me, setMe] = useState<Staff | null | undefined>(undefined);
   const [tab, setTab] = useState("profile");
@@ -137,7 +140,7 @@ function Portal({ session, services, homeGalleries, legacyNailLayout }: { sessio
     </Shell>
   );
 
-  const tabs = [["profile", "My profile"], ["bookings", "My bookings"], ...(me.is_admin ? [["all", "All bookings"], ["traffic", "Traffic"], ["members", "Members"], ["deals", "Deals"], ["club", "Club"], ["team", "Team"], ["services", "Services"], ["orders", "Shop orders"], ["products", "Products"], ["salon", "Salon info"], ["gallery", "Gallery styles"], ["themes", "Themes and effects"], ["whatsapp", "WhatsApp"]] : [])].map(([k, l]) => [k, a(l)]);
+  const tabs = [["profile", "My profile"], ["bookings", "My bookings"], ["work", lang === "el" ? "Η δουλειά μου" : "My work"], ...(me.is_admin ? [["all", "All bookings"], ["traffic", "Traffic"], ["members", "Members"], ["deals", "Deals"], ["club", "Club"], ["team", "Team"], ["services", "Services"], ["orders", "Shop orders"], ["products", "Products"], ["salon", "Salon info"], ["gallery", "Gallery styles"], ["themes", "Themes and effects"], ["whatsapp", "WhatsApp"]] : [])].map(([k, l]) => [k, a(l)]);
   return (
     <Shell wide>
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -158,6 +161,7 @@ function Portal({ session, services, homeGalleries, legacyNailLayout }: { sessio
           return error?.message;
         }} />}
         {tab === "bookings" && <Bookings filter={me.id} />}
+        {tab === "work" && <GalleryClaims admin={false} />}
         {tab === "all" && <Bookings />}
         {me.is_admin && tab === "traffic" && <TrafficAdmin />}
         {me.is_admin && tab === "members" && <MembersAdmin isAdmin />}
@@ -171,6 +175,8 @@ function Portal({ session, services, homeGalleries, legacyNailLayout }: { sessio
         {tab === "products" && <ProductsAdmin uid={session.user.id} />}
         {me.is_admin && tab === "salon" && <SalonAdmin />}
         {me.is_admin && tab === "gallery" && <div className="grid max-w-3xl gap-5">
+          <GalleryMediaAdmin uid={session.user.id} />
+          <GalleryClaims admin />
           <HomeGalleryAdmin uid={session.user.id} bases={homeGalleries} legacyNailLayout={legacyNailLayout} />
           <GalleryLayoutAdmin />
         </div>}
