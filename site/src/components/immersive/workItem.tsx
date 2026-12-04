@@ -56,3 +56,15 @@ export function WorkPlayMark() {
     </span>
   </span>;
 }
+
+// Keep the full upload on disk, but frame this imported reel below its top caption on Home.
+export const homeClipPosition = (item?: WorkItem) =>
+  item?.kind === "video" && item.src.endsWith("/fd56775c-d292-4da3-a643-1ba8a76cb74a.mp4") ? "center bottom" : undefined;
+
+/** In static gallery layouts, visitors opt in to motion through native inline controls. */
+export function InlineWorkVideo({ item, label }: { item: WorkItem; label: string }) {
+  return <video src={item.src} poster={workStill(item)}
+    controls playsInline preload="none" disablePictureInPicture aria-label={label}
+    style={{ objectPosition: homeClipPosition(item) }}
+    className="block aspect-[4/5] w-full rounded-xl bg-black object-cover" />;
+}

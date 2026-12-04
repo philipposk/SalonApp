@@ -1,11 +1,11 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 import { useEffect, useId, useRef, useState } from "react";
-import { claimInlinePreview, inlinePreviewAllowed, isPreviewOwner, playableWork, releaseInlinePreview, workLabel, workStill, WorkPlayMark, type WorkItem } from "./workItem";
+import { claimInlinePreview, inlinePreviewAllowed, isPreviewOwner, playableWork, releaseInlinePreview, workLabel, workStill, WorkPlayMark, InlineWorkVideo, homeClipPosition, type WorkItem } from "./workItem";
 import { ArrowLeftIcon, ArrowRightIcon } from "@/components/Icons";
 
 export type { WorkItem } from "./workItem";
-type Props = { items: WorkItem[]; alt: string; by: string; lang: string; onOpen: (index: number, opener: HTMLElement) => void; paused?: boolean; physicalWheel?: boolean };
+type Props = { items: WorkItem[]; alt: string; by: string; lang: string; onOpen: (index: number, opener: HTMLElement) => void; paused?: boolean; physicalWheel?: boolean; inlineVideos?: boolean; frontVideoSlots?: number };
 const initiallyWarm = (i: number, slots: number) => Math.min(i, slots - i) <= 2;
 
 // The salon's work. Without motion it is the plain photo wall; with motion the same
@@ -23,7 +23,7 @@ export function WorkRing(props: Props) {
 
 // Preserve the familiar arched cards even when there aren't enough photos for
 // the 3D ring. At most three real neighbours; no duplicated cards or idle loop.
-function CompactRing({ items, alt, by, lang, onOpen, paused = false }: Props) {
+function CompactRing({ items, alt, by, lang, onOpen, paused = false, inlineVideos = false }: Props) {
   const [index, setIndex] = useState(0);
   const gesture = useRef<{ id: number; x: number; y: number } | null>(null);
   const suppressClick = useRef(false);
@@ -82,15 +82,18 @@ function CompactRing({ items, alt, by, lang, onOpen, paused = false }: Props) {
           if (wrap && offset < -count / 2) offset += count;
           if (Math.abs(offset) > 1) return null;
           const still = workStill(item);
-          return <button key={i} type="button" className="fx-ring-card" aria-haspopup="dialog" draggable={false}
+          if (inlineVideos && item.kind === "video" && offset === 0) return <div key={i} className="fx-ring-card" style={{ zIndex: 2 }}>
+            <InlineWorkVideo item={item} label={workLabel(item, {alt, by, lang}, i, count)} />
+          </div>;
+          return <button key={i} type="button" className="fx-ring-card" aria-haspopup={inlineVideos && item.kind === "video" ? undefined : "dialog"} draggable={false}
             ref={offset === 0 ? center : undefined}
             aria-label={workLabel(item, { alt, by, lang }, i, count)}
-            onClick={(event) => onOpen(i, event.currentTarget)}
+            onClick={(event) => inlineVideos && item.kind === "video" ? step(offset) : onOpen(i, event.currentTarget)}
             style={offset === 0 ? { zIndex: 2 } : {
               zIndex: 1, opacity: .83, transform: `translateX(${offset * 66}%) translateY(11%) rotateY(${offset * -14}deg) scale(.83)`,
             }}>
-            {still && <img src={still} alt="" draggable={false} loading="lazy" decoding="async" />}
-            {item.kind === "video" && <WorkPlayMark />}
+            {still && <img src={still} alt="" draggable={false} loading="lazy" decoding="async" style={{ objectPosition: inlineVideos ? homeClipPosition(item) : undefined }} />}
+            {item.kind === "video" && !inlineVideos && <WorkPlayMark />}
           </button>;
         })}
       </div>
@@ -105,13 +108,14 @@ function CompactRing({ items, alt, by, lang, onOpen, paused = false }: Props) {
   </div>;
 }
 
-function Wall({ items, alt, by, lang, onOpen }: Props) {
+function Wall({ items, alt, by, lang, onOpen, inlineVideos = false }: Props) {
   const [shown, setShown] = useState(24);
   return (
     <>
     <div className="mt-12 columns-2 gap-3 sm:columns-3 lg:columns-4">
       {items.slice(0, shown).map((g, i) => {
         const still = workStill(g);
+        if (inlineVideos && g.kind === "video") return <div key={i} className="mb-3 break-inside-avoid"><InlineWorkVideo item={g} label={workLabel(g, {alt, by, lang}, i, items.length)} /></div>;
         return (
         <button key={i} type="button" aria-haspopup="dialog" onClick={(event) => onOpen(i, event.currentTarget)} className="group relative mb-3 block w-full overflow-hidden rounded-2xl">
           {still ? <img src={still} alt="" className="w-full transition duration-500 group-hover:scale-105" loading="lazy" />
@@ -128,7 +132,22 @@ function Wall({ items, alt, by, lang, onOpen }: Props) {
   );
 }
 
-function Ring({ items, alt, by, lang, onOpen, paused = false }: Props) {
+function HomepageClip({ item, poster }: { item: WorkItem; poster?: string }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const clip = ref.current;
+    if (!clip) return;
+    clip.muted = true;
+    void clip.play().catch(() => {});
+    return () => { clip.pause(); };
+  }, [item.src]);
+  return <video ref={ref} src={item.src} poster={poster} autoPlay muted loop playsInline preload="auto"
+    disablePictureInPicture aria-hidden="true" tabIndex={-1}
+    style={{ objectPosition: homeClipPosition(item) }}
+    className="pointer-events-none absolute inset-[5px] z-[1] h-[calc(100%-10px)] w-[calc(100%-10px)] rounded-t-[999px] rounded-b-[.85rem] object-cover" />;
+}
+
+function Ring({ items, alt, by, lang, onOpen, paused = false, inlineVideos = false, frontVideoSlots = 5 }: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const cards = useRef<(HTMLButtonElement | null)[]>([]);
@@ -137,6 +156,7 @@ function Ring({ items, alt, by, lang, onOpen, paused = false }: Props) {
   media.current = items;
   const owner = useRef(Symbol("video preview"));
   const inlineVideo = useRef<HTMLVideoElement>(null);
+  const [front, setFront] = useState<{ slot: number; index: number }[]>([]);
   const [centred, setCentred] = useState<{ slot: number; index: number } | null>(null);
   function stopPreview() {
     const video = inlineVideo.current;
@@ -149,7 +169,7 @@ function Ring({ items, alt, by, lang, onOpen, paused = false }: Props) {
     hold.current = paused;
     syncPreview.current();
   }, [paused]);
-  const api = useRef<{ step: (d: number) => void }>({ step: () => {} });
+  const api = useRef<{ step: (d: number) => void; centerSlot: (slot: number) => void }>({ step: () => {}, centerSlot: () => {} });
   const ringId = useId();
   // The ring has a fixed number of cards; with more photos than cards, each card swaps to the
   // next photo while it is turned away, so any number of photos fit on a ring of the same size.
@@ -165,6 +185,7 @@ function Ring({ items, alt, by, lang, onOpen, paused = false }: Props) {
     if (!w || !st) return;
     let angle = 0, vel = 0, target: number | null = null, radius = 600, cardW = 220, raf = 0, visible = false;
     let mostlyVisible = false, previousCandidate = "";
+    let previousFront = "";
     const planned = Array.from({ length: slots }, (_, idx) => ({ idx, warm: initiallyWarm(idx, slots) }));
     let dragging = false, moved = false, downX = 0, lastX = 0, lastT = 0, lastScroll = window.scrollY;
 
@@ -173,6 +194,23 @@ function Ring({ items, alt, by, lang, onOpen, paused = false }: Props) {
       return { idx: mod(i + lap * slots), distance: Math.abs(raw + lap * 360) };
     };
     const updatePreview = () => {
+      if (inlineVideos) {
+        const next: { slot: number; index: number }[] = [];
+        if (mostlyVisible && !document.hidden && !hold.current) {
+          const seen = new Set<number>();
+          const nearest = planned.map((_, slot) => ({ slot, ...projection(slot) })).sort((a, b) => a.distance - b.distance || a.slot - b.slot);
+          for (const { slot, idx } of nearest) {
+            if (seen.has(idx)) continue;
+            seen.add(idx);
+            if (media.current[idx]?.kind === "video") next.push({ slot, index: idx });
+            if (seen.size === frontVideoSlots) break;
+          }
+        }
+        next.sort((a, b) => a.slot - b.slot);
+        const key = next.map(({ slot, index }) => `${slot}:${index}`).join(",");
+        if (key !== previousFront) { previousFront = key; setFront(next); }
+        return;
+      }
       let candidate: { slot: number; index: number; src: string } | null = null;
       if (mostlyVisible && !document.hidden && !hold.current && inlinePreviewAllowed() && !dragging && target === null && Math.abs(vel) <= .02) {
         for (let i = 0; i < slots; i++) {
@@ -236,7 +274,7 @@ function Ring({ items, alt, by, lang, onOpen, paused = false }: Props) {
       if (!dragging) {
         if (target !== null) {
           angle += (target - angle) * 0.09;
-          if (Math.abs(target - angle) < 0.02) { angle = target; target = null; }
+          if (Math.abs(target - angle) < (inlineVideos ? .25 : .02)) { angle = target; target = null; }
         } else if (Math.abs(vel) > 0.02) {
           angle += vel; vel *= 0.945;
           if (Math.abs(vel) <= 0.02) target = Math.round(angle / stepDeg) * stepDeg; // settle on a photo
@@ -245,11 +283,11 @@ function Ring({ items, alt, by, lang, onOpen, paused = false }: Props) {
       if (angle !== paintedAngle) paint();
     };
     const perPx = () => 360 / (2 * Math.PI * radius) * 1.15;
-    const down = (e: PointerEvent) => { dragging = true; moved = false; downX = lastX = e.clientX; lastT = e.timeStamp; vel = 0; target = null; updatePreview(); };
+    const down = (e: PointerEvent) => { dragging = true; moved = false; downX = lastX = e.clientX; lastT = e.timeStamp; vel = 0; target = null; if (!inlineVideos) updatePreview(); };
     const move = (e: PointerEvent) => {
       if (!dragging) return;
       const dx = e.clientX - lastX;
-      if (!moved && Math.abs(e.clientX - downX) > 6) { moved = true; try { w.setPointerCapture(e.pointerId); } catch {} w.classList.add("is-drag"); }
+      if (!moved && Math.abs(e.clientX - downX) > 6) { moved = true; try { w.setPointerCapture(e.pointerId); } catch {} w.classList.add("is-drag"); updatePreview(); }
       if (moved) {
         angle += dx * perPx();
         const dt = Math.max(1, e.timeStamp - lastT);
@@ -263,9 +301,16 @@ function Ring({ items, alt, by, lang, onOpen, paused = false }: Props) {
       if (Math.abs(vel) <= 0.02) target = Math.round(angle / stepDeg) * stepDeg;
     };
     const click = (e: MouseEvent) => { if (moved) { e.preventDefault(); e.stopPropagation(); moved = false; } };
-    const scroll = () => { const y = window.scrollY; if (visible && !hold.current && !dragging && target === null && !isPreviewOwner(owner.current)) angle -= (y - lastScroll) * 0.035; lastScroll = y; };
+    const scroll = () => { const y = window.scrollY; if (visible && !hold.current && !dragging && target === null && !(inlineVideos ? mostlyVisible : isPreviewOwner(owner.current))) angle -= (y - lastScroll) * 0.035; lastScroll = y; };
     const key = (e: KeyboardEvent) => { if (e.key === "ArrowLeft") api.current.step(1); if (e.key === "ArrowRight") api.current.step(-1); };
     api.current.step = (d) => { const base = target ?? Math.round(angle / stepDeg) * stepDeg; target = base + d * stepDeg; vel = 0; updatePreview(); };
+
+    api.current.centerSlot = (slot) => {
+      const currentAngle = slot * stepDeg + angle;
+      target = angle - (currentAngle - 360 * Math.round(currentAngle / 360));
+      vel = 0;
+      updatePreview();
+    };
 
     layout(); paint();
     const ro = new ResizeObserver(() => { layout(); paint(); }); ro.observe(w);
@@ -275,13 +320,13 @@ function Ring({ items, alt, by, lang, onOpen, paused = false }: Props) {
       if (visible) paint();
     }, { rootMargin: "120px" }); io.observe(w);
     const watchVideo = new IntersectionObserver(([entry]) => {
-      mostlyVisible = entry.isIntersecting && entry.intersectionRatio >= .55;
+      mostlyVisible = entry.isIntersecting && (inlineVideos ? entry.intersectionRatio > .35 : entry.intersectionRatio >= .55);
       if (mostlyVisible && !dragging && target === null && media.current.some(({ kind }) => kind === "video")) {
         const snapped = Math.round(angle / stepDeg) * stepDeg;
         if (Math.abs(snapped - angle) > .02) { target = snapped; vel = 0; }
       }
       updatePreview();
-    }, { threshold: [.55] });
+    }, { threshold: [inlineVideos ? .35001 : .55] });
     watchVideo.observe(w);
     document.addEventListener("visibilitychange", updatePreview);
     w.addEventListener("pointerdown", down); w.addEventListener("pointermove", move);
@@ -299,7 +344,7 @@ function Ring({ items, alt, by, lang, onOpen, paused = false }: Props) {
       w.removeEventListener("click", click, true); w.removeEventListener("keydown", key);
       window.removeEventListener("scroll", scroll);
     };
-  }, [n, slots, stepDeg]);
+  }, [n, slots, stepDeg, inlineVideos, frontVideoSlots]);
 
   return (
     <div className="portfolio-wheel-clip mt-10 w-full min-w-0 max-w-full">
@@ -314,21 +359,30 @@ function Ring({ items, alt, by, lang, onOpen, paused = false }: Props) {
             const ready = current?.src === g.src;
             const currentItem = current ? items[current.idx] : undefined;
             const currentStill = currentItem && workStill(currentItem);
-            const inline = centred?.slot === i && centred?.index === idx && g.kind === "video" && !paused;
+            const inline = g.kind === "video" && !paused && (inlineVideos ? front.some((clip) => clip.slot === i && clip.index === idx) : centred?.slot === i && centred?.index === idx);
+            const inlineOnly = inlineVideos && currentItem?.kind === "video";
             // Keep the last decoded photo on the card until its replacement loads,
             // and keep both the label and the lightbox pointed at what is visible.
             return (
-            <button key={i} type="button" aria-haspopup="dialog" aria-disabled={!current} tabIndex={current ? undefined : -1}
-              onClick={(event) => { if (current) { stopPreview(); onOpen(current.idx, event.currentTarget); } }} ref={(c) => { cards.current[i] = c; }} className="fx-ring-card" draggable={false}
+            <button key={i} type="button" aria-haspopup={inlineOnly ? undefined : "dialog"} aria-disabled={!current} tabIndex={current ? undefined : -1}
+              onClick={(event) => {
+                if (!current) return;
+                if (inlineOnly) {
+                  if (!inline) api.current.centerSlot(i);
+                  return;
+                }
+                stopPreview(); onOpen(current.idx, event.currentTarget);
+              }} ref={(c) => { cards.current[i] = c; }} className="fx-ring-card" draggable={false}
               aria-label={current && currentItem ? workLabel(currentItem, { alt, by, lang }, current.idx, n) : alt}
               style={current ? undefined : { backgroundColor: "transparent", borderColor: "transparent", boxShadow: "none" }}>
-              {current && !ready && currentStill && <img key={current.src} src={currentStill} alt="" draggable={false} />}
-              {currentItem?.kind === "video" && !inline && <WorkPlayMark />}
-              {inline && <video key={`video:${g.src}`} ref={inlineVideo} src={g.src} poster={still} autoPlay muted playsInline preload="none" onEnded={stopPreview} onError={stopPreview}
+              {current && !ready && currentStill && <img key={current.src} src={currentStill} alt="" draggable={false} style={{ objectPosition: inlineVideos ? homeClipPosition(currentItem) : undefined }} />}
+              {currentItem?.kind === "video" && !inline && !inlineVideos && <WorkPlayMark />}
+              {inline && (inlineVideos ? <HomepageClip key={`video:${g.src}`} item={g} poster={still} /> :
+                <video key={`video:${g.src}`} ref={inlineVideo} src={g.src} poster={still} autoPlay muted playsInline preload="none" onEnded={stopPreview} onError={stopPreview}
                 disablePictureInPicture aria-hidden="true" tabIndex={-1}
-                className="pointer-events-none absolute inset-[5px] z-[1] h-[calc(100%-10px)] w-[calc(100%-10px)] rounded-t-[999px] rounded-b-[.85rem] object-cover" />}
+                className="pointer-events-none absolute inset-[5px] z-[1] h-[calc(100%-10px)] w-[calc(100%-10px)] rounded-t-[999px] rounded-b-[.85rem] object-cover" />)}
               {(warm || ready) && still && <img key={g.src} src={still} alt="" draggable={false} loading="eager" decoding="async"
-                style={ready ? undefined : { position: "absolute", inset: 0, opacity: 0 }}
+                style={{ objectPosition: inlineVideos ? homeClipPosition(g) : undefined, ...(ready ? {} : { position: "absolute", inset: 0, opacity: 0 }) }}
                 onLoad={(event) => {
                   const image = event.currentTarget;
                   const stillWanted = () => wanted.current[i]?.idx === idx && image.isConnected && image.getAttribute("src") === still;
