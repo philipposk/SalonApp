@@ -13,7 +13,7 @@ function load(path, imports = {}) {
 }
 
 const i18n = load("i18n");
-const { visitorDict, greekAddress } = i18n;
+const { visitorDict, greekAddress, salonAboutText } = i18n;
 const { tryOnDict } = load("tryonText", { "./i18n": i18n });
 const { visitorClubDict } = load("i18n-club");
 const { hairLivePreviewEnabled } = load("types");
@@ -34,4 +34,13 @@ assert.equal(visitorClubDict("en"), visitorClubDict("en", "plural"));
 assert.equal(hairLivePreviewEnabled(undefined), false);
 assert.equal(hairLivePreviewEnabled({ hair_live_preview: "true" }), false);
 assert.equal(hairLivePreviewEnabled({ hair_live_preview: true }), true);
+const legacyEnglish = { about: "A calm, bright little studio for hands and feet." };
+const greekDefault = visitorDict("el").home.aboutText;
+assert.equal(salonAboutText("el", legacyEnglish), greekDefault);
+assert.equal(salonAboutText("en", legacyEnglish), visitorDict("en").home.aboutText);
+assert.equal(salonAboutText("el", { about: "Καλώς ήρθες στο χώρο μας, The Loft!" }), "Καλώς ήρθες στο χώρο μας, The Loft!");
+assert.equal(salonAboutText("el", { about: "Ελληνικό κείμενο", about_el: " " }), greekDefault);
+assert.equal(salonAboutText("el", { about_en: "English only" }), greekDefault);
+assert.equal(salonAboutText("en", { about_el: "Μόνο ελληνικά", about_en: " English copy " }), "English copy");
+assert.equal(salonAboutText("el", { ...legacyEnglish, greek_address: "plural" }), visitorDict("el", "plural").home.aboutText);
 console.log("Visitor tone, English invariance, contact with unknown settings, and safe live hair default passed.");
