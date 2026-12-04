@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getServices, getSettings, getStaff, getStaffBySlug } from "@/lib/data";
+import { getGalleryMedia } from "@/lib/galleryMedia";
 import { Avatar } from "@/components/Avatar";
 import { HoursTable } from "@/components/HoursTable";
 import { SampleWorkDisclosure, WorkGallery } from "@/components/immersive/WorkGallery";
@@ -21,13 +22,15 @@ export async function generateMetadata({ params }: { params: { slug: string } })
 export default async function Profile({ params }: { params: { slug: string } }) {
   const [p, services, visibleTeam, settings] = await Promise.all([getStaffBySlug(params.slug), getServices(), getStaff(), getSettings()]);
   if (!p) notFound();
+  const media = await getGalleryMedia(settings, visibleTeam);
   const lang = getLang(); const t = visitorDict(lang, settings.greek_address); const tm = t.team;
   const socials = getPublicStaffSocials(p, settings);
   const bookable = visibleTeam.some((staff) => staff.id === p.id);
-  const ownWork = p.gallery.length > 0;
+  const catalogWork = media?.staff[p.slug] ?? [];
+  const ownWork = p.gallery.length > 0 || catalogWork.length > 0;
   const inspiration = bookable && !ownWork ? salonInspirationByStaff(visibleTeam)[p.id] ?? [] : [];
   const gallery = ownWork ? p.gallery : inspiration;
-  const galleryItems = gallery.map((src) => ({ src, by: ownWork ? p.name : null, slug: null }));
+  const galleryItems = [...catalogWork, ...gallery.map((src) => ({ src, by: ownWork ? p.name : null, slug: null }))];
   const galleryAlt = ownWork ? tm.workBy(p.name) : (lang === "el" ? "Δουλειά του σαλονιού" : "Work from the salon");
   const offers = p.service_ids?.length ? services.filter((s) => p.service_ids.includes(s.id)) : services;
   return (
