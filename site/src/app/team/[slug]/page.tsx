@@ -5,7 +5,7 @@ import { getServices, getSettings, getStaff, getStaffBySlug } from "@/lib/data";
 import { getGalleryMedia } from "@/lib/galleryMedia";
 import { Avatar } from "@/components/Avatar";
 import { HoursTable } from "@/components/HoursTable";
-import { SampleWorkDisclosure, WorkGallery } from "@/components/immersive/WorkGallery";
+import { WorkGallery } from "@/components/immersive/WorkGallery";
 import { ArrowLeftIcon } from "@/components/Icons";
 import { getLang } from "@/lib/lang";
 import { salonInspirationByStaff } from "@/lib/photos";
@@ -64,7 +64,6 @@ export default async function Profile({ params }: { params: { slug: string } }) 
           {galleryItems.length > 0 && (
             <section className="mt-12" aria-label={tm.recent}>
               <WorkGallery layout={settings.gallery_layouts?.staff} items={galleryItems} alt={galleryAlt} by={t.home.by} lang={lang} openUncreditedPhoto />
-              {!ownWork && <div className="flex justify-center"><SampleWorkDisclosure lang={lang} /></div>}
             </section>
           )}
         </div>
