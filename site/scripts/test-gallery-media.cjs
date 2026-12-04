@@ -25,16 +25,16 @@ test('safe distinct photo and video types retain first-party paths only',()=>{
     assert.equal(media.allowedWorkMedia(src,'video'),false,src);
   assert.deepEqual(['/salon/img.jpg','/salon/video.mp4'].filter(media.allowedWorkMedia),['/salon/img.jpg']);
 });
-test('preserve exact catalog order; brows, lashes and other cannot leak onto home',()=>{
+test('preserve exact catalog order and only allow approved extension media on home',()=>{
   const g=sdk();
   const rows=[item(1,'video','hair',{technicianId:'emily',poster:'/salon/poster.webp'}),item(2,'image','nails'),item(3,'video','brows'),item(4,'image','lashes'),item(5,'image','other',{showService:false}),item(6,'image','nails',{technicianId:'missing'})];
   const catalog=g.readGalleryMedia({gallery_media:{items:[...rows,rows[0],item(7,'video','hair',{src:'https://unrelated.invalid/x.mp4'})],revision:4}});
   assert.equal(catalog.revision,4);assert.deepEqual(catalog.items.map(x=>x.id),rows.map(x=>x.id));
   const image=g.publicGalleryMedia(catalog,[{id:'emily',slug:'emily',name:'Emily'}]);
-  assert.deepEqual(image.home.map(x=>x.id),[id(1),id(2),id(6)]);
+  assert.deepEqual(image.home.map(x=>x.id),[id(1),id(2),id(3),id(6)]);
   assert.deepEqual(image.about.map(x=>x.id),rows.map(x=>x.id));
   assert.equal(image.services.brows[0].kind,'video');assert.equal(image.services.lashes[0].kind,'image');assert.deepEqual(image.services.other,[]);
-  assert.equal(image.staff.emily.length,1);assert.equal(image.staff.emily[0].by,'Emily');assert.equal(image.home[2].by,null);
+  assert.equal(image.staff.emily.length,1);assert.equal(image.staff.emily[0].by,'Emily');assert.equal(image.home[3].by,null);
 });
 test('first import video-first; later additions first; settings remove and hide seed persist',async()=>{
   const rows=[item(1,'image'),item(2,'video'),item(3,'video'),item(4,'image')];
@@ -53,4 +53,27 @@ test('upload uses the exact File object and passes all bytes without transformat
     getPublicUrl:name=>({data:{publicUrl:`https://test.invalid/storage/v1/object/public/salon-media/${name}`}})};
   assert.equal((await g.uploadGalleryOriginal(client,id(1),id(2),original)).kind,'video');assert.equal(calls,1);
   await assert.rejects(()=>g.uploadGalleryOriginal(client,id(1),id(2),new File(['fixture'],'fake.mp4',{type:'text/html'})),/Invalid/);assert.equal(calls,1);
+});
+
+test('put supplemental videos after nails; preserve opt-outs and keep legacy photos off home',()=>{
+  const g=sdk();
+  const items=[
+    item(1,'video','brows',{showHome:false}),
+    item(2,'image','other'),
+    item(3,'video','hair'),
+    item(4,'image','nails'),
+    item(5,'video','nails'),
+    item(6,'video','lashes',{showAbout:false,showHome:false}),
+    item(7,'video','other',{showHome:false}),
+    item(8,'video','other'),
+    item(9,'video','nails'),
+    item(10,'video','hair'),
+  ];
+  const pending=g.readGalleryMedia({gallery_media:{items}});
+  const before=g.homeReelOrder(g.publicGalleryMedia(pending,[]).home);
+  assert.deepEqual(before.hair.map(x=>x.id),[id(3),id(10)]);
+  assert.deepEqual(before.nails.map(x=>x.id),[id(5),id(9),id(1),id(8),id(4)]);
+  const saved=g.readGalleryMedia({gallery_media:{...pending,items:pending.items.map(x=>x.id===id(1)?{...x,showHome:false}:x)}});
+  assert.equal(saved.homePlacementVersion,1);
+  assert.deepEqual(g.homeReelOrder(g.publicGalleryMedia(saved,[]).home).nails.map(x=>x.id),[id(5),id(9),id(8),id(4)]);
 });
