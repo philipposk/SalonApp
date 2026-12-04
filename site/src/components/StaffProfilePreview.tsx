@@ -6,7 +6,6 @@ import type { Staff } from "@/lib/types";
 import { staffTitle } from "@/lib/staff-title";
 import { Avatar } from "./Avatar";
 import { ArrowLeftIcon, CloseIcon } from "./Icons";
-import { SampleWorkDisclosure } from "./immersive/WorkGallery";
 import { useGreekAddress, useLang } from "./Lang";
 
 type PublicProfile = Pick<Staff, "name" | "title" | "slug" | "photo_url" | "bio" | "specialties" | "gallery">;
@@ -117,7 +116,6 @@ export function StaffProfilePreview({ person, children, className, onChoose, ins
               alt={ownWork ? (greek ? `Δουλειά: ${person.name}` : `Work by ${person.name}`) : (greek ? "Δουλειά του σαλονιού" : "Work from the salon")}
               loading="lazy" className="aspect-square w-full rounded-xl bg-soft object-cover" />)}
           </div>
-          {!ownWork && <div className="flex justify-center"><SampleWorkDisclosure lang={greek ? "el" : "en"} /></div>}
         </div>}
       </div>
       <div className="border-t border-line px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-7">
