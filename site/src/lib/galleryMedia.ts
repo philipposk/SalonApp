@@ -12,7 +12,7 @@ export type GalleryMediaEntry = {
   id: string; src: string; kind: WorkMediaKind; poster?: string; title: string; serviceGroup: GalleryServiceGroup;
   technicianId: string | null; showHome: boolean; showAbout: boolean; showService: boolean;
 };
-export type GalleryMediaCatalog = { revision: number; items: GalleryMediaEntry[] };
+export type GalleryMediaCatalog = { revision: number; homePlacementVersion: 1; items: GalleryMediaEntry[] };
 export type GalleryWorkItem = {
   id: string; src: string; by: string | null; slug: string | null; kind: WorkMediaKind; poster?: string;
   title: string; serviceGroup: GalleryServiceGroup;
@@ -28,12 +28,25 @@ function object(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
 }
 
-export function homeMediaGroup(group: GalleryServiceGroup): boolean { return group === "nails" || group === "hair"; }
+export function homeMediaEligible(group: GalleryServiceGroup, kind: WorkMediaKind): boolean {
+  return group === "nails" || group === "hair" || kind === "video";
+}
+
+export function homeReelOrder<T extends { kind: WorkMediaKind; serviceGroup: GalleryServiceGroup }>(items: T[]) {
+  return {
+    hair: [...items.filter((x) => x.serviceGroup === "hair" && x.kind === "video"),
+      ...items.filter((x) => x.serviceGroup === "hair" && x.kind === "image")],
+    nails: [...items.filter((x) => x.serviceGroup === "nails" && x.kind === "video"),
+      ...items.filter((x) => x.serviceGroup !== "hair" && x.serviceGroup !== "nails" && x.kind === "video"),
+      ...items.filter((x) => x.serviceGroup === "nails" && x.kind === "image")],
+  };
+}
 
 export function readGalleryMedia(data: unknown): GalleryMediaCatalog | null {
   const value = object(object(data)?.gallery_media);
   if (!value || !Array.isArray(value.items)) return null;
   const revision = typeof value.revision === "number" && Number.isSafeInteger(value.revision) && value.revision >= 0 ? value.revision : 0;
+  const legacyPlacement = value.homePlacementVersion !== 1;
   const ids = new Set<string>(), sources = new Set<string>();
   const items = value.items.slice(0,MAX_GALLERY_MEDIA).flatMap((raw): GalleryMediaEntry[] => {
     const item = object(raw);
@@ -46,9 +59,13 @@ export function readGalleryMedia(data: unknown): GalleryMediaCatalog | null {
     return [{ id:item.id,kind:item.kind,src:item.src,poster,
       title: typeof item.title === "string" ? item.title.trim().slice(0,90) : "", serviceGroup:group,
       technicianId: typeof item.technicianId === "string" && TECHNICIAN.test(item.technicianId) ? item.technicianId : null,
-      showHome: item.showHome === true && homeMediaGroup(group), showAbout: item.showAbout === true, showService: item.showService === true }];
+      // Before this version the admin could not enable brows or lashes for
+      // Home. Include the already-published clips by default; later edits win.
+      showHome: homeMediaEligible(group, item.kind) && (item.showHome === true ||
+        (legacyPlacement && item.showAbout === true && item.kind === "video" && (group === "brows" || group === "lashes"))),
+      showAbout: item.showAbout === true, showService: item.showService === true }];
   });
-  return { revision, items };
+  return { revision, homePlacementVersion: 1, items };
 }
 
 export function publicGalleryMedia(catalog: GalleryMediaCatalog, staff: PublicGalleryTechnician[]): GalleryMedia {
@@ -58,7 +75,7 @@ export function publicGalleryMedia(catalog: GalleryMediaCatalog, staff: PublicGa
     const author = entry.technicianId ? people.get(entry.technicianId) : undefined;
     const item: GalleryWorkItem = { id:entry.id,src:entry.src,kind:entry.kind,poster:entry.poster,title:entry.title,
       serviceGroup:entry.serviceGroup,by:author?.name ?? null,slug:author?.slug ?? null };
-    if (entry.showHome && homeMediaGroup(entry.serviceGroup)) media.home.push(item);
+    if (entry.showHome && homeMediaEligible(entry.serviceGroup, entry.kind)) media.home.push(item);
     if (entry.showAbout) media.about.push(item);
     if (entry.showService) media.services[entry.serviceGroup].push(item);
     if (author) (media.staff[author.slug] ??= []).push(item);
