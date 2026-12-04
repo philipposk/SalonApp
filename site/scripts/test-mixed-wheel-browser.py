@@ -155,6 +155,10 @@ with sync_playwright() as pw:
         expect(page.get_by_role("dialog")).to_have_count(0)
         expect(stage.get_by_role("button", name=re.compile("Fixture hair 1, video"))).not_to_have_attribute("aria-haspopup", "dialog")
 
+        # Nails can be visible and turn while Hair's timed checks run. A fresh
+        # visit checks Nails' opening frame rather than its later position.
+        if width == 1280:
+            visit("/?fx=force")
         nails.locator(".fx-ring").evaluate("(el) => el.scrollIntoView({block:'center', behavior:'instant'})")
         expect(nails.locator("video")).to_have_count(5, timeout=10000)
         assert sorted(nails.locator("video").evaluate_all("vs => vs.map(v => v.getAttribute('src'))")) == [f"/salon/local-viewer-fixtures/nails-{i}.webm" for i in range(5)]
