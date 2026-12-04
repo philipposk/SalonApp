@@ -23,9 +23,9 @@ export function readHomeGalleryRow(data: { home_galleries?: unknown }, kind: Hom
   };
 }
 
-export function homeGalleryLayout(kind: HomeGalleryKind, saved?: GalleryLayout | null, oldNails?: GalleryLayout): GalleryLayout {
-  const setting = saved ?? (kind === "nails" ? oldNails : undefined);
-  return setting === "wheel" || setting === "filmstrip" || setting === "grid" ? setting : kind === "hair" ? "filmstrip" : "wheel";
+export function homeGalleryLayout(saved?: GalleryLayout | null, inherited?: GalleryLayout): GalleryLayout {
+  const setting = saved ?? inherited;
+  return setting === "wheel" || setting === "filmstrip" || setting === "grid" ? setting : "wheel";
 }
 
 export function homeGalleryItems(base: HomeGalleryItem[], row?: HomeGalleryRow): HomeGalleryItem[] {

@@ -21,15 +21,19 @@ export function salonPhotos(): SalonPhoto[] {
   return [...read("manifest.json"), ...read("more/manifest.json", ["work"]), ...read("hair/manifest.json", ["hair"])];
 }
 
-// Reuse a salon asset already on the site's portfolio; do not promote other
-// social-source portraits to the homepage without clearance.
-const APPROVED_HAIR_SEED = "/salon/more/work-DIMYp25szuk-1.jpg";
-const HAIR_NOT_NAILS = new Set([APPROVED_HAIR_SEED, "/salon/work-Dc_qY-rjLRN.jpg"]);
+// The salon's existing archive plus homepage photos explicitly supplied by the owner.
+const APPROVED_ARCHIVE_HAIR = [
+  "/salon/more/work-DIMYp25szuk-1.jpg",
+  "/salon/work-Dc_qY-rjLRN.jpg",
+];
 export function homeGalleryDefaults(staff: Pick<Staff, "name" | "slug" | "gallery">[]) {
-  const found = salonPhotos().some(({ file }) => file === APPROVED_HAIR_SEED);
+  const sources = salonPhotos();
+  const files = new Set(sources.map(({ file }) => file));
+  const uploads = sources.filter(({ file, kind }) => kind === "hair" && file.startsWith("/salon/hair/")).map(({ file }) => file);
+  const knownHair = new Set([...APPROVED_ARCHIVE_HAIR, ...uploads]);
   return {
-    hair: found ? [{ src: APPROVED_HAIR_SEED, by: null, slug: null }] : [],
-    nails: salonWorkPhotos(staff).filter(({ src }) => !HAIR_NOT_NAILS.has(src)),
+    hair: [...new Set([...uploads, ...APPROVED_ARCHIVE_HAIR])].filter((src) => files.has(src)).map((src) => ({ src, by: null, slug: null })),
+    nails: salonWorkPhotos(staff).filter(({ src }) => !knownHair.has(src)),
   };
 }
 
