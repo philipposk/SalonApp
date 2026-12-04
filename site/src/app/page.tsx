@@ -3,6 +3,7 @@ import { getSettings, getStaff } from "@/lib/data";
 import { homeGalleryDefaults } from "@/lib/photos";
 import { homeGalleryItems, homeGalleryLayout, readHomeGalleryRow } from "@/lib/homeGallery";
 import { getGalleryMedia } from "@/lib/galleryMedia";
+import { readHomePresentation } from "@/lib/homePresentation";
 import { WorkGallery } from "@/components/immersive/WorkGallery";
 import { HeroNails } from "@/components/immersive/HeroNails";
 import { LegacyHomeLinks } from "@/components/LegacyHomeLinks";
@@ -24,35 +25,45 @@ export default async function Home({ searchParams }: { searchParams?: { effects?
   const nailsLayout = homeGalleryLayout(nails.layout, settings.gallery_layouts?.home);
   const preview = fxFromQuery(typeof searchParams?.effects === "string" ? searchParams.effects : null);
   const showPreviewNails = preview?.hero_nails === true;
-  return (
-    <div className="salon-home-marble">
-    <section data-hero className="salon-landing" aria-labelledby="salon-home-title">
-      <LegacyHomeLinks />
-      <div className="salon-landing__center">
-        <h1 id="salon-home-title" className="sr-only">{settings.name}</h1>
-        <Link href="/book" className="btn-primary salon-landing__book">
-          {home.book}
-        </Link>
-        {showPreviewNails && <div className="absolute inset-x-0 bottom-6 mx-auto max-w-36"><HeroNails /></div>}
-      </div>
-    </section>
-    {hair.visible && hairWork.length > 0 && (
-      <section id="hair-gallery" className="salon-home-gallery scroll-mt-20" aria-labelledby="salon-home-hair">
+  const presentation = readHomePresentation(settings);
+  const showHair = hair.visible && hairWork.length > 0;
+  const showNails = nails.visible && work.length > 0;
+  const galleryCount = Number(showHair) + Number(showNails);
+  const galleries = {
+    hair: showHair ? (
+      <section id="hair-gallery" className="salon-home-gallery scroll-mt-20" data-home-size={presentation.hairSize} aria-labelledby="salon-home-hair">
         <div className="container-x">
           <h2 id="salon-home-hair" className="sr-only">{hairTitle}</h2>
           <WorkGallery layout={homeGalleryLayout(hair.layout, nailsLayout)} items={hairWork} lang={lang} physicalWheel inlineVideos frontVideoSlots={3}
             alt={hairTitle} by={home.by} />
         </div>
       </section>
-    )}
-    {nails.visible && work.length > 0 && (
-      <section id="gallery" className="salon-home-gallery scroll-mt-20" aria-labelledby="salon-home-work">
+    ) : null,
+    nails: showNails ? (
+      <section id="gallery" className="salon-home-gallery scroll-mt-20" data-home-size={presentation.nailsSize} aria-labelledby="salon-home-work">
         <div className="container-x">
           <h2 id="salon-home-work" className="sr-only">{home.galleryTitle}</h2>
           <WorkGallery layout={nailsLayout} items={work} alt={home.nailsAlt} by={home.by} lang={lang} inlineVideos defaultHref="/about#gallery" />
         </div>
       </section>
-    )}
+    ) : null,
+  };
+  const top = galleries[presentation.top];
+  const bottom = galleries[presentation.top === "hair" ? "nails" : "hair"];
+  const between = presentation.layout === "sandwich";
+  return (
+    <div className="salon-home-marble" data-home-layout={galleryCount ? presentation.layout : "empty"} data-home-galleries={galleryCount}>
+      <LegacyHomeLinks />
+      <h1 id="salon-home-title" className="sr-only">{settings.name}</h1>
+      {between && top}
+      <section data-hero className="salon-landing" aria-labelledby="salon-home-title">
+        <div className="salon-landing__center">
+          <Link href="/book" className="btn-primary salon-landing__book">{home.book}</Link>
+          {showPreviewNails && <div className="absolute inset-x-0 bottom-6 mx-auto max-w-36"><HeroNails /></div>}
+        </div>
+      </section>
+      {!between && top}
+      {bottom}
     </div>
   );
 }
