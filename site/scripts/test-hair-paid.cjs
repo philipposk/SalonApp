@@ -15,6 +15,7 @@ function load(file, deps = {}, env = {}) {
 }
 const gateway = load("lib/hairGateway.ts");
 const models = load("lib/hairPaidProviders.ts", { "./hairGateway": gateway });
+const hairIdentity = load("lib/hairTryOnIdentity.ts");
 const presets = load("lib/tryon.ts");
 const image = "data:image/jpeg;base64," + Buffer.from([255,216,255,192,0,8,8,3,0,2,0,1,255,217]).toString("base64");
 const output = "data:image/jpeg;base64," + Buffer.from([255,216,255,222,10]).toString("base64");
@@ -80,6 +81,7 @@ function fixture(overrides = {}, { noMigration = false, firstResult = { ok: true
       } };
     } }) },
     "@/lib/tryon": presets,
+    "@/lib/hairTryOnIdentity": hairIdentity,
     "@/lib/hairGateway": gateway,
     "@/lib/hairPaidProviders": {
       ...models,

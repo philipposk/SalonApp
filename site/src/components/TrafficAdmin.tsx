@@ -18,6 +18,143 @@ type Traffic = {
 const RANGES = [7, 30, 90, 365];
 const PAGE_NAMES: Record<string, string> = { "/": "Home", "/book": "Book", "/book/manage": "Manage a booking", "/try-on": "Try-on", "/shop": "Shop", "/shop/bag": "Shop bag", "/club": "Club", "/gift": "Gift cards", "/account": "My card", "/terms": "Terms", "/privacy": "Privacy" };
 
+type HairBudget = {
+  armed: boolean;
+  remaining_cents: number;
+  budget_cents: number;
+  alert_cents: number;
+  reserved_cents: number;
+  daily_budget_cents: number;
+  daily_remaining_cents: number;
+  daily_attempt_limit: number;
+  daily_attempts: number;
+  metered_estimate_cents?: number;
+  threshold_reached_at: string | null;
+  anonymous_limit?: number;
+  verified_extra_limit?: number;
+  daily_anonymous_attempts?: number;
+  daily_verified_attempts?: number;
+  quota_six_events_today?: number;
+};
+
+type Limits = { daily: string; lifetime: string; attempts: string; anon: string; email: string };
+const limitInput = (budget: HairBudget): Limits => ({
+  daily: String(budget.daily_budget_cents / 100), lifetime: String(budget.budget_cents / 100),
+  attempts: String(budget.daily_attempt_limit), anon: String(budget.anonymous_limit ?? 3), email: String(budget.verified_extra_limit ?? 3),
+});
+function getHairBudget(data: unknown): HairBudget | null {
+  if (!data || typeof data !== "object") return null;
+  const b = data as HairBudget;
+  return typeof b.armed === "boolean" &&
+    [b.remaining_cents, b.budget_cents, b.alert_cents, b.reserved_cents, b.daily_budget_cents,
+      b.daily_remaining_cents, b.daily_attempt_limit, b.daily_attempts].every(Number.isSafeInteger) ? b : null;
+}
+
+function HairBudgetCard({ lang }: { lang: string }) {
+  const [budget, setBudget] = useState<HairBudget | null>(null);
+  const [draft, setDraft] = useState<Limits | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState<"saved" | "invalid" | "failed" | null>(null);
+  useEffect(() => {
+    const client = sb();
+    if (!client) return;
+    let active = true;
+    const load = async () => {
+      try {
+        const { data, error } = await client.rpc("site_tryon_lifetime_admin_status");
+        const resolved = error ? null : getHairBudget(data);
+        if (active && resolved) setBudget(resolved);
+      } catch {
+        // This card is optional during a staged database rollout.
+      }
+    };
+    void load();
+    const refresh = () => { if (!document.hidden) void load(); };
+    document.addEventListener("visibilitychange", refresh);
+    const interval = window.setInterval(refresh, 60_000);
+    return () => { active = false; clearInterval(interval); document.removeEventListener("visibilitychange", refresh); };
+  }, []);
+  if (!budget) return null;
+  const el = lang === "el";
+  const currency = new Intl.NumberFormat(el ? "el-GR" : "en-GB", { style: "currency", currency: "EUR", maximumFractionDigits: 2 });
+  const amount = (cents: number) => currency.format(cents / 100);
+  const fields: { key: keyof Limits; label: string; max: number; cents?: boolean }[] = [
+    { key: "daily", label: el ? "Όριο ημέρας (€)" : "Daily budget (€)", max: 6, cents: true },
+    { key: "lifetime", label: el ? "Συνολικό όριο (€)" : "Lifetime budget (€)", max: 50, cents: true },
+    { key: "attempts", label: el ? "Απόπειρες ημέρας" : "Daily attempts", max: 60 },
+    { key: "anon", label: el ? "Χωρίς email" : "Without email", max: 3 },
+    { key: "email", label: el ? "Επιπλέον με email" : "Extra with email", max: 3 },
+  ];
+  async function saveLimits() {
+    if (!draft || saving) return;
+    const cents = (value: string) => /^\d+(?:[.,]\d{1,2})?$/.test(value) ? Math.round(Number(value.replace(",", ".")) * 100) : NaN;
+    const count = (value: string) => /^\d+$/.test(value) ? Number(value) : NaN;
+    const [day, life, attempts, anon, extra] = [cents(draft.daily), cents(draft.lifetime), count(draft.attempts), count(draft.anon), count(draft.email)];
+    if (![day, life, attempts, anon, extra].every(Number.isSafeInteger) ||
+      day < 0 || day > 600 || life < 0 || life > 5000 || attempts < 0 || attempts > 60 || anon < 0 || anon > 3 || extra < 0 || extra > 3) {
+      setNotice("invalid"); return;
+    }
+    const client = sb();
+    if (!client) { setNotice("failed"); return; }
+    setSaving(true); setNotice(null);
+    try {
+      const { data, error } = await client.rpc("site_tryon_lifetime_admin_settings", {
+        p_daily_attempt_limit: attempts, p_anonymous_limit: anon, p_verified_extra_limit: extra,
+        p_daily_budget_cents: day, p_lifetime_budget_cents: life,
+      });
+      const saved = error ? null : getHairBudget(data);
+      if (!saved) { setNotice("failed"); return; }
+      setBudget(saved); setDraft(null); setNotice("saved");
+    } catch { setNotice("failed"); }
+    finally { setSaving(false); }
+  }
+  return (
+    <section className="card p-5 text-sm" aria-label={el ? "Προϋπολογισμός κουρέματος AI" : "AI haircut budget"}>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="font-medium">{el ? "Κούρεμα AI" : "AI haircut"}</h2>
+        <span className="tabular-nums text-muted">
+          {budget.armed ? (el ? "Συνολικό όριο" : "Lifetime limit") : (el ? "Συνολικό όριο ανενεργό" : "Lifetime limit not active")}{": "}{amount(budget.budget_cents)}
+        </span>
+      </div>
+      {budget.armed && (
+        <dl className="mt-2 grid grid-cols-2 gap-3 tabular-nums text-muted sm:grid-cols-3">
+          {[
+            [el ? "Διαθέσιμο σήμερα" : "Available today", amount(budget.daily_remaining_cents)],
+            [el ? "Διαθέσιμο συνολικά" : "Available overall", amount(budget.remaining_cents)],
+            [el ? "Σημερινές απόπειρες" : "Attempts today", `${budget.daily_attempts}/${budget.daily_attempt_limit}`],
+            [el ? "Με επιβεβαιωμένο email" : "With verified email", budget.daily_verified_attempts ?? "–"],
+            [el ? "Εξαντλήσεις ορίου σήμερα" : "Full allowances used today", budget.quota_six_events_today ?? "–"],
+            [el ? "Καταγεγραμμένη εκτίμηση" : "Metered estimate", typeof budget.metered_estimate_cents === "number" ? amount(budget.metered_estimate_cents) : "–"],
+          ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd className="font-medium text-ink">{value}</dd></div>)}
+        </dl>
+      )}
+      {budget.armed && budget.threshold_reached_at && <p role="status" className="mt-3 font-medium text-accent">
+        {el ? "Οι δεσμεύσεις έφτασαν το όριο ειδοποίησης" : "Reservations reached the alert threshold"}: {amount(budget.alert_cents)}
+      </p>}
+      {typeof budget.anonymous_limit === "number" && (draft ? (
+        <form className="mt-3 space-y-3" onSubmit={(event) => { event.preventDefault(); void saveLimits(); }}>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {fields.map(({ key, label, max, cents }) => <label key={key} className="text-sm text-muted">
+              <span>{label}</span>
+              <input aria-label={label} inputMode={cents ? "decimal" : "numeric"} maxLength={6} placeholder={String(max)} value={draft[key]}
+                onChange={(event) => setDraft({ ...draft, [key]: event.target.value })} className="field mt-1 w-full" />
+            </label>)}
+          </div>
+          <div className="flex gap-2">
+            <button type="submit" className="btn-primary min-h-11" disabled={saving}>{el ? "Αποθήκευση" : "Save"}</button>
+            <button type="button" className="btn-ghost min-h-11" onClick={() => { setDraft(null); setNotice(null); }} disabled={saving}>{el ? "Άκυρο" : "Cancel"}</button>
+          </div>
+        </form>
+      ) : <button type="button" className="btn-ghost mt-3 min-h-11" onClick={() => { setNotice(null); setDraft(limitInput(budget)); }}>
+        {el ? "Ρύθμιση ορίων" : "Edit limits"}
+      </button>)}
+      {notice && <p role="status" className="mt-2 text-muted">{notice === "saved" ? (el ? "Αποθηκεύτηκαν." : "Saved.")
+        : notice === "invalid" ? (el ? "Έλεγξε τα επιτρεπόμενα όρια." : "Check the allowed limits.")
+        : (el ? "Δεν αποθηκεύτηκαν." : "Could not save.")}</p>}
+    </section>
+  );
+}
+
 export function TrafficAdmin() {
   const a = useA(); const lang = useLang();
   const [days, setDays] = useState(30);
@@ -36,6 +173,7 @@ export function TrafficAdmin() {
 
   return (
     <div className="grid gap-8">
+      <HairBudgetCard lang={lang} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-xl text-sm text-muted">{a("Visits to the website, counted without cookies. Team pages are not counted.")}</p>
         <div className="flex gap-2" role="group" aria-label={a("Period")}>
