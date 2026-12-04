@@ -34,7 +34,7 @@ export default async function Home({ searchParams }: { searchParams?: { effects?
       <section id="hair-gallery" className="salon-home-gallery scroll-mt-20" data-home-size={presentation.hairSize} aria-labelledby="salon-home-hair">
         <div className="container-x">
           <h2 id="salon-home-hair" className="sr-only">{hairTitle}</h2>
-          <WorkGallery layout={homeGalleryLayout(hair.layout, nailsLayout)} items={hairWork} lang={lang} physicalWheel inlineVideos frontVideoSlots={3}
+          <WorkGallery layout={homeGalleryLayout(hair.layout, nailsLayout)} items={hairWork} lang={lang} physicalWheel inlineVideos frontVideoSlots={3} rotationSpeed={presentation.hairRotation}
             alt={hairTitle} by={home.by} />
         </div>
       </section>
@@ -43,7 +43,7 @@ export default async function Home({ searchParams }: { searchParams?: { effects?
       <section id="gallery" className="salon-home-gallery scroll-mt-20" data-home-size={presentation.nailsSize} aria-labelledby="salon-home-work">
         <div className="container-x">
           <h2 id="salon-home-work" className="sr-only">{home.galleryTitle}</h2>
-          <WorkGallery layout={nailsLayout} items={work} alt={home.nailsAlt} by={home.by} lang={lang} inlineVideos defaultHref="/about#gallery" />
+          <WorkGallery layout={nailsLayout} items={work} alt={home.nailsAlt} by={home.by} lang={lang} inlineVideos rotationSpeed={presentation.nailsRotation} defaultHref="/about#gallery" />
         </div>
       </section>
     ) : null,

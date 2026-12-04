@@ -333,3 +333,24 @@ html[data-marble="normal"].fx-gl .salon-home-marble {
   border-radius: 50%;
   background: rgb(var(--accent));
 }
+
+.home-inline-clip::-webkit-media-controls-start-playback-button {
+  display: none !important;
+}
+
+/* No visible homepage gallery toolbar; reveal controls when tabbed into. */
+.home-gallery-controls {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 20;
+  margin: 0;
+  background: rgb(var(--surface));
+}
+.home-gallery-controls:not(:focus-within) {
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
