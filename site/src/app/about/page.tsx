@@ -4,15 +4,16 @@ import { Avatar } from "@/components/Avatar";
 import { staffTitle } from "@/lib/staff-title";
 import { getSettings, getStaff } from "@/lib/data";
 import { getGalleryMedia } from "@/lib/galleryMedia";
-import { visitorDict } from "@/lib/i18n";
+import { salonAboutText, visitorDict } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
 import { salonInspirationByStaff, salonWorkPhotos } from "@/lib/photos";
 import { WorkGallery } from "@/components/immersive/WorkGallery";
 
 export async function generateMetadata() {
   const lang = getLang();
-  const { nav, home } = visitorDict(lang, (await getSettings()).greek_address);
-  return { title: nav.about, description: home.aboutText };
+  const settings = await getSettings();
+  const { nav } = visitorDict(lang, settings.greek_address);
+  return { title: nav.about, description: salonAboutText(lang, settings) };
 }
 
 export default async function AboutPage() {
@@ -20,7 +21,7 @@ export default async function AboutPage() {
   const [settings, staff] = await Promise.all([getSettings(), getStaff()]);
   const media = await getGalleryMedia(settings, staff);
   const { home: h } = visitorDict(lang, settings.greek_address);
-  const about = lang === "el" ? settings.about?.trim() || h.aboutText : h.aboutText;
+  const about = salonAboutText(lang, settings);
   const work = [...(media?.about ?? []), ...salonWorkPhotos(staff)];
   const inspiration = salonInspirationByStaff(staff);
   return (
