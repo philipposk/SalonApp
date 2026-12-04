@@ -4,7 +4,6 @@ import { homeGalleryDefaults } from "@/lib/photos";
 import { homeGalleryItems, homeGalleryLayout, readHomeGalleryRow } from "@/lib/homeGallery";
 import { getGalleryMedia } from "@/lib/galleryMedia";
 import { WorkGallery } from "@/components/immersive/WorkGallery";
-import { ArrowRightIcon } from "@/components/Icons";
 import { HeroNails } from "@/components/immersive/HeroNails";
 import { LegacyHomeLinks } from "@/components/LegacyHomeLinks";
 import { fxFromQuery } from "@/lib/homeFx";
@@ -32,7 +31,7 @@ export default async function Home({ searchParams }: { searchParams?: { effects?
       <div className="salon-landing__center">
         <h1 id="salon-home-title" className="sr-only">{settings.name}</h1>
         <Link href="/book" className="btn-primary salon-landing__book">
-          {home.book}<ArrowRightIcon size={18} />
+          {home.book}
         </Link>
         {showPreviewNails && <div className="absolute inset-x-0 bottom-6 mx-auto max-w-36"><HeroNails /></div>}
       </div>
