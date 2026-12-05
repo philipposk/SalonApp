@@ -10,10 +10,24 @@ def image(w,h,colour="#a87d73"):
     img=Image.new("RGB",(w,h),colour)
     ImageDraw.Draw(img).rectangle([w//4,h//4,w//2,h//2],fill="#8d8a82")
     b=BytesIO();img.save(b,"JPEG");return b.getvalue()
+def swipe_left(ctx,page,target):
+    target.scroll_into_view_if_needed()
+    box=target.bounding_box()
+    x=box["x"]+box["width"]*.85
+    y=box["y"]+min(120,box["height"]*.4)
+    cdp=ctx.new_cdp_session(page)
+    try:
+        cdp.send("Input.dispatchTouchEvent",{"type":"touchStart","touchPoints":[{"x":x,"y":y}]})
+        for i in range(1,11):
+            page.wait_for_timeout(20)
+            cdp.send("Input.dispatchTouchEvent",{"type":"touchMove","touchPoints":[{"x":x-i*box["width"]*.07,"y":y}]})
+        cdp.send("Input.dispatchTouchEvent",{"type":"touchEnd","touchPoints":[]})
+    finally:
+        cdp.detach()
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH"),args=["--no-sandbox"])
     for lang,width,sizes in [("el",393,["4x5"]),("en",1280,["2x3","3x3","3x4","4x5"])]:
-        ctx=browser.new_context(viewport={"width":width,"height":850});ctx.add_cookies([{"name":"lang","value":lang,"url":origin}]);calls=[]
+        ctx=browser.new_context(viewport={"width":width,"height":850},has_touch=lang=="el");ctx.add_cookies([{"name":"lang","value":lang,"url":origin}]);calls=[]
         def intercept(route):
             req=route.request;u=urlparse(req.url)
             if u.scheme in ("blob","data"):return route.continue_()
@@ -35,14 +49,20 @@ with sync_playwright() as pw:
             expect(strip).not_to_be_visible()
             cells=sample.locator("[data-sample-cell]")
             is_hair = name in ("Μαλλιά","Hair")
-            expect(cells).to_have_count(40 if is_hair else 30)
+            expect(cells).to_have_count(60 if is_hair else 30)
             if is_hair:
                 grids=sample.locator("[data-sample-grid]")
                 expect(grids.first).to_have_attribute("aria-hidden","false")
-                sample.get_by_role("button",name="Άντρας" if lang=="el" else "Man",exact=True).click()
+                if lang=="el":swipe_left(ctx,p,sample.locator('[role="region"]'))
+                else:sample.get_by_role("button",name="Man",exact=True).click()
+                expect(grids.nth(1)).to_have_attribute("aria-hidden","false")
+                sample.locator('[role="region"]').focus();p.keyboard.press("ArrowRight")
                 expect(grids.last).to_have_attribute("aria-hidden","false")
-                expect(grids.last.locator("[data-sample-cell]")).to_have_count(20)
-                sample.locator('[role="region"]').focus();p.keyboard.press("ArrowLeft")
+                expect(sample.get_by_role("button",name="Γυναίκα, καστανόξανθα μαλλιά" if lang=="el" else "Woman, bronde hair")).to_have_attribute("aria-pressed","true")
+                for grid in grids.all():
+                    expect(grid.locator("[data-sample-cell]")).to_have_count(20)
+                    expect(grid.locator("[data-sample-cell]").first).to_have_attribute("aria-label","Πριν" if lang=="el" else "Original")
+                p.keyboard.press("Home")
                 expect(grids.first).to_have_attribute("aria-hidden","false")
             else:
                 expect(cells.last).to_have_attribute("aria-label","Τρισδιάστατα λιλά λουλούδια" if lang=="el" else "Lilac 3D flowers")
@@ -64,8 +84,8 @@ with sync_playwright() as pw:
         grid.locator('[data-look-id="pixie"]').click()
         if lang=="en":grid.locator('[data-look-id="butterfly"]').click()
         expect(grid.locator('[data-look-id="pixie"]')).to_have_attribute("aria-pressed","false")
-        other=region.locator('[data-sample-grid]').last
-        expect(other.locator('[data-look-id="pixie"]')).to_have_attribute("aria-pressed","false")
+        for other in region.locator('[data-sample-grid]').all()[1:]:
+            expect(other.locator('[data-look-id="pixie"]')).to_have_attribute("aria-pressed","false")
         assert region.locator("select").count()==0
         region.locator("summary").click()
         consent.check();region.get_by_role("button",name="Δημιουργία δοκιμής" if lang=="el" else "Create my looks").click()
