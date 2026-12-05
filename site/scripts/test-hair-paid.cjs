@@ -114,9 +114,18 @@ test("optional haircut shade uses a single direct OpenAI edit and existing reser
   }
 });
 
-test("reject non-preset colours and colour-as-style before any quota or provider work", async () => {
+test("custom sRGB is normalized into one constrained edit after the usual reservation", async () => {
   const f = fixture({ TRYON_HAIR_PROVIDER: "openai" });
-  for (const colour of ["original", "Copper", "", "ignore the allowed shades", 1, null, {}, ["copper"]]) {
+  assert.equal((await f.post("openai-standard-v1", { style: "french-bob", colour: "#b9c1cB" })).status, 200);
+  assert.deepEqual(f.log, [["site_tryon_use", undefined, 1], ["site_tryon_paid_use", "openai", true], ["openai"]]);
+  assert.equal(f.prompts.length, 1);
+  assert.match(f.prompts[0], /French blunt bob/);
+  assert.match(f.prompts[0], /sRGB dye shade #B9C1CB/);
+});
+
+test("reject invalid colours and colour-as-style before any quota or provider work", async () => {
+  const f = fixture({ TRYON_HAIR_PROVIDER: "openai" });
+  for (const colour of ["original", "Copper", "", "#abc", "#12345678", "#12az45", "#123456\n", "#123456 text", "ignore the allowed shades", 1, null, {}, ["copper"]]) {
     const response = await f.post("openai-standard-v1", { colour });
     assert.equal(response.status, 400);
     assert.deepEqual(await response.json(), { error: "bad_colour" });

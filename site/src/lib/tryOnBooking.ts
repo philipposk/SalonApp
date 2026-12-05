@@ -1,5 +1,5 @@
 import type { Lang } from "./i18n";
-import { artColours, haircutColours, hairStyles, nailArts, nailCharms, nailDesigns, nailLengths, nailShapes } from "./tryon";
+import { artColours, resolveHaircutColour, hairStyles, nailArts, nailCharms, nailDesigns, nailLengths, nailShapes } from "./tryon";
 import { nameOf, tryonDicts } from "./tryonText";
 
 const fields = [nailDesigns, nailShapes, nailLengths, nailArts, nailCharms, artColours] as const;
@@ -40,9 +40,9 @@ export function nailBookingNote(lookId: string | null, lang: Lang): string {
 export function hairBookingNote(lookId: string | null, serviceId: string | null, lang: Lang): string {
   if (!lookId || lookId.length > 40 || !["haircut", "coiffure"].includes(serviceId ?? "")) return "";
   const [cutId, tintId, extra] = lookId.split(".");
-  if (extra !== undefined || ["balayage", "copper", "platinum"].includes(cutId) || (serviceId === "coiffure" && cutId !== "updo")) return "";
+  if (extra !== undefined || ["balayage", "copper", "platinum"].includes(cutId) || (serviceId === "coiffure" && !["updo","ponytail","braided-bun"].includes(cutId))) return "";
   const style = hairStyles.find(({ id }) => id === cutId);
-  const tint = haircutColours.find(({ id }) => id === tintId);
+  const tint = resolveHaircutColour(tintId);
   if (tintId !== undefined && !tint) return "";
   if (!style) return "";
   const prefix = lang === "el" ? "Στυλ από τη δοκιμή μαλλιών" : "Hair try-on look";

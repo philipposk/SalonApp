@@ -38,6 +38,7 @@ export type GalleryLocation = "home" | "about" | "staff";
 export type GalleryLayout = "wheel" | "grid" | "filmstrip";
 
 export type SalonSettings = {
+  hair_grid?: unknown; // Admin-controlled photo haircut comparison sizes; validated on read.
   home_galleries?: unknown;
   home_presentation?: unknown;
   gallery_layouts?: Partial<Record<GalleryLocation, GalleryLayout>>;

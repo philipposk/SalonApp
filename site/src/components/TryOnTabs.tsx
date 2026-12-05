@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { NailTryOn } from "./NailTryOn";
 import { HairTryOn } from "./HairTryOn";
+import type { HairGridSettings } from "@/lib/hairGridSettings";
 import type { tryOnCfg } from "@/lib/types";
 import { CloseIcon, HandIcon, ScissorsIcon } from "./Icons";
 import { useLang, useTryOnT } from "./Lang";
@@ -53,9 +54,9 @@ function StudioExample({ tab, greek }: { tab: Tab; greek: boolean }) {
   </details>;
 }
 
-export function TryOnTabs({ initial, cfg, hairServices, hairMode, liveEnabled }: {
+export function TryOnTabs({ initial, cfg, hairServices, gridSettings }: {
   initial: Tab; cfg: ReturnType<typeof tryOnCfg>; hairServices: string[];
-  hairMode: "style" | "colour" | "live"; liveEnabled: boolean;
+  gridSettings: HairGridSettings;
 }) {
   const [tab, setTab] = useState(initial);
   const [exampleKey, setExampleKey] = useState(0);
@@ -70,6 +71,7 @@ export function TryOnTabs({ initial, cfg, hairServices, hairMode, liveEnabled }:
   useEffect(() => {
     const url = new URL(window.location.href);
     url.searchParams.set("for", tab);
+    url.searchParams.delete("mode");
     history.replaceState(null, "", url);
   }, [tab]);
 
@@ -86,7 +88,7 @@ export function TryOnTabs({ initial, cfg, hairServices, hairMode, liveEnabled }:
     document.body.style.overflow = "hidden";
     closeRef.current?.focus({ preventScroll: true });
     const onEscape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (event.key !== "Escape" || event.defaultPrevented || root.querySelector("dialog[open]")) return;
       const example = root.querySelector<HTMLDetailsElement>("details[open]");
       if (example) { example.open = false; example.querySelector("summary")?.focus(); }
       else router.push("/");
@@ -138,12 +140,12 @@ export function TryOnTabs({ initial, cfg, hairServices, hairMode, liveEnabled }:
         </div>
       </div>
       <div className="mx-auto w-full max-w-6xl px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-3 sm:px-7 sm:pt-5">
-        <StudioExample key={exampleKey} tab={tab} greek={greek} />
+        {tab === "nails" && <StudioExample key={exampleKey} tab={tab} greek={greek} />}
         <div id="try-on-panel-nails" hidden={tab !== "nails"} role="tabpanel" aria-labelledby="try-on-tab-nails">
           <NailTryOn cfg={cfg} visible={tab === "nails"} />
         </div>
         <div id="try-on-panel-hair" hidden={tab !== "hair"} role="tabpanel" aria-labelledby="try-on-tab-hair">
-          <HairTryOn hairServices={hairServices} initialMode={hairMode} liveEnabled={liveEnabled} visible={tab === "hair"} />
+          <HairTryOn hairServices={hairServices} initialSettings={gridSettings} visible={tab === "hair"} />
         </div>
       </div>
     </div>

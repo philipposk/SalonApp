@@ -34,3 +34,12 @@ test("hair note adds only an approved colour to a valid cut", () => {
   assert.match(hairBookingNote("bob.burgundy", "haircut", "el"), /Χρώμα: Βυσσινί$/);
   for (const id of ["bob.", "bob.any", "bob.copper.", "bob.https://example.com/a"]) assert.equal(hairBookingNote(id, "haircut", "en"), "");
 });
+
+test("arbitrary valid sRGB is carried through a URL in either language without accepting free text", () => {
+  const encoded = new URLSearchParams({ hairLook: "french-bob.#c0c0c0" });
+  const look = new URLSearchParams(encoded.toString()).get("hairLook");
+  assert.match(hairBookingNote(look, "haircut", "en"), /Colour: #C0C0C0$/);
+  assert.match(hairBookingNote(look, "haircut", "el"), /Χρώμα: #C0C0C0$/);
+  for (const bad of ["#fff", "C0C0C0", "#12345678", "#123456\n"])
+    assert.equal(hairBookingNote("bob." + bad, "haircut", "en"), "");
+});
