@@ -20,6 +20,7 @@ import { BookingNote } from "./BookingNote";
 import { StaffGalleryFields, StaffPortraitFields, useStaffMedia } from "./StaffMediaEditor";
 import { StaffSocialFields, useStaffSocialEditor } from "./StaffSocialEditor";
 import { HairGridAdmin } from "./HairGridAdmin";
+import { HairArchiveAdmin } from "./HairArchiveAdmin";
 import { GalleryLayoutAdmin } from "./GalleryLayoutAdmin";
 import { HomeGalleryAdmin, type HomeGalleryBases } from "./HomeGalleryAdmin";
 import { GalleryMediaAdmin } from "./GalleryMediaAdmin";
@@ -718,6 +719,7 @@ function SalonAdmin() {
         </select>
       </L>
       <HairGridAdmin initial={s.hair_grid} />
+      <HairArchiveAdmin />
       <fieldset className="grid gap-4 rounded-xl border border-line p-4 text-sm">
         <legend className="px-1 font-medium">{a("Legal details (shown on the Terms and Privacy pages)")}</legend>
         <p className="text-muted">{a("Fill these in as they appear on your receipts. Empty lines are left out of the pages.")}</p>

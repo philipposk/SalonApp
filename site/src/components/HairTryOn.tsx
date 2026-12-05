@@ -7,6 +7,7 @@ import { haircutColours, resolveHaircutColour } from "@/lib/tryon";
 import { defaultLooks, validLooks, gridLook, layout, tileRect, type GridLook } from "@/lib/hairGrid";
 import { parseHairGridSettings, type HairGridSettings, type HairGridSize } from "@/lib/hairGridSettings";
 import { HairSamplePicker } from "./HairSamplePicker";
+import { HairArchiveControls, type ArchiveReceipt } from "./HairArchiveControls";
 import { loadImage } from "./PhotoPicker";
 import { CameraIcon, CloseIcon } from "./Icons";
 import { useLang, useTryOnT } from "./Lang";
@@ -20,7 +21,8 @@ async function hairHeaders() {
   if (token) headers.Authorization="Bearer "+token;
   return headers;
 }
-type Info = {enabled:boolean;left:number;policy?:string;settings?:HairGridSettings};
+const ARCHIVE_POLICY="salon-grid-archive-v1";
+type Info = {enabled:boolean;left:number;policy?:string;archivePolicy?:string;settings?:HairGridSettings};
 type Board = { image:string; size:HairGridSize; looks:GridLook[]; colour:string; key:string };
 type Detail = {src:string;name:string;id?:GridLook;colour:string;index?:number};
 const strings = {
@@ -68,6 +70,7 @@ export function HairTryOn({hairServices,visible,initialSettings}:{hairServices:s
   const [looks,setLooks]=useState<GridLook[]>(()=>defaultLooks(initialSettings.defaultSize));
   const [info,setInfo]=useState<Info|null>(null), [revision,refresh]=useState(0);
   const [photo,setPhoto]=useState(""), [colour,setColour]=useState(""), [custom,setCustom]=useState("#C0C0C0");
+  const [keepCopy,setKeepCopy]=useState(false), [receipt,setReceipt]=useState<ArchiveReceipt|null>(null), [archiveStatus,setArchiveStatus]=useState("");
   const [consent,setConsent]=useState(false), [busy,setBusy]=useState(false),[error,setError]=useState("");
   const [boards,setBoards]=useState<Board[]>([]), [detail,setDetail]=useState<Detail|null>(null);
   const input=useRef<HTMLInputElement>(null), dialog=useRef<HTMLDialogElement>(null), rendered=useRef<HTMLImageElement>(null);
@@ -77,13 +80,13 @@ export function HairTryOn({hairServices,visible,initialSettings}:{hairServices:s
   const colourName=shade ? (el?shade.nameEl:shade.name):c.original;
   const consentText=consentFor(info?.policy,el);
   const label=(id:GridLook)=>nameOf(t,"hair:"+id,gridLook(id).name);
-  function chooseSize(s:HairGridSize){ setSize(s);setLooks(defaultLooks(s));setConsent(false);setError(""); }
-  function chooseColour(v:string){setColour(v);setConsent(false);setError("");}
+  function chooseSize(s:HairGridSize){ setSize(s);setLooks(defaultLooks(s));setConsent(false);setKeepCopy(false);setError(""); }
+  function chooseColour(v:string){setColour(v);setConsent(false);setKeepCopy(false);setError("");}
   const readyLooks=validLooks(size,looks);
   function toggleLook(id:GridLook) {
     if(busy)return;
     setLooks(old=>old.includes(id)?old.filter(x=>x!==id):old.length<layout(size).lookCount?[...old,id]:old);
-    setConsent(false);setError("");
+    setConsent(false);setKeepCopy(false);setError("");
   }
   useEffect(()=>{
     if(!visible) return;
@@ -96,7 +99,7 @@ export function HairTryOn({hairServices,visible,initialSettings}:{hairServices:s
       if(!value.enabled || !policy || !consentFor(value.policy,el) || !Number.isInteger(value.left) || value.left<0)
         {setInfo({enabled:false,left:0});setConsent(false);return;}
       setSettings(policy);setSize(s=>{ if(policy.sizes.includes(s)) return s; return policy.defaultSize; });
-      setInfo(value);setConsent(false);
+      setInfo(value);setConsent(false);setKeepCopy(false);
     }).catch(()=>{if(!controller.signal.aborted){setInfo({enabled:false,left:0});setConsent(false);}});
     return ()=>controller.abort();
   },[visible,revision,el]);
@@ -106,17 +109,18 @@ export function HairTryOn({hairServices,visible,initialSettings}:{hairServices:s
   const accessible=info?.enabled && !!consentText;
   async function onFile(file:File){
     if(inFlight.current)return;
-    const ticket=++generation.current;setConsent(false);setBoards([]);setError("");setPhoto("");
+    const ticket=++generation.current;setConsent(false);setKeepCopy(false);setArchiveStatus("");setBoards([]);setError("");setPhoto("");
     try{const img=await loadImage(file,768);if(Math.min(img.width,img.height)<64)throw new Error();
       if(ticket===generation.current)setPhoto(img.toDataURL("image/jpeg",.88));}
     catch{if(ticket===generation.current)setError(c.invalid);}
   }
   async function run(){
     if(!visible || !readyLooks || !photo || !accessible || !consent || !info?.left || board || inFlight.current)return;
-    inFlight.current=true;const ticket=generation.current;setBusy(true);setError("");setConsent(false);
+    inFlight.current=true;const ticket=generation.current;setBusy(true);setError("");setArchiveStatus("");setConsent(false);
+    const saving=keepCopy&&info.archivePolicy===ARCHIVE_POLICY;setKeepCopy(false);
     try{
       const response=await fetch(endpoint,{method:"POST",headers:{...await hairHeaders(),"content-type":"application/json"},
-        body:JSON.stringify({kind:"hair-grid",size,looks,image:photo,...(colour?{colour}:{}),consent:true,policy:info.policy})});
+        body:JSON.stringify({kind:"hair-grid",size,looks,image:photo,...(colour?{colour}:{}),consent:true,policy:info.policy,...(saving?{archiveConsent:true,archivePolicy:ARCHIVE_POLICY}:{})})});
       const result=await response.json();
       if(ticket!==generation.current)return;
       if(Number.isInteger(result.left) && result.left>=0) setInfo(v=>v?{...v,left:result.left}:null);
@@ -124,6 +128,11 @@ export function HairTryOn({hairServices,visible,initialSettings}:{hairServices:s
         if(result.error==="consent_required"||result.error==="grid_changed"||result.error==="refresh"){setError(c.changed);refresh(n=>n+1);}
         else setError(result.error==="grid_mismatch"?c.mismatch:response.status===429?c.limit:c.failed);
         return;
+      }
+      if(saving){
+        const a=result.archive;
+        if(a?.ref&&a?.deletionToken)setReceipt({ref:a.ref,deletionToken:a.deletionToken,expiresAt:a.expiresAt});
+        setArchiveStatus(a?.saved?(el?"Το Emily κράτησε αντίγραφο.":"Emily kept a copy."):(el?"Η αποθήκευση δεν επιβεβαιώθηκε.":"The salon copy wasn’t confirmed."));
       }
       if(result.size!==size || JSON.stringify(result.looks)!==JSON.stringify(looks) || typeof result.image!=="string" || !result.image.startsWith("data:image/jpeg;base64,"))throw new Error();
       const img=new Image();img.src=result.image;await img.decode();
@@ -185,6 +194,12 @@ export function HairTryOn({hairServices,visible,initialSettings}:{hairServices:s
     {accessible && photo && !board && !!info?.left && <label className="mx-auto flex max-w-lg items-start gap-2 text-xs text-muted">
       <input type="checkbox" className="mt-1 accent-accent" disabled={busy} checked={consent} onChange={e=>setConsent(e.currentTarget.checked)}/>
       <span>{consentText} <Link href="/privacy" className="underline">{c.privacy}</Link></span></label>}
+    {accessible && photo && !board && !!info?.left && info?.archivePolicy===ARCHIVE_POLICY && <label className="mx-auto flex max-w-lg items-start gap-2 text-xs text-muted">
+      <input type="checkbox" className="mt-1 accent-accent" disabled={busy} checked={keepCopy} onChange={e=>setKeepCopy(e.currentTarget.checked)}/>
+      <span>{el?"18+ · Κράτησε τη δοκιμή μου στο Emily για 30 μέρες.":"18+ · Keep my result at Emily for 30 days."}</span>
+    </label>}
+    {archiveStatus&&<p role="status" className="text-center text-xs text-muted">{archiveStatus}</p>}
+    <HairArchiveControls receipt={receipt}/>
     {accessible && !board && (info?.left || busy ? <div className="text-center"><button type="button" className="btn-primary disabled:opacity-50" onClick={()=>void run()} disabled={!photo||!consent||!readyLooks||busy}>{busy?c.making:c.generate}</button></div>
       : <div className="text-center text-sm"><p role="status">{c.limit}</p><button type="button" className="btn-ghost" onClick={()=>refresh(n=>n+1)}>{c.tryAgain}</button></div>)}
     {error && <p role="alert" className="text-center text-sm text-accent">{error}</p>}
