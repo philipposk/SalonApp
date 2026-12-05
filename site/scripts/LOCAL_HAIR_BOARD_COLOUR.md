@@ -1,0 +1,9 @@
+# Local hair colour for Emily's haircut sheets
+
+The shade bar in the expanded example and the generated result is independent of the existing haircut request. There is no new endpoint, photo storage, or photo/description export. Changing shades only reads same-origin public model/assets if preparation needs them. Use no model until a shade is selected.
+
+Samples load a versioned precomputed confidence-lightness pack keyed by the exact published source sheet; all four sheets are the same bytes as the Forme assets. These are sample-only masks; no customer's result appears in an asset. Missing/outdated packs fall back to the same lazy browser pipeline used for dynamic results. The unselected cells, grid separators and any authentic first cell are copied verbatim; source and captions are not reconstructed or relabelled. Existing 2×3, 3×3 and 3×4 boards do not have an authentic embedded first cell, and continue treating all their populated cells as generated styles.
+
+For generated portraits, prepare the V3 profile-aware hair matte once per populated cell and retain it in a stage-local cache. Mobile can pause between processing tiles and changing scenes or shades cancels stale work. Model resolution is not final output resolution. This algorithm approximates colour, not haircut shapes or salon dye results. Clear foreground strands may render better than backlit or blended flyaways. It has not been validated on a physical iPhone.
+
+Run `node scripts/test-hair-grid.cjs`, `node scripts/test-hair-grid-admin.cjs`, `npx tsc --noEmit`, and `CHROMIUM_PATH=/path/to/chromium EXPECT_PACK=1 python scripts/test-local-hair-board-browser.py http://127.0.0.1:4217` with the local Next server running. The browser test uses a stubbed initial haircut response and a real local WASM model for the generated board, checks that the original first cell is bit-identical in both paths, and checks that shade changes do not produce a second POST.
