@@ -21,7 +21,7 @@ const SEG = 640; // model input
 const SLOTS = 15; // 10 tracked fingers + up to 5 untracked nails in a photo
 const FINISH: Record<NailFinish, number> = { gloss: 0, matte: 1, chrome: 2, glitter: 3, french: 4, ombre: 5, cateye: 6 };
 const ART: Record<NailArt, number> = { none: 0, french: 1, dots: 2, hearts: 3, lines: 4, flowers: 5, stars: 6 };
-const CHARM: Record<NailCharm, number> = { none: 0, gems: 1, pearls: 2, drops: 3 };
+const CHARM: Record<NailCharm, number> = { none: 0, gems: 1, pearls: 2, drops: 3, bows: 4, "raised-flower": 5, "lilac-flower": 6, shell: 7 };
 // a typical nail plate's width per finger (cm), thumb first: turns "cm of added length" into pixels
 const NAIL_CM = [1.55, 1.3, 1.35, 1.25, 1.05];
 // second moments -> half extents for the outline the shader draws (measured on that outline)
@@ -173,6 +173,64 @@ float daisy(vec2 q, float R, out float core){
   return (length(e)-1.0)*0.25*R;
 }
 float spark(vec2 q, float R){ float v = sqrt(abs(q.x))+sqrt(abs(q.y)); return (v*v-R)*0.5; }
+// Relief in the nail's local frame: x along the nail; y across. This is shared
+// by still and live scenes; no image sprites float independently of tracking.
+float gelOval(vec2 p, vec2 r){
+  vec2 q=p/r;
+  return sqrt(clamp(1.0-dot(q,q),0.0,1.0));
+}
+float gelRelief(vec2 q, int kind, float footprint){
+  if (kind == 4) {
+    vec2 side=vec2(q.x,abs(q.y));
+    vec2 wings=side-vec2(0.17,0.45);
+    wings.x+=wings.y*0.32;
+    float loop=gelOval(wings,vec2(0.36,0.49));
+    float inner=gelOval(wings-vec2(0.03,0.08),vec2(0.23,0.29));
+    vec2 ribbon=vec2(side.x+0.40,side.y-0.27+(side.x+0.40)*0.58);
+    float tail=gelOval(ribbon,vec2(0.49,0.205))*(1.0-0.68*gelOval(ribbon+vec2(0.38,0.0),vec2(0.13,0.055)));
+    float knot=gelOval(q-vec2(0.045,0.0),vec2(0.28,0.25));
+    return max(0.77*loop*(1.0-0.56*inner),max(0.58*tail,0.98*knot));
+  }
+  if (kind == 5 || kind == 6) {
+    float a=atan(q.y,q.x)+0.4;
+    float spoke=mod(a+0.6283185,1.2566371)-0.6283185,r=length(q);
+    vec2 petal=vec2(cos(spoke)*r-0.47,sin(spoke)*r);
+    return max(0.72*gelOval(petal,vec2(0.43,0.28)),0.91*gelOval(q,vec2(0.23)));
+  }
+  // Shell fan stops at the hinge; use wide rays with a gently scalloped lip.
+  vec2 p=q-vec2(-0.62,0.0);
+  if(p.x <= 0.001)return 0.0;
+  float ray=atan(p.y,p.x),r=length(p);
+  float broad=1.0-smoothstep(0.76,1.08,abs(ray));
+  float slow=1.0-smoothstep(0.07,0.29,footprint);
+  float limit=1.37+0.064*cos(ray*14.5)*slow;
+  float fade=max(0.12,footprint*0.8);
+  float fan=smoothstep(0.07,0.27,r)*broad*(1.0-smoothstep(limit-fade,limit,r));
+  float ribs=0.5+0.5*cos(ray*14.5);
+  return fan*(0.54+0.22*ribs*slow*smoothstep(0.22,0.65,r));
+}
+vec3 paintRelief(vec3 rgb,vec2 q,int kind,vec2 light,float sceneE,float rimAA){
+  if(dot(q,q)>1.65)return rgb;
+  float h=gelRelief(q,kind,rimAA);
+  float ao=gelRelief(q+light*0.18,kind,rimAA);
+  rgb*=1.0-min(0.22,0.38*ao)*(1.0-smoothstep(0.0,0.16,h));
+  if(h<=0.0)return rgb;
+  float e=max(0.018,min(0.080,rimAA*0.34));
+  vec2 slope=vec2(gelRelief(q+vec2(e,0.),kind,rimAA)-gelRelief(q-vec2(e,0.),kind,rimAA),
+                  gelRelief(q+vec2(0.,e),kind,rimAA)-gelRelief(q-vec2(0.,e),kind,rimAA))/(2.0*e);
+  vec3 norm=normalize(vec3(-(kind==7?0.17:0.34)*slope,1.0));
+  vec3 lf=normalize(vec3(light*0.54,0.84));
+  float diffuse=max(0.0,dot(norm,lf));
+  float highlight=pow(max(0.0,dot(reflect(-lf,norm),vec3(0.,0.,1.))),20.0);
+  vec3 gel=kind==4?vec3(0.95,0.73,0.81):kind==5?vec3(0.94,0.60,0.70):
+           kind==6?vec3(0.77,0.65,0.90):mix(rgb,vec3(0.96,0.88,0.74),0.61);
+  if(kind==4)gel=mix(gel,vec3(0.99,0.80,0.87),0.50*gelOval(q-vec2(0.04,0.0),vec2(0.26,0.22)));
+  if(kind==5 || kind==6)gel=mix(gel,vec3(0.98,0.78,0.42),1.0-smoothstep(0.13,0.23,length(q)));
+  float mask=smoothstep(0.0,0.22+rimAA*0.14,h)*(kind==7?0.80:0.98);
+  vec3 tint=gel*(0.45+0.55*diffuse)*sceneE + vec3(1.,0.985,0.962)*highlight*0.48*sceneE;
+  return mix(rgb,tint,mask);
+}
+
 
 // Hand retouch: edge-keeping blur on skin, a more even tone and a touch of light.
 vec3 retouch(vec3 src, out float skinK){
@@ -347,7 +405,11 @@ void main(){
     if (N.z > 0.5 && uCharm > 0) {
       // little 3D pieces on top of the lacquer, lit from the same side
       vec2 l2 = normalize(vec2(Ll.y, Ll.x)+1e-4);
-      for (int j = 0; j < 4; j++) {
+      if (uCharm >= 4) {
+        float rad = min(0.76,T*0.37);
+        vec2 q = (p-vec2(T*(uCharm==7?0.63:0.57),0.0))/max(0.01,rad);
+        rgb = paintRelief(rgb,q,uCharm,l2,E,aa/max(rad,0.01));
+      } else for (int j = 0; j < 4; j++) {
         vec3 g3; // centre (along, across), radius
         if (uCharm == 1) { if (j > 2) break; g3 = j == 0 ? vec3(0.46,0.,0.19) : vec3(0.38, j == 1 ? -0.4 : 0.4, 0.12); }
         else if (uCharm == 2) { if (j > 2) break; g3 = vec3(T*(0.28+0.22*float(j)), 0., 0.16); }

@@ -65,13 +65,15 @@ export const nailLengths: { id: NailLength; name: string; cm: number }[] = [
 ];
 
 export type NailArt = "none" | "french" | "dots" | "hearts" | "lines" | "flowers" | "stars";
-export type NailCharm = "none" | "gems" | "pearls" | "drops";
+export type NailCharm = "none" | "gems" | "pearls" | "drops" | "bows" | "raised-flower" | "lilac-flower" | "shell";
 export const nailArts: { id: NailArt; name: string }[] = [
   { id: "none", name: "None" }, { id: "french", name: "French tip" }, { id: "dots", name: "Dots" }, { id: "hearts", name: "Hearts" },
   { id: "lines", name: "Lines" }, { id: "flowers", name: "Flowers" }, { id: "stars", name: "Stars" },
 ];
 export const nailCharms: { id: NailCharm; name: string }[] = [
   { id: "none", name: "None" }, { id: "gems", name: "Crystals" }, { id: "pearls", name: "Pearls" }, { id: "drops", name: "Dew drops" },
+  { id: "bows", name: "Raised bows" }, { id: "raised-flower", name: "Raised pink flowers" },
+  { id: "lilac-flower", name: "Raised lilac flowers" }, { id: "shell", name: "Shell ridges" },
 ];
 export const artColours: { id: string; name: string; hex: string }[] = [
   { id: "white", name: "White", hex: "#fbfaf7" }, { id: "black", name: "Black", hex: "#17161a" }, { id: "gold", name: "Gold", hex: "#d9b25c" },
