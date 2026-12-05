@@ -6,7 +6,7 @@ const fields = [nailDesigns, nailShapes, nailLengths, nailArts, nailCharms, artC
 const namespaces = ["", "shape", "length", "art", "charm", "colour"] as const;
 type Look = { design: string; shape: string; length: string; art: string; charm: string; artColour: string; accent: boolean };
 
-// This link carries only catalog IDs, never a photo, a note, or contact details.
+// This link carries only catalog IDs and an optional RGB shade, never a photo or contact details.
 export function nailBookingHref(serviceId: string, look: Look) {
   const lookId = [look.design, look.shape, look.length, look.art, look.charm, look.artColour, look.accent ? "ring" : "all"].join(".");
   return "/book?" + new URLSearchParams({ service: serviceId, nailLook: lookId }).toString();
@@ -16,7 +16,10 @@ export function nailBookingNote(lookId: string | null, lang: Lang): string {
   if (!lookId || lookId.length > 150) return "";
   const parts = lookId.split(".");
   if (parts.length !== 7 || !["all", "ring"].includes(parts[6])) return "";
-  const picked = fields.map((items, i) => items.find((item) => item.id === parts[i]));
+  const customBase = /^custom-([a-f0-9]{6})$/i.exec(parts[0]);
+  const picked = fields.map((items, i) => i === 0 && customBase
+    ? { id: "custom", name: `${lang === "el" ? "Δικό σου χρώμα" : "Custom colour"} #${customBase[1].toUpperCase()}` }
+    : items.find((item) => item.id === parts[i]));
   if (!picked.every((x) => x !== undefined)) return "";
 
   const labels = lang === "el"
