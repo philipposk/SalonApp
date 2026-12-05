@@ -19,6 +19,7 @@ import { Avatar } from "./Avatar";
 import { BookingNote } from "./BookingNote";
 import { StaffGalleryFields, StaffPortraitFields, useStaffMedia } from "./StaffMediaEditor";
 import { StaffSocialFields, useStaffSocialEditor } from "./StaffSocialEditor";
+import { HairGridAdmin } from "./HairGridAdmin";
 import { GalleryLayoutAdmin } from "./GalleryLayoutAdmin";
 import { HomeGalleryAdmin, type HomeGalleryBases } from "./HomeGalleryAdmin";
 import { GalleryMediaAdmin } from "./GalleryMediaAdmin";
@@ -716,13 +717,7 @@ function SalonAdmin() {
           <option value="plural">{a("Plural (Κλείστε ραντεβού)")}</option>
         </select>
       </L>
-      <label className="flex items-start gap-3 rounded-xl border border-line p-4 text-sm">
-        <input type="checkbox" className="mt-1" checked={s.hair_live_preview === true} onChange={(e) => {
-          setS({ ...s, hair_live_preview: e.target.checked }); setSaved(false);
-        }} />
-        <span><span className="font-medium">{a("Live hair try-on (experimental)")}</span><br />
-          <span className="text-muted">{a("Show the live camera hair preview to visitors. Photo-based haircuts and nail try-on are unchanged.")}</span></span>
-      </label>
+      <HairGridAdmin initial={s.hair_grid} />
       <fieldset className="grid gap-4 rounded-xl border border-line p-4 text-sm">
         <legend className="px-1 font-medium">{a("Legal details (shown on the Terms and Privacy pages)")}</legend>
         <p className="text-muted">{a("Fill these in as they appear on your receipts. Empty lines are left out of the pages.")}</p>
@@ -794,7 +789,7 @@ function SalonAdmin() {
         setSaveErr("");
         // Other tabs own these settings; don't spread stale values from when
         // Salon Info was opened even when the publication CAS retries.
-        const { gallery_layouts: _galleryLayouts, home_galleries: _homeGalleries, home_presentation: _homePresentation, gallery_media: _galleryMedia, themes: _themes, home_fx: _effects, club: _club,
+        const { hair_grid: _hairGrid, gallery_layouts: _galleryLayouts, home_galleries: _homeGalleries, home_presentation: _homePresentation, gallery_media: _galleryMedia, themes: _themes, home_fx: _effects, club: _club,
           about: _legacyAbout, about_el: _aboutEl, about_en: _aboutEn, ...formValues } = s as Partial<SalonSettings> & { gallery_media?: unknown };
         const descriptionPatch = dirtyAbout.current;
         try {
