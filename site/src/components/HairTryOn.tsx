@@ -23,13 +23,13 @@ type Info = {enabled:boolean;left:number;policy?:string;settings?:HairGridSettin
 type Board = { image:string; size:HairGridSize; looks:GridLook[]; colour:string; key:string };
 type Detail = {src:string;name:string;id?:GridLook;colour:string;index?:number};
 const strings = {
-  en:{example:"Example · Silver",exampleAlt:"A synthetic model wearing twelve silver hairstyles, in three columns and four rows.", title:"Hair looks",
+  en:{title:"Hair looks",
     checking:"Checking availability…", off:"Personal previews are unavailable right now.", limit:"You’ve used today’s free preview, or your network is at its limit.",
     photo:"Add photo",newPhoto:"Change photo",colour:"Colour",original:"My colour",custom:"Custom colour", size:"Grid size",looks:"Choose hairstyles",
     generate:"Create my looks",making:"Creating your looks…", close:"Close", save:"Save",book:"Book this look", pick:"Enlarge look", privacy:"Privacy",
     invalid:"That photo could not be opened.", failed:"Your preview couldn’t be made. No automatic retry was sent.",
     mismatch:"The image didn’t fit the grid, so we haven’t labelled any of the looks. No second request was sent.", changed:"Options changed. Review them before trying again.", tryAgain:"Check again"},
-  el:{example:"Δείγμα · Ασημί",exampleAlt:"Συνθετικό μοντέλο με δώδεκα ασημί κουρέματα, σε τρεις στήλες και τέσσερις σειρές.",title:"Κουρέματα",
+  el:{title:"Κουρέματα",
     checking:"Έλεγχος διαθεσιμότητας…", off:"Η προσωπική δοκιμή δεν είναι διαθέσιμη τώρα.",limit:"Η δωρεάν δοκιμή σου έγινε ή το δίκτυό σου έφτασε το όριο.",
     photo:"Προσθήκη φωτογραφίας",newPhoto:"Αλλαγή φωτογραφίας",colour:"Χρώμα",original:"Το χρώμα μου",custom:"Άλλη απόχρωση",size:"Μέγεθος πλέγματος",looks:"Επιλογή κουρεμάτων",
     generate:"Δημιουργία δοκιμής",making:"Ετοιμάζουμε τη δοκιμή…",close:"Κλείσιμο",save:"Αποθήκευση",book:"Ραντεβού με αυτό το στυλ",pick:"Μεγέθυνση",privacy:"Απόρρητο",
@@ -123,10 +123,6 @@ export function HairTryOn({hairServices,visible,initialSettings}:{hairServices:s
   const updo=detail?.id==="ponytail"||detail?.id==="braided-bun";
   const service=updo && hairServices.includes("coiffure")?"coiffure":hairServices.includes("haircut")?"haircut":null;
   return <section aria-label={c.title} data-hair-grid className="mx-auto max-w-2xl space-y-4 pb-6">
-    {!board && <button type="button" aria-label={c.example} onClick={()=>setDetail({src:"/studio-hair-grid-silver.webp",name:c.example,colour:""})}
-      className="mx-auto flex min-h-11 items-center gap-2 rounded-full border border-line bg-surface px-2 pr-4 text-sm">
-      <img src="/studio-hair-grid-silver.webp" width="36" height="42" alt="" className="h-10 w-9 rounded-lg object-cover" />{c.example}<span aria-hidden>↗</span>
-    </button>}
     {board && <div className="relative mx-auto max-w-md overflow-hidden rounded-2xl bg-soft">
       <img ref={rendered} src={board.image} width={layout(size).width} height={layout(size).height} alt={c.title} className="block h-auto w-full"/>
       <div className="absolute inset-0 grid" style={{gridTemplateColumns:`repeat(${layout(size).cols},1fr)`,gridTemplateRows:`repeat(${layout(size).rows},1fr)`}}>
@@ -179,7 +175,7 @@ export function HairTryOn({hairServices,visible,initialSettings}:{hairServices:s
       aria-label={detail?.name??c.title} className="m-auto max-h-[92dvh] w-[min(94vw,33rem)] rounded-2xl bg-bg p-3 text-ink backdrop:bg-black/65">
       {detail && <><div className="flex items-center justify-between gap-2 pb-2"><span className="font-medium">{detail.name}</span>
         <button type="button" autoFocus aria-label={c.close} className="grid size-11 place-items-center rounded-full" onClick={()=>setDetail(null)}><CloseIcon size={20}/></button></div>
-        <img src={detail.src} alt={detail.id?detail.name:c.exampleAlt} className="mx-auto block max-h-[65dvh] max-w-full rounded-xl object-contain"/>
+        <img src={detail.src} alt={detail.name} className="mx-auto block max-h-[65dvh] max-w-full rounded-xl object-contain"/>
         {detail.id && <div className="mt-3 flex flex-wrap justify-center gap-2">
           <a className="btn-ghost" download={`emily-${detail.id}.jpg`} href={detail.src}>{c.save}</a>
           {service && <Link className="btn-primary" href={"/book?"+new URLSearchParams({service,hairLook:detail.id+(detail.colour?"."+detail.colour:"")})}>{c.book}</Link>}
