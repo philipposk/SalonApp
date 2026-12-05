@@ -45,9 +45,11 @@ with sync_playwright() as pw:
             board="data:image/jpeg;base64,"+base64.b64encode(image(1024,1024 if size=="3x3" else 1536)).decode()
             return route.fulfill(json={"size":size,"looks":[request_id(l) for l in data["looks"]],"image":board,"left":1})
         ctx.route("**/*",intercept);p=ctx.new_page();p.goto(origin+"/try-on?for=hair&mode=colour",wait_until="domcontentloaded",timeout=90000)
+        expect(p.locator("[data-hair-grid] input[type=file]")).to_be_enabled(timeout=40000)
         sample=p.locator("[data-studio-example]")
         for name in (("Μαλλιά","Νύχια","Μαλλιά") if lang=="el" else ("Hair","Nails","Hair")):
-            p.get_by_role("tab",name=name,exact=True).click()
+            tab=p.get_by_role("tab",name=name,exact=True);tab.click()
+            expect(tab).to_have_attribute("aria-selected","true")
             strip=sample.locator("[data-studio-thumbnails]")
             expect(strip).to_be_visible()
             assert strip.locator("svg").count()==0 and strip.inner_text().strip()==""
@@ -96,7 +98,7 @@ with sync_playwright() as pw:
                 nail=p.locator("#try-on-panel-nails")
                 nail.locator("[data-nail-custom-colour]").fill("#3d95a2")
                 expect(nail.locator("[data-nails]")).to_have_attribute("aria-label",re.compile("#3D95A2"))
-        region=p.locator("[data-hair-grid]");picker=region.locator("input[type=color]");expect(picker).to_be_visible(timeout=45000)
+        region=p.locator("[data-hair-grid]");picker=region.locator("input[type=color]:visible");expect(picker).to_be_visible(timeout=45000)
         expect(region.locator("input[type=file]")).to_be_enabled(timeout=30000)
         if len(sizes)==1: assert region.get_by_role("button",name="4 × 5",exact=True).count()==0
         else: region.get_by_role("button",name="2 × 3",exact=True).click()
