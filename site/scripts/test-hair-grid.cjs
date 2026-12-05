@@ -12,16 +12,17 @@ const grid=load("lib/hairGrid.ts",{"./tryon":catalog});
 const raster=load("lib/hairGridRaster.ts",{"./hairGrid":grid}),gw=load("lib/hairGateway.ts");
 const provider=load("lib/hairPaidProviders.ts",{"./hairGateway":gw});
 const prefix="data:image/jpeg;base64,", sheets={};
-function board(size){
-  if(sheets[size])return sheets[size];
+function board(size,used=grid.layout(size).count){
+  const key=size+":"+used;
+  if(sheets[key])return sheets[key];
   const bytes=raster.gridGuide(size),pixels=jpeg.decode(bytes);
-  const {width,count}=grid.layout(size);for(let i=0;i<count;i++){
+  const {width}=grid.layout(size);for(let i=0;i<used;i++){
     const r=grid.tileRect(size,i);
     for(let y=r.y;y<r.y+r.h;y++)for(let x=r.x;x<r.x+r.w;x++){
       const n=(y*width+x)*4;pixels.data[n]=(x+i*23)%235;pixels.data[n+1]=(y+i*37)%201;pixels.data[n+2]=(x+y+i*11)%197;
     }
   }
-  return sheets[size]=prefix+jpeg.encode(pixels,78).data.toString("base64");
+  return sheets[key]=prefix+jpeg.encode(pixels,78).data.toString("base64");
 }
 const photo=prefix+jpeg.encode({width:96,height:96,data:Buffer.alloc(96*96*4,160)}).data.toString("base64");
 function scenario(opts={}){
@@ -119,4 +120,36 @@ test("verified admins bypass visitor counters; staff and forged tokens do not",a
     assert.equal((await f.post({admin:true})).status,auth==="admin"?200:429);
     assert.equal(f.events.filter(e=>e.name).length===0,auth==="admin");
   }
+});
+
+test("4×5 maps the unchanged original and 19 unique, equally applicable cuts in reading order",()=>{
+  const sizes=policy.HAIR_GRID_SIZES, full=grid.defaultLooks("4x5");
+  assert.deepEqual(full,grid.GRID_LOOK_IDS);assert.equal(new Set(full).size,19);
+  assert.deepEqual(grid.layout("4x5"),{cols:4,rows:5,width:1024,height:1536,count:20,lookCount:19,originalOffset:1,providerSize:"1024x1536"});
+  for(const size of sizes.filter(s=>s!=="4x5")){assert.equal(grid.layout(size).originalOffset,0);assert.equal(grid.validLooks(size,["low-fade"]),false);}
+  const prompt=grid.gridPrompt("4x5",full,catalog.resolveHaircutColour("espresso"));
+  assert.match(prompt,/row 1, column 1: the ORIGINAL, unchanged/);
+  assert.match(prompt,/requested restyle only, colour the resulting hair a deep espresso brown/);
+  assert.equal(prompt.match(/^row [1-5], column [1-4]:/gm).length,20);
+  full.forEach((id,i)=>assert.ok(prompt.includes("row "+(1+Math.floor((i+1)/4))+", column "+(1+(i+1)%4)+": "+grid.gridLook(id).prompt)));
+});
+test("4×5 partial selection validates the original plus exactly the requested portraits, with no second dispatch",async()=>{
+  const size="4x5", looks=["bridal-half-up","low-fade"];
+  const f=scenario({size,image:board(size,3)});
+  await f.get();f.events.length=0;
+  const r=await f.post({looks,colour:"espresso"}),body=await r.json();
+  assert.equal(r.status,200);assert.deepEqual(body.looks,looks);
+  const c=f.events.filter(e=>e.call);assert.equal(c.length,1);assert.equal(c[0].n,"1");
+  assert.match(c[0].prompt,/remaining 17 cells \(starting at row 1, column 4/);
+  assert.equal(raster.validGridRaster(board(size,2),size,2),false,"a missing selected portrait is not a result");
+  assert.equal(raster.validGridRaster(board(size,3),size),false,"blank trailing cells cannot pass as a complete board");
+  assert.equal(raster.validGridRaster(board(size,2),size,1),true);
+  assert.equal(raster.validGridRaster(board(size,2),size,0),false);
+});
+test("4×5 rejects missing, duplicate or untrusted IDs and nonexistent original IDs before reserving quota",async()=>{
+  const f=scenario({size:"4x5"});await f.get();f.events.length=0;
+  for(const looks of [[],["original"],["bob","bob"],["not-a-style"],["bob",{}],null,[...grid.defaultLooks("4x5"),"updo"]]){
+    assert.equal((await f.post({looks})).status,400);
+  }
+  assert.equal(f.events.length,0);
 });
