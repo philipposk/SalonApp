@@ -1,3 +1,4 @@
+import type { HairGridArchiveResult } from "./hairGridArchiveServer";
 import { gridPrompt, layout, validLooks } from "./hairGrid";
 import { gridGuide, validGridRaster } from "./hairGridRaster";
 import { isHairGridSize } from "./hairGridSettings";
@@ -8,7 +9,10 @@ import { resolveHaircutColour } from "./tryon";
 
 type Quota = { ok: boolean; left: number; reason?: string } | null;
 type OpenAi = { provider: "openai"; key: string; retention: "standard"|"zdr"; policy: string };
-type Ports = { reserveVisitor: () => Promise<Quota> };
+type Ports = {
+  reserveVisitor: () => Promise<Quota>;
+  archive?: (validatedJpeg: string, policy: unknown) => Promise<HairGridArchiveResult>;
+};
 export function gridPolicy(retention: OpenAi["retention"]) { return `openai-${retention}-grid-v1`; }
 export function gridStageAvailable() {
   if (process.env.NODE_ENV === "production" || process.env.VERCEL) {
@@ -37,5 +41,9 @@ export async function gridDispatch(body: Record<string,unknown>, cfg: OpenAi, po
   const result=await viaOpenAi(cfg.key,image,gridPrompt(size,body.looks,shade),fetch,{size:layout(size).providerSize,guide});
   if (!result.ok) return reply(result.kind==="refused" ? 422 : 502,{error:result.kind==="refused"?"try_another_photo":"unavailable",left});
   if (!validGridRaster(result.image,size,body.looks.length)) return reply(422,{error:"grid_mismatch",left});
-  return reply(200,{size,looks:body.looks, image:result.image, left});
+  // Separate, explicit archive consent never makes generation depend on storage.
+  const archive = body.archiveConsent === true
+    ? await ports.archive?.(result.image, body.archivePolicy).catch(() => ({ saved: false })) ?? { saved: false }
+    : undefined;
+  return reply(200,{size,looks:body.looks, image:result.image, left, ...(archive ? { archive } : {})});
 }

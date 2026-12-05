@@ -45,7 +45,15 @@ function scenario(opts={}){
     assert.equal(init.headers.authorization,adminHeader);
     return opts.auth==="admin"?Response.json(true):opts.auth==="staff"?Response.json(false):new Response("",{status:401});
   }:fetch;
-  const route=load("app/api/try-on/route.ts",{fetch:adminFetch,"next/server":{NextResponse:Response},"@vercel/functions/oidc":{},
+  const archiveModule=load("lib/hairGridArchiveServer.ts",{"./supabase":{sb:()=>({rpc:(name,args)=>({
+    abortSignal:async()=>{
+      events.push({archiveRpc:name,args});
+      return name==="hair_grid_archive_ready"
+        ? {data:opts.archiveReady??false}
+        : opts.archiveError ? {error:{message:"timeout"}} : {data:"2026-01-31T12:34:56.235+00:00"};
+    }
+  })})}},env);
+  const route=load("app/api/try-on/route.ts",{"@/lib/hairGridArchiveServer":archiveModule,fetch:adminFetch,"next/server":{NextResponse:Response},"@vercel/functions/oidc":{},
     "@/lib/tryon":catalog,"@/lib/hairPaidProviders":provider,"@/lib/hairGateway":gw,"@/lib/hairGridDispatch":dispatch,"@/lib/hairGridSettingsServer":{getHairGridSettingsForGeneration:getSettings},
     "@/lib/supabase":{sb:()=>({rpc:(name,args)=>({abortSignal:async()=>{
       events.push({name,consume:args.p_consume??args.p_delta,perDay:args.p_per_day});
@@ -152,4 +160,52 @@ test("4×5 rejects missing, duplicate or untrusted IDs and nonexistent original 
     assert.equal((await f.post({looks})).status,400);
   }
   assert.equal(f.events.length,0);
+});
+
+
+// Optional archive is an independent, explicit permission. These tests invoke
+// the real route/server module with fake Supabase, never an external account.
+const archiveEnv={...live,TRYON_SECRET:"offline-test-archive-secret",TRYON_HAIR_ARCHIVE_ENABLED:"1"};
+const consent={archiveConsent:true,archivePolicy:"salon-grid-archive-v1"};
+test("archive policy is advertised only with the flag and a positive migration/cron readiness check",async()=>{
+  for(const [env,archiveReady,attempts,expectPolicy] of [
+    [live,true,0,undefined],[archiveEnv,false,1,undefined],[archiveEnv,true,1,consent.archivePolicy],
+  ]){
+    const f=scenario({env,archiveReady});const r=await f.get();
+    assert.equal(r.headers.get("cache-control"),"private, no-store");
+    assert.equal((await r.json()).archivePolicy,expectPolicy);
+    assert.equal(f.events.filter(e=>e.archiveRpc==="hair_grid_archive_ready").length,attempts);
+  }
+});
+test("no archive write without current explicit consent, enabled archive, successful generation and valid JPEG",async()=>{
+  for(const [params,env,status,reply,options] of [
+    [{},archiveEnv,200,undefined,{}],
+    [{...consent,archiveConsent:"true"},archiveEnv,200,undefined,{}],
+    [{...consent,archivePolicy:"missing-or-stale"},archiveEnv,200,{saved:false},{}],
+    [consent,live,200,{saved:false},{}],
+    [consent,archiveEnv,502,undefined,{failure:503}],
+    [consent,archiveEnv,422,undefined,{image:board("3x3")}],
+    [consent,archiveEnv,429,undefined,{capped:true}],
+  ]){
+    const f=scenario({env,archiveReady:true,...options});await f.get();
+    const r=await f.post(params);assert.equal(r.status,status);
+    assert.deepEqual((await r.json()).archive,reply);
+    assert.equal(f.events.some(e=>e.archiveRpc==="hair_grid_archive_save"),false);
+  }
+});
+test("opt-in archives the validated JPEG, never the source; storage errors preserve the result and capability",async()=>{
+  const {createHash}=require("node:crypto");
+  for(const archiveError of [false,true]) {
+    const f=scenario({env:archiveEnv,archiveReady:true,archiveError,size:"4x5"});await f.get();
+    const r=await f.post(consent); assert.equal(r.status,200);
+    const b=await r.json();assert.equal(b.archive.saved,!archiveError);
+    assert.match(b.archive.deletionToken,/^[A-Za-z0-9_-]{43}$/);
+    if(!archiveError)assert.equal(b.archive.expiresAt,"2026-01-31T12:34:56.235Z");
+    const writes=f.events.filter(e=>e.archiveRpc==="hair_grid_archive_save");
+    assert.equal(writes.length,1);assert.equal(f.events.filter(e=>e.call).length,1);
+    const args=writes[0].args;
+    assert.deepEqual(args,{p_secret:archiveEnv.TRYON_SECRET,p_ref:b.archive.ref,p_policy:consent.archivePolicy,
+      p_token_hash:createHash("sha256").update(b.archive.deletionToken).digest("hex"),p_jpeg_b64:b.image.slice(prefix.length)});
+    assert.notEqual(args.p_jpeg_b64,photo.slice(prefix.length));
+  }
 });
