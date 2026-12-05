@@ -66,6 +66,8 @@ const el: typeof en = {
     // art, 3D and colours
     "art:none": "Χωρίς", "art:french": "Γαλλικό", "art:dots": "Πουά", "art:hearts": "Καρδιές", "art:lines": "Γραμμές", "art:flowers": "Λουλούδια", "art:stars": "Αστέρια",
     "charm:none": "Χωρίς", "charm:gems": "Στρας", "charm:pearls": "Πέρλες", "charm:drops": "Σταγόνες",
+    "charm:bows": "Ανάγλυφοι φιόγκοι", "charm:raised-flower": "Ανάγλυφα ροζ λουλούδια",
+    "charm:lilac-flower": "Ανάγλυφα λιλά λουλούδια", "charm:shell": "Ανάγλυφο κοχύλι",
     "colour:white": "Λευκό", "colour:black": "Μαύρο", "colour:gold": "Χρυσό", "colour:silver": "Ασημί", "colour:red": "Κόκκινο", "colour:pink": "Ροζ",
     // hairstyles
     "hair:long-layers": "Μακριά φιλαριστά", "hair:curtain-bangs": "Αφέλειες κουρτίνα", "hair:bob": "Ίσιο καρέ", "hair:french-bob": "Γαλλικό καρέ", "hair:pixie": "Pixie", "hair:beach-waves": "Beach waves", "hair:curls": "Μεγάλες μπούκλες",
