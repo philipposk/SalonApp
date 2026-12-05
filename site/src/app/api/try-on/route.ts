@@ -181,9 +181,12 @@ export async function GET(req: NextRequest) {
     if (config?.provider !== "openai") return json({enabled:false,left:0});
     const { getHairGridSettingsForGeneration } = await import("@/lib/hairGridSettingsServer");
     const cookie=browserId(req), browser=cookie ?? randomUUID();
-    const [settings,q] = await Promise.all([getHairGridSettingsForGeneration(),gridQuota(req,browser,0)]);
+    const { readyArchivePolicy } = await import("@/lib/hairGridArchiveServer");
+    const [settings,q,archivePolicy] = await Promise.all([
+      getHairGridSettingsForGeneration(), gridQuota(req,browser,0), readyArchivePolicy(SECRET),
+    ]);
     if (!settings || !q) return json({enabled:false,left:0});
-    const response=json({enabled:true,left:q.left,policy:gridPolicy(config.retention),settings});
+    const response=json({enabled:true,left:q.left,policy:gridPolicy(config.retention),settings,...(archivePolicy ? {archivePolicy} : {})});
     if (!cookie) response.headers.append("Set-Cookie",GRID_COOKIE+"="+browser+"."+digest("cookie:"+browser)+"; Path=/api/try-on; Max-Age=86400; HttpOnly; SameSite=Strict"+(req.url.startsWith("https:")?"; Secure":""));
     return response;
   }
@@ -205,7 +208,7 @@ export async function POST(req: NextRequest) {
   if (origin && origin !== req.nextUrl.origin) return json({ error: "origin" }, 403);
   if (req.headers.get("content-type")?.split(";")[0] !== "application/json") return json({ error: "bad_request" }, 415);
   if (Number(req.headers.get("content-length")) > MAX_BODY) return json({ error: "too_large" }, 413);
-  let body: { size?: unknown; looks?: unknown; kind?: string; style?: string; colour?: unknown; image?: unknown; consent?: boolean; policy?: string } | null;
+  let body: { size?: unknown; looks?: unknown; kind?: string; style?: string; colour?: unknown; image?: unknown; consent?: boolean; policy?: string; archiveConsent?: unknown; archivePolicy?: unknown } | null;
   try { body = await boundedJson(req.body, MAX_BODY) as typeof body; }
   catch (e) { return e instanceof RangeError ? json({ error: "too_large" }, 413) : json({ error: "bad_request" }, 400); }
   if (body && body.kind === "hair-grid") {
@@ -216,7 +219,11 @@ export async function POST(req: NextRequest) {
     if (!origin) return json({error:"origin"},403);
     const browser=browserId(req);
     if (!browser) return json({error:"refresh",left:0},409);
-    const result = await gridDispatch(body,config,{reserveVisitor:() => gridQuota(req,browser,1)});
+    const { saveHairGrid } = await import("@/lib/hairGridArchiveServer");
+    const result = await gridDispatch(body,config,{
+      reserveVisitor:() => gridQuota(req,browser,1),
+      archive:(validatedJpeg, policy) => saveHairGrid(validatedJpeg, policy, SECRET),
+    });
     return json(result.data,result.status);
   }
   if (process.env.VERCEL_ENV === "production" && process.env.TRYON_HAIR_GRID_PUBLIC_ENABLED === "1") return json({error:"unavailable"},410);
