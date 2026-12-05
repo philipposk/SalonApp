@@ -1,7 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { sb } from "@/lib/supabase";
 import { haircutColours, resolveHaircutColour } from "@/lib/tryon";
 import { defaultLooks, gridLook, layout, tileRect, type GridLook } from "@/lib/hairGrid";
@@ -9,6 +9,7 @@ import { defaultHairCatalog, isGridLook, normalizeHairDescription, parsePublicHa
 import { parseHairGridSettings, type HairGridSettings, type HairGridSize } from "@/lib/hairGridSettings";
 import { neutralIdeas, suggestOnDevice, type ShadeIdeas } from "@/lib/hairShadePalette";
 import { HairSamplePicker } from "./HairSamplePicker";
+import { HairShadeCopy, LocalHairBoardPalette, useLocalHairBoardColour } from "./LocalHairBoardColour";
 import { loadImage } from "./PhotoPicker";
 import { CameraIcon, CloseIcon } from "./Icons";
 import { useLang, useTryOnT } from "./Lang";
@@ -100,8 +101,14 @@ export function HairTryOn({hairServices,visible,initialSettings}:{hairServices:s
   const input=useRef<HTMLInputElement>(null), dialog=useRef<HTMLDialogElement>(null), rendered=useRef<HTMLImageElement>(null);
   const inFlight=useRef(false),generation=useRef(0);
   const key=JSON.stringify([size,looks,colour]), board=boards.find(b=>b.key===key);
+  const boardGeometry=useMemo(()=>{if(!board)return null;const grid=layout(board.size);
+    return {cols:grid.cols,rows:grid.rows,start:grid.originalOffset,count:board.looks.length,padding:5};
+  },[board]);
+  const localBoard=useLocalHairBoardColour(board?.image??"",boardGeometry,visible);
+  useEffect(()=>{localBoard.setShade("");},[board?.key,board?.image]);
+  const currentBoardImage=localBoard.image??board?.image??"";
+
   const shade=resolveHaircutColour(chosenColour);
-  const colourName=shade ? (el?shade.nameEl:shade.name):autoColour?(el?"Πρόταση για σένα":"Suggest a shade"):c.original;
   const consentText=consentFor(info?.policy,el,looks.some(l=>l.description));
   const label=(id:string)=>{
     const item=catalog.find(i=>i.id===id);
@@ -192,7 +199,7 @@ export function HairTryOn({hairServices,visible,initialSettings}:{hairServices:s
     try{const r=tileRect(board.size,i+layout(board.size).originalOffset),can=document.createElement("canvas");can.width=r.w;can.height=r.h;
       const ctx=can.getContext("2d");if(!ctx)throw new Error();
       ctx.drawImage(img,r.x,r.y,r.w,r.h,0,0,r.w,r.h);
-      setDetail({src:can.toDataURL("image/png"),name:board.looks[i].name,id:isGridLook(board.looks[i].id)?board.looks[i].id as GridLook:undefined,colour:board.colour,index:i});
+      setDetail({src:can.toDataURL("image/png"),name:board.looks[i].name,id:isGridLook(board.looks[i].id)?board.looks[i].id as GridLook:undefined,colour:localBoard.appliedShade||board.colour,index:i});
     }catch{setError(c.invalid);}
   }
   const updo=detail?.id==="ponytail"||detail?.id==="braided-bun"||detail?.id==="bridal-half-up";
@@ -200,14 +207,14 @@ export function HairTryOn({hairServices,visible,initialSettings}:{hairServices:s
   return <section aria-label={c.title} data-hair-grid className="mx-auto max-w-2xl space-y-4 pb-6">
     {visible && <HairSamplePicker el={el} looks={looks} catalog={catalog} max={capacity} fixed={size==="4x5"} label={label} onChoose={toggleLook}
       busy={busy} customEnabled={!!accessible && !!info?.left && info.visitorCustom===true} onSaveCustom={saveCustom} onRemoveCustom={removeCustom}/>}
-    {board && <div data-generated-board className="relative mx-auto max-w-md overflow-hidden rounded-2xl bg-soft">
-      <img ref={rendered} src={board.image} width={layout(size).width} height={layout(size).height} alt={c.title} className="block h-auto w-full"/>
+    {board && <><LocalHairBoardPalette el={el} state={localBoard} extra={board.ideas?.shades.slice(1).map(id=>resolveHaircutColour(id)?.hex??"").filter(Boolean)}/><div data-generated-board className="relative mx-auto max-w-md overflow-hidden rounded-2xl bg-soft">
+      <img ref={rendered} src={currentBoardImage} width={layout(size).width} height={layout(size).height} alt={c.title} className="block h-auto w-full"/>
       <div className="absolute inset-0 grid" style={{gridTemplateColumns:`repeat(${layout(size).cols},1fr)`,gridTemplateRows:`repeat(${layout(size).rows},1fr)`}}>
         {!!layout(size).originalOffset && <span role="img" aria-label={el?"Πριν":"Original"} className="relative"><span className="absolute bottom-1 left-1 rounded bg-black/65 px-1 text-[10px] text-white">{el?"Πριν":"Original"}</span></span>}
         {board.looks.map((look,i)=><button type="button" aria-haspopup="dialog" key={look.id} onClick={()=>zoom(i)} aria-label={`${c.pick}: ${look.name}`}
           className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-accent"/>)}
       </div>
-    </div>}
+    </div></>}
     {!info && <p role="status" className="text-center text-sm text-muted">{c.checking}</p>}
     {info && !accessible && <p role="status" className="text-center text-sm text-muted">{c.off}</p>}
     {accessible && !board && <div className="mx-auto flex min-h-32 max-w-sm items-center justify-center gap-3 rounded-2xl bg-soft p-3">
@@ -218,25 +225,20 @@ export function HairTryOn({hairServices,visible,initialSettings}:{hairServices:s
     <input ref={input} type="file" accept="image/*" aria-label={c.photo} hidden disabled={!accessible || busy}
       onChange={e=>{const f=e.target.files?.[0];e.target.value="";if(f)void onFile(f);}} />
     {board && <div className="flex justify-center gap-2"><button type="button" className="btn-ghost" onClick={()=>input.current?.click()} disabled={!accessible||busy}>{c.newPhoto}</button>
-      <a className="btn-ghost" href={board.image} download={board.image.startsWith("data:image/png")?"emily-hair-looks.png":"emily-hair-looks.jpg"}>{c.save}</a></div>}
-    {board?.ideas && <div data-shade-ideas className="mx-auto grid max-w-sm justify-items-center gap-2 text-center">
-      <p className="text-sm">{el?"Δύο ακόμη ιδέες":"Two more shades"}</p>
-      <div className="flex flex-wrap justify-center gap-3">{board.ideas.shades.slice(1).map(id=>{
-        const option=resolveHaircutColour(id)!;
-        return <span key={id} className="inline-flex items-center gap-1.5 text-xs"><i aria-hidden className="size-5 rounded-full border border-line" style={{background:option.hex}}/>{el?option.nameEl:option.name}</span>;
-      })}</div>
+      <a className="btn-ghost" href={currentBoardImage} download={currentBoardImage.startsWith("blob:")||currentBoardImage.startsWith("data:image/png")?"emily-hair-looks.png":"emily-hair-looks.jpg"}>{c.save}</a></div>}
+    {board?.ideas && <div data-shade-ideas className="mx-auto max-w-sm text-center">
       {studioUrl && <a className="btn-ghost" href={studioUrl} rel="noreferrer" referrerPolicy="no-referrer">{el?"Άνοιξε το Studio":"Open the studio"}</a>}
     </div>}
     {settings.sizes.length>1 && <fieldset disabled={busy} className="text-center"><legend className="sr-only">{c.size}</legend>
       <div className="inline-flex gap-1 rounded-full border border-line bg-surface p-1">{settings.sizes.map(s=>
         <button type="button" key={s} aria-pressed={s===size} className={s===size?"btn-primary !py-2":"btn-ghost !py-2"} onClick={()=>chooseSize(s)}>{s.replace("x"," × ")}</button>)}</div>
     </fieldset>}
-    <fieldset disabled={busy} className="min-w-0 text-center"><legend className="sr-only">{c.colour}</legend>
+    {!board && <fieldset disabled={busy} className="min-w-0 text-center"><legend className="sr-only">{c.colour}</legend>
       <div className="flex flex-wrap justify-center gap-0.5">
         <button type="button" className={autoColour?"btn-primary !min-h-11 !px-3 !py-1 text-xs":"btn-ghost !min-h-11 !px-3 !py-1 text-xs"} data-suggest-shade
           aria-pressed={autoColour} onClick={()=>chooseColour("suggest")}>{el?"Πρότεινέ μου":"Suggest for me"}</button>
-        {[{id:"",hex:"",name:c.original,nameEl:c.original},...haircutColours].map(o=><button type="button" key={o.id} aria-label={el?o.nameEl:o.name}
-          title={el?o.nameEl:o.name} aria-pressed={colour===o.id} className="grid size-11 place-items-center rounded-full" onClick={()=>chooseColour(o.id)}>
+        {[{id:"",hex:"",name:c.original,nameEl:c.original},...haircutColours].map(o=><button type="button" key={o.id} aria-label={o.hex?(el?`Χρώμα ${o.hex.toUpperCase()}`:`Colour ${o.hex.toUpperCase()}`):c.original}
+          aria-pressed={colour===o.id} className="grid size-11 place-items-center rounded-full" onClick={()=>chooseColour(o.id)}>
           <span aria-hidden className={`size-7 rounded-full border border-line ${colour===o.id?"ring-2 ring-accent ring-offset-2 ring-offset-bg":""}`}
             style={{background:o.hex||"linear-gradient(135deg,#eee 48%,#8d8186 49%,#8d8186 52%,#eee 53%)"}}/></button>)}
         <label title={c.custom} className={`relative grid size-11 place-items-center rounded-full focus-within:ring-2 ${colour.startsWith("#")?"ring-2 ring-accent":""}`}>
@@ -245,11 +247,9 @@ export function HairTryOn({hairServices,visible,initialSettings}:{hairServices:s
             onClick={()=>chooseColour(custom)} onChange={e=>{const v=resolveHaircutColour(e.currentTarget.value);if(v){setCustom(v.hex);chooseColour(v.hex);}}}/>
         </label>
       </div>
-      <p className="text-xs text-muted" role="status">{autoColour?photo?ideas?
-        (ideas.matched?(el?"Πρόταση για σένα: ":"Suggested: "):(el?"Ουδέτερη πρόταση: ":"Neutral suggestion: "))+colourName:
-        (el?"Επιλογή απόχρωσης…":"Finding a shade…"):null:colourName}</p>
-      {autoColour && photo && ideas && !ideas.matched && <p className="text-xs text-muted">{el?"Για πιο προσωπική πρόταση, δοκίμασε φυσικό φως.":"For a more personal suggestion, try a photo in daylight."}</p>}
-    </fieldset>
+      {shade && <HairShadeCopy el={el} hex={shade.hex}/>}
+      {autoColour && photo && !ideas && <span className="sr-only" role="status">{el?"Επιλογή απόχρωσης…":"Finding a shade…"}</span>}
+    </fieldset>}
     {accessible && photo && !board && !!info?.left && <label className="mx-auto flex max-w-lg items-start gap-2 text-xs text-muted">
       <input type="checkbox" className="mt-1 accent-accent" disabled={busy} checked={consent} onChange={e=>setConsent(e.currentTarget.checked)}/>
       <span>{consentText} <Link href="/privacy" className="underline">{c.privacy}</Link></span></label>}

@@ -4,6 +4,7 @@ import { gridLook } from "@/lib/hairGrid";
 import { GRID_LOOK_IDS, HAIR_DESCRIPTION_MAX, hairDescriptionKey, isGridLook, normalizeHairDescription, type HairCatalogItem } from "@/lib/hairCustomCatalog";
 import { StudioSampleViewer, finishStudioExamples } from "./StudioSampleViewer";
 import { CloseIcon } from "./Icons";
+import { LocalHairBoardPalette, useLocalHairBoardColour } from "./LocalHairBoardColour";
 
 const examples = [
   {sheet:"/studio-hair-woman-4x5.webp",el:"Γυναίκα",en:"Woman"},
@@ -13,6 +14,7 @@ const examples = [
 ] as const;
 const boundPage=(page:number)=>Math.min(examples.length-1,Math.max(0,page));
 const cells = [null, ...GRID_LOOK_IDS] as const;
+const sampleGeometry={cols:4,rows:5,start:1,count:19};
 const tileStyle = (sheet:string, i:number):CSSProperties => ({
   backgroundImage:`url(${sheet})`, backgroundSize:"400% 500%", aspectRatio:"1",
   backgroundPosition:`${(i%4)*100/3}% ${Math.floor(i/4)*25}%`,
@@ -26,8 +28,17 @@ const questionTile="relative isolate grid size-14 min-w-0 place-items-center ove
 const questionIcon=<span aria-hidden className="relative grid size-6 place-items-center rounded-full bg-bg/80 text-base font-semibold leading-none text-ink">?</span>;
 
 export function HairSamplePicker({el,looks,catalog,max,fixed,label,onChoose,busy,customEnabled,onSaveCustom,onRemoveCustom}:Props) {
-  const scroller=useRef<HTMLDivElement>(null);
-  const [page,setPage]=useState(0);
+  const scroller=useRef<HTMLDivElement>(null), details=useRef<HTMLDetailsElement>(null);
+  const [page,setPage]=useState(0),[expanded,setExpanded]=useState(false);
+  const sampleColour=useLocalHairBoardColour(examples[page].sheet,sampleGeometry,expanded);
+  const art=(sheet:string,i:number)=>i>0&&sheet===examples[page].sheet&&sampleColour.image?sampleColour.image:sheet;
+  useEffect(()=>{
+    const node=details.current;if(!node)return;
+    const toggle=()=>{setExpanded(node.open);if(node.open&&scroller.current){scroller.current.scrollLeft=0;setPage(0);}};
+    node.addEventListener("toggle",toggle);toggle();
+    return ()=>node.removeEventListener("toggle",toggle);
+  },[]);
+
   const [openPhoto,setOpenPhoto]=useState<number|null>(null);
   const summary=useRef<HTMLElement|null>(null), photoTrigger=useRef<HTMLElement|null>(null);
   const editorDialog=useRef<HTMLDialogElement>(null), [editor,setEditor]=useState<Editor|null>(null);
@@ -65,15 +76,19 @@ export function HairSamplePicker({el,looks,catalog,max,fixed,label,onChoose,busy
   }
   const name=el?"Παραδείγματα κουρεμάτων":"Haircut examples", close=el?"Κλείσιμο προεπισκόπησης":"Close preview";
   const original=el?"Πριν":"Original", names=examples.map(example=>el?example.el:example.en);
-  const pictures=examples.flatMap(example=>cells.map((id,i)=>({name:id?(slots.get(id)?.description??label(id)):original,masked:!!id&&slots.has(id),style:{...tileStyle(example.sheet,i),aspectRatio:"5 / 6"}})));
+  const pictures=examples.flatMap(example=>cells.map((id,i)=>({name:id?(slots.get(id)?.description??label(id)):original,masked:!!id&&slots.has(id),style:{...tileStyle(art(example.sheet,i),i),aspectRatio:"5 / 6"}})));
   function enlarge(index:number,target:HTMLElement){photoTrigger.current=target;setOpenPhoto(index);}
   function dismissPhoto(){setOpenPhoto(null);requestAnimationFrame(()=>{
     const trigger=photoTrigger.current;
     if(trigger?.isConnected && trigger.offsetParent!==null)trigger.focus({preventScroll:true});
     else summary.current?.focus({preventScroll:true});
   });}
-  function go(p:number,keyboard=false){const e=scroller.current;if(e)e.scrollTo({left:e.clientWidth*boundPage(p),behavior:keyboard||window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});}
-  return <details data-studio-example className="group mx-auto w-full max-w-[25rem]" onToggle={e=>{if(e.currentTarget.open && scroller.current){scroller.current.scrollLeft=0;setPage(0);}}}>
+  function go(p:number,keyboard=false){
+    const e=scroller.current;if(!e)return;const next=boundPage(p);
+    if(keyboard){e.scrollLeft=e.clientWidth*next;setPage(next);}
+    else e.scrollTo({left:e.clientWidth*next,behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
+  }
+  return <details ref={details} data-studio-example className="group mx-auto w-full max-w-[25rem]">
     <summary ref={el=>{summary.current=el}} className="salon-control mx-auto block w-full cursor-pointer list-none rounded-xl marker:content-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent [&::-webkit-details-marker]:hidden">
       <span className="sr-only group-open:hidden">{name}</span><span className="sr-only hidden group-open:block">{close}</span>
       <span data-studio-thumbnails aria-hidden className="block overflow-hidden rounded-xl group-open:hidden">
@@ -84,6 +99,7 @@ export function HairSamplePicker({el,looks,catalog,max,fixed,label,onChoose,busy
       </span>
       <span aria-hidden className="ml-auto hidden h-11 w-11 place-items-center text-muted group-open:grid"><CloseIcon size={19}/></span>
     </summary>
+    <LocalHairBoardPalette el={el} state={sampleColour}/>
     <div ref={scroller} tabIndex={0} role="region" aria-label={name} aria-roledescription={el?"καρουζέλ":"carousel"} onKeyDown={e=>{
       if(["ArrowRight","ArrowLeft","Home","End"].includes(e.key)){
         e.preventDefault();e.currentTarget.focus({preventScroll:true});
@@ -94,7 +110,7 @@ export function HairSamplePicker({el,looks,catalog,max,fixed,label,onChoose,busy
       {examples.map(({sheet},p)=><div key={sheet} data-sample-grid aria-label={names[p]} ref={e=>{if(e)e.inert=p!==page;}} aria-hidden={p!==page}
         className="grid w-full shrink-0 snap-center grid-cols-4 gap-[2px]">
         {cells.map((id,i)=>{
-          const style=tileStyle(sheet,i);
+          const style=tileStyle(art(sheet,i),i);
           if(!id && fixed)return <button type="button" key={i} data-sample-cell={i} aria-label={original} aria-haspopup="dialog" style={style}
             className="relative rounded-md bg-soft bg-no-repeat" onClick={e=>enlarge(p*cells.length+i,e.currentTarget)}>
             <span aria-hidden className="absolute bottom-1 left-1 rounded bg-black/65 px-1 text-[10px] text-white">{original}</span></button>;
