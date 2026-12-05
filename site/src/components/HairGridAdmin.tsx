@@ -5,7 +5,7 @@ import { sb } from "@/lib/supabase";
 import { updateSiteSettings } from "@/lib/updateSiteSettings";
 import { useLang } from "./Lang";
 
-const counts = { "2x3": 6, "3x3": 9, "3x4": 12 } as const;
+const counts = { "2x3": 6, "3x3": 9, "3x4": 12, "4x5": 19 } as const;
 
 export function HairGridAdmin({ initial }: { initial: unknown }) {
   const el = useLang() === "el";
@@ -32,7 +32,7 @@ export function HairGridAdmin({ initial }: { initial: unknown }) {
   return <section className="grid gap-3 rounded-xl border border-line p-4 text-sm" aria-labelledby="hair-grid-title">
     <h3 id="hair-grid-title" className="font-medium">{el ? "Πλέγμα κουρεμάτων" : "Haircut grid"}</h3>
     <p id="hair-grid-note" className="text-muted">{el ? "Με ένα μέγεθος το πλέγμα είναι σταθερό. Με περισσότερα, επιλέγει ο επισκέπτης." : "One size fixes the layout. With more than one, visitors choose."}</p>
-    <fieldset disabled={saving} aria-describedby="hair-grid-note" className="grid grid-cols-3 gap-2">
+    <fieldset disabled={saving} aria-describedby="hair-grid-note" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
       <legend className="sr-only">{el ? "Διαθέσιμα μεγέθη" : "Available sizes"}</legend>
       {HAIR_GRID_SIZES.map(size => {
         const on = draft.sizes.includes(size);

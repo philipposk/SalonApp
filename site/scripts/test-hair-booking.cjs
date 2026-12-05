@@ -19,6 +19,9 @@ const { hairBookingNote } = load("tryOnBooking.ts", {
 test("hair note uses localized preset names and the intended service", () => {
   assert.equal(hairBookingNote("bob", "haircut", "en"), "Hair try-on look: Sleek bob");
   assert.equal(hairBookingNote("bob", "haircut", "el"), "Στυλ από τη δοκιμή μαλλιών: Ίσιο καρέ");
+  assert.match(hairBookingNote("bridal-half-up.silver", "coiffure", "el"), /Νυφικό μισό πιάσιμο/);
+  assert.match(hairBookingNote("low-fade", "haircut", "el"), /Χαμηλό σβήσιμο/);
+  assert.match(hairBookingNote("classic-taper", "haircut", "en"), /Classic taper/);
   assert.equal(hairBookingNote("updo", "coiffure", "en"), "Hair try-on look: Event updo");
   assert.equal(hairBookingNote("french-bob", "haircut", "en"), "Hair try-on look: French bob");
 });

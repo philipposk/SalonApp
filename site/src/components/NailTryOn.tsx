@@ -60,6 +60,16 @@ export function NailTryOn({ cfg, visible = true }: { cfg: ReturnType<typeof tryO
   const [load, setLoad] = useState<Load>("none");
   const [hint, setHint] = useState<Hint>("loading");
   const [design, setDesign] = useState<NailDesign>(nailDesigns[0]);
+  const [customBase, setCustomBase] = useState("#a85a79");
+  const isCustom = design.id.startsWith("custom-");
+  const customLabel = lang === "el" ? "Δικό σου χρώμα" : "Custom colour";
+  const pickCustom = (hex: string) => {
+    if (!/^#[a-f0-9]{6}$/i.test(hex)) return;
+    const base = hex.toLowerCase();
+    setCustomBase(base);
+    // Only the base polish changes; shape, length, art and charms are independent.
+    setDesign({ ...nailDesigns[0], id: `custom-${base.slice(1)}`, base, name: base.toUpperCase(), look: `Glossy polish ${base}` });
+  };
   const [beautify, setBeautify] = useState(true);
   const [tab, setTab] = useState<Tab>("shade");
   const [shapeId, setShapeId] = useState<NailShape>("natural");
@@ -98,7 +108,7 @@ export function NailTryOn({ cfg, visible = true }: { cfg: ReturnType<typeof tryO
   const look: NailLook = { tip: shape.tip, round: shape.round, cm: length.cm, art: arts.some((a) => a.id === art) ? art : "none", charm: charms.some((c) => c.id === charm) ? charm : "none", artColour: (artColours.find((c) => c.id === colour) ?? artColours[0]).hex, accent };
   const lookKey = JSON.stringify(look);
   const nm = (kind: string, o: { id: string; name: string }) => nameOf(t, kind ? `${kind}:${o.id}` : o.id, o.name);
-  const dn = nm("", design);
+  const dn = isCustom ? `${customLabel} ${design.name}` : nm("", design);
   const tabs: Tab[] = ["shade"];
   if (shapes.length > 1 || lengths.length > 1) tabs.push("shape");
   if (arts.length > 1) tabs.push("art");
@@ -399,6 +409,14 @@ export function NailTryOn({ cfg, visible = true }: { cfg: ReturnType<typeof tryO
 
         {tab === "shade" && (
           <div className="-mx-4 flex snap-x gap-1 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-6 sm:gap-2 sm:overflow-visible sm:px-0 sm:pb-0">
+            <label title={customLabel}
+              className={`relative flex w-[4.25rem] shrink-0 snap-start cursor-pointer flex-col items-center gap-1.5 rounded-xl border p-2 text-center text-[11px] leading-tight focus-within:ring-2 focus-within:ring-accent sm:w-auto ${isCustom ? "border-accent bg-surface ring-4 ring-accent/15" : "border-transparent hover:border-line"}`}>
+              <span aria-hidden className="h-10 w-7 rounded-[45%_45%_38%_38%] border border-line" style={{ background: isCustom ? customBase : "conic-gradient(#db8585,#ecdc9d,#a7d6b3,#99bedc,#c5a1d0,#db8585)" }}/>
+              <span>{customLabel}</span>
+              <input type="color" aria-label={customLabel} data-nail-custom-colour value={customBase}
+                className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                onChange={(e) => pickCustom(e.currentTarget.value)} />
+            </label>
             {nailDesigns.map((d) => (
               <button key={d.id} onClick={() => setDesign(d)} aria-pressed={design.id === d.id} title={nm("", d)} data-id={d.id}
                 className={`flex w-[4.25rem] shrink-0 snap-start flex-col items-center gap-1.5 rounded-xl border p-2 text-center text-[11px] leading-tight transition sm:w-auto ${design.id === d.id ? "border-accent bg-surface ring-4 ring-accent/15" : "border-transparent hover:border-line"}`}>

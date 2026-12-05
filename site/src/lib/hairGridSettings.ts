@@ -1,16 +1,16 @@
-export const HAIR_GRID_SIZES = ["2x3", "3x3", "3x4"] as const;
+export const HAIR_GRID_SIZES = ["2x3", "3x3", "3x4", "4x5"] as const;
 export type HairGridSize = (typeof HAIR_GRID_SIZES)[number];
 export type HairGridSettings = { sizes: HairGridSize[]; defaultSize: HairGridSize };
 
-const legacyDefault = (): HairGridSettings => ({ sizes: ["3x4"], defaultSize: "3x4" });
+const defaultSettings = (): HairGridSettings => ({ sizes: ["4x5"], defaultSize: "4x5" });
 export function isHairGridSize(value: unknown): value is HairGridSize {
   return HAIR_GRID_SIZES.some(size => size === value);
 }
 
-/** Raw site_settings.data.hair_grid value. A missing key is the safe legacy
- * migration default. An explicitly corrupt/empty policy must NOT authorize a call. */
+/** Raw site_settings.data.hair_grid value. Only an absent key gets the current studio
+ * default. An explicit setting from any earlier release is preserved. An explicitly corrupt/empty policy must NOT authorize a call. */
 export function parseHairGridSettings(raw: unknown): HairGridSettings | null {
-  if (raw === undefined) return legacyDefault();
+  if (raw === undefined) return defaultSettings();
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const { sizes, defaultSize } = raw as Record<string, unknown>;
   if (!Array.isArray(sizes) || sizes.length < 1 || sizes.length > HAIR_GRID_SIZES.length
@@ -22,7 +22,7 @@ export function parseHairGridSettings(raw: unknown): HairGridSettings | null {
 
 /** For presentation/editing, NOT for authorizing generation. */
 export function normalizeHairGridSettings(raw: unknown): HairGridSettings {
-  return parseHairGridSettings(raw) ?? legacyDefault();
+  return parseHairGridSettings(raw) ?? defaultSettings();
 }
 
 export function toggleHairGridSize(current: HairGridSettings, size: HairGridSize): HairGridSettings {

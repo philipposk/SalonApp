@@ -13,10 +13,12 @@ function load(file, dependencies = {}) {
 }
 const grid = load("lib/hairGridSettings.ts");
 const cas = load("lib/updateSiteSettings.ts");
-const defaults = { sizes: ["3x4"], defaultSize: "3x4" };
+const defaults = { sizes: ["4x5"], defaultSize: "4x5" };
+const legacy = { sizes: ["3x4"], defaultSize: "3x4" };
 const two = { sizes: ["2x3", "3x4"], defaultSize: "2x3" };
-test("only supported board sizes, with a single 12-look default for existing installations", () => {
-  assert.deepEqual(grid.HAIR_GRID_SIZES, ["2x3", "3x3", "3x4"]);
+test("absent layout defaults to 4×5; explicit legacy settings survive", () => {
+  assert.deepEqual(grid.HAIR_GRID_SIZES, ["2x3", "3x3", "3x4", "4x5"]);
+  assert.deepEqual(grid.parseHairGridSettings(legacy), legacy);
   assert.deepEqual(grid.parseHairGridSettings(undefined), defaults);
   assert.deepEqual(grid.parseHairGridSettings({ sizes: ["3x4", "2x3"], defaultSize: "2x3" }), two);
   for (const raw of [null, 1, [], {}, { sizes: [] }, { sizes: ["1x1"], defaultSize: "1x1" }, { sizes: ["2x3"], defaultSize: "3x4" }, { sizes: ["3x4", "3x4"], defaultSize: "3x4" }]) {
@@ -26,9 +28,9 @@ test("only supported board sizes, with a single 12-look default for existing ins
   assert.notStrictEqual(grid.normalizeHairGridSettings(), grid.normalizeHairGridSettings());
 });
 test("cannot remove last size; removing default reselects an enabled size", () => {
-  assert.deepEqual(grid.toggleHairGridSize(defaults, "3x4"), defaults);
-  assert.deepEqual(grid.toggleHairGridSize(two, "2x3"), defaults);
-  assert.deepEqual(grid.toggleHairGridSize(two, "3x3"), { sizes: [...grid.HAIR_GRID_SIZES], defaultSize: "2x3" });
+  assert.deepEqual(grid.toggleHairGridSize(defaults, "4x5"), defaults);
+  assert.deepEqual(grid.toggleHairGridSize(two, "2x3"), legacy);
+  assert.deepEqual(grid.toggleHairGridSize(two, "3x3"), { sizes: ["2x3","3x3","3x4"], defaultSize: "2x3" });
 });
 test("paid generation distinguishes absent policy from missing row, error, and explicitly corrupt policy", async () => {
   function readers(reply, clientDown = false) {
@@ -97,14 +99,14 @@ test("admin editor switches from fixed to visitor choice, saves default, and per
   const store = db({nails: "unchanged"}), draw = renderEditor(store);
   const inputs = () => find(draw(), n => n.type === "input");
   const buttons = () => find(draw(), n => n.type === "button");
-  assert.deepEqual(inputs().map(n => [n.props.checked, !!n.props.disabled]), [[false,false],[false,false],[true,true]]);
+  assert.deepEqual(inputs().map(n => [n.props.checked, !!n.props.disabled]), [[false,false],[false,false],[false,false],[true,true]]);
   assert.equal(find(draw(), n => n.type === "select").length, 0);
   assert.equal(buttons()[0].props.disabled, true);
   inputs()[0].props.onChange();
   find(draw(), n => n.type === "select")[0].props.onChange({target:{value:"2x3"}});
   buttons()[0].props.onClick();
   await new Promise(resolve => setImmediate(resolve));
-  assert.deepEqual(store.state(), {nails: "unchanged", hair_grid: two});
+  assert.deepEqual(store.state(), {nails: "unchanged", hair_grid: {sizes: ["2x3","4x5"], defaultSize:"2x3"}});
   assert.equal(find(draw(), n => n.props.role === "status")[0].props.children, "Grid saved.");
   const reOpen = renderEditor(store, "el")();
   assert.equal(find(reOpen, n => n.type === "select")[0].props.value, "2x3");

@@ -12,50 +12,27 @@ import { useLang, useTryOnT } from "./Lang";
 const tabs = ["nails", "hair"] as const;
 type Tab = typeof tabs[number];
 
-const studioSamples = {
-  hair: {
-    sheet: "/studio-hair-sample-board.webp",
-    original: "/studio-hair-sample-original.webp",
-    originalSheet: false,
-    ratio: "8 / 9",
-    names: [
-      ["Πριν", "Original"], ["Γουλί", "Buzz cut"], ["Πίξι", "Pixie"],
-      ["Ασύμμετρο κοντό", "Asymmetric bixie"], ["Γαλλικό καρέ", "French bob"], ["Ίσιο καρέ", "Blunt bob"],
-      ["Μακρύ καρέ", "Long bob"], ["Φιλαριστό", "Shag"], ["Μπούκλες", "Curls"],
-      ["Μακριά ίσια", "Long and straight"], ["Κυματιστά", "Beach waves"], ["Ψηλή αλογοουρά", "High ponytail"],
-    ],
-  },
-  nails: {
-    sheet: "/studio-nail-sample-board.webp",
-    original: "/studio-nails-before-after.webp",
-    originalSheet: true,
-    ratio: "1",
-    names: [
-      ["Πριν", "Original"], ["Βυσσινί", "Burgundy"], ["Λεπτές ρίγες", "Pinstripes"],
-      ["Κόκκινο", "Red"], ["Γαλλικό", "French tips"], ["Μωβ", "Mauve"],
-      ["Μπλε", "Slate blue"], ["Πέρλα", "Pearl chrome"], ["Σοκολατί", "Espresso"],
-      ["Πράσινο", "Sage"], ["Γαλακτερό", "Milky white"], ["Μαύρο και χρυσό", "Black and gold"],
-    ],
-  },
-} as const;
-
-function StudioExample({ tab, greek }: { tab: Tab; greek: boolean }) {
-  const spec = studioSamples[tab];
-  const sampleName = tab === "hair" ? (greek ? "Παραδείγματα κουρεμάτων" : "Haircut examples") :
-    (greek ? "Παραδείγματα νυχιών" : "Nail examples");
-  const closeName = greek ? "Κλείσιμο προεπισκόπησης" : "Close preview";
-  function tile(i: number, thumb: boolean) {
-    // The silver sheet contains 12 generated styles; deliberately omit the last.
-    const n = tab === "hair" ? i - 1 : i;
-    const style = {
-      aspectRatio: spec.ratio,
-      backgroundImage: `url(${i ? spec.sheet : spec.original})`,
-      backgroundSize: i ? "300% 400%" : spec.originalSheet ? "200% 100%" : "cover",
-      backgroundPosition: i ? `${(n % 3) * 50}% ${Math.floor(n / 3) * (100 / 3)}%` : spec.originalSheet ? "left center" : "center 42%",
-    };
+const nailNames = [
+  ["Πριν","Original"], ["Βυσσινί","Burgundy"], ["Λεπτές ρίγες","Pinstripes"], ["Κόκκινο","Red"],
+  ["Γαλλικό","French tips"], ["Μωβ","Mauve"], ["Μπλε","Slate blue"], ["Πέρλα","Pearl chrome"],
+  ["Σοκολατί","Espresso"], ["Πράσινο","Sage"], ["Γαλακτερό","Milky white"], ["Μαύρο και χρυσό","Black and gold"],
+  ["Κοντό γαλλικό","Short French"], ["Μπλε σκακιέρα","Blue checkerboard"], ["Μαργαρίτες","Painted daisies"],
+  ["Αμυγδαλωτό ταρταρούγα","Tortoiseshell almond"], ["Βυσσινί με χρυσό","Burgundy gold foil"], ["Ασημί στιλέτο","Chrome stiletto"],
+  ["Πετρόλ με φύλλα","Teal botanical"], ["Λιλά μικρογαλλικό","Lilac micro-French"], ["Ροζ αύρα","Pink aura"], ["Μπλε πορσελάνη","Blue porcelain"],
+  ["Διάφανο με στρας","Jelly & rhinestones"], ["Κόκκινο cat-eye","Red cat-eye"], ["Ανάγλυφες πέρλες","Raised pearls"],
+  ["Τρισδιάστατοι φιόγκοι","3D bows"], ["Τρισδιάστατο ροζ λουλούδι","3D pink flower"], ["Ανάγλυφες σταγόνες","Gel droplets"],
+  ["Ανάγλυφο κοχύλι","Shell texture"], ["Τρισδιάστατα λιλά λουλούδια","Lilac 3D flowers"],
+] as const;
+function NailExample({ greek }: {greek:boolean}) {
+  const sampleName = greek ? "Παραδείγματα νυχιών" : "Nail examples", closeName = greek ? "Κλείσιμο προεπισκόπησης" : "Close preview";
+  function tile(i:number,thumb:boolean) {
+    const extra=i>=12,n=extra?i-12:i,cols=extra?4:3,rows=extra?5:4;
+    const style={aspectRatio:"1",backgroundImage:`url(${!i?"/studio-nails-before-after.webp":extra?"/studio-nail-sample-extra.webp":"/studio-nail-sample-board.webp"})`,
+      backgroundSize:!i?"200% 100%":`${cols*100}% ${rows*100}%`,
+      backgroundPosition:!i?"left center":`${n%cols*100/(cols-1)}% ${Math.floor(n/cols)*100/(rows-1)}%`};
     return <span key={i} style={style} className={thumb ? "block w-10 shrink-0 rounded-md bg-soft bg-no-repeat sm:w-12" : "relative block min-w-0 overflow-hidden rounded-md bg-soft bg-no-repeat"}
-      {...(thumb ? {} : { role: "img", "aria-label": spec.names[i][greek ? 0 : 1], "data-sample-cell": i })}>
-      {!thumb && i === 0 && <span aria-hidden className="absolute bottom-1 left-1 rounded bg-black/65 px-1.5 py-0.5 text-[10px] leading-tight text-white">{spec.names[0][greek ? 0 : 1]}</span>}
+      {...(thumb ? {} : { role: "img", "aria-label": nailNames[i][greek ? 0 : 1], "data-sample-cell": i })}>
+      {!thumb && i === 0 && <span aria-hidden className="absolute bottom-1 left-1 rounded bg-black/65 px-1.5 py-0.5 text-[10px] leading-tight text-white">{nailNames[0][greek ? 0 : 1]}</span>}
     </span>;
   }
   return <details data-studio-example className="group mx-auto mb-4 w-full max-w-[25rem] sm:mb-5">
@@ -64,17 +41,17 @@ function StudioExample({ tab, greek }: { tab: Tab; greek: boolean }) {
       <span className="sr-only hidden group-open:block">{closeName}</span>
       <span data-studio-thumbnails aria-hidden className="block overflow-hidden rounded-xl group-open:hidden">
         <span className="emily-example-film flex w-max">
-          {[0, 1].map(copy => <span key={copy} className="flex shrink-0 gap-1 pr-1">{spec.names.map((_, i) => tile(i, true))}</span>)}
+          {[0, 1].map(copy => <span key={copy} className="flex shrink-0 gap-1 pr-1">{nailNames.map((_, i) => tile(i, true))}</span>)}
         </span>
       </span>
       <span aria-hidden className="ml-auto hidden h-11 w-11 place-items-center text-muted group-open:grid"><CloseIcon size={19} /></span>
     </summary>
     <div data-sample-grid className="grid grid-cols-3 gap-1 sm:gap-1.5" aria-label={sampleName}>
-      {spec.names.map((_,i)=>tile(i,false))}
+      {nailNames.map((_,i)=>tile(i,false))}
     </div>
     <style>{`
       @keyframes emily-example-film-scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
-      .emily-example-film{animation:emily-example-film-scroll 46s linear infinite}
+      .emily-example-film{animation:emily-example-film-scroll 108s linear infinite}
       summary:focus-visible .emily-example-film{animation-play-state:paused}
       @media(hover:hover){summary:hover .emily-example-film{animation-play-state:paused}}
       @media(prefers-reduced-motion:reduce){.emily-example-film{animation:none}}
@@ -168,7 +145,7 @@ export function TryOnTabs({ initial, cfg, hairServices, gridSettings }: {
         </div>
       </div>
       <div className="mx-auto w-full max-w-6xl px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-3 sm:px-7 sm:pt-5">
-        <StudioExample key={exampleKey} tab={tab} greek={greek} />
+        {tab === "nails" && <NailExample key={exampleKey} greek={greek} />}
         <div id="try-on-panel-nails" hidden={tab !== "nails"} role="tabpanel" aria-labelledby="try-on-tab-nails">
           <NailTryOn cfg={cfg} visible={tab === "nails"} />
         </div>
