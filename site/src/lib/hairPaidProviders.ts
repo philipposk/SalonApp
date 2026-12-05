@@ -46,15 +46,17 @@ export function isPaidHairPhoto(image: string): boolean {
   return false;
 }
 
-export async function viaOpenAi(key: string, image: string, prompt: string, request: typeof fetch = fetch): Promise<PaidEditResult> {
+export async function viaOpenAi(key: string, image: string, prompt: string, request: typeof fetch = fetch,
+  grid?: { size: "1024x1024" | "1024x1536"; guide: Buffer }): Promise<PaidEditResult> {
   const base64 = image.slice("data:image/jpeg;base64,".length);
   const form = new FormData();
   form.set("image[]", new Blob([Buffer.from(base64, "base64")], { type: "image/jpeg" }), "selfie.jpg");
+  if (grid) form.append("image[]", new Blob([new Uint8Array(grid.guide)], { type: "image/jpeg" }), "grid-guide.jpg");
   form.set("model", OPENAI_HAIR_MODEL);
   form.set("prompt", prompt);
   form.set("quality", "medium");
   form.set("complexity", "low");
-  form.set("size", "1024x1024");
+  form.set("size", grid?.size ?? "1024x1024");
   form.set("n", "1");
   form.set("output_format", "jpeg");
   try {

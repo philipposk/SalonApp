@@ -129,6 +129,7 @@ export type HairStyle = {
 };
 
 export const haircutColours = [
+  { id: "silver", hex: "#c0c0c0", name: "Silver", nameEl: "Ασημί", prompt: "a cool metallic silver-grey with natural shadow roots, bright silver highlights and dimensional strands" },
   { id: "copper", hex: "#a95032", name: "Copper", nameEl: "Χάλκινο", prompt: "a natural warm copper with reddish-gold highlights" },
   { id: "chestnut", hex: "#704634", name: "Chestnut", nameEl: "Καστανό", prompt: "a rich chestnut brown with subtle warm undertones" },
   { id: "honey", hex: "#bc8a50", name: "Honey blonde", nameEl: "Μελί ξανθό", prompt: "a warm honey blonde with soft golden tones" },
@@ -136,7 +137,17 @@ export const haircutColours = [
   { id: "burgundy", hex: "#6b2337", name: "Burgundy", nameEl: "Βυσσινί", prompt: "a deep burgundy wine shade with restrained red-violet undertones" },
   { id: "espresso", hex: "#34251f", name: "Espresso", nameEl: "Εσπρέσο", prompt: "a deep espresso brown that retains fine strand definition" },
 ] as const;
-export type HaircutColour = (typeof haircutColours)[number];
+export type HaircutColour = { id: string; hex: string; name: string; nameEl: string; prompt: string };
+
+// Preset IDs remain stable. Only canonical six-digit sRGB reaches custom prompts and booking notes.
+export function resolveHaircutColour(value: unknown): HaircutColour | undefined {
+  const preset = haircutColours.find(({ id }) => id === value);
+  if (preset) return preset;
+  if (typeof value !== "string" || value.length !== 7 || !/^#[0-9a-f]{6}$/i.test(value)) return undefined;
+  const hex = value.toUpperCase();
+  return { id: hex, hex, name: hex, nameEl: hex,
+    prompt: `to match the selected sRGB dye shade ${hex} in naturally lit midtones, with realistic highlights and shadows` };
+}
 
 const KEEP_FRAME =
   "Keep precisely the same person, face, facial features, skin colour and texture, expression, pose, crop, camera angle, perspective, subject position and scale, lighting, clothing, accessories and background. " +
@@ -156,6 +167,15 @@ export const hairStyles: HairStyle[] = [
   { id: "pixie", name: "Pixie cut", hint: "Short & chic", swatch: "linear-gradient(160deg,#3a2a22,#6e5242)", prompt: "Give this person a short, textured pixie cut. Remove the old hair length; do not hide it behind the neck." },
   { id: "beach-waves", name: "Beach waves", hint: "Loose & effortless", swatch: "linear-gradient(160deg,#8b6b4a,#d3b07c)", prompt: "Give this person loose, effortless beach waves at mid-back length, falling naturally where visible in the existing frame." },
   { id: "curls", name: "Big curls", hint: "Volume & bounce", swatch: "linear-gradient(160deg,#2e211b,#7a5640)", prompt: "Give this person voluminous, bouncy defined curls at shoulder length." },
+  { id: "buzz", name: "Buzz cut", hint: "", swatch: "#574741", prompt: "Give this person an even, very short buzz cut with a visible natural hairline." },
+  { id: "shag", name: "Layered shag", hint: "", swatch: "#574741", prompt: "Give this person a tousled shag with choppy layers and a feathery fringe." },
+  { id: "lob", name: "Blunt lob", hint: "", swatch: "#574741", prompt: "Give this person a blunt collarbone-length long bob with a clean straight baseline." },
+  { id: "butterfly", name: "Butterfly layers", hint: "", swatch: "#574741", prompt: "Give this person long butterfly layers with a bouncy blowout and curved face-framing wings." },
+  { id: "asymmetric", name: "Asymmetric bob", hint: "", swatch: "#574741", prompt: "Give this person a sharply asymmetric bob, cropped above one ear and angled below the opposite jaw." },
+  { id: "bixie", name: "Asymmetric bixie", hint: "", swatch: "#574741", prompt: "Give this person a layered asymmetrical pixie-bob hybrid, tucked at one ear." },
+  { id: "long-sleek", name: "Long & sleek", hint: "", swatch: "#574741", prompt: "Give this person long, straight sleek hair with a center part and blunt ends." },
+  { id: "ponytail", name: "High ponytail", hint: "", swatch: "#574741", prompt: "Give this person a sleek high ponytail with a long, visible tail falling beside one shoulder." },
+  { id: "braided-bun", name: "Braided bun", hint: "", swatch: "#574741", prompt: "Give this person a braided low bun, with visible braids and soft face-framing strands." },
   { id: "balayage", name: "Caramel balayage", hint: "Sun-kissed colour", swatch: "linear-gradient(160deg,#5a3e2b,#c89a62 70%,#e6c48f)", prompt: "Keep this person's current haircut and length but colour it with a natural caramel-honey balayage, darker at the roots." },
   { id: "copper", name: "Copper red", hint: "Warm & bold", swatch: "linear-gradient(160deg,#7a2f14,#c4602d)", prompt: "Keep this person's current haircut and length but colour it a rich, glossy copper red." },
   { id: "platinum", name: "Platinum blonde", hint: "Icy & bright", swatch: "linear-gradient(160deg,#cfc6b8,#f4efe6)", prompt: "Keep this person's current haircut and length but colour it an icy platinum blonde." },

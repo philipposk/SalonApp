@@ -69,6 +69,8 @@ const el: typeof en = {
     "colour:white": "Λευκό", "colour:black": "Μαύρο", "colour:gold": "Χρυσό", "colour:silver": "Ασημί", "colour:red": "Κόκκινο", "colour:pink": "Ροζ",
     // hairstyles
     "hair:long-layers": "Μακριά φιλαριστά", "hair:curtain-bangs": "Αφέλειες κουρτίνα", "hair:bob": "Ίσιο καρέ", "hair:french-bob": "Γαλλικό καρέ", "hair:pixie": "Pixie", "hair:beach-waves": "Beach waves", "hair:curls": "Μεγάλες μπούκλες",
+    "hair:bixie": "Ασύμμετρο bixie", "hair:long-sleek": "Μακριά ίσια", "hair:ponytail": "Ψηλή αλογοουρά", "hair:braided-bun": "Κότσος με πλεξούδες",
+    "hair:buzz": "Πολύ κοντό", "hair:shag": "Φιλαριστό shag", "hair:lob": "Μακρύ καρέ", "hair:butterfly": "Κούρεμα πεταλούδα", "hair:asymmetric": "Ασύμμετρο καρέ",
     "hair:balayage": "Balayage καραμέλα", "hair:copper": "Χάλκινο κόκκινο", "hair:platinum": "Πλατινέ ξανθό", "hair:updo": "Βραδινό updo",
   },
   hairSoonTitle: "Οι δοκιμές χτενισμάτων έρχονται σύντομα", hairSoonText: "Στο μεταξύ, κλείστε ένα ραντεβού με την κομμώτριά μας.", bookHaircut: "Κλείστε κούρεμα",
