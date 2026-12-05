@@ -415,7 +415,7 @@ export function NailTryOn({ cfg, visible = true }: { cfg: ReturnType<typeof tryO
               <span>{customLabel}</span>
               <input type="color" aria-label={customLabel} data-nail-custom-colour value={customBase}
                 className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-                onChange={(e) => pickCustom(e.currentTarget.value)} onClick={() => pickCustom(customBase)} />
+                onChange={(e) => pickCustom(e.currentTarget.value)} />
             </label>
             {nailDesigns.map((d) => (
               <button key={d.id} onClick={() => setDesign(d)} aria-pressed={design.id === d.id} title={nm("", d)} data-id={d.id}
