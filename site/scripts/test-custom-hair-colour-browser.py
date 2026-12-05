@@ -49,7 +49,7 @@ with sync_playwright() as pw:
             expect(strip).not_to_be_visible()
             cells=sample.locator("[data-sample-cell]")
             is_hair = name in ("Μαλλιά","Hair")
-            expect(cells).to_have_count(60 if is_hair else 30)
+            expect(cells).to_have_count(80 if is_hair else 30)
             if is_hair:
                 grids=sample.locator("[data-sample-grid]")
                 expect(grids.first).to_have_attribute("aria-hidden","false")
@@ -57,7 +57,12 @@ with sync_playwright() as pw:
                 else:sample.get_by_role("button",name="Man",exact=True).click()
                 expect(grids.nth(1)).to_have_attribute("aria-hidden","false")
                 sample.locator('[role="region"]').focus();p.keyboard.press("ArrowRight")
+                expect(grids.nth(2)).to_have_attribute("aria-hidden","false")
+                p.keyboard.press("End")
                 expect(grids.last).to_have_attribute("aria-hidden","false")
+                expect(sample.get_by_role("button",name="Γυναίκα, καστανά μαλλιά" if lang=="el" else "Woman, chestnut hair")).to_have_attribute("aria-pressed","true")
+                p.keyboard.press("ArrowLeft")
+                expect(grids.nth(2)).to_have_attribute("aria-hidden","false")
                 expect(sample.get_by_role("button",name="Γυναίκα, καστανόξανθα μαλλιά" if lang=="el" else "Woman, bronde hair")).to_have_attribute("aria-pressed","true")
                 for grid in grids.all():
                     expect(grid.locator("[data-sample-cell]")).to_have_count(20)
@@ -107,7 +112,8 @@ with sync_playwright() as pw:
         assert len(calls)==1 and calls[0]["colour"]=="#ADB6CC" and calls[0]["consent"] is True
         assert len(calls[0]["looks"])==len(set(calls[0]["looks"])) and "pixie" not in calls[0]["looks"]
         if lang=="el":
-            src=region.locator('a[download="emily-hair-looks.jpg"]').get_attribute("href")
+            src=region.locator('a[download="emily-hair-looks.png"]').get_attribute("href")
+            assert src.startswith("data:image/png;base64,")
             assert src==region.locator('img[alt="Κουρέματα"]').get_attribute("src")
             sheet=Image.open(BytesIO(base64.b64decode(src.split(",")[1]))).convert("RGB")
             assert sheet.getpixel((165,55))[2]>180, "saved tile 0 must contain the blue original, not the brown model output"

@@ -297,12 +297,12 @@ export function NailTryOn({ cfg, visible = true }: { cfg: ReturnType<typeof tryO
     if (!engine) return;
     // Export the design even when previewing the original.
     engine.setCompare(false); engine.redrawSnapshot();
-    const blob = await engine.snapshot();
+    const blob = await engine.snapshot("image/png");
     engine.setCompare(compare);
     if (mode === "frozen") engine.redrawSnapshot();
     if (!blob) return;
-    const name = `emily-nails-${design.id}.jpg`;
-    const file = new File([blob], name, { type: "image/jpeg" });
+    const name = `emily-nails-${design.id}.png`;
+    const file = new File([blob], name, { type: "image/png" });
     if (share && navigator.canShare?.({ files: [file] })) {
       try { await navigator.share({ files: [file], title: t.shareTitle(dn) }); return; } catch { return; }
     }
@@ -415,7 +415,7 @@ export function NailTryOn({ cfg, visible = true }: { cfg: ReturnType<typeof tryO
               <span>{customLabel}</span>
               <input type="color" aria-label={customLabel} data-nail-custom-colour value={customBase}
                 className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-                onChange={(e) => pickCustom(e.currentTarget.value)} />
+                onInput={(e) => pickCustom(e.currentTarget.value)} onChange={(e) => pickCustom(e.currentTarget.value)} />
             </label>
             {nailDesigns.map((d) => (
               <button key={d.id} onClick={() => setDesign(d)} aria-pressed={design.id === d.id} title={nm("", d)} data-id={d.id}
