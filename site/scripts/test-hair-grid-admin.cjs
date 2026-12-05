@@ -12,6 +12,7 @@ function load(file, dependencies = {}) {
   return exports;
 }
 const grid = load("lib/hairGridSettings.ts");
+const custom = load("lib/hairCustomCatalog.ts", { "./tryon": load("lib/tryon.ts") });
 const cas = load("lib/updateSiteSettings.ts");
 const defaults = { sizes: ["4x5"], defaultSize: "4x5" };
 const legacy = { sizes: ["3x4"], defaultSize: "3x4" };
@@ -38,15 +39,20 @@ test("paid generation distinguishes absent policy from missing row, error, and e
       assert.equal(table, "site_settings");
       return { select: () => ({ eq: () => ({ async maybeSingle() { if (reply instanceof Error) throw reply; return reply; } }) }) };
     } };
-    return load("lib/hairGridSettingsServer.ts", { "./supabase": { sb: () => clientDown ? null : client }, "./hairGridSettings": grid });
+    return load("lib/hairGridSettingsServer.ts", { "./supabase": { sb: () => clientDown ? null : client }, "./hairGridSettings": grid, "./hairCustomCatalog":custom });
   }
-  for (const reply of [{ data: null }, { data: { data: null } }, { data: { data: [] } }, { error: "down" }, { data: {data: {hair_grid: null}} }, new Error("offline")]) {
+  for (const reply of [{ data: null }, { data: { data: null } }, { data: { data: [] } }, { error: "down" }, { data: {data: {hair_grid: null}} }, {data:{data:{hair_catalog:{items:[]}}}}, new Error("offline")]) {
     assert.equal(await readers(reply).getHairGridSettingsForGeneration(), null);
     assert.deepEqual(await readers(reply).getHairGridSettings(), defaults);
   }
   assert.equal(await readers({}, true).getHairGridSettingsForGeneration(), null);
   assert.deepEqual(await readers({data: {data: {}}}).getHairGridSettingsForGeneration(), defaults);
   assert.deepEqual(await readers({data: {data: {hair_grid: two}}}).getHairGridSettingsForGeneration(), two);
+  const item={id:"bob"};
+  assert.deepEqual(await readers({data:{data:{hair_grid:two,hair_catalog:{items:[item]}}}}).getHairStudioSettingsForGeneration(),
+    {settings:two,catalog:[item],catalogConfigured:true,visitorCustom:true});
+  assert.deepEqual(await readers({data:{data:{hair_grid:two}}}).getHairStudioSettingsForGeneration(),
+    {settings:two,catalog:custom.defaultHairCatalog(),catalogConfigured:false,visitorCustom:true});
 });
 function db(initial = {}, race = null, denied = false) {
   let state = { data: initial, updated_at: "2026-01-01T00:00:00.000Z" }, reads = 0, writes = 0;
