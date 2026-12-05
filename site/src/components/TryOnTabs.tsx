@@ -12,45 +12,73 @@ import { useLang, useTryOnT } from "./Lang";
 const tabs = ["nails", "hair"] as const;
 type Tab = typeof tabs[number];
 
+const studioSamples = {
+  hair: {
+    sheet: "/studio-hair-sample-board.webp",
+    original: "/studio-hair-sample-original.webp",
+    originalSheet: false,
+    ratio: "8 / 9",
+    names: [
+      ["Πριν", "Original"], ["Γουλί", "Buzz cut"], ["Πίξι", "Pixie"],
+      ["Ασύμμετρο κοντό", "Asymmetric bixie"], ["Γαλλικό καρέ", "French bob"], ["Ίσιο καρέ", "Blunt bob"],
+      ["Μακρύ καρέ", "Long bob"], ["Φιλαριστό", "Shag"], ["Μπούκλες", "Curls"],
+      ["Μακριά ίσια", "Long and straight"], ["Κυματιστά", "Beach waves"], ["Ψηλή αλογοουρά", "High ponytail"],
+    ],
+  },
+  nails: {
+    sheet: "/studio-nail-sample-board.webp",
+    original: "/studio-nails-before-after.webp",
+    originalSheet: true,
+    ratio: "1",
+    names: [
+      ["Πριν", "Original"], ["Βυσσινί", "Burgundy"], ["Λεπτές ρίγες", "Pinstripes"],
+      ["Κόκκινο", "Red"], ["Γαλλικό", "French tips"], ["Μωβ", "Mauve"],
+      ["Μπλε", "Slate blue"], ["Πέρλα", "Pearl chrome"], ["Σοκολατί", "Espresso"],
+      ["Πράσινο", "Sage"], ["Γαλακτερό", "Milky white"], ["Μαύρο και χρυσό", "Black and gold"],
+    ],
+  },
+} as const;
+
 function StudioExample({ tab, greek }: { tab: Tab; greek: boolean }) {
-  const hair = tab === "hair";
-  const src = hair ? "/studio-hair-example.webp" : "/studio-nails-before-after.webp";
-  const secondAfterSrc = hair ? "/studio-hair-auburn-bob.webp" : "/studio-nails-striped-almond.webp";
-  const compareLabel = greek ? "Σύγκριση πριν και μετά" : "Compare before and after";
-  const alt = hair
-    ? (greek ? "Συνθετικό πορτρέτο πριν και μετά από δοκιμή καρέ με AI" : "Synthetic portrait before and after an AI bob preview")
-    : (greek ? "Το ίδιο χέρι πριν και μετά την ψηφιακή δοκιμή βυσσινί απόχρωσης" : "The same hand before and after a digital burgundy-polish preview");
-  const secondAfterAlt = hair
-    ? (greek ? "Το ίδιο καρέ σε φυσικό χάλκινο κόκκινο" : "The same bob in a natural copper-red shade")
-    : (greek ? "Το ίδιο χέρι με μακρύτερα βυσσινί νύχια και λεπτές λευκές ρίγες" : "The same hand with longer burgundy nails and fine ivory stripes");
-  return <details data-studio-example className="group mx-auto mb-4 w-fit max-w-[25rem] rounded-2xl border border-line bg-surface/75 text-sm open:w-full sm:mb-5">
-    <summary className="salon-control flex min-h-11 cursor-pointer list-none rounded-2xl items-center justify-between gap-3 px-4 font-medium marker:content-none [&::-webkit-details-marker]:hidden">
-      <span className="sr-only group-open:hidden">{compareLabel}</span>
-      <span className="sr-only hidden group-open:block">{greek ? "Κλείσιμο προεπισκόπησης" : "Close preview"}</span>
-      <span className="ml-auto flex items-center gap-2" aria-hidden="true">
-        <span data-studio-thumbnails className="grid h-7 w-[5.25rem] grid-cols-3 overflow-hidden rounded ring-1 ring-line group-open:hidden">
-          <img src={src} alt="" width="56" height="28" className="col-span-2 block h-full w-full object-cover" />
-          <img src={secondAfterSrc} alt="" width="28" height="28" className="block h-full w-full object-cover" />
-        </span>
-        <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="text-muted group-open:hidden">
-          <path d="M12 3h5v5m0-5-5 5M8 17H3v-5m0 5 5-5" />
-        </svg>
-        <span className="hidden text-muted group-open:block">
-          <CloseIcon size={16} />
+  const spec = studioSamples[tab];
+  const sampleName = tab === "hair" ? (greek ? "Παραδείγματα κουρεμάτων" : "Haircut examples") :
+    (greek ? "Παραδείγματα νυχιών" : "Nail examples");
+  const closeName = greek ? "Κλείσιμο προεπισκόπησης" : "Close preview";
+  function tile(i: number, thumb: boolean) {
+    // The silver sheet contains 12 generated styles; deliberately omit the last.
+    const n = tab === "hair" ? i - 1 : i;
+    const style = {
+      aspectRatio: spec.ratio,
+      backgroundImage: `url(${i ? spec.sheet : spec.original})`,
+      backgroundSize: i ? "300% 400%" : spec.originalSheet ? "200% 100%" : "cover",
+      backgroundPosition: i ? `${(n % 3) * 50}% ${Math.floor(n / 3) * (100 / 3)}%` : spec.originalSheet ? "left center" : "center 42%",
+    };
+    return <span key={i} style={style} className={thumb ? "block w-10 shrink-0 rounded-md bg-soft bg-no-repeat sm:w-12" : "relative block min-w-0 overflow-hidden rounded-md bg-soft bg-no-repeat"}
+      {...(thumb ? {} : { role: "img", "aria-label": spec.names[i][greek ? 0 : 1], "data-sample-cell": i })}>
+      {!thumb && i === 0 && <span aria-hidden className="absolute bottom-1 left-1 rounded bg-black/65 px-1.5 py-0.5 text-[10px] leading-tight text-white">{spec.names[0][greek ? 0 : 1]}</span>}
+    </span>;
+  }
+  return <details data-studio-example className="group mx-auto mb-4 w-full max-w-[25rem] sm:mb-5">
+    <summary className="salon-control mx-auto block w-full cursor-pointer list-none rounded-xl marker:content-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent [&::-webkit-details-marker]:hidden">
+      <span className="sr-only group-open:hidden">{sampleName}</span>
+      <span className="sr-only hidden group-open:block">{closeName}</span>
+      <span data-studio-thumbnails aria-hidden className="block overflow-hidden rounded-xl group-open:hidden">
+        <span className="emily-example-film flex w-max">
+          {[0, 1].map(copy => <span key={copy} className="flex shrink-0 gap-1 pr-1">{spec.names.map((_, i) => tile(i, true))}</span>)}
         </span>
       </span>
+      <span aria-hidden className="ml-auto hidden h-11 w-11 place-items-center text-muted group-open:grid"><CloseIcon size={19} /></span>
     </summary>
-    <div className="mx-auto px-3 pb-3">
-      <div className="grid grid-cols-3 items-start overflow-hidden rounded-lg">
-        <img src={src} alt={alt} width="640" height="320" className="col-span-2 block h-auto w-full" loading="lazy" />
-        <img src={secondAfterSrc} alt={secondAfterAlt} width="320" height="320" className="block h-auto w-full" loading="lazy" />
-      </div>
-      <div className="mt-1.5 grid grid-cols-3 text-center text-xs text-muted">
-        <span>{greek ? "Πριν" : "Before"}</span>
-        <span>{greek ? "Μετά 1" : "After 1"}</span>
-        <span>{greek ? "Μετά 2" : "After 2"}</span>
-      </div>
+    <div data-sample-grid className="grid grid-cols-3 gap-1 sm:gap-1.5" aria-label={sampleName}>
+      {spec.names.map((_,i)=>tile(i,false))}
     </div>
+    <style>{`
+      @keyframes emily-example-film-scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+      .emily-example-film{animation:emily-example-film-scroll 46s linear infinite}
+      summary:focus-visible .emily-example-film{animation-play-state:paused}
+      @media(hover:hover){summary:hover .emily-example-film{animation-play-state:paused}}
+      @media(prefers-reduced-motion:reduce){.emily-example-film{animation:none}}
+    `}</style>
   </details>;
 }
 
@@ -140,7 +168,7 @@ export function TryOnTabs({ initial, cfg, hairServices, gridSettings }: {
         </div>
       </div>
       <div className="mx-auto w-full max-w-6xl px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-3 sm:px-7 sm:pt-5">
-        {tab === "nails" && <StudioExample key={exampleKey} tab={tab} greek={greek} />}
+        <StudioExample key={exampleKey} tab={tab} greek={greek} />
         <div id="try-on-panel-nails" hidden={tab !== "nails"} role="tabpanel" aria-labelledby="try-on-tab-nails">
           <NailTryOn cfg={cfg} visible={tab === "nails"} />
         </div>

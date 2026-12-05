@@ -24,6 +24,21 @@ with sync_playwright() as pw:
             board="data:image/jpeg;base64,"+base64.b64encode(image(1024,1024 if size=="3x3" else 1536)).decode()
             return route.fulfill(json={"size":size,"looks":data["looks"],"image":board,"left":1})
         ctx.route("**/*",intercept);p=ctx.new_page();p.goto(origin+"/try-on?for=hair&mode=colour",wait_until="domcontentloaded",timeout=90000)
+        sample=p.locator("[data-studio-example]")
+        for name in (("Μαλλιά","Νύχια","Μαλλιά") if lang=="el" else ("Hair","Nails","Hair")):
+            p.get_by_role("tab",name=name,exact=True).click()
+            strip=sample.locator("[data-studio-thumbnails]")
+            expect(strip).to_be_visible()
+            assert strip.locator("svg").count()==0 and strip.inner_text().strip()==""
+            assert strip.locator(".emily-example-film").evaluate("(e)=>getComputedStyle(e).animationDuration")=="46s"
+            sample.locator("summary").click()
+            expect(strip).not_to_be_visible()
+            cells=sample.locator("[data-sample-cell]")
+            expect(cells).to_have_count(12)
+            expect(cells.first).to_have_attribute("aria-label","Πριν" if lang=="el" else "Original")
+            assert all(x>0 for x in cells.evaluate_all("async cells=>await Promise.all(cells.map(e=>new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i.naturalWidth);i.onerror=reject;i.src=e.style.backgroundImage.slice(5,-2)})))"))
+            p.keyboard.press("Escape")
+            expect(strip).to_be_visible()
         region=p.locator("[data-hair-grid]");picker=region.locator("input[type=color]");expect(picker).to_be_visible(timeout=45000)
         expect(region.locator("input[type=file]")).to_be_enabled(timeout=30000)
         if len(sizes)==1: assert region.get_by_role("button",name="3 × 4",exact=True).count()==0
