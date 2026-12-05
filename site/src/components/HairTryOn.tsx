@@ -59,7 +59,7 @@ async function compositeSheet(img:HTMLImageElement,original:string,size:HairGrid
   const k=Math.min(cell.w/source.naturalWidth,cell.h/source.naturalHeight),w=source.naturalWidth*k,h=source.naturalHeight*k;
   ctx.drawImage(source,(cell.w-w)/2,(cell.h-h)/2,w,h);
   for(let i=selected+g.originalOffset;i<g.count;i++){const r=bounds(i);ctx.fillRect(r.x,r.y,r.w,r.h);}
-  return canvas.toDataURL("image/jpeg",.96);
+  return canvas.toDataURL("image/png");
 }
 
 export function HairTryOn({hairServices,visible,initialSettings}:{hairServices:string[];visible:boolean;initialSettings:HairGridSettings}) {
@@ -138,7 +138,7 @@ export function HairTryOn({hairServices,visible,initialSettings}:{hairServices:s
     try{const r=tileRect(board.size,i+layout(board.size).originalOffset),can=document.createElement("canvas");can.width=r.w;can.height=r.h;
       const ctx=can.getContext("2d");if(!ctx)throw new Error();
       ctx.drawImage(img,r.x,r.y,r.w,r.h,0,0,r.w,r.h);
-      setDetail({src:can.toDataURL("image/jpeg",.95),name:label(board.looks[i]),id:board.looks[i],colour:board.colour,index:i});
+      setDetail({src:can.toDataURL("image/png"),name:label(board.looks[i]),id:board.looks[i],colour:board.colour,index:i});
     }catch{setError(c.invalid);}
   }
   const updo=detail?.id==="ponytail"||detail?.id==="braided-bun"||detail?.id==="bridal-half-up";
@@ -163,7 +163,7 @@ export function HairTryOn({hairServices,visible,initialSettings}:{hairServices:s
     <input ref={input} type="file" accept="image/*" aria-label={c.photo} hidden disabled={!accessible || busy}
       onChange={e=>{const f=e.target.files?.[0];e.target.value="";if(f)void onFile(f);}} />
     {board && <div className="flex justify-center gap-2"><button type="button" className="btn-ghost" onClick={()=>input.current?.click()} disabled={!accessible||busy}>{c.newPhoto}</button>
-      <a className="btn-ghost" href={board.image} download="emily-hair-looks.jpg">{c.save}</a></div>}
+      <a className="btn-ghost" href={board.image} download={board.image.startsWith("data:image/png")?"emily-hair-looks.png":"emily-hair-looks.jpg"}>{c.save}</a></div>}
     {settings.sizes.length>1 && <fieldset disabled={busy} className="text-center"><legend className="sr-only">{c.size}</legend>
       <div className="inline-flex gap-1 rounded-full border border-line bg-surface p-1">{settings.sizes.map(s=>
         <button type="button" key={s} aria-pressed={s===size} className={s===size?"btn-primary !py-2":"btn-ghost !py-2"} onClick={()=>chooseSize(s)}>{s.replace("x"," × ")}</button>)}</div>
@@ -194,7 +194,7 @@ export function HairTryOn({hairServices,visible,initialSettings}:{hairServices:s
         <button type="button" autoFocus aria-label={c.close} className="grid size-11 place-items-center rounded-full" onClick={()=>setDetail(null)}><CloseIcon size={20}/></button></div>
         <img src={detail.src} alt={detail.name} className="mx-auto block max-h-[65dvh] max-w-full rounded-xl object-contain"/>
         {detail.id && <div className="mt-3 flex flex-wrap justify-center gap-2">
-          <a className="btn-ghost" download={`emily-${detail.id}.jpg`} href={detail.src}>{c.save}</a>
+          <a className="btn-ghost" download={`emily-${detail.id}.png`} href={detail.src}>{c.save}</a>
           {service && <Link className="btn-primary" href={"/book?"+new URLSearchParams({service,hairLook:detail.id+(detail.colour?"."+detail.colour:"")})}>{c.book}</Link>}
         </div>}</>}
     </dialog>

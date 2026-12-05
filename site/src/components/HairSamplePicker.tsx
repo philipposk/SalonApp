@@ -7,6 +7,7 @@ const examples = [
   {sheet:"/studio-hair-woman-4x5.webp",el:"Γυναίκα",en:"Woman"},
   {sheet:"/studio-hair-man-4x5.webp",el:"Άντρας",en:"Man"},
   {sheet:"/studio-hair-bronde-4x5.webp",el:"Γυναίκα, καστανόξανθα μαλλιά",en:"Woman, bronde hair"},
+  {sheet:"/studio-hair-greek-4x5.webp",el:"Γυναίκα, καστανά μαλλιά",en:"Woman, chestnut hair"},
 ] as const;
 const boundPage=(page:number)=>Math.min(examples.length-1,Math.max(0,page));
 const cells = [null, ...GRID_LOOK_IDS] as const;
