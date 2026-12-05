@@ -1,6 +1,6 @@
 """Grid Studio end-to-end UI test. Local server, synthetic JPEGs and stubbed AI, zero paid calls."""
 from io import BytesIO
-import base64, os, sys
+import base64, os, re, sys
 from urllib.parse import urlparse
 from PIL import Image,ImageDraw
 from playwright.sync_api import expect, sync_playwright
@@ -70,6 +70,10 @@ with sync_playwright() as pw:
             assert all(x>0 for x in cells.evaluate_all("async cells=>await Promise.all(cells.map(e=>new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i.naturalWidth);i.onerror=reject;i.src=e.style.backgroundImage.slice(5,-2)})))"))
             p.keyboard.press("Escape")
             expect(strip).to_be_visible()
+            if not is_hair:
+                nail=p.locator("#try-on-panel-nails")
+                nail.locator("[data-nail-custom-colour]").fill("#3d95a2")
+                expect(nail.locator("[data-nails]")).to_have_attribute("aria-label",re.compile("#3D95A2"))
         region=p.locator("[data-hair-grid]");picker=region.locator("input[type=color]");expect(picker).to_be_visible(timeout=45000)
         expect(region.locator("input[type=file]")).to_be_enabled(timeout=30000)
         if len(sizes)==1: assert region.get_by_role("button",name="4 × 5",exact=True).count()==0
