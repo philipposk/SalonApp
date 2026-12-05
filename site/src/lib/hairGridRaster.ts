@@ -30,7 +30,7 @@ export function validGridRaster(image: string, size: HairGridSize, lookCount = l
       maxResolutionInMP: 1.7, maxMemoryUsageInMB: 100 });
     const spec = layout(size);
     if (width !== spec.width || height !== spec.height || !Number.isInteger(lookCount)
-        || lookCount > spec.lookCount || lookCount < (size === "4x5" ? 1 : spec.lookCount)) return false;
+        || lookCount > spec.lookCount || lookCount < 1) return false;
     const light = (x: number,y: number) => {
       const o = 4*(y*width+x);
       return Math.min(data[o],data[o+1],data[o+2]) >= 225;
@@ -52,7 +52,7 @@ export function validGridRaster(image: string, size: HairGridSize, lookCount = l
       }
     }
     // Requested portraits (including the original) need actual variation. The
-    // trailing guide cells may be blank for partial 4×5 selections.
+    // trailing guide cells may be blank for partial selections.
     for (let i = 0; i < lookCount + spec.originalOffset; i++) {
       const r = tileRect(size,i); let min=255,max=0;
       for (let y = r.y+8; y < r.y+r.h-8; y+=15) for (let x = r.x+8; x < r.x+r.w-8; x+=15) {

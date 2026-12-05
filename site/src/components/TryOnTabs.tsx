@@ -8,6 +8,7 @@ import type { HairGridSettings } from "@/lib/hairGridSettings";
 import type { tryOnCfg } from "@/lib/types";
 import { CloseIcon, HandIcon, ScissorsIcon } from "./Icons";
 import { useLang, useTryOnT } from "./Lang";
+import { StudioSampleViewer, finishStudioExamples } from "./StudioSampleViewer";
 
 const tabs = ["nails", "hair"] as const;
 type Tab = typeof tabs[number];
@@ -25,29 +26,37 @@ const nailNames = [
 ] as const;
 function NailExample({ greek }: {greek:boolean}) {
   const sampleName = greek ? "Παραδείγματα νυχιών" : "Nail examples", closeName = greek ? "Κλείσιμο προεπισκόπησης" : "Close preview";
-  function tile(i:number,thumb:boolean) {
+  const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+  const gridRef=useRef<HTMLDetailsElement>(null);
+  const samples = nailNames.map((names,i) => {
     const extra=i>=12,n=extra?i-12:i,cols=extra?4:3,rows=extra?5:4;
     const style={aspectRatio:"1",backgroundImage:`url(${!i?"/studio-nails-before-after.webp":extra?"/studio-nail-sample-extra.webp":"/studio-nail-sample-board.webp"})`,
       backgroundSize:!i?"200% 100%":`${cols*100}% ${rows*100}%`,
       backgroundPosition:!i?"left center":`${n%cols*100/(cols-1)}% ${Math.floor(n/cols)*100/(rows-1)}%`};
-    return <span key={i} style={style} className={thumb ? "block w-10 shrink-0 rounded-md bg-soft bg-no-repeat sm:w-12" : "relative block min-w-0 overflow-hidden rounded-md bg-soft bg-no-repeat"}
-      {...(thumb ? {} : { role: "img", "aria-label": nailNames[i][greek ? 0 : 1], "data-sample-cell": i })}>
-      {!thumb && i === 0 && <span aria-hidden className="absolute bottom-1 left-1 rounded bg-black/65 px-1.5 py-0.5 text-[10px] leading-tight text-white">{nailNames[0][greek ? 0 : 1]}</span>}
-    </span>;
-  }
-  return <details data-studio-example className="group mx-auto mb-4 w-full max-w-[25rem] sm:mb-5">
-    <summary className="salon-control mx-auto block w-full cursor-pointer list-none rounded-xl marker:content-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent [&::-webkit-details-marker]:hidden">
+    return {name:names[greek ? 0 : 1], style};
+  });
+  return <><details ref={gridRef} data-studio-example className="group mx-auto mb-4 w-full max-w-[25rem] sm:mb-5">
+    <summary className="salon-control mx-auto block w-full cursor-pointer list-none rounded-xl marker:content-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent [&::-webkit-details-marker]:hidden"
+      onClick={event => {
+        const index = (event.target as Element).closest<HTMLElement>("[data-nail-thumb]")?.dataset.nailThumb;
+        if (index !== undefined && !event.currentTarget.parentElement?.hasAttribute("open")) setViewerIndex(Number(index));
+      }}>
       <span className="sr-only group-open:hidden">{sampleName}</span>
       <span className="sr-only hidden group-open:block">{closeName}</span>
       <span data-studio-thumbnails aria-hidden className="block overflow-hidden rounded-xl group-open:hidden">
         <span className="emily-example-film flex w-max">
-          {[0, 1].map(copy => <span key={copy} className="flex shrink-0 gap-1 pr-1">{nailNames.map((_, i) => tile(i, true))}</span>)}
+          {[0, 1].map(copy => <span key={copy} className="flex shrink-0 gap-1 pr-1">{samples.map(({style},i) =>
+            <span key={i} data-nail-thumb={i} className="block w-10 shrink-0 rounded-md bg-soft bg-no-repeat sm:w-12" style={style} />)}</span>)}
         </span>
       </span>
       <span aria-hidden className="ml-auto hidden h-11 w-11 place-items-center text-muted group-open:grid"><CloseIcon size={19} /></span>
     </summary>
-    <div data-sample-grid className="grid grid-cols-3 gap-1 sm:gap-1.5" aria-label={sampleName}>
-      {nailNames.map((_,i)=>tile(i,false))}
+    <div data-sample-grid className="grid grid-cols-3 gap-1 sm:gap-1.5" role="region" aria-label={sampleName}>
+      {samples.map(({name,style},i) => <button key={i} type="button" aria-haspopup="dialog" aria-label={name}
+        data-sample-cell={i} onClick={() => setViewerIndex(i)} style={style}
+        className="relative block min-w-0 overflow-hidden rounded-md bg-soft bg-no-repeat focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
+        {i === 0 && <span aria-hidden className="absolute bottom-1 left-1 rounded bg-black/65 px-1.5 py-0.5 text-[10px] leading-tight text-white">{name}</span>}
+      </button>)}
     </div>
     <style>{`
       @keyframes emily-example-film-scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
@@ -56,7 +65,9 @@ function NailExample({ greek }: {greek:boolean}) {
       @media(hover:hover){summary:hover .emily-example-film{animation-play-state:paused}}
       @media(prefers-reduced-motion:reduce){.emily-example-film{animation:none}}
     `}</style>
-  </details>;
+  </details><StudioSampleViewer items={samples} index={viewerIndex} onClose={() => setViewerIndex(null)} onComplete={()=>{
+    setViewerIndex(null);finishStudioExamples(gridRef.current);
+  }} el={greek} /></>;
 }
 
 export function TryOnTabs({ initial, cfg, hairServices, gridSettings }: {

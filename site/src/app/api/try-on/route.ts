@@ -24,7 +24,7 @@ const PAID_CAP = {
 };
 const SECRET = process.env.TRYON_SECRET || "";
 const MAX_PHOTO = 1_000_000; // base64 characters; resized on the client
-const MAX_BODY = MAX_PHOTO + 2048;
+const MAX_BODY = MAX_PHOTO + 16_384; // Up to 19 bounded, Unicode haircut descriptors plus JSON framing.
 
 function visitorId(req: NextRequest) {
   const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || req.headers.get("x-real-ip") || "unknown";
@@ -179,11 +179,11 @@ export async function GET(req: NextRequest) {
     if (!gridStageAvailable()) return json({enabled:false,left:0});
     const config = await configured();
     if (config?.provider !== "openai") return json({enabled:false,left:0});
-    const { getHairGridSettingsForGeneration } = await import("@/lib/hairGridSettingsServer");
+    const { getHairStudioSettingsForGeneration } = await import("@/lib/hairGridSettingsServer");
     const cookie=browserId(req), browser=cookie ?? randomUUID();
-    const [settings,q] = await Promise.all([getHairGridSettingsForGeneration(),gridQuota(req,browser,0)]);
-    if (!settings || !q) return json({enabled:false,left:0});
-    const response=json({enabled:true,left:q.left,policy:gridPolicy(config.retention),settings});
+    const [studio,q] = await Promise.all([getHairStudioSettingsForGeneration(),gridQuota(req,browser,0)]);
+    if (!studio || !q) return json({enabled:false,left:0});
+    const response=json({enabled:true,left:q.left,policy:gridPolicy(config.retention),settings:studio.settings,catalog:studio.catalog,catalogConfigured:studio.catalogConfigured,visitorCustom:studio.visitorCustom});
     if (!cookie) response.headers.append("Set-Cookie",GRID_COOKIE+"="+browser+"."+digest("cookie:"+browser)+"; Path=/api/try-on; Max-Age=86400; HttpOnly; SameSite=Strict"+(req.url.startsWith("https:")?"; Secure":""));
     return response;
   }

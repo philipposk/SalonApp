@@ -7,7 +7,7 @@ import { useLang } from "./Lang";
 
 const counts = { "2x3": 6, "3x3": 9, "3x4": 12, "4x5": 19 } as const;
 
-export function HairGridAdmin({ initial }: { initial: unknown }) {
+export function HairGridAdmin({ initial, onSaved }: { initial: unknown; onSaved?: (grid: unknown) => void }) {
   const el = useLang() === "el";
   const [observed, setObserved] = useState(initial);
   const [draft, setDraft] = useState(() => normalizeHairGridSettings(initial));
@@ -22,6 +22,7 @@ export function HairGridAdmin({ initial }: { initial: unknown }) {
     try {
       const next = await updateSiteSettings(client, latest => mergeHairGridSettings(latest, observed, draft));
       setObserved(next.hair_grid);
+      onSaved?.(next.hair_grid);
       setDraft(normalizeHairGridSettings(next.hair_grid));
       setStatus("saved");
     } catch (error) {

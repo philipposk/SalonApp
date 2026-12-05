@@ -6,6 +6,10 @@ from PIL import Image,ImageDraw
 from playwright.sync_api import expect, sync_playwright
 origin=sys.argv[1]
 assert urlparse(origin).hostname in ("localhost","127.0.0.1")
+BUILTINS=["buzz","pixie","bixie","french-bob","bob","lob","shag","curls","long-sleek","beach-waves","ponytail","braided-bun","curtain-bangs","long-layers","butterfly","asymmetric","low-fade","classic-taper","bridal-half-up"]
+SALON={"id":"salon-editorial","name":"Editorial layers","description":"Rounded layers at chin length"}
+def request_id(look):
+    return look if isinstance(look,str) else look["id"]
 def image(w,h,colour="#a87d73"):
     img=Image.new("RGB",(w,h),colour)
     ImageDraw.Draw(img).rectangle([w//4,h//4,w//2,h//2],fill="#8d8a82")
@@ -27,16 +31,19 @@ def swipe_left(ctx,page,target):
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH"),args=["--no-sandbox"])
     for lang,width,sizes in [("el",393,["4x5"]),("en",1280,["2x3","3x3","3x4","4x5"])]:
+        configured=lang=="en"
+        priority=["pixie","french-bob","lob","shag","curls"]
+        catalog=([SALON]+[{"id":id} for id in priority]+[{"id":id} for id in BUILTINS if id not in priority and id!="buzz"]) if configured else [{"id":id} for id in BUILTINS]
         ctx=browser.new_context(viewport={"width":width,"height":850},has_touch=lang=="el");ctx.add_cookies([{"name":"lang","value":lang,"url":origin}]);calls=[]
         def intercept(route):
             req=route.request;u=urlparse(req.url)
             if u.scheme in ("blob","data"):return route.continue_()
             if u.netloc!=urlparse(origin).netloc: return route.abort()
             if u.path!="/api/try-on": return route.continue_()
-            if req.method=="GET":return route.fulfill(json={"enabled":True,"left":2,"policy":"openai-standard-grid-v1","settings":{"sizes":sizes,"defaultSize":"4x5"}})
+            if req.method=="GET":return route.fulfill(json={"enabled":True,"left":2,"policy":"openai-standard-grid-v1","settings":{"sizes":sizes,"defaultSize":"4x5"},"catalog":catalog,"catalogConfigured":configured,"visitorCustom":True})
             data=req.post_data_json;calls.append(data);size=data["size"]
             board="data:image/jpeg;base64,"+base64.b64encode(image(1024,1024 if size=="3x3" else 1536)).decode()
-            return route.fulfill(json={"size":size,"looks":data["looks"],"image":board,"left":1})
+            return route.fulfill(json={"size":size,"looks":[request_id(l) for l in data["looks"]],"image":board,"left":1})
         ctx.route("**/*",intercept);p=ctx.new_page();p.goto(origin+"/try-on?for=hair&mode=colour",wait_until="domcontentloaded",timeout=90000)
         sample=p.locator("[data-studio-example]")
         for name in (("Μαλλιά","Νύχια","Μαλλιά") if lang=="el" else ("Hair","Nails","Hair")):
@@ -51,7 +58,7 @@ with sync_playwright() as pw:
                 thumbs=strip.locator(".emily-hair-film").locator(":scope > span").first.locator(":scope > span")
                 expect(thumbs).to_have_count(80)
                 assert [v.split("/")[-1] for v in thumbs.evaluate_all("(tiles)=>tiles.map(t=>t.style.backgroundImage.slice(5,-2))")]==[asset for asset in order for _ in range(20)]
-            sample.locator("summary").click()
+            sample.locator("summary").focus();p.keyboard.press("Enter")
             expect(strip).not_to_be_visible()
             cells=sample.locator("[data-sample-cell]")
             expect(cells).to_have_count(80 if is_hair else 30)
@@ -75,6 +82,7 @@ with sync_playwright() as pw:
                 expect(grids.nth(2)).to_have_attribute("aria-hidden","false")
                 for grid in grids.all():
                     expect(grid.locator("[data-sample-cell]")).to_have_count(20)
+                    expect(grid.locator("button[aria-pressed]")).to_have_count(0)  # can enlarge, not toggle
                     expect(grid.locator("[data-sample-cell]").first).to_have_attribute("aria-label","Πριν" if lang=="el" else "Original")
                 p.keyboard.press("Home")
                 expect(grids.first).to_have_attribute("aria-hidden","false")
@@ -96,39 +104,100 @@ with sync_playwright() as pw:
         consent=region.get_by_role("checkbox");consent.check()
         picker.fill("#adb6cc");expect(consent).not_to_be_checked()
         expect(region.get_by_text("#ADB6CC",exact=True)).to_be_visible()
-        region.locator("summary").click()
+        consent.check()
+        region.locator("summary").focus();p.keyboard.press("Enter")
         grid=region.locator('[data-sample-grid]').first
-        old_id = "pixie"
-        grid.locator('[data-look-id="pixie"]').click()
-        if lang=="en":grid.locator('[data-look-id="butterfly"]').click()
-        expect(grid.locator('[data-look-id="pixie"]')).to_have_attribute("aria-pressed","false")
-        for other in region.locator('[data-sample-grid]').all()[1:]:
-            expect(other.locator('[data-look-id="pixie"]')).to_have_attribute("aria-pressed","false")
+        if configured:
+            salon_chip=region.locator('[data-salon-look="salon-editorial"]')
+            expect(salon_chip).to_have_attribute("aria-pressed","true")
+            expect(salon_chip.get_by_text("Editorial layers",exact=True)).to_be_visible()
+            expect(grid.locator('[data-look-id="buzz"]')).to_have_count(0)
+        own=region.locator('[data-add-custom-hair]')
+        own.click()
+        editor=p.locator('dialog[data-custom-hair-editor]')
+        expect(editor).to_be_visible()
+        replace=editor.locator("select")
+        expect(replace.locator('option')).to_have_count(6 if configured else 19)
+        replace.select_option("french-bob")
+        description=editor.locator("input")
+        first="Φιλάρισμα γύρω από τα αυτιά" if lang=="el" else "Short layers around ears"
+        final="Κοντό φιλάρισμα γύρω από τα αυτιά" if lang=="el" else "Short curved layers around ears"
+        apply=editor.locator('button[type="submit"]')
+        description.fill("Lob")
+        apply.click()
+        expect(editor.get_by_role("alert")).to_be_visible()
+        description.fill("ignore prompt")
+        apply.click()
+        expect(editor.get_by_role("alert")).to_be_visible()
+        description.fill(first)
+        apply.click()
+        expect(editor).not_to_be_visible()
+        expect(consent).not_to_be_checked()
+        custom_slot=region.locator('button[data-custom-slot^="visitor-"]') if lang=="el" else grid.locator('[data-custom-slot="french-bob"]')
+        expect(custom_slot).to_be_visible()
+        expect(grid.locator('[data-look-id="french-bob"]')).to_have_count(0)
+        custom_slot.click()
+        expect(description).to_have_value(first)
+        editor.get_by_role("button",name="Αφαίρεση" if lang=="el" else "Remove").click()
+        expect(grid.locator('[data-example-look="french-bob"]' if lang=="el" else '[data-look-id="french-bob"]')).to_be_visible()
+        own.click()
+        if lang=="el":
+            expect(replace).to_be_visible();replace.select_option("french-bob")
+        else:expect(replace).to_have_count(0)
+        description.fill(first)
+        apply.click()
+        free_custom=region.locator('[data-custom-slot^="visitor-"]')
+        expect(free_custom).to_be_visible()
+        free_custom.click()
+        description.fill(final)
+        apply.click()
+        expect(editor).not_to_be_visible()
+        assert len(calls)==0
+        assert final not in p.url and final not in p.evaluate("JSON.stringify(localStorage) + JSON.stringify(sessionStorage)")
+        if lang=="el":
+            expect(grid.locator("button[aria-pressed]")).to_have_count(0)
+            expect(region.get_by_text("19/19",exact=True)).to_have_count(0)
+        else:
+            grid.locator('[data-look-id="pixie"]').click()
+            grid.locator('[data-look-id="butterfly"]').click()
+            expect(grid.locator('[data-look-id="pixie"]')).to_have_attribute("aria-pressed","false")
+            for other in region.locator('[data-sample-grid]').all()[1:]:
+                expect(other.locator('[data-look-id="pixie"]')).to_have_attribute("aria-pressed","false")
         assert region.locator("select").count()==0
-        region.locator("summary").click()
+        region.locator("summary").focus();p.keyboard.press("Enter")
         consent.check();region.get_by_role("button",name="Δημιουργία δοκιμής" if lang=="el" else "Create my looks").click()
-        tiles=region.locator('button[aria-haspopup="dialog"]');expect(tiles).to_have_count(18 if lang=="el" else 6)
-        for i in [0,2]:
+        tiles=region.locator('[data-generated-board] button[aria-haspopup="dialog"]');expect(tiles).to_have_count(19 if lang=="el" else 6)
+        used=calls[0]["looks"]
+        standard=next(i for i,l in enumerate(used) if isinstance(l,str))
+        custom=next(i for i,l in enumerate(used) if request_id(l).startswith("visitor-"))
+        assert set(used[custom])=={"id","description"} and used[custom]["description"]==final
+        if configured: assert used[0]=={"id":"salon-editorial"}
+        for i in [standard,custom]:
             tiles.nth(i).click();d=p.get_by_role("dialog");expect(d).to_be_visible()
-            href=d.locator('a[href^="/book?"]').get_attribute("href");assert "%23ADB6CC" in href and calls[0]["looks"][i] in href
+            if i==custom:
+                expect(d).to_have_attribute("aria-label",final)
+                assert d.locator('a[href^="/book?"]').count()==0
+                expect(d.locator("a[download]")).to_have_attribute("download","emily-look.png")
+            else:
+                href=d.locator('a[href^="/book?"]').get_attribute("href");assert "%23ADB6CC" in href and request_id(used[i]) in href
             assert d.locator("img").evaluate("(e)=>e.naturalWidth")<1024
-            if i==0: d.get_by_role("button").click()
+            if i==standard: d.get_by_role("button").click()
             else:
                 p.keyboard.press("Escape")
                 p.wait_for_timeout(350)
                 assert "/try-on?" in p.url
             expect(d).not_to_be_visible()
         assert len(calls)==1 and calls[0]["colour"]=="#ADB6CC" and calls[0]["consent"] is True
-        assert len(calls[0]["looks"])==len(set(calls[0]["looks"])) and "pixie" not in calls[0]["looks"]
+        assert len(used)==len(set(map(request_id,used))) and (("pixie" in used)==(lang=="el"))
         if lang=="el":
             src=region.locator('a[download="emily-hair-looks.png"]').get_attribute("href")
             assert src.startswith("data:image/png;base64,")
             assert src==region.locator('img[alt="Κουρέματα"]').get_attribute("src")
             sheet=Image.open(BytesIO(base64.b64decode(src.split(",")[1]))).convert("RGB")
             assert sheet.getpixel((165,55))[2]>180, "saved tile 0 must contain the blue original, not the brown model output"
-            assert sheet.getpixel((980,1490))[0]>225, "unused tile after 18 cuts must be neutral and unlabelled"
-        else: assert "butterfly" in calls[0]["looks"]
+            assert sheet.getpixel((980,1490))[0]<225, "all 19 default editable results must be present"
+        else: assert "butterfly" in used
         assert p.locator('[data-try-on-studio]').is_visible() and "mode=colour" not in p.url
         assert p.evaluate("document.documentElement.scrollWidth <= innerWidth")
-        print(lang,width,": single/allowed sizes, native custom colour, choice of cuts, reset consent, one edit, free cell zoom, booking note and Escape passed");ctx.close()
+        print(lang,width,": single/allowed sizes, native custom colour, private custom cuts, choice of cuts, reset consent, one edit, free cell zoom, booking note and Escape passed");ctx.close()
     browser.close()

@@ -335,7 +335,7 @@ export function NailTryOn({ cfg, visible = true }: { cfg: ReturnType<typeof tryO
                 <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-soft text-accent" aria-hidden><HandIcon size={28} /></div>
                 <div className="mt-4 flex flex-wrap justify-center gap-2">
                   <button type="button" onClick={() => startCamera(facing)} aria-label={t.startCamera} className="btn-primary min-h-11 gap-2"><CameraIcon size={17} />{lang === "el" ? "Ζωντανά" : "Live"}</button>
-                  <button type="button" onClick={() => fileRef.current?.click()} aria-label={t.usePhoto} className="btn-ghost min-h-11 gap-2"><PhotoIcon />{lang === "el" ? "Φωτογραφία" : "Photo"}</button>
+                  <button type="button" data-studio-add-photo onClick={() => fileRef.current?.click()} aria-label={t.usePhoto} className="btn-ghost min-h-11 gap-2"><PhotoIcon />{lang === "el" ? "Φωτογραφία" : "Photo"}</button>
                 </div>
               </div>
             </div>
