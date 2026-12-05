@@ -45,25 +45,34 @@ with sync_playwright() as pw:
             expect(strip).to_be_visible()
             assert strip.locator("svg").count()==0 and strip.inner_text().strip()==""
             assert strip.locator("span").first.evaluate("(e)=>parseFloat(getComputedStyle(e).animationDuration)")>=100
+            is_hair = name in ("Μαλλιά","Hair")
+            if is_hair:
+                order=["studio-hair-woman-4x5.webp","studio-hair-greek-4x5.webp","studio-hair-man-4x5.webp","studio-hair-bronde-4x5.webp"]
+                thumbs=strip.locator(".emily-hair-film").locator(":scope > span").first.locator(":scope > span")
+                expect(thumbs).to_have_count(80)
+                assert [v.split("/")[-1] for v in thumbs.evaluate_all("(tiles)=>tiles.map(t=>t.style.backgroundImage.slice(5,-2))")]==[asset for asset in order for _ in range(20)]
             sample.locator("summary").click()
             expect(strip).not_to_be_visible()
             cells=sample.locator("[data-sample-cell]")
-            is_hair = name in ("Μαλλιά","Hair")
             expect(cells).to_have_count(80 if is_hair else 30)
             if is_hair:
                 grids=sample.locator("[data-sample-grid]")
                 expect(grids.first).to_have_attribute("aria-hidden","false")
+                originals=sample.locator('[data-sample-cell="0"]')
+                assert [v.split("/")[-1] for v in originals.evaluate_all("(tiles)=>tiles.map(t=>t.style.backgroundImage.slice(5,-2))")]==order
+                chestnut=sample.get_by_role("button",name="Γυναίκα, καστανά μαλλιά" if lang=="el" else "Woman, chestnut hair")
                 if lang=="el":swipe_left(ctx,p,sample.locator('[role="region"]'))
-                else:sample.get_by_role("button",name="Man",exact=True).click()
+                else:chestnut.click()
                 expect(grids.nth(1)).to_have_attribute("aria-hidden","false")
+                expect(chestnut).to_have_attribute("aria-pressed","true")
                 sample.locator('[role="region"]').focus();p.keyboard.press("ArrowRight")
                 expect(grids.nth(2)).to_have_attribute("aria-hidden","false")
+                expect(sample.get_by_role("button",name="Άντρας" if lang=="el" else "Man",exact=True)).to_have_attribute("aria-pressed","true")
                 p.keyboard.press("End")
                 expect(grids.last).to_have_attribute("aria-hidden","false")
-                expect(sample.get_by_role("button",name="Γυναίκα, καστανά μαλλιά" if lang=="el" else "Woman, chestnut hair")).to_have_attribute("aria-pressed","true")
+                expect(sample.get_by_role("button",name="Γυναίκα, καστανόξανθα μαλλιά" if lang=="el" else "Woman, bronde hair")).to_have_attribute("aria-pressed","true")
                 p.keyboard.press("ArrowLeft")
                 expect(grids.nth(2)).to_have_attribute("aria-hidden","false")
-                expect(sample.get_by_role("button",name="Γυναίκα, καστανόξανθα μαλλιά" if lang=="el" else "Woman, bronde hair")).to_have_attribute("aria-pressed","true")
                 for grid in grids.all():
                     expect(grid.locator("[data-sample-cell]")).to_have_count(20)
                     expect(grid.locator("[data-sample-cell]").first).to_have_attribute("aria-label","Πριν" if lang=="el" else "Original")
