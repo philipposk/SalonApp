@@ -29,8 +29,41 @@ function packed(entry:unknown,W:number,H:number):HairMatte|null{
  const a=decode(alpha,w*h),l=decode(strandLuma,w*h);return a&&l?{W,H,x,y,w,h,tone,alpha:a,strandLuma:l}:null;
 }
 function safeAsset(src:string){return /^\/studio-hair-(?:woman|greek|man|bronde)-4x5\.webp$/.test(src);}
-async function pack(src:string,cells:BoardCells){
+// An opaque RGB PNG made from the public sample sheet. R: alpha, G: original
+// strand lightness, B: three ordered lighting landmarks in the first row.
+type SheetPack={kind:"png";pixels:ImageData}|{kind:"json";tiles:unknown[]};
+function unpackPng(pixels:ImageData,rect:Rect,W:number,H:number):HairMatte|null{
+ if(pixels.width!==W||pixels.height!==H||rect.w<3)return null;
+ const {data}=pixels,{x,y,w,h}=rect;
+ const start=4*(y*W+x);
+ const tone:[number,number,number]=[data[start+2],data[start+6],data[start+10]];
+ if(tone[0]>tone[1]||tone[1]>tone[2]||tone[0]===tone[2])return null;
+ let l=w,t=h,r=-1,b=-1;
+ for(let j=0;j<h;j++){let i=4*((y+j)*W+x);
+  for(let k=0;k<w;k++,i+=4)if(data[i]){l=Math.min(l,k);t=Math.min(t,j);r=Math.max(r,k);b=Math.max(b,j);}
+ }
+ if(r<l||b<t)return null;
+ const mw=r-l+1,mh=b-t+1,alpha=new Uint8Array(mw*mh),strandLuma=new Uint8Array(mw*mh);
+ for(let j=t,n=0;j<=b;j++){let i=4*((y+j)*W+x+l);
+  for(let k=l;k<=r;k++,i+=4,n++){alpha[n]=data[i];strandLuma[n]=data[i+1];}
+ }
+ return {W:w,H:h,x:l,y:t,w:mw,h:mh,alpha,strandLuma,tone};
+}
+async function loadPngPack(src:string):Promise<SheetPack|null>{
+ try{
+  const path="/models/"+src.slice(1).replace(/\.webp$/,"-mask.png");
+  const img=new Image();img.src=path;await img.decode();
+  if(img.naturalWidth<=0||img.naturalHeight<=0||img.naturalWidth*img.naturalHeight>4_200_000)return null;
+  const canvas=document.createElement("canvas");canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
+  const ctx=canvas.getContext("2d");if(!ctx)return null;
+  try{ctx.drawImage(img,0,0);return {kind:"png",pixels:ctx.getImageData(0,0,canvas.width,canvas.height)};}
+  finally{canvas.width=canvas.height=1;}
+ }catch{return null;}
+}
+
+async function pack(src:string,cells:BoardCells):Promise<SheetPack|null>{
  if(!safeAsset(src))return null;
+ const png=await loadPngPack(src);if(png)return png;
  try{
   const path="/models/hair-boards/"+src.slice(1).replace(/\.webp$/,".json");
   const res=await fetch(path,{credentials:"same-origin",redirect:"error",cache:"force-cache"});
@@ -38,7 +71,7 @@ async function pack(src:string,cells:BoardCells){
   const x:unknown=await res.json();
   if(!x||typeof x!=="object")return null;
   const p=x as {v?:number;cols?:number;rows?:number;tiles?:unknown[]};
-  return p.v===1&&p.cols===cells.cols&&p.rows===cells.rows&&Array.isArray(p.tiles)&&p.tiles.length===cells.cols*cells.rows?p.tiles:null;
+  return p.v===1&&p.cols===cells.cols&&p.rows===cells.rows&&Array.isArray(p.tiles)&&p.tiles.length===cells.cols*cells.rows?{kind:"json",tiles:p.tiles}:null;
  }catch{return null;}
 }
 function yieldTile(signal:AbortSignal){return new Promise<void>(resolve=>{
@@ -53,7 +86,7 @@ export function createBoardColourSession(src:string,cells:BoardCells):BoardColou
  if(![cols,rows,start,count].every(Number.isInteger)||cols<1||rows<1||cols*rows>20||start<0||count<1||start+count>cols*rows)throw new Error("Invalid grid");
  const tiles = new Map<number,HairMatte|null>();
  let source:Promise<HTMLImageElement>|undefined;
- let bundled:Promise<unknown[]|null>|undefined;
+ let bundled:Promise<SheetPack|null>|undefined;
  let serial:Promise<unknown>=Promise.resolve();
  async function work(hex:string,signal:AbortSignal,onProgress?:(done:number,total:number)=>void){
   if(signal.aborted)return null;
@@ -78,7 +111,7 @@ export function createBoardColourSession(src:string,cells:BoardCells):BoardColou
     work.drawImage(img,r.x,r.y,r.w,r.h,0,0,r.w,r.h);
     const pixels=work.getImageData(0,0,r.w,r.h);
     if(!tiles.has(i)){
-     let matte=packed(bundle?.[i],r.w,r.h);
+     let matte=bundle?.kind==="png"?unpackPng(bundle.pixels,r,W,H):packed(bundle?.tiles[i],r.w,r.h);
      if(!matte){
       const net=await loadModel();if(signal.aborted)return null;
       const detection=detectHairForStill(tile,net);
