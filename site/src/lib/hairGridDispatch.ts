@@ -36,6 +36,6 @@ export async function gridDispatch(body: Record<string,unknown>, cfg: OpenAi, po
   // Never retry on timeout, refusal, malformed output or an incorrectly arranged sheet.
   const result=await viaOpenAi(cfg.key,image,gridPrompt(size,body.looks,shade),fetch,{size:layout(size).providerSize,guide});
   if (!result.ok) return reply(result.kind==="refused" ? 422 : 502,{error:result.kind==="refused"?"try_another_photo":"unavailable",left});
-  if (!validGridRaster(result.image,size)) return reply(422,{error:"grid_mismatch",left});
+  if (!validGridRaster(result.image,size,body.looks.length)) return reply(422,{error:"grid_mismatch",left});
   return reply(200,{size,looks:body.looks, image:result.image, left});
 }

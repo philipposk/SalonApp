@@ -40,7 +40,7 @@ export function nailBookingNote(lookId: string | null, lang: Lang): string {
 export function hairBookingNote(lookId: string | null, serviceId: string | null, lang: Lang): string {
   if (!lookId || lookId.length > 40 || !["haircut", "coiffure"].includes(serviceId ?? "")) return "";
   const [cutId, tintId, extra] = lookId.split(".");
-  if (extra !== undefined || ["balayage", "copper", "platinum"].includes(cutId) || (serviceId === "coiffure" && !["updo","ponytail","braided-bun"].includes(cutId))) return "";
+  if (extra !== undefined || ["balayage", "copper", "platinum"].includes(cutId) || (serviceId === "coiffure" && !["updo","ponytail","braided-bun","bridal-half-up"].includes(cutId))) return "";
   const style = hairStyles.find(({ id }) => id === cutId);
   const tint = resolveHaircutColour(tintId);
   if (tintId !== undefined && !tint) return "";
