@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { sb } from "@/lib/supabase";
 import { haircutColours, resolveHaircutColour } from "@/lib/tryon";
-import { defaultLooks, GRID_LOOK_IDS, gridLook, layout, tileRect, type GridLook } from "@/lib/hairGrid";
+import { defaultLooks, validLooks, gridLook, layout, tileRect, type GridLook } from "@/lib/hairGrid";
 import { parseHairGridSettings, type HairGridSettings, type HairGridSize } from "@/lib/hairGridSettings";
+import { HairSamplePicker } from "./HairSamplePicker";
 import { loadImage } from "./PhotoPicker";
 import { CameraIcon, CloseIcon } from "./Icons";
 import { useLang, useTryOnT } from "./Lang";
@@ -45,6 +46,22 @@ function consentFor(policy: unknown, el:boolean) {
     (retention ? " OpenAI may keep data for up to 30 days for abuse monitoring, with exceptions." : "");
 }
 
+// Paint a presentation copy only. Neither zoom, download nor the authentic reference incurs inference.
+async function compositeSheet(img:HTMLImageElement,original:string,size:HairGridSize,selected:number) {
+  const g=layout(size); if(!g.originalOffset)return img.src;
+  const canvas=document.createElement("canvas");canvas.width=g.width;canvas.height=g.height;
+  const ctx=canvas.getContext("2d");if(!ctx)throw new Error();
+  ctx.drawImage(img,0,0);
+  const source=new Image();source.src=original;await source.decode();
+  const bounds=(i:number)=>{const x=i%g.cols,y=Math.floor(i/g.cols),left=Math.round(x*g.width/g.cols),top=Math.round(y*g.height/g.rows);
+    return {x:left,y:top,w:Math.round((x+1)*g.width/g.cols)-left,h:Math.round((y+1)*g.height/g.rows)-top};};
+  const cell=bounds(0);ctx.fillStyle="#f1eeeb";ctx.fillRect(cell.x,cell.y,cell.w,cell.h);
+  const k=Math.min(cell.w/source.naturalWidth,cell.h/source.naturalHeight),w=source.naturalWidth*k,h=source.naturalHeight*k;
+  ctx.drawImage(source,(cell.w-w)/2,(cell.h-h)/2,w,h);
+  for(let i=selected+g.originalOffset;i<g.count;i++){const r=bounds(i);ctx.fillRect(r.x,r.y,r.w,r.h);}
+  return canvas.toDataURL("image/jpeg",.96);
+}
+
 export function HairTryOn({hairServices,visible,initialSettings}:{hairServices:string[];visible:boolean;initialSettings:HairGridSettings}) {
   const lang=useLang(), el=lang==="el", t=useTryOnT(), c=strings[lang];
   const [settings,setSettings]=useState(initialSettings), [size,setSize]=useState(initialSettings.defaultSize);
@@ -62,8 +79,11 @@ export function HairTryOn({hairServices,visible,initialSettings}:{hairServices:s
   const label=(id:GridLook)=>nameOf(t,"hair:"+id,gridLook(id).name);
   function chooseSize(s:HairGridSize){ setSize(s);setLooks(defaultLooks(s));setConsent(false);setError(""); }
   function chooseColour(v:string){setColour(v);setConsent(false);setError("");}
-  function replaceLook(i:number,v:GridLook) {
-    setLooks(old=>{const next=old.slice(),j=next.indexOf(v); if(j!==-1) next[j]=next[i]; next[i]=v;return next;});setConsent(false);setError("");
+  const readyLooks=validLooks(size,looks);
+  function toggleLook(id:GridLook) {
+    if(busy)return;
+    setLooks(old=>old.includes(id)?old.filter(x=>x!==id):old.length<layout(size).lookCount?[...old,id]:old);
+    setConsent(false);setError("");
   }
   useEffect(()=>{
     if(!visible) return;
@@ -80,7 +100,7 @@ export function HairTryOn({hairServices,visible,initialSettings}:{hairServices:s
     }).catch(()=>{if(!controller.signal.aborted){setInfo({enabled:false,left:0});setConsent(false);}});
     return ()=>controller.abort();
   },[visible,revision,el]);
-  useEffect(()=>{setLooks(current=>current.length===layout(size).count?current:defaultLooks(size));},[size]);
+  useEffect(()=>{setLooks(defaultLooks(size));},[size]);
   useEffect(()=>{const d=dialog.current;if(detail && d && !d.open)d.showModal(); else if(!detail && d?.open)d.close();},[detail]);
   useEffect(()=>()=>{generation.current++;},[]);
   const accessible=info?.enabled && !!consentText;
@@ -92,7 +112,7 @@ export function HairTryOn({hairServices,visible,initialSettings}:{hairServices:s
     catch{if(ticket===generation.current)setError(c.invalid);}
   }
   async function run(){
-    if(!visible || !photo || !accessible || !consent || !info?.left || board || inFlight.current)return;
+    if(!visible || !readyLooks || !photo || !accessible || !consent || !info?.left || board || inFlight.current)return;
     inFlight.current=true;const ticket=generation.current;setBusy(true);setError("");setConsent(false);
     try{
       const response=await fetch(endpoint,{method:"POST",headers:{...await hairHeaders(),"content-type":"application/json"},
@@ -108,24 +128,27 @@ export function HairTryOn({hairServices,visible,initialSettings}:{hairServices:s
       if(result.size!==size || JSON.stringify(result.looks)!==JSON.stringify(looks) || typeof result.image!=="string" || !result.image.startsWith("data:image/jpeg;base64,"))throw new Error();
       const img=new Image();img.src=result.image;await img.decode();
       if(img.naturalWidth!==layout(size).width || img.naturalHeight!==layout(size).height) {setError(c.mismatch);return;}
-      if(ticket===generation.current)setBoards(prev=>[{image:result.image,size,looks:[...looks],colour,key},...prev].slice(0,4));
+      const image=await compositeSheet(img,photo,size,looks.length);
+      if(ticket===generation.current)setBoards(prev=>[{image,size,looks:[...looks],colour,key},...prev].slice(0,4));
     } catch {if(ticket===generation.current)setError(c.failed);}
     finally{inFlight.current=false;if(ticket===generation.current)setBusy(false);}
   }
   function zoom(i:number){
     const img=rendered.current;if(!board || !img?.complete || !img.naturalWidth)return;
-    try{const r=tileRect(board.size,i),can=document.createElement("canvas");can.width=r.w;can.height=r.h;
+    try{const r=tileRect(board.size,i+layout(board.size).originalOffset),can=document.createElement("canvas");can.width=r.w;can.height=r.h;
       const ctx=can.getContext("2d");if(!ctx)throw new Error();
       ctx.drawImage(img,r.x,r.y,r.w,r.h,0,0,r.w,r.h);
       setDetail({src:can.toDataURL("image/jpeg",.95),name:label(board.looks[i]),id:board.looks[i],colour:board.colour,index:i});
     }catch{setError(c.invalid);}
   }
-  const updo=detail?.id==="ponytail"||detail?.id==="braided-bun";
+  const updo=detail?.id==="ponytail"||detail?.id==="braided-bun"||detail?.id==="bridal-half-up";
   const service=updo && hairServices.includes("coiffure")?"coiffure":hairServices.includes("haircut")?"haircut":null;
   return <section aria-label={c.title} data-hair-grid className="mx-auto max-w-2xl space-y-4 pb-6">
+    {visible && <HairSamplePicker el={el} looks={looks} max={layout(size).lookCount} label={label} onChoose={toggleLook} busy={busy}/>}
     {board && <div className="relative mx-auto max-w-md overflow-hidden rounded-2xl bg-soft">
       <img ref={rendered} src={board.image} width={layout(size).width} height={layout(size).height} alt={c.title} className="block h-auto w-full"/>
       <div className="absolute inset-0 grid" style={{gridTemplateColumns:`repeat(${layout(size).cols},1fr)`,gridTemplateRows:`repeat(${layout(size).rows},1fr)`}}>
+        {!!layout(size).originalOffset && <span role="img" aria-label={el?"Πριν":"Original"} className="relative"><span className="absolute bottom-1 left-1 rounded bg-black/65 px-1 text-[10px] text-white">{el?"Πριν":"Original"}</span></span>}
         {board.looks.map((id,i)=><button type="button" aria-haspopup="dialog" key={id} onClick={()=>zoom(i)} aria-label={`${c.pick}: ${label(id)}`}
           className="rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-accent"/>)}
       </div>
@@ -159,16 +182,10 @@ export function HairTryOn({hairServices,visible,initialSettings}:{hairServices:s
       </div>
       <p className="text-xs text-muted">{colourName}</p>
     </fieldset>
-    <details className="rounded-xl border border-line px-3 py-1"><summary className="cursor-pointer py-2 text-sm">{c.looks} · {looks.length}</summary>
-      <fieldset disabled={busy} className="grid grid-cols-2 gap-2 pb-2 sm:grid-cols-3">{looks.map((look,i)=><label key={i} className="flex min-w-0 items-center gap-1 text-xs text-muted">
-        <span aria-hidden>{i+1}.</span><select aria-label={`${c.looks} ${i+1}`} value={look} onChange={e=>replaceLook(i,e.currentTarget.value as GridLook)}
-          className="min-h-11 min-w-0 flex-1 rounded-lg border border-line bg-surface px-1 text-ink">
-          {GRID_LOOK_IDS.map(id=><option key={id} value={id}>{label(id)}</option>)}</select></label>)}</fieldset>
-    </details>
     {accessible && photo && !board && !!info?.left && <label className="mx-auto flex max-w-lg items-start gap-2 text-xs text-muted">
       <input type="checkbox" className="mt-1 accent-accent" disabled={busy} checked={consent} onChange={e=>setConsent(e.currentTarget.checked)}/>
       <span>{consentText} <Link href="/privacy" className="underline">{c.privacy}</Link></span></label>}
-    {accessible && !board && (info?.left || busy ? <div className="text-center"><button type="button" className="btn-primary disabled:opacity-50" onClick={()=>void run()} disabled={!photo||!consent||busy}>{busy?c.making:c.generate}</button></div>
+    {accessible && !board && (info?.left || busy ? <div className="text-center"><button type="button" className="btn-primary disabled:opacity-50" onClick={()=>void run()} disabled={!photo||!consent||!readyLooks||busy}>{busy?c.making:c.generate}</button></div>
       : <div className="text-center text-sm"><p role="status">{c.limit}</p><button type="button" className="btn-ghost" onClick={()=>refresh(n=>n+1)}>{c.tryAgain}</button></div>)}
     {error && <p role="alert" className="text-center text-sm text-accent">{error}</p>}
     <dialog ref={dialog} onClose={()=>setDetail(null)} onKeyDown={e=>{if(e.key==="Escape")e.stopPropagation();}}
