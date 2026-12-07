@@ -16,6 +16,7 @@ export function Header({ name, phone, club, simple }: { name: string; phone?: st
   const t = useT();
   const links = [
     { href: "/about", label: t.nav.about },
+    { href: "/about#gallery", label: "Gallery" },
     { href: "/services", label: t.nav.services },
     ...(simple ? [] : [{ href: "/shop", label: t.nav.shop }]),
     { href: "/try-on", label: t.nav.tryon },
@@ -40,7 +41,7 @@ export function Header({ name, phone, club, simple }: { name: string; phone?: st
         </Link>
         <div className="flex items-center gap-2 xl:gap-4">
           <nav className={`hidden items-center gap-4 whitespace-nowrap text-sm ${isHome ? "" : "2xl:flex"}`}>
-            {links.slice(1).map((l) => <Link key={l.href} href={l.href} className="text-muted hover:text-ink">{l.label}</Link>)}
+            {links.slice(2).map((l) => <Link key={l.href} href={l.href} className="text-muted hover:text-ink">{l.label}</Link>)}
             {tel && path !== "/visit" && <a href={tel} aria-label={phone} title={phone} className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-line hover:border-accent hover:text-accent"><PhoneIcon size={18} /></a>}
             {onShop && <BagButton />}
             {club && <AccountLink className="whitespace-nowrap text-muted hover:text-ink" />}
@@ -58,7 +59,9 @@ export function Header({ name, phone, club, simple }: { name: string; phone?: st
         </div>
       </div>
       <nav id="primary-mobile-navigation" hidden={!open} className={`container-x flex-col gap-1 border-t border-line bg-bg pb-4 pt-2 ${open ? "flex" : "hidden"}`}>
-          {links.map((l) => (
+          {links.map((l) => path === "/about" && l.href === "/about#gallery" ? (
+            <a key={l.href} href={l.href} onClick={() => setOpen(false)} className="rounded-lg px-2 py-3 text-base hover:bg-soft">{l.label}</a>
+          ) : (
             <Link key={l.href} href={l.href} onClick={() => setOpen(false)} className="rounded-lg px-2 py-3 text-base hover:bg-soft">{l.label}</Link>
           ))}
           {!isHome && !onBook && <Link href="/book" onClick={() => setOpen(false)} className="rounded-lg px-2 py-3 text-base hover:bg-soft">{t.nav.book}</Link>}

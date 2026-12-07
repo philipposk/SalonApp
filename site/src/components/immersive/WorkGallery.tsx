@@ -1,7 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 import type { HomeRotationSpeed } from "@/lib/homePresentation";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { ArrowLeftIcon, ArrowRightIcon } from "@/components/Icons";
 import { WorkRing, type WorkItem } from "./WorkRing";
 import { WorkLightbox } from "./WorkLightbox";
@@ -10,7 +10,7 @@ import { playableWork, workLabel, workStill, WorkPlayMark, InlineWorkVideo } fro
 type Layout = "wheel" | "grid" | "filmstrip";
 type Props = {
   items: WorkItem[]; alt: string; by: string; lang: string; layout?: Layout;
-  defaultHref?: string; openUncreditedPhoto?: boolean; physicalWheel?: boolean; inlineVideos?: boolean; frontVideoSlots?: number; rotationSpeed?: HomeRotationSpeed;
+  recoverVideoPosters?: boolean; fullPhoto?: boolean; defaultHref?: string; openUncreditedPhoto?: boolean; physicalWheel?: boolean; inlineVideos?: boolean; frontVideoSlots?: number; rotationSpeed?: HomeRotationSpeed;
 };
 
 type GalleryProps = Props & { onOpen: (index: number, opener: HTMLElement) => void };
@@ -44,10 +44,33 @@ function PhotoLink({ item, props, position }: { item: WorkItem; props: GalleryPr
   return <button type="button" aria-haspopup="dialog" onClick={(event) => onOpen(position, event.currentTarget)}
     className="group relative block w-full overflow-hidden rounded-xl border border-line bg-surface focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
     aria-label={workLabel(item, props, position, items.length)}>
-    {still ? <img src={still} alt="" draggable={false} loading="lazy" decoding="async" className="aspect-[4/5] w-full object-cover motion-safe:transition-transform motion-safe:group-hover:scale-[1.035]" />
+    {props.recoverVideoPosters && item.kind === "video" ? <GalleryVideoCover item={item} />
+      : still ? <img src={still} alt="" draggable={false} loading="lazy" decoding="async" className={props.fullPhoto ? "aspect-[4/5] w-full object-contain" : "aspect-[4/5] w-full object-cover motion-safe:transition-transform motion-safe:group-hover:scale-[1.035]"} />
       : <span aria-hidden="true" className="block aspect-[4/5] w-full bg-gradient-to-br from-soft to-surface" />}
     {item.kind === "video" && <WorkPlayMark />}
   </button>;
+}
+
+// A failed cover is not a failed reel. Decode a real frame only when that card
+// approaches the viewport; never fetch a strip of entire videos to paint thumbnails.
+function GalleryVideoCover({ item }: {item: WorkItem}) {
+  const box = useRef<HTMLSpanElement>(null);
+  const [missing, setMissing] = useState(!workStill(item));
+  const [near, setNear] = useState(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!missing || !box.current) return;
+    if (typeof IntersectionObserver !== "function") { setNear(true); return; }
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) { setNear(true); observer.disconnect(); }
+    }, { rootMargin: "80px" });
+    observer.observe(box.current); return () => observer.disconnect();
+  }, [missing]);
+  return <span aria-hidden="true" ref={box} className="block aspect-[4/5] w-full overflow-hidden bg-gradient-to-br from-soft to-surface">
+    {!missing ? <img src={workStill(item)} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" onError={() => setMissing(true)} />
+      : near && !failed ? <video data-cover-fallback="" muted playsInline preload="metadata" tabIndex={-1}
+        src={item.src + "#t=0.1"} onError={() => setFailed(true)} className="pointer-events-none h-full w-full object-cover" /> : null}
+  </span>;
 }
 
 function PhotoGrid(props: GalleryProps) {

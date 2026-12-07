@@ -3,11 +3,12 @@ import { StaffProfilePreview } from "@/components/StaffProfilePreview";
 import { Avatar } from "@/components/Avatar";
 import { staffTitle } from "@/lib/staff-title";
 import { getSettings, getStaff } from "@/lib/data";
-import { getGalleryMedia } from "@/lib/galleryMedia";
+import { getGalleryMedia, readGalleryMedia } from "@/lib/galleryMedia";
 import { salonAboutText, visitorDict } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
-import { salonInspirationByStaff, salonWorkPhotos } from "@/lib/photos";
-import { WorkGallery } from "@/components/immersive/WorkGallery";
+import { homeGalleryDefaults, salonInspirationByStaff } from "@/lib/photos";
+import { CategoryGallery } from "@/components/immersive/CategoryGallery";
+import { workCategories } from "@/lib/workCategories";
 
 export async function generateMetadata() {
   const lang = getLang();
@@ -22,7 +23,8 @@ export default async function AboutPage() {
   const media = await getGalleryMedia(settings, staff);
   const { home: h } = visitorDict(lang, settings.greek_address);
   const about = salonAboutText(lang, settings);
-  const work = [...(media?.about ?? []), ...salonWorkPhotos(staff)];
+  const hidden = readGalleryMedia(settings)?.items.filter(item => !item.showAbout).map(item => item.src);
+  const groups = workCategories(media?.about ?? [], homeGalleryDefaults(staff), hidden);
   const inspiration = salonInspirationByStaff(staff);
   return (
     <>
@@ -55,11 +57,11 @@ export default async function AboutPage() {
           ))}
         </ul>
       </section>
-      {work.length > 0 && (
+      {groups.length > 0 && (
         <section id="gallery" aria-labelledby="salon-about-work" className="scroll-mt-24 overflow-hidden pb-12 pt-5 sm:pb-16">
           <div className="container-x">
             <h2 id="salon-about-work" className="sr-only">{h.galleryTitle}</h2>
-            <WorkGallery layout={settings.gallery_layouts?.about} items={work} alt={media?.about.length ? h.galleryTitle : h.nailsAlt} by={h.by} lang={lang} openUncreditedPhoto />
+            <CategoryGallery groups={groups} layout={settings.gallery_layouts?.about} label={h.galleryTitle} by={h.by} lang={lang} />
           </div>
         </section>
       )}

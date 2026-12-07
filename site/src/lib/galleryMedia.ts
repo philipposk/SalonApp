@@ -3,7 +3,7 @@ import { getSettings, getStaff } from "./data";
 import type { SalonSettings, Staff } from "./types";
 import seed from "./galleryMediaSeed.json";
 
-export const SERVICE_GROUPS = ["nails", "hair", "brows", "lashes", "other"] as const;
+export const SERVICE_GROUPS = ["nails", "hair", "brows", "lashes", "team", "other"] as const;
 export type GalleryServiceGroup = (typeof SERVICE_GROUPS)[number];
 export const MAX_GALLERY_MEDIA = 120;
 const ID = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
@@ -12,7 +12,7 @@ export type GalleryMediaEntry = {
   id: string; src: string; kind: WorkMediaKind; poster?: string; title: string; serviceGroup: GalleryServiceGroup;
   technicianId: string | null; showHome: boolean; showAbout: boolean; showService: boolean;
 };
-export type GalleryMediaCatalog = { revision: number; homePlacementVersion: 1; items: GalleryMediaEntry[] };
+export type GalleryMediaCatalog = { revision: number; homePlacementVersion: 1; teamCategoryVersion?: 1; items: GalleryMediaEntry[] };
 export type GalleryWorkItem = {
   id: string; src: string; by: string | null; slug: string | null; kind: WorkMediaKind; poster?: string;
   title: string; serviceGroup: GalleryServiceGroup;
@@ -29,7 +29,7 @@ function object(value: unknown): Record<string, unknown> | null {
 }
 
 export function homeMediaEligible(group: GalleryServiceGroup, kind: WorkMediaKind): boolean {
-  return group === "nails" || group === "hair" || kind === "video";
+  return group !== "team" && (group === "nails" || group === "hair" || kind === "video");
 }
 
 export function homeReelOrder<T extends { kind: WorkMediaKind; serviceGroup: GalleryServiceGroup }>(items: T[]) {
@@ -52,8 +52,14 @@ export function readGalleryMedia(data: unknown): GalleryMediaCatalog | null {
     const item = object(raw);
     if (!item || typeof item.id !== "string" || !ID.test(item.id) || ids.has(item.id)
       || (item.kind !== "image" && item.kind !== "video") || !allowedWorkMedia(item.src,item.kind) || sources.has(item.src)) return [];
-    const group = SERVICE_GROUPS.find((g) => g === item.serviceGroup);
+    let group = SERVICE_GROUPS.find((g) => g === item.serviceGroup);
     if (!group) return [];
+    // These two owner-supplied group photos were filed under Other before Team
+    // existed. Recognise only the byte-verified imports, never a face or caption.
+    // Once the admin saves this schema, even an explicit reassignment to Other wins.
+    if (value.teamCategoryVersion !== 1 && group === "other" && item.kind === "image" &&
+        ["282bcaaf-9c5c-4b65-a182-aed2acc1a1f8","f203b766-01f4-4264-ad51-15c28134e9f8"].includes(item.id) &&
+        item.src.endsWith("/" + item.id + ".jpg")) group = "team";
     ids.add(item.id); sources.add(item.src);
     const poster = item.kind === "video" && allowedWorkMedia(item.poster) ? item.poster : undefined;
     return [{ id:item.id,kind:item.kind,src:item.src,poster,
@@ -65,12 +71,12 @@ export function readGalleryMedia(data: unknown): GalleryMediaCatalog | null {
         (legacyPlacement && item.showAbout === true && item.kind === "video" && (group === "brows" || group === "lashes"))),
       showAbout: item.showAbout === true, showService: item.showService === true }];
   });
-  return { revision, homePlacementVersion: 1, items };
+  return { revision, homePlacementVersion: 1, teamCategoryVersion: 1, items };
 }
 
 export function publicGalleryMedia(catalog: GalleryMediaCatalog, staff: PublicGalleryTechnician[]): GalleryMedia {
   const people = new Map(staff.map((person) => [person.id,person]));
-  const media: GalleryMedia = { home:[],about:[],services:{nails:[],hair:[],brows:[],lashes:[],other:[]},staff:Object.create(null) };
+  const media: GalleryMedia = { home:[],about:[],services:{nails:[],hair:[],brows:[],lashes:[],team:[],other:[]},staff:Object.create(null) };
   for (const entry of catalog.items) {
     const author = entry.technicianId ? people.get(entry.technicianId) : undefined;
     const item: GalleryWorkItem = { id:entry.id,src:entry.src,kind:entry.kind,poster:entry.poster,title:entry.title,

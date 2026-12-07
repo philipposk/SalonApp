@@ -14,13 +14,13 @@ const copy = {
     remove:"Remove item", name:"Public title (optional)", home:"Homepage", about:"About", service:"Service gallery", person:"Technician credit", unassigned:"Salon work (no individual credit)", poster:"Choose video cover",
     publish:"Publish media", saved:"Media published.", loading:"Loading media…", retry:"Reload", noItems:"No managed photos or videos yet.", conflict:"Another admin changed the media. Reload before publishing.",
     uploadError:"One or more originals could not be uploaded. Supported: JPG, PNG, GIF, WebP, AVIF, MP4, WebM, MOV, subject to storage limits.", error:"Couldn’t save the media.", max:"Too many items. The gallery holds up to 120 managed items.",
-    groups:{nails:"Nails",hair:"Hair",brows:"Brows",lashes:"Lashes",other:"Other"} },
+    groups:{nails:"Nails",hair:"Hair",brows:"Brows",lashes:"Lashes",team:"Team",other:"Other"} },
   el: { heading:"Φωτογραφίες και βίντεο του σαλονιού", description:"Ανέβασε μόνο έργα για δημόσια προβολή. Τα πρωτότυπα αρχεία μένουν αναλλοίωτα. Οι νέες προσθήκες εμφανίζονται πρώτες στην κατηγορία τους· η αφαίρεση δεν διαγράφει το πρωτότυπο.",
     group:"Κατηγορία νέων αρχείων", add:"Πρόσθεσε φωτογραφίες ή βίντεο", uploading:"Ανέβασμα πρωτότυπων αρχείων…", video:"Βίντεο", image:"Φωτογραφία", imageAlt:"Προεπισκόπηση συλλογής", up:"Μετακίνηση πάνω", down:"Μετακίνηση κάτω",
     remove:"Αφαίρεση", name:"Δημόσιος τίτλος (προαιρετικός)", home:"Αρχική", about:"Σχετικά", service:"Συλλογή υπηρεσίας", person:"Απόδοση σε τεχνίτρια", unassigned:"Έργο σαλονιού (χωρίς όνομα)", poster:"Διάλεξε εξώφυλλο βίντεο",
     publish:"Δημοσίευση", saved:"Η συλλογή δημοσιεύτηκε.", loading:"Φόρτωση συλλογής…", retry:"Επαναφόρτωση", noItems:"Δεν υπάρχουν ακόμη αρχεία στη συλλογή.", conflict:"Άλλος διαχειριστής άλλαξε τη συλλογή. Φόρτωσέ την ξανά.",
     uploadError:"Κάποια αρχεία δεν ανέβηκαν. Επιτρέπονται JPG, PNG, GIF, WebP, AVIF, MP4, WebM, MOV, ανάλογα με τα όρια αποθήκευσης.", error:"Δεν έγινε η δημοσίευση.", max:"Έως 120 αρχεία στη συλλογή.",
-    groups:{nails:"Νύχια",hair:"Μαλλιά",brows:"Φρύδια",lashes:"Βλεφαρίδες",other:"Άλλο"} },
+    groups:{nails:"Νύχια",hair:"Μαλλιά",brows:"Φρύδια",lashes:"Βλεφαρίδες",team:"Ομάδα",other:"Άλλο"} },
 };
 const empty: GalleryMediaCatalog = { revision:0, homePlacementVersion:1, items:[] };
 const IMAGE_ACCEPT = ".jpg,.jpeg,.png,.gif,.webp,.avif";
@@ -99,7 +99,7 @@ export function GalleryMediaAdmin({ uid }: { uid: string }) {
   async function publish() {
     const client = sb();
     if (!client || !book || !dirty || mutex.current || status === "conflict") return;
-    const catalog = readGalleryMedia({gallery_media:{revision:book.revision+1,homePlacementVersion:1,items:draft}});
+    const catalog = readGalleryMedia({gallery_media:{revision:book.revision+1,homePlacementVersion:1,teamCategoryVersion:1,items:draft}});
     // Never silently drop a draft row through normalization.
     if (!catalog || catalog.items.length !== draft.length) { setStatus("error"); return; }
     mutex.current = true; setStatus("saving");

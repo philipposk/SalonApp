@@ -19,7 +19,7 @@ type Choices = Record<Exclude<GalleryLocation, "home">, GalleryLayout>;
 function read(settings: Partial<SalonSettings>): Choices {
   function one(location: GalleryLocation) {
     const value = settings.gallery_layouts?.[location];
-    return layouts.find(([layout]) => layout === value)?.[0] ?? "wheel";
+    return layouts.find(([layout]) => layout === value)?.[0] ?? (location === "about" ? "filmstrip" : "wheel");
   }
   return { about: one("about"), staff: one("staff") };
 }
