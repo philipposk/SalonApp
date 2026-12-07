@@ -110,6 +110,9 @@ export function StaffProfilePreview({ person, children, className, onChoose, ins
         </div>
         {person.bio?.trim() && <p className="break-words text-sm leading-relaxed text-muted">{person.bio}</p>}
         {person.specialties.length > 0 && <ul className="flex flex-wrap gap-2">{person.specialties.map((label, index) => <li key={index} className="chip">{label}</li>)}</ul>}
+        {onChoose ? <button type="button" className="btn-primary min-h-11 w-full justify-center" onClick={() => { close(); onChoose(); }}>
+          {greek ? (plural ? "Επιλέξτε" : "Επίλεξε") : "Choose"}
+        </button> : <a className="btn-ghost min-h-11 w-full justify-center" href={fullProfile}>{greek ? "Περισσότερα" : "More"}</a>}
         {visibleWork.length > 0 && <div className="space-y-2">
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {visibleWork.map((src, index) => <img src={src} key={`${src}-${index}`}
@@ -117,11 +120,6 @@ export function StaffProfilePreview({ person, children, className, onChoose, ins
               loading="lazy" className="aspect-square w-full rounded-xl bg-soft object-cover" />)}
           </div>
         </div>}
-      </div>
-      <div className="border-t border-line px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-7">
-        {onChoose ? <button type="button" className="btn-primary min-h-11 w-full justify-center" onClick={() => { close(); onChoose(); }}>
-          {greek ? (plural ? "Επιλέξτε" : "Επίλεξε") : "Choose"}
-        </button> : <a className="btn-ghost min-h-11 w-full justify-center" href={fullProfile}>{greek ? "Περισσότερα" : "More"}</a>}
       </div>
     </dialog>
   </>;

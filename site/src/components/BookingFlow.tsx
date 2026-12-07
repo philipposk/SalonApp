@@ -267,18 +267,17 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
                 const { name, title, slug, photo_url, bio, specialties, gallery } = p;
                 return (
                   <div key={p.id} className={`card flex items-center justify-between gap-2 p-2.5 ${staffId === p.id ? "!border-accent ring-2 ring-accent/30" : ""}`}>
-                    <StaffProfilePreview person={{ name, title, slug, photo_url, bio, specialties, gallery }} inspiration={inspiration[p.id]} onChoose={choose}
-                      className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-lg text-left hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
+                    <button type="button" onClick={choose} className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-lg text-left hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
                       <Avatar name={name} src={photo_url} size={44} className="shrink-0" illustrated seed={slug} decorative />
                       <span className="min-w-0">
                         <span className="block truncate text-sm font-medium">{name}</span>
                         <span className="block text-xs text-muted">{staffTitle(title, lang)}</span>
                       </span>
-                    </StaffProfilePreview>
-                    <button type="button" aria-label={lang === "el" ? `Επιλογή: ${name}` : `Choose: ${name}`} onClick={choose}
-                      className="min-h-11 shrink-0 rounded-full border border-line px-2.5 text-xs font-medium text-ink hover:border-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
-                      {lang === "el" ? "Επιλογή" : "Choose"}
                     </button>
+                    <StaffProfilePreview person={{ name, title, slug, photo_url, bio, specialties, gallery }} inspiration={inspiration[p.id]} onChoose={choose}
+                      className="inline-flex min-h-11 shrink-0 items-center rounded-full border border-line px-2.5 text-xs font-medium text-ink hover:border-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
+                      {lang === "el" ? "Προφίλ" : "Profile"}
+                    </StaffProfilePreview>
                   </div>
                 );
               })}
