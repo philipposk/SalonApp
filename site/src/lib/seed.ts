@@ -5,12 +5,12 @@ import type { Product, SalonSettings, Service, Staff, WeekHours } from "./types"
 
 const salonHours: WeekHours = [
   null,
-  { open: "10:00", close: "20:00" },
-  { open: "10:00", close: "20:00" },
-  { open: "10:00", close: "20:00" },
-  { open: "10:00", close: "20:00" },
-  { open: "10:00", close: "20:00" },
-  { open: "10:00", close: "16:00" },
+  { open: "09:00", close: "21:00" },
+  { open: "09:00", close: "21:00" },
+  { open: "09:00", close: "21:00" },
+  { open: "09:00", close: "21:00" },
+  { open: "09:00", close: "21:00" },
+  { open: "09:00", close: "17:00" },
 ];
 
 export const seedSettings: SalonSettings = {
