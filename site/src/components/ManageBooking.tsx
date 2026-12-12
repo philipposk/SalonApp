@@ -9,11 +9,13 @@ import { useLang, useT } from "./Lang";
 
 type B = BookingInfo;
 
-export function ManageBooking() {
+export function ManageBooking({ phone = "" }: { phone?: string }) {
   const p = useSearchParams();
   const lang = useLang(); const t = useT(); const m = t.manage;
   const id = p.get("id") ?? ""; const token = p.get("token") ?? "";
   const [b, setB] = useState<B | null | undefined>(undefined);
+  const noLink = !id || !token;
+  const tel = phone ? `tel:${phone.replace(/[^0-9+]/g, "")}` : "";
   const [msg, setMsg] = useState("");
   useEffect(() => {
     let current = true;
@@ -32,7 +34,15 @@ export function ManageBooking() {
     <div className="container-x max-w-xl py-16">
       <h1 className="title text-2xl sm:text-3xl">{m.title}</h1>
       {b === undefined && <p className="mt-6 text-muted">{m.loading}</p>}
-      {b === null && <p className="mt-6 text-muted">{m.notFound}</p>}
+      {b === null && (
+        <>
+          <p className="mt-6 text-muted">{noLink ? m.noLink : m.notFound}</p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            {tel && <a href={tel} className="btn-primary">{m.call}{phone ? ` · ${phone}` : ""}</a>}
+            <Link href="/book" className={tel ? "btn-ghost" : "btn-primary"}>{m.bookNew}</Link>
+          </div>
+        </>
+      )}
       {b && (
         <div className="card mt-6 p-6">
           <div className="text-lg font-medium">{b.services}</div>

@@ -8,7 +8,9 @@
     "prebuild": "node scripts/copy-mediapipe.mjs",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test 'scripts/test-*.cjs' 'scripts/test-*.mjs'"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.10.0",

@@ -4,6 +4,10 @@ import type { Busy, BookingRequest, BookingResult, CartLine, Product, SalonSetti
 
 // Every reader falls back to the built-in content when the database is
 // unreachable or empty, so the site never shows a blank page.
+// Writes are different: fake "demo" bookings, reservations and cancellations
+// only happen in local development. A live build without a database fails
+// closed, so a client never sees a booking that does not exist.
+const demoWrites = process.env.NODE_ENV !== "production";
 
 export async function getSettings(): Promise<SalonSettings> {
   const c = sb();
@@ -63,6 +67,7 @@ export type ReserveResult = { ok: true; id: string; total: number; demo?: boolea
 export async function reserveProducts(items: CartLine[], d: { name: string; phone: string; email: string; notes: string }): Promise<ReserveResult> {
   const c = sb();
   if (!c) {
+    if (!demoWrites) return { ok: false, error: "generic" };
     const total = items.reduce((a, l) => a + (seedProducts.find((p) => p.id === l.id)?.price ?? 0) * l.qty, 0);
     return { ok: true, demo: true, id: "demo-" + Math.random().toString(36).slice(2, 8), total };
   }
@@ -84,6 +89,7 @@ export async function getBusy(fromISO: string, toISO: string): Promise<Busy[] | 
 export async function createBooking(req: BookingRequest): Promise<BookingResult> {
   const c = sb();
   if (!c) {
+    if (!demoWrites) return { ok: false, error: "generic" };
     const staff = req.staff_id === "any" ? seedStaff[0] : seedStaff.find((s) => s.id === req.staff_id) ?? seedStaff[0];
     const dur = seedServices.filter((s) => req.service_ids.includes(s.id)).reduce((a, s) => a + s.duration, 0);
     return {
@@ -127,7 +133,7 @@ export async function rescheduleBooking(id: string, token: string, staffId: stri
 
 export async function cancelBooking(id: string, token: string) {
   const c = sb();
-  if (!c) return { ok: true };
+  if (!c) return demoWrites ? { ok: true } : { ok: false, error: "generic" };
   const { error } = await c.rpc("site_cancel", { p_id: id, p_token: token });
   return error ? { ok: false, error: friendly(error.message) } : { ok: true };
 }

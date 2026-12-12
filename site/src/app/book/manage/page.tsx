@@ -4,4 +4,4 @@ import { getLang } from "@/lib/lang";
 import { visitorDict } from "@/lib/i18n";
 import { getSettings } from "@/lib/data";
 export async function generateMetadata() { const lang = getLang(); return { title: visitorDict(lang, (await getSettings()).greek_address).manage.title }; }
-export default function Page() { return <Suspense><ManageBooking /></Suspense>; }
+export default async function Page() { const { phone } = await getSettings(); return <Suspense><ManageBooking phone={phone} /></Suspense>; }
