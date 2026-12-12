@@ -58,7 +58,7 @@ const en = {
     whoTitle: "Who would you like?", whoSub: "Choose a favourite, or get the earliest time with anyone on the team.",
     anyone: "Anyone available", anyoneSub: "Most choice of times", onlyEligible: "Only showing people who do every service you picked.",
     timeTitle: "Pick a time", timeSub: (min: number, who: string) => `${min} min with ${who}.`, anyoneLower: "anyone available",
-    loadErr: "We couldn't load free times right now.", tryAgain: "Try again",
+    loadErr: "We couldn't load free times right now.", loadingTimes: "Finding free times…", tryAgain: "Try again",
     morning: "Morning", afternoon: "Afternoon", evening: "Evening",
     noTimes: "No free times on this day. Try another date", noTimesAny: " or choose “Anyone available”",
     codeSent: (e: string) => `We sent a code to ${e}. Enter it to confirm your booking.`, codePh: "Code from the email", codeConfirm: "Confirm booking", codeResend: "Send a new code", codeChange: "Change email", detailsTitle: "Almost done", detailsSub: "We'll only use these to confirm and remind you about your visit.",
@@ -76,6 +76,7 @@ const en = {
   },
   manage: {
     title: "Your booking", loading: "Loading…", notFound: "We couldn't find this booking. Use the link from your confirmation, or call the salon.",
+    noLink: "To change or cancel, open the link in your booking confirmation email. No email? Call us and we'll sort it out.", call: "Call the salon", bookNew: "Book an appointment",
     at: "at", with: "with", cancel: "Cancel booking", another: "Book another time", change: "Change time",
     changeServices: "Want different services? Cancel this booking and book again.",
     cancelled: "Your booking is cancelled and the time is free for someone else. Hope to see you soon!", cantCancel: "Could not cancel.",
@@ -156,7 +157,7 @@ const el: Dict = {
     whoTitle: "Με ποια θα θέλατε;", whoSub: "Διαλέξτε την αγαπημένη σας, ή πάρτε την πιο κοντινή ώρα με όποια είναι διαθέσιμη.",
     anyone: "Όποια είναι διαθέσιμη", anyoneSub: "Περισσότερες διαθέσιμες ώρες", onlyEligible: "Εμφανίζονται μόνο όσες κάνουν όλες τις υπηρεσίες που διαλέξατε.",
     timeTitle: "Διαλέξτε ώρα", timeSub: (min: number, who: string) => `${min} λεπτά με ${who}.`, anyoneLower: "όποια είναι διαθέσιμη",
-    loadErr: "Δεν μπορέσαμε να φορτώσουμε τις διαθέσιμες ώρες.", tryAgain: "Ξανά",
+    loadErr: "Δεν μπορέσαμε να φορτώσουμε τις διαθέσιμες ώρες.", loadingTimes: "Αναζήτηση διαθέσιμων ωρών…", tryAgain: "Ξανά",
     morning: "Πρωί", afternoon: "Απόγευμα", evening: "Βράδυ",
     noTimes: "Δεν υπάρχουν ελεύθερες ώρες αυτή τη μέρα. Δοκιμάστε άλλη ημερομηνία", noTimesAny: " ή επιλέξτε «Όποια είναι διαθέσιμη»",
     codeSent: (e: string) => `Στείλαμε έναν κωδικό στο ${e}. Γράψτε τον για να επιβεβαιωθεί το ραντεβού.`, codePh: "Κωδικός από το email", codeConfirm: "Επιβεβαίωση ραντεβού", codeResend: "Στείλτε νέο κωδικό", codeChange: "Αλλαγή email", detailsTitle: "Σχεδόν έτοιμο", detailsSub: "Θα τα χρησιμοποιήσουμε μόνο για επιβεβαίωση και υπενθύμιση του ραντεβού σας.",
@@ -174,6 +175,7 @@ const el: Dict = {
   },
   manage: {
     title: "Το ραντεβού σας", loading: "Φόρτωση…", notFound: "Δεν βρήκαμε αυτό το ραντεβού. Χρησιμοποιήστε τον σύνδεσμο της επιβεβαίωσης ή καλέστε μας.",
+    noLink: "Για αλλαγή ή ακύρωση, ανοίξτε τον σύνδεσμο στο email επιβεβαίωσης του ραντεβού. Δεν έχετε email; Καλέστε μας και θα το κανονίσουμε.", call: "Καλέστε το κατάστημα", bookNew: "Κλείστε ραντεβού",
     at: "στις", with: "με", cancel: "Ακύρωση ραντεβού", another: "Κλείστε άλλη ώρα", change: "Αλλαγή ώρας",
     changeServices: "Θέλετε άλλες υπηρεσίες; Ακυρώστε αυτό το ραντεβού και κλείστε νέο.",
     cancelled: "Το ραντεβού σας ακυρώθηκε και η ώρα ελευθερώθηκε. Ελπίζουμε να σας δούμε σύντομα!", cantCancel: "Η ακύρωση δεν έγινε.",
@@ -239,6 +241,7 @@ const elSingular: Dict = {
   manage: {
     ...el.manage,
     title: "Το ραντεβού σου", notFound: "Δεν βρήκαμε αυτό το ραντεβού. Χρησιμοποίησε τον σύνδεσμο της επιβεβαίωσης ή κάλεσέ μας.",
+    noLink: "Για αλλαγή ή ακύρωση, άνοιξε τον σύνδεσμο στο email επιβεβαίωσης του ραντεβού. Δεν έχεις email; Κάλεσέ μας και θα το κανονίσουμε.", call: "Κάλεσε το κατάστημα", bookNew: "Κλείσε ραντεβού",
     another: "Κλείσε άλλη ώρα", changeServices: "Θέλεις άλλες υπηρεσίες; Ακύρωσε αυτό το ραντεβού και κλείσε νέο.",
     cancelled: "Το ραντεβού σου ακυρώθηκε και η ώρα ελευθερώθηκε. Ελπίζουμε να σε δούμε σύντομα!",
   },

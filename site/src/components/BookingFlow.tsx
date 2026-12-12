@@ -293,7 +293,7 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
             {busyErr ? (
               <div className="mt-8"><p className="text-muted">{b.loadErr}</p><button type="button" onClick={() => setBusyRetry((n) => n + 1)} className="btn-ghost mt-3">{b.tryAgain}</button></div>
             ) : !busy ? (
-              <div className="mt-8 grid grid-cols-4 gap-2 sm:grid-cols-6">{Array.from({ length: 12 }).map((_, i) => <div key={i} className="h-11 animate-pulse rounded-xl bg-soft" />)}</div>
+              <div className="mt-8"><p role="status" className="mb-3 text-sm text-muted">{b.loadingTimes}</p><div aria-hidden="true" className="grid grid-cols-4 gap-2 sm:grid-cols-6">{Array.from({ length: 12 }).map((_, i) => <div key={i} className="h-11 animate-pulse rounded-xl bg-soft" />)}</div></div>
             ) : (
               <>
                 <div className="-mx-4 mt-6 flex gap-2 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
