@@ -8,10 +8,10 @@ import { backingFrom, unbackedNumbers } from "./numbers";
 // only happens after the admin answers YES (handled in the route, without the model).
 //
 // ANTHROPIC_API_KEY  required
-// WA_MODEL           default claude-opus-5-5
+// WA_MODEL           default claude-sonnet-5-5 (Opus was ~2x the cost for the same lookups)
 // WA_EFFORT          low | medium | high (default medium)
 
-const MODEL = process.env.WA_MODEL || "claude-opus-5-5";
+const MODEL = process.env.WA_MODEL || "claude-sonnet-5-5";
 const EFFORT = (["low", "medium", "high", "xhigh", "max"].includes(process.env.WA_EFFORT || "") ? process.env.WA_EFFORT : "medium") as "low" | "medium" | "high" | "xhigh" | "max";
 const SECRET = process.env.TRYON_SECRET || "";
 const MAX_ROUNDS = 8;
