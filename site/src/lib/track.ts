@@ -21,11 +21,18 @@ function source(): Src {
   return s;
 }
 
+// Phones and computers that have signed in to the team area (/admin) are not counted, so the
+// traffic numbers show clients only. Errors are still reported from them.
+const TEAM_KEY = "emily-team-device";
+export function markTeamDevice() { try { localStorage.setItem(TEAM_KEY, "1"); } catch {} }
+const isTeamDevice = () => { try { return localStorage.getItem(TEAM_KEY) === "1"; } catch { return false; } };
+
 export function track(ev: TrackEvent, _detail = "", path = typeof location !== "undefined" ? location.pathname : "/") {
   if (typeof window === "undefined") return;
   const safePath = publicAnalyticsPath(path, location.search);
   if (!safePath || !publicAnalyticsPath(location.pathname, location.search)) return;
   if (navigator.webdriver) return; // automated browsers
+  if (ev !== "error" && isTeamDevice()) return;
   // Error text can include private links or form data. Counts are enough for traffic reporting.
   const body = JSON.stringify({ ev, path: safePath, lang: document.documentElement.lang, ...source() });
   try {

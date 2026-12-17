@@ -57,7 +57,9 @@ export type SalonSettings = {
   facebook: string;
   tiktok: string;
   hours: WeekHours;
-  booking_window_days: number;
+  booking_window_days: number; // Admin > Online booking: days clients can book ahead (today included)
+  fully_booked?: boolean; // Admin > Online booking: every online time shows as taken, except open_days
+  open_days?: string[]; // YYYY-MM-DD days the admin opened while fully_booked is on
   slot_step_minutes: number;
   default_theme: string; // older single setting, still read as the light theme when `themes` is empty
   themes?: import("./themes").ThemeSettings; // Admin > Themes

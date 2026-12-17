@@ -20,6 +20,7 @@ import { useClubT, useMember } from "./Club";
 import { sb } from "@/lib/supabase";
 import { emailFix, pickFlags } from "@/lib/checks";
 import { hairBookingNote, nailBookingNote } from "@/lib/tryOnBooking";
+import { isClosedDay, windowDays } from "@/lib/bookingWindow";
 
 type Step = 0 | 1 | 2 | 3;
 
@@ -101,7 +102,7 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
   useEffect(() => { window.scrollTo({ top: 0, behavior: "instant" }); }, [step]);
   useEffect(() => { if (staffId !== "any" && !eligible.some((s) => s.id === staffId)) setStaffId("any"); }, [eligible, staffId]);
 
-  const days = useMemo(() => salonDays(settings.booking_window_days), [settings.booking_window_days]);
+  const days = useMemo(() => salonDays(windowDays(settings)), [settings]);
 
   // Load busy times for the whole booking window once we reach the time step.
   useEffect(() => {
@@ -124,24 +125,38 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
     const m = new Map<number, Slot[]>();
     const busyByStaff = indexBusyByStaff(busy);
     const now = new Date();
-    for (const d of days) m.set(d.getTime(), slotsForDay({ day: d, duration, step: settings.slot_step_minutes, salonHours: settings.hours, staff: team, busy, busyByStaff, now }));
+    for (const d of days) m.set(d.getTime(), isClosedDay(settings, d) ? [] : slotsForDay({ day: d, duration, step: settings.slot_step_minutes, salonHours: settings.hours, staff: team, busy, busyByStaff, now }));
     return m;
   }, [needsSlots, busy, days, duration, team, settings]);
+  // Times a day would have with nobody booked. A working day with no free time shows these as taken,
+  // so a full day reads "fully booked" rather than "closed".
+  const takenByDay = useMemo(() => {
+    const m = new Map<number, Slot[]>();
+    if (!needsSlots || !busy || !duration) return m;
+    const now = new Date();
+    for (const d of days) if (!slotsByDay.get(d.getTime())?.length) m.set(d.getTime(), slotsForDay({ day: d, duration, step: settings.slot_step_minutes, salonHours: settings.hours, staff: team, busy: [], now }));
+    return m;
+  }, [needsSlots, busy, days, duration, team, settings, slotsByDay]);
+  const allFull = !!busy && days.every((d) => !slotsByDay.get(d.getTime())?.length);
 
   useEffect(() => {
     if (step !== 2 || !busy) return;
     if (!day || !(slotsByDay.get(day.getTime())?.length)) {
       const first = days.find((d) => slotsByDay.get(d.getTime())?.length);
-      setDay(first ?? days[0]);
+      if (first) setDay(first);
+      else if (!day || !takenByDay.get(day.getTime())?.length) setDay(days.find((d) => takenByDay.get(d.getTime())?.length) ?? days[0]);
     }
-  }, [step, busy, slotsByDay, day, days]);
+  }, [step, busy, slotsByDay, takenByDay, day, days]);
 
   const daySlots = day ? slotsByDay.get(day.getTime()) ?? [] : [];
+  const dayTaken = day && !daySlots.length ? takenByDay.get(day.getTime()) ?? [] : [];
+  const shown = daySlots.length ? daySlots : dayTaken;
   const groups = [
-    { label: b.morning, list: daySlots.filter((s) => tzParts(s.start).h < 12) },
-    { label: b.afternoon, list: daySlots.filter((s) => tzParts(s.start).h >= 12 && tzParts(s.start).h < 17) },
-    { label: b.evening, list: daySlots.filter((s) => tzParts(s.start).h >= 17) },
+    { label: b.morning, list: shown.filter((s) => tzParts(s.start).h < 12) },
+    { label: b.afternoon, list: shown.filter((s) => tzParts(s.start).h >= 12 && tzParts(s.start).h < 17) },
+    { label: b.evening, list: shown.filter((s) => tzParts(s.start).h >= 17) },
   ].filter((g) => g.list.length);
+  const phone = settings.phone?.trim();
 
   const toggle = (id: string) => { setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id])); setSlot(null); };
 
@@ -296,28 +311,45 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
               <div className="mt-8"><p role="status" className="mb-3 text-sm text-muted">{b.loadingTimes}</p><div aria-hidden="true" className="grid grid-cols-4 gap-2 sm:grid-cols-6">{Array.from({ length: 12 }).map((_, i) => <div key={i} className="h-11 animate-pulse rounded-xl bg-soft" />)}</div></div>
             ) : (
               <>
+                {allFull && !moving && (
+                  <div role="status" className="mt-6 rounded-2xl border border-line bg-soft/60 p-4 text-sm">
+                    <p className="font-medium">{b.allFull}</p>
+                    <p className="mt-1 text-muted">{b.allFullSub}</p>
+                    {phone && <a href={`tel:${phone.replace(/[^+0-9]/g, "")}`} className="btn-ghost mt-3 inline-flex min-h-11 items-center">{b.callN(phone)}</a>}
+                  </div>
+                )}
                 <div className="-mx-4 mt-6 flex gap-2 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
                   {days.map((d) => {
                     const n = slotsByDay.get(d.getTime())?.length ?? 0;
+                    const full = !n && !!takenByDay.get(d.getTime())?.length;
                     const on = day?.getTime() === d.getTime();
                     return (
-                      <button key={d.getTime()} disabled={!n} aria-pressed={on} onClick={() => { setDay(d); setSlot(null); }}
-                        className={`salon-control flex w-16 shrink-0 flex-col items-center rounded-2xl border py-3 ${on ? "border-accent bg-accent text-accent-ink" : "border-line bg-surface"} disabled:opacity-35`}>
+                      <button key={d.getTime()} disabled={!n && !full} aria-pressed={on} onClick={() => { setDay(d); setSlot(null); }}
+                        aria-label={full ? `${fmtDay(d, loc)}, ${b.full}` : undefined}
+                        className={`salon-control flex w-16 shrink-0 flex-col items-center rounded-2xl border py-3 ${on ? (full ? "border-ink/40 bg-soft text-ink" : "border-accent bg-accent text-accent-ink") : full ? "border-line bg-surface text-muted" : "border-line bg-surface"} disabled:opacity-35`}>
                         <span className="text-[11px] uppercase tracking-wider opacity-80">{fmtDate(d, { weekday: "short" }, loc)}</span>
-                        <span className="text-xl font-light">{tzParts(d).d}</span>
+                        <span className={`text-xl font-light ${full ? "line-through decoration-1" : ""}`}>{tzParts(d).d}</span>
                         <span className="text-[10px] opacity-80">{fmtDate(d, { month: "short" }, loc)}</span>
-                        <span className={`mt-1 h-1.5 w-1.5 rounded-full ${n ? (on ? "bg-accent-ink" : "bg-accent") : "bg-transparent"}`} />
+                        {full ? <span className="mt-0.5 text-[9px] font-medium uppercase leading-[10px] tracking-wide">{b.full}</span>
+                          : <span className={`mt-1 h-1.5 w-1.5 rounded-full ${n ? (on ? "bg-accent-ink" : "bg-accent") : "bg-transparent"}`} />}
                       </button>
                     );
                   })}
                 </div>
                 {day && <div className="mt-6 text-sm font-medium">{fmtDay(day, loc)}</div>}
+                {!daySlots.length && dayTaken.length > 0 && <p className="mt-1 text-sm text-muted">{b.fullDay}</p>}
                 {(() => { const p = daySlots.map(slotDeal).find(Boolean)?.deal.percent; return p && !me ? <p className="mt-1 text-sm text-accent">{b.memberOff(p)}. <Link href="/account" className="underline">{ct.signIn}</Link></p> : null; })()}
                 {groups.length ? groups.map((g) => (
                   <div key={g.label} className="mt-4">
                     <div className="mb-2 text-xs uppercase tracking-wider text-muted">{g.label}</div>
                     <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
                       {g.list.map((s) => {
+                        if (!daySlots.length) return (
+                          <button key={s.start.getTime()} type="button" disabled aria-label={b.takenTime(fmtTime(s.start))}
+                            className="min-h-11 cursor-not-allowed rounded-xl border border-dashed border-line bg-soft/40 py-2.5 text-sm tabular-nums text-muted/70 line-through">
+                            {fmtTime(s.start)}
+                          </button>
+                        );
                         const on = slot?.start.getTime() === s.start.getTime();
                         const sd = slotDeal(s);
                         return (

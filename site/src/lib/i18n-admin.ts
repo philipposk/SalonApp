@@ -431,6 +431,24 @@ const elSingular: Record<string, string> = {
   "{0} isn't free for this. Pick one of these:": "Η ώρα {0} δεν είναι διαθέσιμη. Διάλεξε μία από αυτές:",
   "Phone (if you have it)": "Τηλέφωνο",
   "Note (optional)": "Σημείωση",
+  // Admin > Online booking
+  "Online booking": "Online ραντεβού",
+  "Couldn't load the booking settings.": "Δεν φορτώθηκαν οι ρυθμίσεις κρατήσεων.",
+  "Saved. The booking page updates within a minute.": "Αποθηκεύτηκε. Η σελίδα κρατήσεων ενημερώνεται μέσα σε ένα λεπτό.",
+  "Couldn't save. Check the internet and tap again.": "Δεν αποθηκεύτηκε. Ελέγξτε το ίντερνετ και πατήστε ξανά.",
+  "How far ahead clients can book": "Πόσο νωρίτερα μπορούν να κλείσουν οι πελάτες",
+  "2 weeks": "2 εβδομάδες", "1 month": "1 μήνας", "2 months": "2 μήνες", "3 months": "3 μήνες", "6 months": "6 μήνες", "1 year": "1 χρόνος",
+  "Now: {0} days": "Τώρα: {0} μέρες",
+  "Most salons open 1 to 3 months. Clients see today plus this many days.": "Τα περισσότερα σαλόνια ανοίγουν 1 έως 3 μήνες. Οι πελάτες βλέπουν από σήμερα και τόσες μέρες μπροστά.",
+  "Show as fully booked": "Εμφάνιση ως πλήρως κλεισμένο",
+  "Every online time shows as taken. Only the days you open below can be booked.": "Όλες οι ώρες online φαίνονται κλεισμένες. Online ραντεβού γίνονται μόνο τις μέρες που ανοίγετε παρακάτω.",
+  "Off: clients can book any free time your team works.": "Κλειστό: οι πελάτες κλείνουν όποια ελεύθερη ώρα δουλεύει η ομάδα.",
+  "{0} days open": "{0} μέρες ανοιχτές",
+  "All days show as fully booked": "Όλες οι μέρες φαίνονται πλήρεις",
+  "Open all": "Άνοιγμα όλων", "Close all": "Κλείσιμο όλων",
+  "Tap a day to open it for online booking. Tap again to close it.": "Πατήστε μια μέρα για να ανοίξει για online ραντεβού. Πατήστε ξανά για να κλείσει.",
+  "Open for booking": "Ανοιχτή για ραντεβού", "Fully booked": "Πλήρης", "Salon closed": "Κλειστό κατάστημα",
+  "The team can still add bookings on any day from Today and the desk. This only changes what clients see online.": "Η ομάδα μπορεί πάντα να προσθέτει ραντεβού οποιαδήποτε μέρα από το «Σήμερα». Αυτό αλλάζει μόνο ό,τι βλέπουν οι πελάτες online.",
 };
 
 // In English the theme side reads plainly.
