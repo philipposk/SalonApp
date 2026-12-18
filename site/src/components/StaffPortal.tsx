@@ -1,6 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 import { TrafficAdmin } from "./TrafficAdmin";
+import { markTeamDevice } from "@/lib/track";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { hasBackend, sb } from "@/lib/supabase";
@@ -29,6 +30,7 @@ import type { GalleryLayout } from "@/lib/types";
 import { ArrowUpRightIcon, CloseIcon } from "./Icons";
 import { ClubSettingsAdmin, DealsAdmin, MembersAdmin } from "./ClubAdmin";
 import { WhatsAppAdmin } from "./WhatsAppAdmin";
+import { BookingAdmin } from "./BookingAdmin";
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const Loading = () => { const a = useA(); return <p className="text-muted">{a("Loading…")}</p>; };
@@ -129,6 +131,7 @@ function Portal({ session, services, homeGalleries, legacyNailLayout }: { sessio
   const [tab, setTab] = useState("profile");
   const load = useCallback(async () => {
     const { data } = await c.from("site_staff").select("*").ilike("email", session.user.email ?? "").maybeSingle();
+    if (data) markTeamDevice();
     setMe((data as Staff) ?? null);
   }, [c, session.user.email]);
   useEffect(() => { load(); }, [load]);
@@ -142,7 +145,7 @@ function Portal({ session, services, homeGalleries, legacyNailLayout }: { sessio
     </Shell>
   );
 
-  const tabs = [["profile", "My profile"], ["bookings", "My bookings"], ["work", lang === "el" ? "Η δουλειά μου" : "My work"], ...(me.is_admin ? [["all", "All bookings"], ["traffic", "Traffic"], ["members", "Members"], ["deals", "Deals"], ["club", "Club"], ["team", "Team"], ["services", "Services"], ["orders", "Shop orders"], ["products", "Products"], ["salon", "Salon info"], ["gallery", "Gallery styles"], ["themes", "Themes and effects"], ["whatsapp", "WhatsApp"]] : [])].map(([k, l]) => [k, a(l)]);
+  const tabs = [["profile", "My profile"], ["bookings", "My bookings"], ["work", lang === "el" ? "Η δουλειά μου" : "My work"], ...(me.is_admin ? [["all", "All bookings"], ["online", "Online booking"], ["traffic", "Traffic"], ["members", "Members"], ["deals", "Deals"], ["club", "Club"], ["team", "Team"], ["services", "Services"], ["orders", "Shop orders"], ["products", "Products"], ["salon", "Salon info"], ["gallery", "Gallery styles"], ["themes", "Themes and effects"], ["whatsapp", "WhatsApp"]] : [])].map(([k, l]) => [k, a(l)]);
   return (
     <Shell wide>
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -165,6 +168,7 @@ function Portal({ session, services, homeGalleries, legacyNailLayout }: { sessio
         {tab === "bookings" && <Bookings filter={me.id} />}
         {tab === "work" && <GalleryClaims admin={false} />}
         {tab === "all" && <Bookings />}
+        {me.is_admin && tab === "online" && <BookingAdmin />}
         {me.is_admin && tab === "traffic" && <TrafficAdmin />}
         {me.is_admin && tab === "members" && <MembersAdmin isAdmin />}
         {me.is_admin && tab === "deals" && <DealsAdmin />}
@@ -792,6 +796,7 @@ function SalonAdmin() {
         // Other tabs own these settings; don't spread stale values from when
         // Salon Info was opened even when the publication CAS retries.
         const { hair_catalog: _hairCatalog, hair_grid: _hairGrid, hair_visitor_custom: _hairVisitorCustom, gallery_layouts: _galleryLayouts, home_galleries: _homeGalleries, home_presentation: _homePresentation, gallery_media: _galleryMedia, themes: _themes, home_fx: _effects, club: _club,
+          booking_window_days: _window, fully_booked: _fullyBooked, open_days: _openDays,
           about: _legacyAbout, about_el: _aboutEl, about_en: _aboutEn, ...formValues } = s as Partial<SalonSettings> & { gallery_media?: unknown };
         const descriptionPatch = dirtyAbout.current;
         try {

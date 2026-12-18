@@ -1,5 +1,6 @@
 import { seedProducts, seedServices, seedSettings, seedStaff } from "./seed";
 import { sb } from "./supabase";
+import { windowDays } from "./bookingWindow";
 import type { Busy, BookingRequest, BookingResult, CartLine, Product, SalonSettings, Service, Staff } from "./types";
 
 // Every reader falls back to the built-in content when the database is
@@ -17,7 +18,7 @@ export async function getSettings(): Promise<SalonSettings> {
   const stored = Object.fromEntries(Object.entries(data.data as Record<string, unknown>).filter(([, v]) => v !== null && v !== undefined));
   const merged = { ...seedSettings, ...stored } as SalonSettings;
   if (!(merged.slot_step_minutes > 0)) merged.slot_step_minutes = seedSettings.slot_step_minutes;
-  if (!(merged.booking_window_days > 0)) merged.booking_window_days = seedSettings.booking_window_days;
+  merged.booking_window_days = windowDays(merged);
   return merged;
 }
 
@@ -148,6 +149,8 @@ function friendly(msg: string) {
   if (msg.includes("bad_phone")) return "bad_phone";
   if (msg.includes("too_many")) return "too_many";
   if (msg.includes("need_code")) return "need_code";
+  if (msg.includes("fully_booked")) return "full";
+  if (msg.includes("too_far")) return "far";
   return "generic";
 }
 
