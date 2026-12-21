@@ -65,11 +65,10 @@ begin
   update site_sms x set status = r.status_code,
       error = case when r.status_code between 200 and 299 and coalesce(r.content, '') like 'OK%' then null else left(coalesce(r.error_msg, r.content, 'no answer'), 300) end
     from net._http_response r where r.id = x.request_id and x.status is null;
-  -- A send BudgetSMS refused ("ERR ...", e.g. no credit) or that failed before reaching it (HTTP error)
-  -- is tried again, up to 3 times, 20 minutes apart. A refused send was not delivered, so this cannot duplicate.
+  -- Only a send BudgetSMS refused ("ERR ...", e.g. no credit) is tried again, up to 3 times, 20 minutes apart:
+  -- a refused send was not accepted, so this cannot duplicate. Other failures are kept as they are.
   update site_sms set sent_at = null, request_id = null, status = null, send_after = greatest(send_after, now() + attempts * interval '20 minutes')
-    where sent_at is not null and status is not null and error is not null and error <> 'skipped' and attempts < 3
-      and (error like 'ERR%' or status not between 200 and 299);
+    where sent_at is not null and status between 200 and 299 and error like 'ERR%' and attempts < 3;
   -- A request with no answer may still have been delivered: it is marked, never resent.
   update site_sms x set error = 'no answer'
     where x.sent_at < now() - interval '10 minutes' and x.status is null and x.request_id is not null and x.error is null
