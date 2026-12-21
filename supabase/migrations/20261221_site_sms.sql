@@ -68,7 +68,7 @@ begin
   -- Only a send BudgetSMS refused ("ERR ...", e.g. no credit) is tried again, up to 3 times, 20 minutes apart:
   -- a refused send was not accepted, so this cannot duplicate. Other failures are kept as they are.
   update site_sms set sent_at = null, request_id = null, status = null, send_after = greatest(send_after, now() + attempts * interval '20 minutes')
-    where sent_at is not null and status between 200 and 299 and error like 'ERR%' and attempts < 3;
+    where sent_at is not null and status = 200 and error like 'ERR%' and attempts < 3;
   -- A request with no answer may still have been delivered: it is marked, never resent.
   update site_sms x set error = 'no answer'
     where x.sent_at < now() - interval '10 minutes' and x.status is null and x.request_id is not null and x.error is null
