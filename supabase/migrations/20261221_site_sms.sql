@@ -65,12 +65,14 @@ begin
   update site_sms x set status = r.status_code,
       error = case when r.status_code between 200 and 299 and coalesce(r.content, '') like 'OK%' then null else left(coalesce(r.error_msg, r.content, 'no answer'), 300) end
     from net._http_response r where r.id = x.request_id and x.status is null;
-  -- A failed send (provider down, no credit) is tried again, up to 3 times.
+  -- A send BudgetSMS refused ("ERR ...", e.g. no credit) or that failed before reaching it (HTTP error)
+  -- is tried again, up to 3 times, 20 minutes apart. A refused send was not delivered, so this cannot duplicate.
   update site_sms set sent_at = null, request_id = null, status = null, send_after = greatest(send_after, now() + attempts * interval '20 minutes')
-    where sent_at is not null and error is not null and error <> 'skipped' and attempts < 3;
-  -- Requests that never got an answer within 10 minutes count as failed.
-  update site_sms x set error = 'no answer', sent_at = null, request_id = null
-    where x.sent_at < now() - interval '10 minutes' and x.status is null and x.request_id is not null and x.attempts < 3
+    where sent_at is not null and status is not null and error is not null and error <> 'skipped' and attempts < 3
+      and (error like 'ERR%' or status not between 200 and 299);
+  -- A request with no answer may still have been delivered: it is marked, never resent.
+  update site_sms x set error = 'no answer'
+    where x.sent_at < now() - interval '10 minutes' and x.status is null and x.request_id is not null and x.error is null
       and not exists (select 1 from net._http_response r where r.id = x.request_id);
   -- Reminders for visits that were cancelled, moved or have passed are not sent,
   -- nor a "tomorrow" text that is more than 6 hours late.
