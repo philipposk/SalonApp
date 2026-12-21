@@ -10,6 +10,7 @@ create table if not exists salon.site_sms (
   body text not null,
   send_after timestamptz not null default now(),
   sent_at timestamptz,
+  attempts int not null default 0,
   request_id bigint,
   status int,
   error text,
@@ -24,10 +25,12 @@ grant all on salon.site_sms to service_role;
 -- Greek mobiles typed as 69xxxxxxxx get +30; anything starting with + or 00 is kept as international.
 create or replace function salon_private.site_sms_phone(p text) returns text language sql immutable as $$
   select case
+    -- Greek numbers: mobiles (69...) only, never landlines.
+    when d ~ '^69[0-9]{8}$' then '+30' || d
+    when d ~ '^(00)?3069[0-9]{8}$' then '+' || regexp_replace(d, '^00', '')
+    when d ~ '^(00)?30' then null
     when d ~ '^00[1-9][0-9]{6,14}$' then '+' || substr(d, 3)
     when coalesce(p, '') ~ '^\s*\+' and d ~ '^[1-9][0-9]{6,14}$' then '+' || d
-    when d ~ '^69[0-9]{8}$' then '+30' || d
-    when d ~ '^3069[0-9]{8}$' then '+' || d
     else null end
   from (select regexp_replace(coalesce(p, ''), '[^0-9]', '', 'g') d) x
 $$;
@@ -43,7 +46,7 @@ declare v_on boolean := coalesce(((select data from site_settings where id = 1) 
   v_to text := salon_private.site_sms_phone(b.customer_phone);
 begin
   if not v_on or v_to is null then return; end if;
-  if b.starts_at - now() > interval '26 hours' then
+  if b.starts_at - now() > interval '24 hours' then
     insert into site_sms (booking_id, kind, to_phone, body, send_after)
     values (b.id, 'r24', v_to, salon_private.site_sms_text(b), b.starts_at - interval '24 hours');
   end if;
@@ -52,7 +55,7 @@ end $$;
 -- Sends what is due. Runs every 5 minutes from pg_cron.
 create or replace function salon_private.site_sms_flush() returns int
 language plpgsql security definer set search_path = salon, public, extensions as $$
-declare v_user text; v_uid text; v_handle text; m record; n int := 0;
+declare v_user text; v_uid text; v_handle text; m record; n int := 0; v_left int;
   v_on boolean := coalesce(((select data from site_settings where id = 1) -> 'sms' ->> 'client')::boolean, true);
   v_from text := left(coalesce(nullif((select data from site_settings where id = 1) -> 'sms' ->> 'from', ''), 'EmilyNails'), 11);
 begin
@@ -60,22 +63,32 @@ begin
   update site_sms x set status = r.status_code,
       error = case when r.status_code between 200 and 299 and coalesce(r.content, '') like 'OK%' then null else left(coalesce(r.error_msg, r.content, 'no answer'), 300) end
     from net._http_response r where r.id = x.request_id and x.status is null;
-  -- Reminders for visits that were cancelled, moved or have passed are not sent.
+  -- A failed send (provider down, no credit) is tried again, up to 3 times.
+  update site_sms set sent_at = null, request_id = null, status = null, send_after = greatest(send_after, now() + attempts * interval '20 minutes')
+    where sent_at is not null and error is not null and error <> 'skipped' and attempts < 3;
+  -- Requests that never got an answer within 10 minutes count as failed.
+  update site_sms x set error = 'no answer', sent_at = null, request_id = null
+    where x.sent_at < now() - interval '10 minutes' and x.status is null and x.request_id is not null and x.attempts < 3
+      and not exists (select 1 from net._http_response r where r.id = x.request_id);
+  -- Reminders for visits that were cancelled, moved or have passed are not sent,
+  -- nor a "tomorrow" text that is more than 6 hours late.
   update site_sms x set sent_at = now(), error = 'skipped'
     where x.sent_at is null and x.kind in ('r24', 'r2')
-      and not exists (select 1 from site_bookings b where b.id = x.booking_id and b.status = 'confirmed' and b.starts_at > now());
+      and (x.send_after < now() - interval '6 hours'
+        or not exists (select 1 from site_bookings b where b.id = x.booking_id and b.status = 'confirmed' and b.starts_at > now()));
   if not v_on then return 0; end if;
   select decrypted_secret into v_user from vault.decrypted_secrets where name = 'budgetsms_username';
   select decrypted_secret into v_uid from vault.decrypted_secrets where name = 'budgetsms_userid';
   select decrypted_secret into v_handle from vault.decrypted_secrets where name = 'budgetsms_handle';
   if v_user is null or v_uid is null or v_handle is null then return 0; end if;
   -- Safety cap against a runaway loop.
-  if (select count(*) from site_sms where sent_at > now() - interval '24 hours' and request_id is not null) >= 200 then return 0; end if;
-  for m in select * from site_sms where sent_at is null and send_after <= now() order by id limit 20 for update skip locked loop
-    update site_sms set sent_at = now(), request_id = net.http_get(
+  v_left := least(20, 200 - (select count(*) from site_sms where sent_at > now() - interval '24 hours' and request_id is not null)::int);
+  if v_left <= 0 then return 0; end if;
+  for m in select * from site_sms where sent_at is null and send_after <= now() and attempts < 3 order by id limit v_left for update skip locked loop
+    update site_sms set sent_at = now(), attempts = attempts + 1, error = null, request_id = net.http_get(
       url := 'https://api.budgetsms.net/sendsms/',
       params := jsonb_build_object('username', v_user, 'userid', v_uid, 'handle', v_handle,
-        'msg', m.body, 'from', v_from, 'to', ltrim(m.to_phone, '+'), 'customid', 'emily-' || m.id)
+        'msg', m.body, 'from', v_from, 'to', ltrim(m.to_phone, '+'), 'customid', 'emily-' || m.id || '-' || (m.attempts + 1))
     ) where id = m.id;
     n := n + 1;
   end loop;
@@ -96,7 +109,7 @@ create or replace trigger site_bookings_sms after insert on salon.site_bookings 
 insert into salon.site_sms (booking_id, kind, to_phone, body, send_after)
 select b.id, 'r24', salon_private.site_sms_phone(b.customer_phone), salon_private.site_sms_text(b), b.starts_at - interval '24 hours'
 from salon.site_bookings b
-where b.status = 'confirmed' and b.starts_at - interval '24 hours' > now()
+where b.status = 'confirmed' and b.starts_at > now() + interval '24 hours'
   and salon_private.site_sms_phone(b.customer_phone) is not null
   and not exists (select 1 from salon.site_sms x where x.booking_id = b.id and x.kind = 'r24');
 
