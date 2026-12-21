@@ -79,7 +79,9 @@ begin
   update site_sms x set sent_at = now(), error = 'skipped'
     where x.sent_at is null and x.kind in ('r24', 'r2')
       and (x.send_after < now() - interval '6 hours'
-        or not exists (select 1 from site_bookings b where b.id = x.booking_id and b.status = 'confirmed' and b.starts_at > now()));
+        or not exists (select 1 from site_bookings b where b.id = x.booking_id and b.status = 'confirmed' and b.starts_at > now()
+          -- "Tomorrow" must still be true on the Athens calendar.
+          and (x.kind <> 'r24' or (b.starts_at at time zone 'Europe/Athens')::date = (now() at time zone 'Europe/Athens')::date + 1)));
   if not v_on then return 0; end if;
   select decrypted_secret into v_user from vault.decrypted_secrets where name = 'budgetsms_username';
   select decrypted_secret into v_uid from vault.decrypted_secrets where name = 'budgetsms_userid';
