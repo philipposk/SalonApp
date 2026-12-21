@@ -59,6 +59,8 @@ declare v_user text; v_uid text; v_handle text; m record; n int := 0; v_left int
   v_on boolean := coalesce(((select data from site_settings where id = 1) -> 'sms' ->> 'client')::boolean, true);
   v_from text := left(coalesce(nullif((select data from site_settings where id = 1) -> 'sms' ->> 'from', ''), 'EmilyNails'), 11);
 begin
+  -- The queue holds a copy of the phone number: keep it only 30 days.
+  delete from site_sms where created_at < now() - interval '30 days';
   -- Results of earlier sends: BudgetSMS answers "OK <id>" or "ERR <code>".
   update site_sms x set status = r.status_code,
       error = case when r.status_code between 200 and 299 and coalesce(r.content, '') like 'OK%' then null else left(coalesce(r.error_msg, r.content, 'no answer'), 300) end
