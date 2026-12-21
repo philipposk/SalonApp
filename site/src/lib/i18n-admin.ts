@@ -130,6 +130,8 @@ const el: Record<string, string> = {
   "Lengths (cm added past the nail tip; 0 hides it)": "Μήκη (εκατοστά πέρα από την άκρη του νυχιού, το 0 το κρύβει)",
   "Shapes": "Σχήματα", "Nail art": "Nail art", "3D extras": "3D στολίδια",
   "Emails to clients": "Email στους πελάτες",
+  "SMS reminders to clients": "SMS υπενθύμισης στους πελάτες",
+  "A text the day before and 2 hours before, from the salon's Android phone (textbee).": "Ένα μήνυμα την προηγούμενη μέρα και 2 ώρες πριν, από το Android κινητό του καταστήματος (textbee).",
   "Confirmation, a reminder the day before and 2 hours before, with a link to change or cancel.": "Επιβεβαίωση, υπενθύμιση την προηγούμενη μέρα και 2 ώρες πριν, με σύνδεσμο για αλλαγή ή ακύρωση.",
   "Emails to the salon": "Email στο κατάστημα",
   "New, moved and cancelled bookings go to every admin, the booked team member and the salon email above. Bookings that look like a mistake are marked.": "Τα νέα, αλλαγμένα και ακυρωμένα ραντεβού πηγαίνουν σε κάθε διαχειριστή, στο μέλος της ομάδας και στο email του καταστήματος. Τα ραντεβού που μοιάζουν με λάθος σημειώνονται.",

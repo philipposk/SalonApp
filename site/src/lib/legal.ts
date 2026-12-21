@@ -39,7 +39,7 @@ export function privacyDoc(s: SalonSettings, lang: Lang): LegalDoc {
       { h: "Ποιοι είμαστε", b: [`Υπεύθυνος επεξεργασίας: ${W}.`, `Για οτιδήποτε αφορά τα δεδομένα σας επικοινωνήστε μαζί μας: ${C}.`] },
       { h: "Τι δεδομένα συλλέγουμε και γιατί", b: [[
         "Ραντεβού: όνομα, κινητό, email (προαιρετικό, ή υποχρεωτικό όταν ζητάμε κωδικό επιβεβαίωσης), υπηρεσίες, ημέρα και ώρα, σημειώσεις που γράφετε. Τα χρειαζόμαστε για να κλείσουμε και να εξυπηρετήσουμε το ραντεβού σας (εκτέλεση σύμβασης, άρθρο 6(1)(β) ΓΚΠΔ).",
-        "Email για το ραντεβού: επιβεβαίωση και υπενθυμίσεις (24 ώρες και 2 ώρες πριν) στο email που δίνετε, και ειδοποίηση στο κατάστημα. Είναι μέρος της εξυπηρέτησης του ραντεβού.",
+        "Email και SMS για το ραντεβού: επιβεβαίωση και υπενθυμίσεις (24 ώρες και 2 ώρες πριν) στο email που δίνετε, υπενθυμίσεις με SMS στο κινητό σας τις ίδιες ώρες, και ειδοποίηση στο κατάστημα. Είναι μέρος της εξυπηρέτησης του ραντεβού.",
         "Προστασία από ψεύτικες κρατήσεις: ελέγχουμε ότι ο αριθμός κινητού είναι έγκυρος και περιορίζουμε πόσα ανοιχτά ραντεβού μπορεί να έχει ένας αριθμός (έννομο συμφέρον, άρθρο 6(1)(στ)).",
         "Κρατήσεις προϊόντων από το κατάστημα: όνομα, κινητό, email, σημειώσεις και τα προϊόντα που κρατήσατε, για να τα ετοιμάσουμε για παραλαβή. Η πληρωμή γίνεται στο κατάστημα.",
         "Emily Club: email (για σύνδεση με κωδικό), όνομα, κινητό, ημέρα και μήνας γενεθλίων (προαιρετικά), σφραγίδες, υπόλοιπο, Παρέα, κωδικός φίλου που σας σύστησε, ιστορικό κινήσεων της κάρτας. Τα χρειαζόμαστε για να λειτουργεί η κάρτα (εκτέλεση σύμβασης).",
@@ -99,7 +99,7 @@ export function privacyDoc(s: SalonSettings, lang: Lang): LegalDoc {
       { h: "Who we are", b: [`Data controller: ${W}.`, `For anything about your data, contact us: ${C}.`] },
       { h: "What we collect and why", b: [[
         "Bookings: name, mobile number, email (optional, or required when we ask for a confirmation code), services, date and time, and any notes you write. We need these to book and look after your appointment (performance of a contract, GDPR Art. 6(1)(b)).",
-        "Booking emails: a confirmation and reminders (24 hours and 2 hours before) to the email you give, and an alert to the salon. They are part of handling your appointment.",
+        "Booking emails and texts: a confirmation and reminders (24 hours and 2 hours before) to the email you give, SMS reminders to your mobile at the same times, and an alert to the salon. They are part of handling your appointment.",
         "Protection against fake bookings: we check that the mobile number is real and limit how many open bookings one number can hold (legitimate interest, Art. 6(1)(f)).",
         "Shop reservations: name, mobile, email, notes and the products you reserve, so we can have them ready for pickup. You pay at the salon.",
         "Emily Club: email (to sign in with a code), name, mobile, birthday day and month (optional), stamps, balance, group, the friend's code that referred you, and your card history. We need these to run your card (performance of a contract).",

@@ -790,6 +790,10 @@ function SalonAdmin() {
           <span><span className="font-medium">{a(title)}</span><br /><span className="text-muted">{a(sub)}</span></span>
         </label>
       ))}
+      <label className="flex items-start gap-3 rounded-xl border border-line p-4 text-sm">
+        <input type="checkbox" className="mt-1" checked={s.sms?.client !== false} onChange={(e) => { setS({ ...s, sms: { ...s.sms, client: e.target.checked } }); setSaved(false); }} />
+        <span><span className="font-medium">{a("SMS reminders to clients")}</span><br /><span className="text-muted">{a("A text the day before and 2 hours before, from the salon's Android phone (textbee).")}</span></span>
+      </label>
       <p className="text-sm text-muted">{a("Looking for what falls on the home page (nails, glitter, snow)? It is under Themes and effects.")}</p>
       <button onClick={async () => {
         setSaveErr("");
