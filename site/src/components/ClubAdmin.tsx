@@ -219,11 +219,12 @@ export function ClubSettingsAdmin() {
   const c = sb()!;
   const [cfg, setCfg] = useState<ClubCfg | null>(null); const [plans, setPlans] = useState<Plan[]>([]); const [msg, setMsg] = useState("");
   const load = useCallback(async () => {
-    const [{ data: s }, { data: p }] = await Promise.all([c.from("site_settings").select("data").eq("id", 1).single(), c.from("site_plans").select("*").order("sort")]);
-    setCfg({ ...clubDefaults, ...((s?.data as { club?: Partial<ClubCfg> })?.club ?? {}) }); setPlans((p ?? []) as Plan[]);
-  }, [c]);
+    const [{ data: s, error }, { data: p }] = await Promise.all([c.from("site_settings").select("data").eq("id", 1).single(), c.from("site_plans").select("*").order("sort")]);
+    if (error || !s) { setMsg(a("Couldn't load. Check the internet and try again.")); return; } // never show defaults as if they were saved
+    setCfg({ ...clubDefaults, ...((s.data as { club?: Partial<ClubCfg> })?.club ?? {}) }); setPlans((p ?? []) as Plan[]);
+  }, [c, a]);
   useEffect(() => { load(); }, [load]);
-  if (!cfg) return <p className="text-muted">{a("Loading…")}</p>;
+  if (!cfg) return <div><p className="text-muted">{msg || a("Loading…")}</p>{msg && <button onClick={() => { setMsg(""); load(); }} className="btn-ghost mt-3">{a("Try again")}</button>}</div>;
   async function save() {
     setMsg("");
     // Merge onto the latest stored copy so the other salon settings are kept.

@@ -6,10 +6,12 @@ import { useA } from "@/lib/i18n-admin";
 import { useLang } from "./Lang";
 import { locale } from "@/lib/i18n";
 import { fmtDate, salonDays, tzParts } from "@/lib/slots";
-import { WINDOW_CHOICES, cleanOpenDays, isoDay, toggleOpenDay, windowDays } from "@/lib/bookingWindow";
+import { WINDOW_CHOICES, cleanOpenDays, isoDay, windowDays } from "@/lib/bookingWindow";
 import type { WeekHours } from "@/lib/types";
 
 type Cfg = { booking_window_days: number; fully_booked: boolean; open_days: string[] };
+type Change = (now: Cfg) => Partial<Cfg>;
+const readCfg = (d: Record<string, unknown>): Cfg => ({ booking_window_days: windowDays(d), fully_booked: d.fully_booked === true, open_days: cleanOpenDays(d.open_days) });
 const CHOICE_LABEL: Record<number, string> = { 14: "2 weeks", 30: "1 month", 60: "2 months", 90: "3 months", 180: "6 months", 365: "1 year" };
 
 // Admin > Online booking. Phone first: big tap targets, every change saves by itself.
@@ -21,7 +23,10 @@ export function BookingAdmin() {
   const [hours, setHours] = useState<WeekHours | null>(null);
   const [loadErr, setLoadErr] = useState(false);
   const [state, setState] = useState<"" | "saving" | "saved" | "error">("");
-  const pending = useRef<Cfg | null>(null);
+  // Each tap is kept as a change ("open 24 Dec"), not as a copy of the whole tab, and applied to the
+  // latest saved settings. A tablet with an old page can't undo days opened on a phone.
+  const pending = useRef<Change[]>([]);
+  const running = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout>>();
 
   const load = useCallback(() => {
@@ -30,27 +35,40 @@ export function BookingAdmin() {
       if (error || !data?.data) { setLoadErr(true); return; }
       const d = data.data as Record<string, unknown>;
       setHours((d.hours as WeekHours) ?? null);
-      setCfg({ booking_window_days: windowDays(d), fully_booked: d.fully_booked === true, open_days: cleanOpenDays(d.open_days) });
+      setCfg(readCfg(d));
     });
   }, [c]);
   useEffect(() => { load(); }, [load]);
 
   const flush = useCallback(async () => {
-    const next = pending.current; if (!next) return;
-    pending.current = null; setState("saving");
+    if (running.current || !pending.current.length) return; // one save at a time, in the order of the taps
+    running.current = true; setState("saving");
     try {
-      // Only this tab's three settings are written; everything else is re-read fresh.
-      await updateSiteSettings(c, (latest) => ({ ...latest, booking_window_days: next.booking_window_days, fully_booked: next.fully_booked, open_days: cleanOpenDays(next.open_days) }));
-      setState(pending.current ? "saving" : "saved");
-    } catch { setState("error"); pending.current = pending.current ?? next; }
+      while (pending.current.length) {
+        const batch = pending.current;
+        pending.current = [];
+        try {
+          const saved = await updateSiteSettings(c, (latest) => batch.reduce((d, change) => ({ ...d, ...change(readCfg(d)) }), latest));
+          if (!pending.current.length) setCfg(readCfg(saved));
+        } catch (e) { pending.current = [...batch, ...pending.current]; throw e; }
+      }
+      setState("saved");
+    } catch { setState("error"); } finally { running.current = false; }
   }, [c]);
   // Save on the way out too, so a quick tap then leaving the tab isn't lost.
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); void flush(); }, [flush]);
+  useEffect(() => { if (state !== "saved") return; const id = setTimeout(() => setState(""), 4000); return () => clearTimeout(id); }, [state]);
+  // Coming back to a page left open: show what was saved elsewhere meanwhile.
+  useEffect(() => {
+    const wake = () => { if (document.visibilityState === "visible" && !running.current && !pending.current.length) load(); };
+    document.addEventListener("visibilitychange", wake);
+    return () => document.removeEventListener("visibilitychange", wake);
+  }, [load]);
 
-  const change = (patch: Partial<Cfg>) => {
+  const change = (apply: Change) => {
     if (!cfg) return;
-    const next = { ...cfg, ...patch }; setCfg(next);
-    pending.current = next; setState("saving");
+    setCfg({ ...cfg, ...apply(cfg) });
+    pending.current.push(apply); setState("saving");
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(flush, 600);
   };
@@ -79,19 +97,25 @@ export function BookingAdmin() {
   const workDays = days.filter(salonOpen);
   const openCount = workDays.filter((d) => cfg.open_days.includes(isoDay(d))).length;
   const weekdays = Array.from({ length: 7 }, (_, i) => fmtDate(new Date(Date.UTC(2024, 0, 1 + i, 12)), { weekday: "narrow" }, loc));
-  const setAll = (open: boolean) => change({ open_days: open ? cleanOpenDays([...cfg.open_days, ...workDays.map(isoDay)]) : [] });
+  const setAll = (open: boolean) => {
+    if (!window.confirm(open ? a("Open all {0} days for online booking?", workDays.length) : a("Close all {0} open days?", openCount))) return;
+    change((now) => ({ open_days: open ? cleanOpenDays([...now.open_days, ...workDays.map(isoDay)]) : [] }));
+  };
+  const setDay = (key: string, open: boolean) => change((now) => ({ open_days: cleanOpenDays(open ? [...now.open_days, key] : now.open_days.filter((d) => d !== key)) }));
 
   return (
     <div className="grid max-w-xl gap-6">
-      <p role="status" aria-live="polite" className={`sticky top-0 z-10 -mx-1 rounded-full px-3 py-1.5 text-center text-xs transition ${state === "error" ? "bg-accent text-accent-ink" : state ? "bg-soft text-muted" : "sr-only"}`}>
-        {state === "saving" ? a("Saving…") : state === "saved" ? a("Saved. The booking page updates within a minute.") : state === "error" ? a("Couldn't save. Check the internet and tap again.") : ""}
-      </p>
+      {/* Fixed at the bottom of the screen: at the top the site header would cover it on a phone. */}
+      <div role="status" aria-live="polite" className={state ? `fixed inset-x-4 bottom-4 z-50 mx-auto flex max-w-md items-center justify-center gap-3 rounded-2xl px-4 py-3 text-center text-sm shadow-lg ${state === "error" ? "bg-accent text-accent-ink" : "border border-line bg-surface text-ink"}` : "sr-only"}>
+        {state === "saving" ? a("Saving…") : state === "saved" ? a("Saved. The booking page updates within a minute.") : state === "error" ? a("Not saved yet. Check the internet.") : ""}
+        {state === "error" && <button type="button" onClick={() => void flush()} className="min-h-11 shrink-0 rounded-full border border-current px-4">{a("Try again")}</button>}
+      </div>
 
       <section className="grid gap-3">
         <h2 className="font-medium">{a("How far ahead clients can book")}</h2>
         <div className="grid grid-cols-3 gap-2">
           {WINDOW_CHOICES.map((n) => (
-            <button key={n} type="button" aria-pressed={cfg.booking_window_days === n} onClick={() => change({ booking_window_days: n })}
+            <button key={n} type="button" aria-pressed={cfg.booking_window_days === n} onClick={() => change(() => ({ booking_window_days: n }))}
               className={`min-h-12 rounded-xl border px-2 text-sm ${cfg.booking_window_days === n ? "border-accent bg-accent text-accent-ink" : "border-line bg-surface"}`}>{a(CHOICE_LABEL[n])}</button>
           ))}
         </div>
@@ -100,7 +124,7 @@ export function BookingAdmin() {
       </section>
 
       <section className={`grid gap-4 rounded-2xl border p-4 ${cfg.fully_booked ? "border-accent/50 bg-soft/50" : "border-line"}`}>
-        <button type="button" role="switch" aria-checked={cfg.fully_booked} onClick={() => change({ fully_booked: !cfg.fully_booked })}
+        <button type="button" role="switch" aria-checked={cfg.fully_booked} onClick={() => { const on = !cfg.fully_booked; if (on || window.confirm(a("Let clients book any free time on every day?"))) change(() => ({ fully_booked: on })); }}
           className="flex min-h-12 items-center justify-between gap-4 text-left">
           <span>
             <span className="block font-medium">{a("Show as fully booked")}</span>
@@ -138,7 +162,7 @@ export function BookingAdmin() {
                   if (!salonOpen(d)) return <div key={key} aria-label={`${fmtDate(d, { weekday: "long", day: "numeric", month: "long" }, loc)}: ${a("Salon closed")}`} className="grid aspect-square place-items-center rounded-lg bg-line/30 text-sm text-muted/60">{n}</div>;
                   const open = cfg.open_days.includes(key);
                   return (
-                    <button key={key} type="button" aria-pressed={open} onClick={() => change({ open_days: toggleOpenDay(cfg.open_days, key) })}
+                    <button key={key} type="button" aria-pressed={open} onClick={() => setDay(key, !open)}
                       aria-label={`${fmtDate(d, { weekday: "long", day: "numeric", month: "long" }, loc)}: ${open ? a("Open for booking") : a("Fully booked")}`}
                       className={`grid aspect-square min-h-11 place-items-center rounded-lg border text-sm tabular-nums transition ${open ? "border-accent bg-accent font-medium text-accent-ink" : "border-line bg-surface text-ink"}`}>
                       {n}

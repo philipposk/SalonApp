@@ -29,7 +29,8 @@ export function EffectsAdmin({ mode, onOpen, onClose }: { mode: "closed" | "open
   const latest = useRef<Fx | null>(null), timer = useRef<number | undefined>(undefined), dirty = useRef(false);
 
   useEffect(() => {
-    c.from("site_settings").select("data").eq("id", 1).single().then(({ data }) => {
+    c.from("site_settings").select("data").eq("id", 1).single().then(({ data, error }) => {
+      if (error || !data) { setNote("error"); return; } // never edit (and then save) defaults over the real settings
       const fx = cleanHomeFx((data?.data as { home_fx?: HomeFx } | undefined)?.home_fx);
       latest.current = fx; setV(fx);
     });

@@ -121,7 +121,7 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
   const [rows, setRows] = useState<Row[] | null>(null);
   const [busy, setBusy] = useState<Busy[]>([]);
   const [team, setTeam] = useState<Staff[]>(staff);
-  const [me, setMe] = useState<Staff | null | undefined>(demo ? null : undefined);
+  const [me, setMe] = useState<Staff | null | undefined>(demo ? null : undefined); const [teamErr, setTeamErr] = useState(false); const [teamTry, setTeamTry] = useState(0);
   const [offline, setOffline] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -141,12 +141,19 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
   // Who is signed in, and any team member who is not on the public team list.
   useEffect(() => {
     const c = sb(); if (!c) return;
-    c.from("site_staff").select("*").order("sort").then(({ data }) => {
+    c.from("site_staff").select("*").order("sort").then(({ data, error }) => {
+      if (error) { setTeamErr(true); return; } // a bad connection is not "you are not on the team"
+      setTeamErr(false);
       const all = ((data as Staff[]) ?? []).filter((s) => s.active !== false);
       setMe(all.find((s) => (s.email ?? "").toLowerCase() === (email ?? "").toLowerCase()) ?? null);
       setTeam((t) => [...t, ...all.filter((s) => !t.some((x) => x.id === s.id))]);
     });
-  }, [email]);
+  }, [email, teamTry]);
+  useEffect(() => {
+    if (!teamErr) return;
+    const id = setTimeout(() => setTeamTry((n) => n + 1), 5000);
+    return () => clearTimeout(id);
+  }, [teamErr, teamTry]);
 
   const load = useCallback(async (background = false) => {
     const active = refresh.current;
@@ -220,8 +227,10 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
     const c = sb();
     if (!c) { const list = demoStore.current.get(dayId) ?? []; demoStore.current.set(dayId, list.map((x) => (x.id === r.id ? { ...x, status } : x))); }
     else {
-      const { error } = await c.from("site_bookings").update({ status }).eq("id", r.id);
+      // If the booking changed meanwhile (the client cancelled it), leave it as it is and show the fresh one.
+      const { data, error } = await c.from("site_bookings").update({ status }).eq("id", r.id).eq("status", r.status).select("id");
       if (error) { say(status === "confirmed" && error.message.includes("site_no_overlap") ? a("Can't undo: that time now has another booking.") : a("That didn't save. Check the internet and try again.")); return; }
+      if (!data?.length) { setOpenId(null); say(a("This booking changed meanwhile. The list is now up to date.")); load(); return; }
     }
     setOpenId(null);
     if (isBlock(r)) { say(a("Block removed. That time is free again.")); load(); return; }
@@ -329,7 +338,7 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
   const open = openId ? (rows ?? []).find((r) => r.id === openId) ?? null : null;
   const nameOf = (id: string) => team.find((s) => s.id === id)?.name ?? a("the team");
 
-  if (me === undefined) return <Notice title={a("Loading…")} />;
+  if (me === undefined) return <Notice title={teamErr ? a("Couldn't load. Check the internet and try again.") : a("Loading…")} />;
   if (!demo && me === null) return (
     <Notice title={a("Almost there")} text={a("{0} isn't on the team list yet. Ask Emily to add this email under Team, then sign in again.", email ?? "")}>
       <a href="/admin" className="btn-ghost !px-8 !py-4 !text-base">{a("Back to admin")}</a>

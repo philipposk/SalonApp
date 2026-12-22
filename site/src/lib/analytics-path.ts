@@ -5,10 +5,13 @@ const PUBLIC_PAGES = new Set([
 ]);
 const SECRET_PARAM = /^(?:id|code|otp|reschedule|token|session|email|phone|.*[_-](?:id|code|token))$/i;
 
+// Ad tags that look like private ids but only name a campaign; ad links carry them.
+const AD_PARAM = /^(?:utm|campaign|adset|ad|gad_campaign)_?id$/i;
+
 export function publicAnalyticsPath(rawPath: unknown, search = ""): string | null {
   if (typeof rawPath !== "string" || rawPath.length > 200) return null;
   for (const key of new URLSearchParams(search).keys()) {
-    if (SECRET_PARAM.test(key.trim())) return null;
+    if (SECRET_PARAM.test(key.trim()) && !AD_PARAM.test(key.trim())) return null;
   }
   const path = rawPath.length > 1 ? rawPath.replace(/\/$/, "") : rawPath;
   if (PUBLIC_PAGES.has(path)) return path;

@@ -31,13 +31,15 @@ export function salonDays(count: number, now = new Date()): Date[] {
 }
 export const dayKey = (d: Date) => { const p = tzParts(d); return `${p.y}-${p.m}-${p.d}`; };
 
+/** A working day needs both times, and must close after it opens. */
+export const validHours = (h: DayHours) => !h || toMin(h.close) > toMin(h.open);
 const toMin = (hhmm: string) => { const [h, m] = hhmm.split(":").map(Number); return h * 60 + m; };
 
 export function intersect(a: DayHours, b: DayHours): DayHours {
   if (!a || !b) return null;
   const open = Math.max(toMin(a.open), toMin(b.open));
   const close = Math.min(toMin(a.close), toMin(b.close));
-  if (close <= open) return null;
+  if (!(close > open)) return null; // also a missing or half-typed time (NaN): treat as a day off
   const f = (n: number) => `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
   return { open: f(open), close: f(close) };
 }

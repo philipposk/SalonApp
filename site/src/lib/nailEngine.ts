@@ -15,7 +15,6 @@ export type Hint = "loading" | "nohand" | "closer" | "farther" | "nonails" | "da
 type Source = HTMLVideoElement | HTMLCanvasElement;
 
 const MODEL_LOCAL = "/mediapipe/hand_landmarker.task";
-const MODEL_REMOTE = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
 const TIPS = [4, 8, 12, 16, 20], DIPS = [3, 7, 11, 15, 19], PIPS = [2, 6, 10, 14, 18];
 const SEG = 640; // model input
 const SLOTS = 15; // 10 tracked fingers + up to 5 untracked nails in a photo
@@ -458,7 +457,7 @@ export class NailEngine {
     const tracking = (async () => {
       const { FilesetResolver, HandLandmarker } = await import("@mediapipe/tasks-vision");
       const fileset = await FilesetResolver.forVisionTasks("/mediapipe");
-      for (const [m, d] of [[MODEL_LOCAL, "GPU"], [MODEL_LOCAL, "CPU"], [MODEL_REMOTE, "CPU"]] as const) {
+      for (const [m, d] of [[MODEL_LOCAL, "GPU"], [MODEL_LOCAL, "CPU"]] as const) {
         try {
           this.det = await HandLandmarker.createFromOptions(fileset, { baseOptions: { modelAssetPath: m, delegate: d }, runningMode: "VIDEO", numHands: 2, minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.35, minTrackingConfidence: 0.35 });
           return;

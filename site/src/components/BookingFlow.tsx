@@ -18,7 +18,7 @@ import { clubCfg, dealFor, getDeals, type Deal } from "@/lib/club";
 import { eur } from "@/lib/money";
 import { useClubT, useMember } from "./Club";
 import { sb } from "@/lib/supabase";
-import { emailFix, pickFlags } from "@/lib/checks";
+import { emailFix, phoneOk, pickFlags } from "@/lib/checks";
 import { hairBookingNote, nailBookingNote } from "@/lib/tryOnBooking";
 import { isClosedDay, windowDays } from "@/lib/bookingWindow";
 
@@ -41,6 +41,8 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
   const rid = params.get("reschedule"); const rtoken = params.get("token") ?? "";
   const [moving, setMoving] = useState<BookingInfo | null>(null);
   const [step, setStep] = useState<Step>(() => (rid ? 2 : picked.length ? (params.get("staff") ? 2 : 1) : 0));
+  const dayRef = useRef<HTMLButtonElement>(null);
+  const errRef = useRef<HTMLDivElement>(null);
   const dateHeadingRef = useRef<HTMLHeadingElement>(null);
   const focusDate = useRef(false);
   useEffect(() => {
@@ -148,6 +150,13 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
     }
   }, [step, busy, slotsByDay, takenByDay, day, days]);
 
+  // Opened days can sit weeks along the strip: bring the picked one into view.
+  useEffect(() => {
+    const el = dayRef.current, strip = el?.parentElement;
+    if (el && strip) strip.scrollLeft = el.offsetLeft - strip.offsetLeft - (strip.clientWidth - el.clientWidth) / 2;
+  }, [day, step, busy]);
+  useEffect(() => { if (result && !result.ok) errRef.current?.scrollIntoView({ block: "center" }); }, [result]);
+
   const daySlots = day ? slotsByDay.get(day.getTime()) ?? [] : [];
   const dayTaken = day && !daySlots.length ? takenByDay.get(day.getTime()) ?? [] : [];
   const shown = daySlots.length ? daySlots : dayTaken;
@@ -165,7 +174,7 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
     setSending(true);
     const r = await rescheduleBooking(rid, rtoken, staffId === "any" ? (slot.staffIds.length === 1 ? slot.staffIds[0] : null) : staffId, slot.start.toISOString());
     setSending(false);
-    if (!r.ok) { setBusy(null); setSlot(null); }
+    if (!r.ok) { setBusy(null); setSlot(null); router.refresh(); }
     setResult(r);
   }
 
@@ -197,6 +206,8 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!slot) return;
+    setResult(null);
+    if (!phoneOk(form.phone)) { setResult({ ok: false, error: "bad_phone" }); return; }
     if (settings.verify_email && !(await verified())) return;
     setSending(true);
     try { localStorage.setItem("emily-details", JSON.stringify({ name: form.name, phone: form.phone, email: form.email })); } catch {}
@@ -206,7 +217,10 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
       starts_at: slot.start.toISOString(), ...form,
     });
     setSending(false);
-    if (!r.ok) { setBusy(null); setSlot(null); setStep(2); }
+    if (!r.ok) {
+      // Only a problem with the time sends the client back to pick another. Opening rules may have changed meanwhile.
+      if (["slot", "hours", "past", "full", "far"].includes(r.error)) { setBusy(null); setSlot(null); setStep(2); router.refresh(); }
+    }
     else if (!moving) track("book", chosen.map((s) => s.name).join(", "));
     setResult(r);
   }
@@ -239,7 +253,7 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
           })}
         </ol>
 
-        {errText && <div className="mb-6 rounded-xl border border-accent/40 bg-soft p-4 text-sm">{errText}</div>}
+        {errText && <div ref={errRef} role="alert" className="mb-6 rounded-xl border border-accent/40 bg-soft p-4 text-sm">{errText}</div>}
 
         {step === 0 && (
           <section aria-labelledby="book-services-title">
@@ -311,7 +325,7 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
               <div className="mt-8"><p role="status" className="mb-3 text-sm text-muted">{b.loadingTimes}</p><div aria-hidden="true" className="grid grid-cols-4 gap-2 sm:grid-cols-6">{Array.from({ length: 12 }).map((_, i) => <div key={i} className="h-11 animate-pulse rounded-xl bg-soft" />)}</div></div>
             ) : (
               <>
-                {allFull && !moving && (
+                {allFull && (
                   <div role="status" className="mt-6 rounded-2xl border border-line bg-soft/60 p-4 text-sm">
                     <p className="font-medium">{b.allFull}</p>
                     <p className="mt-1 text-muted">{b.allFullSub}</p>
@@ -324,7 +338,7 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
                     const full = !n && !!takenByDay.get(d.getTime())?.length;
                     const on = day?.getTime() === d.getTime();
                     return (
-                      <button key={d.getTime()} disabled={!n && !full} aria-pressed={on} onClick={() => { setDay(d); setSlot(null); }}
+                      <button key={d.getTime()} ref={on ? dayRef : undefined} disabled={!n && !full} aria-pressed={on} onClick={() => { setDay(d); setSlot(null); }}
                         aria-label={full ? `${fmtDay(d, loc)}, ${b.full}` : undefined}
                         className={`salon-control flex w-16 shrink-0 flex-col items-center rounded-2xl border py-3 ${on ? (full ? "border-ink/40 bg-soft text-ink" : "border-accent bg-accent text-accent-ink") : full ? "border-line bg-surface text-muted" : "border-line bg-surface"} disabled:opacity-35`}>
                         <span className="text-[11px] uppercase tracking-wider opacity-80">{fmtDate(d, { weekday: "short" }, loc)}</span>
@@ -353,7 +367,7 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
                         const on = slot?.start.getTime() === s.start.getTime();
                         const sd = slotDeal(s);
                         return (
-                          <button key={s.start.getTime()} onClick={() => setSlot(s)} aria-pressed={on}
+                          <button key={s.start.getTime()} onClick={() => { setSlot(s); setResult(null); }} aria-pressed={on}
                             className={`salon-control relative min-h-11 rounded-xl border py-2.5 text-sm tabular-nums ${on ? "border-accent bg-accent text-accent-ink" : sd ? "border-accent/60 bg-surface hover:border-accent" : "border-line bg-surface hover:border-accent"}`}>
                             {fmtTime(s.start)}
                             {sd && <span className={`absolute -top-2 right-1 rounded-full px-1.5 text-[10px] leading-4 ${on ? "bg-accent-ink text-accent" : "bg-accent text-accent-ink"}`}>-{sd.deal.percent}%</span>}
@@ -375,7 +389,7 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
               : <p className="mt-3 text-sm text-muted">{ct.bookHint} <Link href="/account" className="text-accent underline">{ct.signIn}</Link></p>)}
             <form id="details" onSubmit={submit} className="mt-6 grid max-w-lg gap-4">
               <Field label={b.name}><input required autoComplete="name" placeholder={b.name} className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
-              <Field label={b.mobile}><input required type="tel" autoComplete="tel" inputMode="tel" placeholder={b.mobile} pattern="[+0-9 ()-]{10,20}" title={t.errors.bad_phone} className="input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></Field>
+              <Field label={b.mobile}><input required type="tel" autoComplete="tel" inputMode="tel" placeholder={b.mobile} pattern="[+0-9 \(\)\-]{10,20}" title={t.errors.bad_phone} className="input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></Field>
               <Field label={b.email}><input type="email" required={!!settings.verify_email} autoComplete="email" placeholder={settings.verify_email ? b.email.replace(/ \(.*\)$/, "") : b.email} className="input" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></Field>
               {fixEmail && <button type="button" onClick={() => setForm({ ...form, email: fixEmail })} className="-mt-2 justify-self-start text-sm text-accent underline underline-offset-4">{b.didYouMean(fixEmail)}</button>}
               {settings.verify_email && codeFor && codeFor === form.email.trim().toLowerCase() && (
@@ -387,7 +401,7 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
                   </div>
                 </div>
               )}
-              {codeErr && <p className="text-sm text-accent">{codeErr}</p>}
+              {codeErr && <p role="alert" className="text-sm text-accent">{codeErr}</p>}
               <div className="grid gap-2">
                 <Field label={b.notes}><textarea rows={3} placeholder={b.notesPh} className="input" value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} /></Field>
                 {form.notes && (hairLook || nailLook) && <button type="button" className="justify-self-start text-sm text-muted underline underline-offset-4 hover:text-ink" onClick={() => setForm((f) => ({ ...f, notes: "" }))}>{lang === "el" ? "Αφαίρεση σημείωσης" : "Remove note"}</button>}

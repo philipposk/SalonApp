@@ -16,7 +16,7 @@ export function ManageBooking({ phone = "" }: { phone?: string }) {
   const [b, setB] = useState<B | null | undefined>(undefined);
   const noLink = !id || !token;
   const tel = phone ? `tel:${phone.replace(/[^0-9+]/g, "")}` : "";
-  const [msg, setMsg] = useState("");
+  const [msg, setMsg] = useState(""); const [cancelling, setCancelling] = useState(false);
   useEffect(() => {
     let current = true;
     setB(undefined); setMsg("");
@@ -25,8 +25,11 @@ export function ManageBooking({ phone = "" }: { phone?: string }) {
     return () => { current = false; };
   }, [id, token]);
   async function cancel() {
-    if (!b || b.id !== id) return;
+    if (!b || b.id !== id || cancelling) return;
+    if (!window.confirm(m.cancelAsk(`${fmtDay(new Date(b.starts_at), locale(lang))} ${m.at} ${fmtTime(new Date(b.starts_at))}`))) return;
+    setCancelling(true);
     const r = await cancelBooking(b.id, token);
+    setCancelling(false);
     if (r.ok) { setB((x) => (x ? { ...x, status: "cancelled" } : x)); setMsg(m.cancelled); }
     else setMsg((t.errors as Record<string, string>)[r.error ?? ""] ?? m.cantCancel);
   }
@@ -52,7 +55,7 @@ export function ManageBooking({ phone = "" }: { phone?: string }) {
             <>
               <div className="mt-6 flex flex-wrap gap-3">
                 <Link href={`/book?reschedule=${b.id}&token=${encodeURIComponent(token)}`} className="btn-primary">{m.change}</Link>
-                <button onClick={cancel} className="btn-ghost">{m.cancel}</button>
+                <button onClick={cancel} disabled={cancelling} className="btn-ghost">{m.cancel}</button>
               </div>
               <p className="mt-4 text-sm text-muted">{m.changeServices}</p>
             </>
