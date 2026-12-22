@@ -20,7 +20,7 @@ export function pickFlags(chosen: Service[]): Flag[] {
 }
 
 // Common email typos, so the confirmation and reminders reach the client.
-const DOMAINS = ["gmail.com", "yahoo.com", "yahoo.gr", "hotmail.com", "hotmail.gr", "outlook.com", "icloud.com", "live.com", "otenet.gr", "windowslive.com"];
+const DOMAINS = ["gmail.com", "yahoo.com", "yahoo.gr", "hotmail.com", "hotmail.gr", "outlook.com", "icloud.com", "live.com", "otenet.gr", "windowslive.com", "mail.com", "ymail.com"];
 function dist(a: string, b: string) {
   const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
   for (let j = 1; j <= b.length; j++) d[0][j] = j;
@@ -36,4 +36,14 @@ export function emailFix(email: string): string | null {
   let best: string | null = null; let bestD = 3;
   for (const d of DOMAINS) { const x = dist(dom, d); if (x < bestD) { bestD = x; best = d; } }
   return best && bestD <= 2 ? `${user}@${best}` : null;
+}
+
+/** The same phone rule as the database (salon.site_phone_ok), so a typo is caught on the form. */
+export function phoneOk(phone: string): boolean {
+  let d = phone.replace(/[^0-9+]/g, "");
+  if (d.startsWith("+")) d = d.slice(1); else if (d.startsWith("00")) d = d.slice(2); else if (d.length === 10) d = "30" + d;
+  if (!/^[0-9]{10,15}$/.test(d)) return false;
+  if (d.startsWith("30") && !/^30(69[0-9]{8}|2[0-9]{9})$/.test(d)) return false;
+  const n = d.slice(-8);
+  return !/^([0-9])\1{7}$/.test(n) && !["12345678", "23456789", "87654321", "98765432"].includes(n);
 }

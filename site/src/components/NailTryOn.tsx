@@ -150,7 +150,7 @@ export function NailTryOn({ cfg, visible = true }: { cfg: ReturnType<typeof tryO
   useEffect(() => {
     if (!visible) {
       engineRef.current?.stop();
-      if (mode === "camera" || mode === "frozen") {
+      if (mode === "camera") { // a captured picture stays: its camera is already off
         ticket.current++;
         stopCamera(); setMode("idle");
       }
@@ -161,7 +161,7 @@ export function NailTryOn({ cfg, visible = true }: { cfg: ReturnType<typeof tryO
     const onVisibility = () => {
       if (document.hidden) {
         engineRef.current?.stop();
-        if (mode === "camera" || mode === "frozen") {
+        if (mode === "camera") { // a captured picture stays: its camera is already off
           ticket.current++;
           stopCamera(); setMode("idle");
         }
@@ -235,7 +235,7 @@ export function NailTryOn({ cfg, visible = true }: { cfg: ReturnType<typeof tryO
       const name = err instanceof DOMException ? err.name : "";
       setError(name === "NotAllowedError" ? tr.current.errBlocked
         : name === "NotFoundError" || name === "OverconstrainedError" ? tr.current.errNotFound
-        : err instanceof Error && !name ? err.message : tr.current.errStart);
+        : tr.current.errStart);
     }
   }, [getEngine, stopCamera]);
 
@@ -255,7 +255,7 @@ export function NailTryOn({ cfg, visible = true }: { cfg: ReturnType<typeof tryO
       if (panelVisible.current && !document.hidden) e.start();
     } catch (err) {
       if (id !== ticket.current) return;
-      setError(err instanceof Error ? err.message : tr.current.errPhoto);
+      setError(tr.current.errPhoto);
     }
   }, [getEngine, stopCamera]);
 

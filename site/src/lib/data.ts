@@ -3,31 +3,40 @@ import { sb } from "./supabase";
 import { windowDays } from "./bookingWindow";
 import type { Busy, BookingRequest, BookingResult, CartLine, Product, SalonSettings, Service, Staff } from "./types";
 
-// Every reader falls back to the built-in content when the database is
-// unreachable or empty, so the site never shows a blank page.
+// Without a database (local development) every reader uses the built-in demo content.
+// With one, a failed read uses the last good answer this server had. If there is none,
+// visitors must never see invented staff or free times: the team is empty and online
+// booking reads as fully booked, with the phone number, until the database answers.
 // Writes are different: fake "demo" bookings, reservations and cancellations
 // only happen in local development. A live build without a database fails
 // closed, so a client never sees a booking that does not exist.
 const demoWrites = process.env.NODE_ENV !== "production";
 
+const lastGood = new Map<string, unknown>();
+function remember<T>(key: string, value: T): T { lastGood.set(key, value); return value; }
+function recall<T>(key: string, fallback: T): T {
+  console.warn(`[data] couldn't read ${key}; using ${lastGood.has(key) ? "the last good copy" : "the fallback"}`);
+  return lastGood.has(key) ? (lastGood.get(key) as T) : fallback;
+}
+
 export async function getSettings(): Promise<SalonSettings> {
   const c = sb();
   if (!c) return seedSettings;
   const { data, error } = await c.from("site_settings").select("data").eq("id", 1).maybeSingle();
-  if (error || !data?.data) return seedSettings;
+  if (error || !data?.data) return recall("settings", { ...seedSettings, fully_booked: true, open_days: [] });
   const stored = Object.fromEntries(Object.entries(data.data as Record<string, unknown>).filter(([, v]) => v !== null && v !== undefined));
   const merged = { ...seedSettings, ...stored } as SalonSettings;
   if (!(merged.slot_step_minutes > 0)) merged.slot_step_minutes = seedSettings.slot_step_minutes;
   merged.booking_window_days = windowDays(merged);
-  return merged;
+  return remember("settings", merged);
 }
 
 export async function getServices(): Promise<Service[]> {
   const c = sb();
   if (!c) return seedServices;
   const { data, error } = await c.from("site_services").select("*").eq("active", true).order("sort");
-  if (error || !data?.length) return seedServices;
-  return data as Service[];
+  if (error || !data) return recall("services", seedServices);
+  return remember("services", data as Service[]);
 }
 
 export async function getStaff(): Promise<Staff[]> {
@@ -37,8 +46,8 @@ export async function getStaff(): Promise<Staff[]> {
     .from("site_staff_public")
     .select("*")
     .order("sort");
-  if (error || !data?.length) return seedStaff;
-  return data as Staff[];
+  if (error || !data) return recall<Staff[]>("staff", []);
+  return remember("staff", data as Staff[]);
 }
 
 export async function getStaffBySlug(slug: string) {

@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { hasBackend, sb } from "@/lib/supabase";
 import { updateSiteSettings } from "@/lib/updateSiteSettings";
-import { dayKey, fmtDay, fmtTime } from "@/lib/slots";
+import { dayKey, fmtDay, fmtTime, validHours } from "@/lib/slots";
 import dynamic from "next/dynamic";
 import { nailArts, nailCharms, nailLengths, nailShapes } from "@/lib/tryon";
 import { isSimple, tryOnCfg, type Product, type SalonSettings, type Service, type Staff, type TryOnCfg, type WeekHours } from "@/lib/types";
@@ -63,11 +63,12 @@ function Shell({ children, wide }: { children: React.ReactNode; wide?: boolean }
   return <div className={`container-x py-10 ${wide ? "" : "max-w-xl"}`}>{children}</div>;
 }
 
-async function sendCode(email: string) {
+async function sendCode(email: string): Promise<{ message: string; notOnTeam?: boolean } | null> {
   // Only people an admin added under Team get an email. Everyone sees the same reply, so the form doesn't reveal who's on the team.
   const c = sb()!;
-  const { data: ok } = await c.rpc("site_can_sign_in", { p_email: email.trim() });
-  if (!ok) return null;
+  const { data: ok, error: checkError } = await c.rpc("site_can_sign_in", { p_email: email.trim() });
+  if (checkError) return checkError;
+  if (!ok) return { message: "", notOnTeam: true };
   const { error } = await c.auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: true, emailRedirectTo: `${window.location.origin}/admin` } });
   return error;
 }
@@ -80,7 +81,7 @@ function SignIn() {
   async function send(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setErr("");
     const error = await sendCode(email);
-    setBusy(false); if (error) setErr(error.message); else setSent(true);
+    setBusy(false); if (error && !error.notOnTeam) setErr(a("Couldn't send the email. Check the internet and try again in a minute.")); else setSent(true);
   }
   async function verify(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setErr("");
@@ -128,20 +129,23 @@ function Portal({ session, services, homeGalleries, legacyNailLayout }: { sessio
   const lang = useLang();
   const c = sb()!;
   const [me, setMe] = useState<Staff | null | undefined>(undefined);
-  const [tab, setTab] = useState("profile");
+  const [tab, setTab] = useState("profile"); const [failed, setFailed] = useState(false);
   const load = useCallback(async () => {
-    const { data } = await c.from("site_staff").select("*").ilike("email", session.user.email ?? "").maybeSingle();
+    setFailed(false);
+    const { data, error } = await c.from("site_staff").select("*").ilike("email", session.user.email ?? "").maybeSingle();
+    if (error) { setFailed(true); return; } // a bad connection is not "you are not on the team"
     if (data) markTeamDevice();
     setMe((data as Staff) ?? null);
   }, [c, session.user.email]);
   useEffect(() => { load(); }, [load]);
 
+  if (failed && !me) return <Shell><p className="text-muted">{a("Couldn't load. Check the internet and try again.")}</p><button onClick={load} className="btn-ghost mt-4">{a("Try again")}</button></Shell>;
   if (me === undefined) return <Shell><Loading /></Shell>;
   if (me === null) return (
     <Shell>
       <h1 className="font-display text-3xl">{a("Almost there")}</h1>
       <p className="mt-3 text-muted">{a("{0} isn't on the team list yet. Ask Emily to add this email under Team, then sign in again.", session.user.email ?? "")}</p>
-      <button onClick={() => c.auth.signOut()} className="btn-ghost mt-6">{a("Sign out")}</button>
+      <button onClick={() => c.auth.signOut({ scope: "local" })} className="btn-ghost mt-6">{a("Sign out")}</button>
     </Shell>
   );
 
@@ -155,7 +159,7 @@ function Portal({ session, services, homeGalleries, legacyNailLayout }: { sessio
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <a href="/staff/today" className="btn-primary">{a("Open today's schedule")}</a>
-          <button onClick={() => c.auth.signOut()} className="btn-ghost">{a("Sign out")}</button>
+          <button onClick={() => c.auth.signOut({ scope: "local" })} className="btn-ghost">{a("Sign out")}</button>
         </div>
       </div>
       <TabBar tabs={tabs} tab={tab} onPick={setTab} />
@@ -173,7 +177,7 @@ function Portal({ session, services, homeGalleries, legacyNailLayout }: { sessio
         {me.is_admin && tab === "members" && <MembersAdmin isAdmin />}
         {me.is_admin && tab === "deals" && <DealsAdmin />}
         {me.is_admin && tab === "club" && <ClubSettingsAdmin />}
-        {me.is_admin && tab === "team" && <TeamAdmin uid={session.user.id} onStaffSave={(id, patch) => {
+        {me.is_admin && tab === "team" && <TeamAdmin uid={session.user.id} meId={me.id} onStaffSave={(id, patch) => {
           if (id === me.id) setMe((current) => current && ({ ...current, ...patch }));
         }} />}
         {tab === "services" && <ServicesAdmin />}
@@ -236,6 +240,7 @@ export function ProfileEditor({ staff, services, uid, onSave }: { staff: Staff; 
   async function save() {
     if (media.processing || state === "saving") return;
     const socialPatch = socials.build();
+    if (d.hours?.some((h) => !validHours(h))) { setState(a("Check the working hours: each day needs a start and a later end.")); return; }
     if (socialPatch === false) { setState(a("Check the social link highlighted above.")); return; }
     setState("saving");
     try {
@@ -331,23 +336,32 @@ function Bookings({ filter }: { filter?: string }) {
   const lang = useLang();
   const c = sb()!;
   const [rows, setRows] = useState<BookingRow[] | null>(null);
-  const [staff, setStaff] = useState<Record<string, string>>({});
+  const [staff, setStaff] = useState<Record<string, string>>({}); const [err, setErr] = useState("");
   const load = useCallback(async () => {
     let q = c.from("site_bookings").select("*").gte("starts_at", new Date(Date.now() - 86400000).toISOString()).order("starts_at").limit(300);
     if (filter) q = q.eq("staff_id", filter);
-    const [{ data }, { data: st }] = await Promise.all([q, c.from("site_staff_public").select("id,name")]);
+    const [{ data, error }, { data: st }] = await Promise.all([q, c.from("site_staff_public").select("id,name")]);
+    if (error) { setErr(a("Couldn't load. Check the internet and try again.")); return; }
     setRows(((data as (BookingRow & { kind?: string })[]) ?? []).filter((r) => r.kind !== "block")); // time off shows on the desk view, not here
     setStaff(Object.fromEntries((st ?? []).map((s: { id: string; name: string }) => [s.id, s.name])));
-  }, [c, filter]);
+  }, [c, filter, a]);
   useEffect(() => { load(); }, [load]);
-  async function setStatus(id: string, status: string) { await c.from("site_bookings").update({ status }).eq("id", id); load(); }
+  // Only a booking that is still confirmed changes; a row the client cancelled meanwhile stays cancelled.
+  async function setStatus(id: string, status: string) {
+    setErr("");
+    const { data, error } = await c.from("site_bookings").update({ status }).eq("id", id).eq("status", "confirmed").select("id");
+    if (error) setErr(a("Couldn't save. Please try again.")); else if (!data?.length) setErr(a("This booking changed meanwhile. The list is now up to date."));
+    load();
+  }
+  const cancel = (r: BookingRow) => { if (window.confirm(a("Cancel {0}, {1}? The client gets an email if they gave one.", r.customer_name, `${fmtDay(new Date(r.starts_at), locale(lang))} ${fmtTime(new Date(r.starts_at))}`))) setStatus(r.id, "cancelled"); };
   // New clients from the website: the salon calls once, then clears the mark.
-  async function calledOk(r: BookingRow) { await c.from("site_bookings").update({ flags: (r.flags ?? []).filter((f) => f !== "new_client") }).eq("id", r.id); load(); }
-  if (!rows) return <Loading />;
+  async function calledOk(r: BookingRow) { await c.from("site_bookings").update({ flags: (r.flags ?? []).filter((f) => f !== "new_client") }).eq("id", r.id).then(({ error }) => setErr(error ? a("Couldn't save. Please try again.") : "")); load(); }
+  if (!rows) return err ? <div><p className="text-muted">{err}</p><button onClick={() => { setErr(""); load(); }} className="btn-ghost mt-3">{a("Try again")}</button></div> : <Loading />;
   if (!rows.length) return <p className="text-muted">{a("No upcoming bookings.")}</p>;
   const byDay = rows.reduce<Record<string, BookingRow[]>>((m, r) => { const k = dayKey(new Date(r.starts_at)); (m[k] ||= []).push(r); return m; }, {});
   return (
     <div className="grid gap-8">
+      {err && <p role="alert" className="fixed inset-x-4 bottom-4 z-50 mx-auto max-w-md rounded-xl bg-accent p-4 text-center text-sm text-accent-ink shadow-lg">{err}</p>}
       {Object.entries(byDay).map(([k, list]) => (
         <div key={k}>
           <div className="mb-3 font-display text-xl">{fmtDay(new Date(list[0].starts_at), locale(lang))}</div>
@@ -366,7 +380,7 @@ function Bookings({ filter }: { filter?: string }) {
                 </div>
                 {r.status === "confirmed" && <div className="flex basis-full flex-wrap items-center gap-x-5 gap-y-2 sm:order-2 sm:basis-auto sm:gap-x-4">
                   {new Date(r.starts_at) < new Date() && <button onClick={() => setStatus(r.id, "done")} className="btn-ghost !px-4 !py-2 text-sm">{a("Done")}{r.member_id ? ` ${a("(adds stamp)")}` : ""}</button>}
-                  <button onClick={() => setStatus(r.id, "cancelled")} className="py-2 text-sm text-muted hover:text-ink">{a("Cancel")}</button>
+                  <button onClick={() => cancel(r)} className="py-2 text-sm text-muted hover:text-ink">{a("Cancel")}</button>
                   {new Date(r.starts_at) < new Date() && <button onClick={() => setStatus(r.id, "no_show")} className="py-2 text-sm text-muted hover:text-ink">{a("No-show")}</button>}
                 </div>}
               </div>
@@ -381,7 +395,7 @@ function Bookings({ filter }: { filter?: string }) {
 type StaffMedia = Pick<Staff, "photo_url" | "gallery">;
 type StaffSocial = Partial<Pick<Staff, "instagram" | "social_links">>;
 
-function TeamAdmin({ uid, onStaffSave }: { uid: string; onStaffSave: (id: string, patch: StaffMedia | StaffSocial) => void }) {
+function TeamAdmin({ uid, meId, onStaffSave }: { uid: string; meId: string; onStaffSave: (id: string, patch: StaffMedia | StaffSocial) => void }) {
   const a = useA();
   const c = sb()!;
   const [rows, setRows] = useState<Staff[]>([]);
@@ -394,18 +408,28 @@ function TeamAdmin({ uid, onStaffSave }: { uid: string; onStaffSave: (id: string
   async function add(e: React.FormEvent) {
     e.preventDefault();
     const slug = n.name.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "member";
-    const { error } = await c.from("site_staff").insert({ name: n.name, email: n.email.toLowerCase(), slug: `${slug}-${Math.random().toString(36).slice(2, 5)}`, title: a("Nail technician"), sort: rows.length + 1 });
+    const { error } = await c.from("site_staff").insert({ name: n.name, email: n.email.trim().toLowerCase(), slug: `${slug}-${Math.random().toString(36).slice(2, 5)}`, title: a("Nail technician"), sort: rows.length + 1 });
     if (error) { setMsg(a("Couldn't add {0}: {1}", n.name, error.message)); return; }
-    const e2 = await sendCode(n.email.toLowerCase());
+    const e2 = await sendCode(n.email);
     setMsg(e2 ? a("Added {0}, but the invite email failed. Try \"Send invite\" again later.", n.name) : a("Added {0} and emailed them a sign-in invite.", n.name));
     setN({ name: "", email: "" }); load();
   }
   async function invite(s: Staff) {
     if (!s.email) return;
     const e = await sendCode(s.email);
-    setMsg(e ? a("Invite to {0} failed: {1}", s.email, e.message) : a("Sign-in invite sent to {0}.", s.email));
+    setMsg(e ? a("Invite to {0} failed: {1}", s.email, e.message || a("not on the team list")) : a("Sign-in invite sent to {0}.", s.email));
   }
-  async function patch(id: string, p: Partial<Staff>) { await c.from("site_staff").update(p).eq("id", id); load(); }
+  async function patch(id: string, p: Partial<Staff>) {
+    const { data, error } = await c.from("site_staff").update(p).eq("id", id).select("id");
+    setMsg(error || !data?.length ? a("Couldn't save. Please try again.") : "");
+    load();
+  }
+  const setEmail = (s: Staff, input: HTMLInputElement) => {
+    const email = input.value.trim().toLowerCase() || null;
+    if (email === (s.email ?? null)) { input.value = s.email ?? ""; return; }
+    if (!input.reportValidity() || (s.email && !window.confirm(a("Change {0}'s sign-in email? The old email stops working.", s.name)))) { input.value = s.email ?? ""; return; }
+    patch(s.id, { email });
+  };
   return (
     <div className="grid max-w-3xl gap-6">
       <form onSubmit={add} className="card grid gap-3 p-5 sm:grid-cols-[1fr_1fr_auto]">
@@ -419,9 +443,9 @@ function TeamAdmin({ uid, onStaffSave }: { uid: string; onStaffSave: (id: string
         <div key={s.id} className="card flex flex-wrap items-center gap-4 p-4">
           <Avatar name={s.name} src={s.photo_url} size={44} />
           <div className="min-w-0 flex-1"><div className="font-medium">{s.name}</div><div className="truncate text-sm text-muted">{s.email || a("no email yet")}</div></div>
-          <input className="input !w-full !py-2 text-sm lg:!w-56" defaultValue={s.email ?? ""} placeholder={a("email")} onBlur={(e) => e.target.value !== (s.email ?? "") && patch(s.id, { email: e.target.value.toLowerCase() })} />
+          <input className="input !w-full !py-2 text-sm lg:!w-56" type="email" key={s.email ?? ""} disabled={s.id === meId} defaultValue={s.email ?? ""} placeholder={a("email")} onBlur={(e) => setEmail(s, e.target)} />
           {s.email && <button type="button" onClick={() => invite(s)} className="btn-ghost !px-3 !py-2 text-sm">{a("Send invite")}</button>}
-          <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={!!s.is_admin} onChange={(e) => patch(s.id, { is_admin: e.target.checked })} /> {a("Admin")}</label>
+          <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={!!s.is_admin} disabled={s.id === meId} onChange={(e) => { const on = e.target.checked; if (window.confirm(a(on ? "Give {0} full admin access?" : "Remove admin access from {0}?", s.name))) patch(s.id, { is_admin: on }); }} /> {a("Admin")}</label>
           <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={s.listed !== false} onChange={(e) => patch(s.id, { listed: e.target.checked })} /> {a("On website")}</label>
           {editing !== s.id && <button type="button" className="btn-ghost !px-3 !py-2 text-sm" disabled={editing !== null || socialEditing !== null}
             aria-label={a("Edit photos for {0}", s.name)} onClick={() => setEditing(s.id)}>{a("Edit photos")}</button>}
@@ -668,6 +692,7 @@ function SalonAdmin() {
   const tt = tryonDicts[lang];
   const c = sb()!;
   const [s, setS] = useState<Partial<SalonSettings> | null>(null); const [saved, setSaved] = useState(false);
+  const loaded = useRef<Partial<SalonSettings>>({}); // what this form opened with: only fields changed since are saved
   const dirtyAbout = useRef<Partial<Pick<SalonSettings, "about_el" | "about_en">>>({});
   const [loadErr, setLoadErr] = useState(false); const [saveErr, setSaveErr] = useState("");
   const load = useCallback(() => {
@@ -675,7 +700,8 @@ function SalonAdmin() {
     c.from("site_settings").select("data").eq("id", 1).single().then(({ data, error }) => {
       if (error || !data) { setS(null); setLoadErr(true); return; }
       dirtyAbout.current = {};
-      setS((data.data as Partial<SalonSettings>) ?? {});
+      loaded.current = (data.data as Partial<SalonSettings>) ?? {};
+      setS(loaded.current);
     });
   }, [c]);
   useEffect(() => { load(); }, [load]);
@@ -799,8 +825,11 @@ function SalonAdmin() {
           booking_window_days: _window, fully_booked: _fullyBooked, open_days: _openDays,
           about: _legacyAbout, about_el: _aboutEl, about_en: _aboutEn, ...formValues } = s as Partial<SalonSettings> & { gallery_media?: unknown };
         const descriptionPatch = dirtyAbout.current;
+        // A phone or tablet with an old copy of this form must not put old values back.
+        const changed = Object.fromEntries(Object.entries(formValues).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(loaded.current[k as keyof SalonSettings])));
         try {
-          await updateSiteSettings(c, (latest) => ({ ...latest, ...formValues, ...descriptionPatch }));
+          await updateSiteSettings(c, (latest) => ({ ...latest, ...changed, ...descriptionPatch }));
+          loaded.current = { ...loaded.current, ...changed };
           if (dirtyAbout.current === descriptionPatch) { dirtyAbout.current = {}; setSaved(true); }
         }
         catch { setSaveErr(a("Couldn't save. Please try again.")); }
