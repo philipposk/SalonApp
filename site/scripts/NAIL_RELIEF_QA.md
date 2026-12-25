@@ -1,0 +1,10 @@
+# Nail relief QA
+
+The local nail renderer now supports raised bows, pink and lilac flowers, and shell ridges in its existing 3D tab. These are shaded approximations of the looks in the example gallery, not 3D meshes, a guarantee of how a salon result will look, or a paid AI feature. Lighting, occlusion and how clearly nails face the camera affect the result. Crystals, pearls, drops and painted designs are unchanged.
+
+Photo and video both run the same WebGL shader over the existing local MediaPipe/ONNX nail geometry. Photo detects a still hand; live updates geometry as the hand moves. The relief field uses that per-nail coordinate system and shades the motifs and their contact shadows with the existing virtual light and scene-adapted brightness. The same choice, including the ring-only option, remains part of the existing editable booking notes. No hand image is sent to the server.
+
+- `npx tsc --noEmit`.
+- `node scripts/test-custom-nail-colour.cjs` (existing booking flow plus all four new designs, Greek and English).
+- With Next dev and bundled models available: `CHROMIUM_PATH=/path/to/chromium python scripts/test-nail-relief-browser.py http://127.0.0.1:4215`. It uploads the public example hand only to the browser’s local canvas; records 2,319/2,342/2,341/2,340 differing pixels for the four distinct new effects on the same milky-pink polish in headless Chromium at 393 CSS px; verifies legacy effects still appear. It also checks the actual app camera mode via a local simulated moving stream, comparing the decoration's pixel-difference centroid before/after a 34 px source translation (−20.8 actual pixels, −21.6 expected with mirror and cover). Checks the preview/booking controls, no paid requests and that freeze closes the camera track. The test blocks the existing MediaPipe SDK's separate metrics POST and does not treat it as an inference call. Set `NAIL_RELIEF_OUT` to an output directory to keep the canvas captures.
+- A physical iPhone/Safari and live person were not tested. Requires the same WebGL support as the existing studio.

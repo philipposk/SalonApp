@@ -26,3 +26,16 @@ test("presets still work; reject invalid or injected custom shade IDs", () => {
   assert.match(make("classic-red"), /Classic red/i);
   for (const d of ["custom-abc","custom-zzzzzz","custom-ffffff0","custom-red","custom-fff<script>"]) assert.equal(make(d),"");
 });
+test("relief options preserve the selected design in editable Greek and English booking notes", () => {
+  for (const [charm,en,el] of [
+    ["bows","Raised bows","Ανάγλυφοι φιόγκοι"],
+    ["raised-flower","Raised pink flowers","Ανάγλυφα ροζ λουλούδια"],
+    ["lilac-flower","Raised lilac flowers","Ανάγλυφα λιλά λουλούδια"],
+    ["shell","Shell ridges","Ανάγλυφο κοχύλι"],
+  ]) {
+    const id=new URL(nailBookingHref("acrylic-nails",{...look,charm}),"https://salon.example").searchParams.get("nailLook");
+    assert.ok(nailBookingNote(id,"en").includes(en),charm);
+    assert.ok(nailBookingNote(id,"el").includes(el),charm);
+  }
+  assert.equal(nailBookingNote("classic-red.almond.long.none.<svg>.white.all","en"),"");
+});
