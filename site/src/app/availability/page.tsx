@@ -78,7 +78,7 @@ export default async function AvailabilityPage({ searchParams }: { searchParams:
               {!free.length ? (
                 <div className="card mt-8 p-6">
                   <p className="font-medium">{t.full}</p>
-                  <p className="mt-1 text-muted">{t.fullSub(dayName(days[days.length - 1].date))}</p>
+                  <p className="mt-1 text-muted">{t.fullSub}</p>
                   {tel}
                 </div>
               ) : (
