@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getServices, getSettings } from "@/lib/data";
 import { visitorDict, dicts, pick, type Dict, type Lang } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
+import { SITE_URL } from "@/lib/site";
 import type { Service } from "@/lib/types";
 
 export function generateMetadata() {
@@ -13,8 +14,17 @@ export default async function ServicesPage() {
   const lang = getLang(); const t = visitorDict(lang, settings.greek_address); const h = t.home;
   const popular = services.filter((s) => s.popular).slice(0, 4);
   const categories = Array.from(new Set(services.map((s) => s.category)));
+  // Prices and durations for search engines and AI assistants.
+  const catalogLd = {
+    "@context": "https://schema.org", "@type": "OfferCatalog", name: h.pricesTitle, url: `${SITE_URL}/services`, provider: { "@id": `${SITE_URL}/#salon` },
+    itemListElement: services.map((s) => ({
+      "@type": "Offer", price: s.price, priceCurrency: "EUR", url: `${SITE_URL}/book?service=${s.id}`,
+      itemOffered: { "@type": "Service", name: s.name, alternateName: s.name_en || undefined, description: pick(lang, s.description, s.description_en), provider: { "@id": `${SITE_URL}/#salon` } },
+    })),
+  };
   return (
     <section id="services" className="scroll-mt-20 py-20">
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(catalogLd).replace(/</g, "\\u003c") }} />
         <div className="container-x">
           <div className="marble relative overflow-hidden rounded-[2rem] border border-gold/30 px-6 py-12 shadow-[0_30px_80px_-40px_rgb(var(--accent)/.45)] sm:px-12">
           <div className="text-center">

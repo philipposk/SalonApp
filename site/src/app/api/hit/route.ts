@@ -13,9 +13,10 @@ const BOT = /bot|crawl|spider|slurp|headless|lighthouse|pagespeed|preview|facebo
 
 // Group referrers into names the salon recognises.
 const KNOWN: [RegExp, string][] = [
+  [/^(gemini\.google\.com|copilot\.microsoft\.com)$/, "AI assistants"],
   [/(^|\.)google\./, "Google"], [/(^|\.)instagram\.com$/, "Instagram"], [/(^|\.)(facebook\.com|fb\.me|fb\.com)$/, "Facebook"],
   [/(^|\.)tiktok\.com$/, "TikTok"], [/(^|\.)bing\.com$/, "Bing"], [/(^|\.)duckduckgo\.com$/, "DuckDuckGo"], [/(^|\.)yahoo\./, "Yahoo"],
-  [/(^|\.)(chatgpt\.com|openai\.com)$/, "ChatGPT"], [/(^|\.)(claude\.ai|perplexity\.ai|gemini\.google\.com)$/, "AI assistants"],
+  [/(^|\.)(chatgpt\.com|openai\.com)$/, "ChatGPT"], [/(^|\.)(claude\.ai|perplexity\.ai)$/, "AI assistants"],
   [/(^|\.)(whatsapp\.com|wa\.me)$/, "WhatsApp"], [/(^|\.)(t\.co|x\.com|twitter\.com)$/, "X"], [/(^|\.)pinterest\./, "Pinterest"],
   [/(^|\.)(vrisko\.gr|xo\.gr|skroutz\.gr)$/, "Greek directories"], [/(^|\.)(6x7\.dk|6x7\.gr|emilynailbar\.gr|vercel\.app)$/, "direct"],
 ];
@@ -26,6 +27,8 @@ function sourceOf(utm: string, ref: string) {
     if (/^(fb|facebook)/.test(u)) return "Facebook";
     if (/^(qr|poster|card|flyer)/.test(u)) return "QR / poster";
     if (/^(google|gbp|gmb|maps)/.test(u)) return "Google";
+    if (/^(chatgpt|openai)/.test(u)) return "ChatGPT";
+    if (/^(ai$|claude|perplexity|gemini|copilot)/.test(u)) return "AI assistants";
     if (/^(mail|email|newsletter|resend)/.test(u)) return "Email";
     return u.slice(0, 40);
   }

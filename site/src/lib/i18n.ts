@@ -8,7 +8,7 @@ export const locale = (l: Lang) => (l === "el" ? "el-GR" : "en-GB");
 const en = {
   theme: { more: "More themes", auto: "Automatic", autoSub: "Follows your device, light or dark", pick: "Pick your colours", close: "Close", toLight: "Switch to light colours", toDark: "Switch to dark colours" },
   nav: { about: "About", services: "Services", team: "Team", gallery: "Our work", shop: "Shop", tryon: "Try on", visit: "Visit", book: "Book now", bookShort: "Book", call: "Call", menu: "Menu", other: "Ελληνικά", otherShort: "ΕΛ" },
-  meta: { title: "Nail bar in Vyronas, Athens", desc: "Manicure, pedicure and acrygel, hair studio, lash lift and brow lamination in Vyronas, Athens. Book online in seconds." },
+  meta: { title: "Nail salon in Vyronas, Athens", desc: "Manicure, pedicure and acrygel, hair studio, lash lift and brow lamination in Vyronas, Athens. Book online in seconds." },
   home: {
     heroScript: "New look, same love",
     heroKicker: "Nail & beauty studio · Vyronas",
@@ -51,7 +51,7 @@ const en = {
   },
   cat: { "Μανικιούρ": "Manicure", "Πεντικιούρ": "Pedicure", "Extra": "Extras", "Νύχια": "Nails", "Μαλλιά": "Hair", "Δώρο": "Gifts" } as Record<string, string>,
   days: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], closed: "Closed",
-  footer: { contact: "Contact", hours: "Opening hours", manage: "Manage a booking", shop: "Shop", terms: "Terms", privacy: "Privacy" },
+  footer: { contact: "Contact", hours: "Opening hours", manage: "Manage a booking", times: "Free times", shop: "Shop", terms: "Terms", privacy: "Privacy" },
   book: {
     steps: ["Services", "Professional", "Date & time", "Your details"],
     whatTitle: "What would you like?", whatSub: "Pick one or more.", all: "All",
@@ -61,9 +61,9 @@ const en = {
     loadErr: "We couldn't load free times right now.", loadingTimes: "Finding free times…", tryAgain: "Try again",
     morning: "Morning", afternoon: "Afternoon", evening: "Evening",
     noTimes: "No free times on this day. Try another date", noTimesAny: " or choose “Anyone available”",
-    full: "Full", fullDay: "Every time on this day is booked.", takenTime: (t: string) => `${t}, booked`,
+    full: "Full", fullDay: "Every time on this day is booked.", takenTime: (t: string) => `${t}, booked`, wantedGone: (w: string) => `${w} isn't available any more. The free times are below.`,
     allFull: "We're fully booked for now", allFullSub: "New dates open soon. Call us and we'll let you know if a time frees up.", callN: (p: string) => `Call ${p}`,
-    codeSent: (e: string) => `We sent a code to ${e}. Enter it to confirm your booking.`, codePh: "Code from the email", codeConfirm: "Confirm booking", codeResend: "Send a new code", codeChange: "Change email", detailsTitle: "Almost done", detailsSub: "We'll only use these to confirm and remind you about your visit.",
+    codeSent: (e: string) => `We sent a code to ${e}. Enter it to confirm your booking.`, codePh: "Code from the email", codeConfirm: "Confirm booking", codeResend: "Send a new code", codeChange: "Change email", detailsTitle: "Almost done", checkDetails: "Your details were filled in from the link. Please check them, then confirm.", detailsSub: "We'll only use these to confirm and remind you about your visit.",
     name: "Full name", mobile: "Mobile phone", email: "Email for reminders (optional)", notes: "Notes (optional): colour ideas, allergies, nail length", notesPh: "Colour ideas, allergies, nail length…",
     booking: "Booking…", confirmBooking: "Confirm booking", confirm: "Confirm", policy: "Free cancellation up to 24 hours before. By booking you agree to our salon policy.",
     skip: "Skip", next: "Continue", back: "Back", choose: "Choose a service",
@@ -101,7 +101,7 @@ const en = {
     slot: "Someone just booked that time. Please pick another slot.", hours: "That time is outside working hours. Please pick another slot.",
     past: "That time has already passed.", notFound: "We couldn't find that booking.", generic: "Something went wrong. Please try again or call us.",
     full: "That day is fully booked. Please pick another day.", far: "That date is too far ahead to book online yet.",
-    bad_phone: "Please enter a real mobile number, e.g. 69XX XXX XXX.", too_many: "This number already has several bookings. Please call us to book more.", need_code: "Please confirm your email with the code we sent you.", bad_code: "That code didn't work. Check it or send a new one.", send_fail: "We couldn't send the code. Please try again in a minute.",
+    bad_phone: "Please enter a real mobile number, e.g. 69XX XXX XXX.", too_many: "This number already has several bookings. Please call us to book more.", need_code: "Please confirm your email with the code we sent you.", code_email: "For this booking we need an email. We'll send you a code to confirm it.", bad_code: "That code didn't work. Check it or send a new one.", send_fail: "We couldn't send the code. Please try again in a minute.",
     gone: "These products are no longer available. Please refresh the shop.",
   },
 };
@@ -111,7 +111,7 @@ export type Dict = typeof en;
 const el: Dict = {
   theme: { more: "Περισσότερα θέματα", auto: "Αυτόματο", autoSub: "Ακολουθεί τη συσκευή σας, φωτεινό ή σκούρο", pick: "Διαλέξτε χρώματα", close: "Κλείσιμο", toLight: "Φωτεινό θέμα", toDark: "Σκούρο θέμα" },
   nav: { about: "Σχετικά", services: "Υπηρεσίες", team: "Ομάδα", gallery: "Δουλειές μας", shop: "Κατάστημα", tryon: "Δοκιμή", visit: "Επικοινωνία", book: "Κλείστε ραντεβού", bookShort: "Ραντεβού", call: "Κλήση", menu: "Μενού", other: "English", otherShort: "EN" },
-  meta: { title: "Nail bar στον Βύρωνα", desc: "Μανικιούρ, πεντικιούρ και acrygel, hair studio, lash lift και brow lamination στον Βύρωνα. Κλείστε ραντεβού online σε λίγα δευτερόλεπτα." },
+  meta: { title: "Μανικιούρ και πεντικιούρ στον Βύρωνα", desc: "Μανικιούρ, πεντικιούρ και acrygel, hair studio, lash lift και brow lamination στον Βύρωνα. Κλείστε ραντεβού online σε λίγα δευτερόλεπτα." },
   home: {
     heroScript: "New look, same love",
     heroKicker: "Περιποίηση νυχιών & ομορφιά · Βύρωνας",
@@ -153,7 +153,7 @@ const el: Dict = {
   },
   cat: { "Μανικιούρ": "Μανικιούρ", "Πεντικιούρ": "Πεντικιούρ", "Extra": "Extra", "Νύχια": "Νύχια", "Μαλλιά": "Μαλλιά", "Δώρο": "Δώρα" },
   days: ["Κυρ", "Δευ", "Τρί", "Τετ", "Πέμ", "Παρ", "Σάβ"], closed: "Κλειστά",
-  footer: { contact: "Επικοινωνία", hours: "Ωράριο", manage: "Διαχείριση ραντεβού", shop: "Κατάστημα", terms: "Όροι χρήσης", privacy: "Απόρρητο" },
+  footer: { contact: "Επικοινωνία", hours: "Ωράριο", manage: "Διαχείριση ραντεβού", times: "Διαθέσιμες ώρες", shop: "Κατάστημα", terms: "Όροι χρήσης", privacy: "Απόρρητο" },
   book: {
     steps: ["Υπηρεσίες", "Τεχνίτρια", "Ημέρα και ώρα", "Στοιχεία"],
     whatTitle: "Τι θα θέλατε;", whatSub: "Μία ή περισσότερες.", all: "Όλα",
@@ -163,9 +163,9 @@ const el: Dict = {
     loadErr: "Δεν μπορέσαμε να φορτώσουμε τις διαθέσιμες ώρες.", loadingTimes: "Αναζήτηση διαθέσιμων ωρών…", tryAgain: "Ξανά",
     morning: "Πρωί", afternoon: "Απόγευμα", evening: "Βράδυ",
     noTimes: "Δεν υπάρχουν ελεύθερες ώρες αυτή τη μέρα. Δοκιμάστε άλλη ημερομηνία", noTimesAny: " ή επιλέξτε «Όποια είναι διαθέσιμη»",
-    full: "Πλήρες", fullDay: "Όλες οι ώρες αυτής της μέρας είναι κλεισμένες.", takenTime: (t) => `${t}, κλεισμένη`,
+    full: "Πλήρες", fullDay: "Όλες οι ώρες αυτής της μέρας είναι κλεισμένες.", takenTime: (t) => `${t}, κλεισμένη`, wantedGone: (w) => `Δεν υπάρχει πια διαθεσιμότητα: ${w}. Οι ελεύθερες ώρες είναι παρακάτω.`,
     allFull: "Είμαστε πλήρεις αυτή την περίοδο", allFullSub: "Νέες ημερομηνίες ανοίγουν σύντομα. Καλέστε μας και θα σας ενημερώσουμε αν ελευθερωθεί κάποια ώρα.", callN: (p) => `Καλέστε στο ${p}`,
-    codeSent: (e: string) => `Στείλαμε έναν κωδικό στο ${e}. Γράψτε τον για να επιβεβαιωθεί το ραντεβού.`, codePh: "Κωδικός από το email", codeConfirm: "Επιβεβαίωση ραντεβού", codeResend: "Στείλτε νέο κωδικό", codeChange: "Αλλαγή email", detailsTitle: "Σχεδόν έτοιμο", detailsSub: "Θα τα χρησιμοποιήσουμε μόνο για επιβεβαίωση και υπενθύμιση του ραντεβού σας.",
+    codeSent: (e: string) => `Στείλαμε έναν κωδικό στο ${e}. Γράψτε τον για να επιβεβαιωθεί το ραντεβού.`, codePh: "Κωδικός από το email", codeConfirm: "Επιβεβαίωση ραντεβού", codeResend: "Στείλτε νέο κωδικό", codeChange: "Αλλαγή email", detailsTitle: "Σχεδόν έτοιμο", checkDetails: "Τα στοιχεία συμπληρώθηκαν από τον σύνδεσμο. Ελέγξτε τα και μετά επιβεβαιώστε.", detailsSub: "Θα τα χρησιμοποιήσουμε μόνο για επιβεβαίωση και υπενθύμιση του ραντεβού σας.",
     name: "Ονοματεπώνυμο", mobile: "Κινητό τηλέφωνο", email: "Email για υπενθύμιση (προαιρετικό)", notes: "Σημειώσεις (προαιρετικό): χρώμα, αλλεργίες, μήκος", notesPh: "Ιδέες για χρώμα, αλλεργίες, μήκος νυχιών…",
     booking: "Κράτηση…", confirmBooking: "Επιβεβαίωση ραντεβού", confirm: "Επιβεβαίωση", policy: "Δωρεάν ακύρωση έως 24 ώρες πριν. Με την κράτηση αποδέχεστε την πολιτική του καταστήματος.",
     skip: "Παράλειψη", next: "Συνέχεια", back: "Πίσω", choose: "Διαλέξτε υπηρεσία",
@@ -203,7 +203,7 @@ const el: Dict = {
     slot: "Κάποιος μόλις έκλεισε αυτή την ώρα. Διαλέξτε άλλη.", hours: "Η ώρα είναι εκτός ωραρίου. Διαλέξτε άλλη.",
     past: "Αυτή η ώρα έχει ήδη περάσει.", notFound: "Δεν βρήκαμε αυτό το ραντεβού.", generic: "Κάτι πήγε στραβά. Δοκιμάστε ξανά ή καλέστε μας.",
     full: "Αυτή η μέρα είναι πλήρης. Διαλέξτε άλλη μέρα.", far: "Αυτή η ημερομηνία δεν είναι ακόμη ανοιχτή για online ραντεβού.",
-    bad_phone: "Βάλτε ένα πραγματικό κινητό, π.χ. 69XX XXX XXX.", too_many: "Αυτό το τηλέφωνο έχει ήδη αρκετά ραντεβού. Καλέστε μας για περισσότερα.", need_code: "Επιβεβαιώστε το email σας με τον κωδικό που σας στείλαμε.", bad_code: "Ο κωδικός δεν ισχύει. Ελέγξτε τον ή ζητήστε νέο.", send_fail: "Δεν μπορέσαμε να στείλουμε τον κωδικό. Δοκιμάστε ξανά σε ένα λεπτό.",
+    bad_phone: "Βάλτε ένα πραγματικό κινητό, π.χ. 69XX XXX XXX.", too_many: "Αυτό το τηλέφωνο έχει ήδη αρκετά ραντεβού. Καλέστε μας για περισσότερα.", need_code: "Επιβεβαιώστε το email σας με τον κωδικό που σας στείλαμε.", code_email: "Για αυτό το ραντεβού χρειάζεται email. Θα σας στείλουμε έναν κωδικό επιβεβαίωσης.", bad_code: "Ο κωδικός δεν ισχύει. Ελέγξτε τον ή ζητήστε νέο.", send_fail: "Δεν μπορέσαμε να στείλουμε τον κωδικό. Δοκιμάστε ξανά σε ένα λεπτό.",
     gone: "Αυτά τα προϊόντα δεν είναι πια διαθέσιμα. Ανανεώστε τη σελίδα.",
   },
 };
@@ -238,7 +238,7 @@ const elSingular: Dict = {
     noTimes: "Δεν υπάρχουν ελεύθερες ώρες αυτή τη μέρα. Δοκίμασε άλλη ημερομηνία", noTimesAny: " ή επίλεξε «Όποια είναι διαθέσιμη»",
     allFullSub: "Νέες ημερομηνίες ανοίγουν σύντομα. Κάλεσέ μας και θα σε ενημερώσουμε αν ελευθερωθεί κάποια ώρα.", callN: (p) => `Κάλεσε στο ${p}`,
     codeSent: (e) => `Στείλαμε έναν κωδικό στο ${e}. Γράψε τον για να επιβεβαιωθεί το ραντεβού.`, codeResend: "Στείλε νέο κωδικό",
-    detailsSub: "Θα τα χρησιμοποιήσουμε μόνο για επιβεβαίωση και υπενθύμιση του ραντεβού σου.",
+    detailsSub: "Θα τα χρησιμοποιήσουμε μόνο για επιβεβαίωση και υπενθύμιση του ραντεβού σου.", checkDetails: "Τα στοιχεία συμπληρώθηκαν από τον σύνδεσμο. Έλεγξέ τα και μετά επιβεβαίωσε.",
     policy: "Δωρεάν ακύρωση έως 24 ώρες πριν. Με την κράτηση αποδέχεσαι την πολιτική του καταστήματος.",
     choose: "Διάλεξε υπηρεσία", visit: "Η επίσκεψή σου", nothing: "Δεν έχεις επιλέξει ακόμα.",
     movingSub: (s) => `Το ραντεβού σου: ${s}. Διάλεξε νέα ώρα. Η παλιά ελευθερώνεται μόλις επιβεβαιώσεις.`,
@@ -267,7 +267,7 @@ const elSingular: Dict = {
     full: "Αυτή η μέρα είναι πλήρης. Διάλεξε άλλη μέρα.",
     generic: "Κάτι πήγε στραβά. Δοκίμασε ξανά ή κάλεσέ μας.",
     bad_phone: "Βάλε ένα πραγματικό κινητό, π.χ. 69XX XXX XXX.", too_many: "Αυτό το τηλέφωνο έχει ήδη αρκετά ραντεβού. Κάλεσέ μας για περισσότερα.",
-    need_code: "Επιβεβαίωσε το email σου με τον κωδικό που σου στείλαμε.", bad_code: "Ο κωδικός δεν ισχύει. Έλεγξέ τον ή ζήτησε νέο.",
+    need_code: "Επιβεβαίωσε το email σου με τον κωδικό που σου στείλαμε.", code_email: "Για αυτό το ραντεβού χρειάζεται email. Θα σου στείλουμε έναν κωδικό επιβεβαίωσης.", bad_code: "Ο κωδικός δεν ισχύει. Έλεγξέ τον ή ζήτησε νέο.",
     send_fail: "Δεν μπορέσαμε να στείλουμε τον κωδικό. Δοκίμασε ξανά σε ένα λεπτό.", gone: "Αυτά τα προϊόντα δεν είναι πια διαθέσιμα. Ανανέωσε τη σελίδα.",
   },
 };

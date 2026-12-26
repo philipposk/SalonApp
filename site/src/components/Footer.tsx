@@ -10,6 +10,7 @@ export function Footer({ settings: s, simple }: { settings: SalonSettings; simpl
         <span>© {new Date().getFullYear()} {s.name}</span>
         <nav className="flex flex-wrap gap-x-4 gap-y-2" aria-label={t.footer.contact}>
           <Link href="/visit" className="hover:text-ink">{t.footer.contact}</Link>
+          <Link href="/availability" className="hover:text-ink">{t.footer.times}</Link>
           {!simple && <Link href="/shop" className="hover:text-ink">{t.footer.shop}</Link>}
           <Link href="/book/manage" className="hover:text-ink">{t.footer.manage}</Link>
           <Link href="/terms" className="hover:text-ink">{t.footer.terms}</Link>
