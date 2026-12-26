@@ -36,7 +36,7 @@ export async function GET(req: Request) {
     total_price_eur: chosen.reduce((n, s) => n + s.price, 0), total_minutes: chosen.reduce((n, s) => n + s.duration, 0),
     ...(q.staffId ? { staff: staff.find((s) => s.id === q.staffId)?.name } : {}),
     online_booking: free.length ? "open" : "fully_booked",
-    ...(free.length ? {} : { message: `No free times online until ${days[days.length - 1].date}. Call ${settings.phone} to ask about a cancellation or new dates.` }),
+    ...(free.length ? {} : { message: `No free time online on any day right now, and no reopening date is known. Call ${settings.phone} to ask about a cancellation or new dates.` }),
     ...(a ? { requested: {
       date: q.date, day_status: a.status, free_times: days.find((d) => d.date === q.date)?.slots.map((s) => fmtTime(s.start)) ?? [],
       ...(q.time ? { time: q.time, available: !!a.slot } : {}), ...(a.slot ? { book_url: url(a.slot).book_url } : {}),
