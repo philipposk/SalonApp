@@ -30,7 +30,9 @@ function businessLd(s: SalonSettings) {
     hasMap: s.map_url || undefined,
     sameAs: [s.instagram, s.facebook, s.tiktok].filter(Boolean),
     openingHoursSpecification: (s.hours || []).flatMap((h, i) => (h ? [{ "@type": "OpeningHoursSpecification", dayOfWeek: days[i], opens: h.open, closes: h.close }] : [])),
-    potentialAction: { "@type": "ReserveAction", target: `${SITE_URL}/book` },
+    currenciesAccepted: "EUR", areaServed: "Αθήνα",
+    // How an assistant opens a booking with the service and time filled in (free times: /availability).
+    potentialAction: { "@type": "ReserveAction", target: { "@type": "EntryPoint", urlTemplate: `${SITE_URL}/book?service={service}&date={date}&time={time}`, actionPlatform: ["https://schema.org/DesktopWebPlatform", "https://schema.org/MobileWebPlatform"] }, result: { "@type": "Reservation", name: "Ραντεβού" } },
   };
 }
 

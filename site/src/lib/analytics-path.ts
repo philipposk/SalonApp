@@ -1,7 +1,7 @@
 // Only known public pages belong in analytics. In particular /gift/<code>,
 // /book/manage, /account, /desk, /staff and /admin are never tracked.
 const PUBLIC_PAGES = new Set([
-  "/", "/about", "/book", "/club", "/gift", "/privacy", "/services", "/shop", "/shop/bag", "/terms", "/try-on", "/visit",
+  "/", "/about", "/availability", "/book", "/club", "/gift", "/privacy", "/services", "/shop", "/shop/bag", "/terms", "/try-on", "/visit",
 ]);
 const SECRET_PARAM = /^(?:id|code|otp|reschedule|token|session|email|phone|.*[_-](?:id|code|token))$/i;
 

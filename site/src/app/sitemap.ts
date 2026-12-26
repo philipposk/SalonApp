@@ -8,7 +8,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [settings, staff] = await Promise.all([getSettings(), getStaff()]);
   const simple = isSimple(settings);
   const team = staff.filter((s) => s.slug).map((s) => `/team/${s.slug}`);
-  const pages = ["", "/about", "/services", "/visit", "/book", "/try-on", ...(simple ? [] : ["/shop", "/club", "/gift"]), ...team, "/terms", "/privacy"];
+  const pages = ["", "/about", "/services", "/visit", "/book", "/availability", "/try-on", ...(simple ? [] : ["/shop", "/club", "/gift"]), ...team, "/terms", "/privacy"];
   return pages.map((p) => ({
     url: `${SITE_URL}${p}`,
     changeFrequency: p === "/terms" || p === "/privacy" ? "yearly" : "weekly",

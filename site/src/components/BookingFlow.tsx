@@ -20,7 +20,8 @@ import { useClubT, useMember } from "./Club";
 import { sb } from "@/lib/supabase";
 import { emailFix, phoneOk, pickFlags } from "@/lib/checks";
 import { hairBookingNote, nailBookingNote } from "@/lib/tryOnBooking";
-import { isClosedDay, windowDays } from "@/lib/bookingWindow";
+import { fromIsoDay, isClosedDay, isoDay, windowDays } from "@/lib/bookingWindow";
+import { detailsFromHash, validDay } from "@/lib/availability";
 
 type Step = 0 | 1 | 2 | 3;
 
@@ -31,8 +32,9 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
   const nm = (s: Service) => pick(lang, s.name, s.name_en);
 
   const [picked, setPicked] = useState<string[]>(() => {
-    const s = params.get("service");
-    return s && services.some((x) => x.id === s) ? [s] : [];
+    // One service, or several separated by commas.
+    const ids = (params.get("service") ?? "").split(",");
+    return services.filter((x) => ids.includes(x.id)).map((x) => x.id);
   });
   const [staffId, setStaffId] = useState<string>(() => {
     const p = params.get("staff");
@@ -40,7 +42,7 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
   });
   const rid = params.get("reschedule"); const rtoken = params.get("token") ?? "";
   const [moving, setMoving] = useState<BookingInfo | null>(null);
-  const [step, setStep] = useState<Step>(() => (rid ? 2 : picked.length ? (params.get("staff") ? 2 : 1) : 0));
+  const [step, setStep] = useState<Step>(() => (rid ? 2 : picked.length ? (params.get("staff") || params.get("date") ? 2 : 1) : 0));
   const dayRef = useRef<HTMLButtonElement>(null);
   const errRef = useRef<HTMLDivElement>(null);
   const dateHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -53,6 +55,9 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
   }, [step]);
   const [day, setDay] = useState<Date | null>(null);
   const [slot, setSlot] = useState<Slot | null>(null);
+  // A link from /availability (or an AI assistant) names the day and time. Used once, when free times load.
+  const wanted = useRef(!rid && picked.length && validDay(params.get("date") ?? "") ? { date: params.get("date")!, time: params.get("time") ?? "" } : null);
+  const [gone, setGone] = useState("");
   const [busy, setBusy] = useState<Busy[] | null>(null);
   const [busyErr, setBusyErr] = useState(false);
   const [busyRetry, setBusyRetry] = useState(0);
@@ -77,14 +82,24 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
     });
   }, [rid, rtoken, router]);
 
+  // An assistant can pass the client's details after the # of the link. That part never reaches a
+  // server; it is read once and removed from the address. The client still checks and confirms.
+  const [fromLink, setFromLink] = useState(false);
   useEffect(() => {
+    const given = rid ? null : detailsFromHash(window.location.hash);
+    if (given) {
+      window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+      setForm((f) => ({ name: given.name || f.name, phone: given.phone || f.phone, email: given.email || f.email, notes: given.notes || f.notes }));
+      setFromLink(true);
+      return; // never mix in details saved on this device: they may be someone else's
+    }
     try { const saved = JSON.parse(localStorage.getItem("emily-details") || "null"); if (saved) setForm((f) => ({
       ...f,
       name: f.name || (typeof saved.name === "string" ? saved.name : ""),
       phone: f.phone || (typeof saved.phone === "string" ? saved.phone : ""),
       email: f.email || (typeof saved.email === "string" ? saved.email : ""),
     })); } catch {}
-  }, []);
+  }, [rid]);
 
   const chosen = useMemo(() => services.filter((s) => picked.includes(s.id)), [services, picked]);
   const duration = chosen.reduce((a, s) => a + s.duration, 0);
@@ -143,12 +158,22 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
 
   useEffect(() => {
     if (step !== 2 || !busy) return;
+    const w = wanted.current;
+    if (w) {
+      wanted.current = null;
+      const d = days.find((x) => isoDay(x) === w.date);
+      const free = (d && slotsByDay.get(d.getTime())) || [];
+      const s = w.time ? free.find((x) => fmtTime(x.start) === w.time) : undefined;
+      if (s) { setDay(d!); setSlot(s); setStep(3); return; }
+      if (w.time || !free.length) setGone(`${fmtDay(fromIsoDay(w.date), loc)}${/^\d{2}:\d{2}$/.test(w.time) ? `, ${w.time}` : ""}`);
+      if (d && free.length) { setDay(d); return; }
+    }
     if (!day || !(slotsByDay.get(day.getTime())?.length)) {
       const first = days.find((d) => slotsByDay.get(d.getTime())?.length);
       if (first) setDay(first);
       else if (!day || !takenByDay.get(day.getTime())?.length) setDay(days.find((d) => takenByDay.get(d.getTime())?.length) ?? days[0]);
     }
-  }, [step, busy, slotsByDay, takenByDay, day, days]);
+  }, [step, busy, slotsByDay, takenByDay, day, days, loc]);
 
   // Opened days can sit weeks along the strip: bring the picked one into view.
   useEffect(() => {
@@ -180,6 +205,8 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
 
   // Optional email code (admin switch). Returns true once the visitor is signed in with the booking email.
   const [codeFor, setCodeFor] = useState(""); const [code, setCode] = useState(""); const [codeErr, setCodeErr] = useState("");
+  // Also asked for when the salon's database finds the booking unusual (many from one phone or connection).
+  const [askCode, setAskCode] = useState(false); const needCode = !!settings.verify_email || askCode;
   async function sendCode(email: string) {
     const c = sb(); if (!c) return;
     setSending(true); setCodeErr("");
@@ -208,7 +235,7 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
     if (!slot) return;
     setResult(null);
     if (!phoneOk(form.phone)) { setResult({ ok: false, error: "bad_phone" }); return; }
-    if (settings.verify_email && !(await verified())) return;
+    if (needCode && !(await verified())) return;
     setSending(true);
     try { localStorage.setItem("emily-details", JSON.stringify({ name: form.name, phone: form.phone, email: form.email })); } catch {}
     const r = await createBooking({
@@ -217,6 +244,12 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
       starts_at: slot.start.toISOString(), ...form,
     });
     setSending(false);
+    if (!r.ok && r.error === "need_code" && !needCode) {
+      setAskCode(true);
+      const email = form.email.trim().toLowerCase();
+      if (email) await sendCode(email); else setResult({ ok: false, error: "code_email" });
+      return;
+    }
     if (!r.ok) {
       // Only a problem with the time sends the client back to pick another. Opening rules may have changed meanwhile.
       if (["slot", "hours", "past", "full", "far"].includes(r.error)) { setBusy(null); setSlot(null); setStep(2); router.refresh(); }
@@ -325,6 +358,7 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
               <div className="mt-8"><p role="status" className="mb-3 text-sm text-muted">{b.loadingTimes}</p><div aria-hidden="true" className="grid grid-cols-4 gap-2 sm:grid-cols-6">{Array.from({ length: 12 }).map((_, i) => <div key={i} className="h-11 animate-pulse rounded-xl bg-soft" />)}</div></div>
             ) : (
               <>
+                {gone && !allFull && <p role="status" className="mt-6 rounded-2xl border border-line bg-soft/60 p-4 text-sm">{b.wantedGone(gone)}</p>}
                 {allFull && (
                   <div role="status" className="mt-6 rounded-2xl border border-line bg-soft/60 p-4 text-sm">
                     <p className="font-medium">{b.allFull}</p>
@@ -385,14 +419,15 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
         {step === 3 && slot && (
           <section>
             <p className="text-muted">{b.detailsSub}</p>
+            {fromLink && <p role="status" className="mt-3 rounded-2xl border border-line bg-soft/60 p-4 text-sm">{b.checkDetails}</p>}
             {club && (me ? <p className="mt-3 text-sm text-accent">{ct.bookAs(me.name.split(" ")[0])}</p>
               : <p className="mt-3 text-sm text-muted">{ct.bookHint} <Link href="/account" className="text-accent underline">{ct.signIn}</Link></p>)}
             <form id="details" onSubmit={submit} className="mt-6 grid max-w-lg gap-4">
-              <Field label={b.name}><input required autoComplete="name" placeholder={b.name} className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
-              <Field label={b.mobile}><input required type="tel" autoComplete="tel" inputMode="tel" placeholder={b.mobile} pattern="[+0-9 \(\)\-]{10,20}" title={t.errors.bad_phone} className="input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></Field>
-              <Field label={b.email}><input type="email" required={!!settings.verify_email} autoComplete="email" placeholder={settings.verify_email ? b.email.replace(/ \(.*\)$/, "") : b.email} className="input" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></Field>
+              <Field label={b.name}><input required name="name" autoComplete="name" placeholder={b.name} className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
+              <Field label={b.mobile}><input required name="phone" type="tel" autoComplete="tel" inputMode="tel" placeholder={b.mobile} pattern="[+0-9 \(\)\-]{10,20}" title={t.errors.bad_phone} className="input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></Field>
+              <Field label={b.email}><input name="email" type="email" required={needCode} autoComplete="email" placeholder={needCode ? b.email.replace(/ \(.*\)$/, "") : b.email} className="input" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></Field>
               {fixEmail && <button type="button" onClick={() => setForm({ ...form, email: fixEmail })} className="-mt-2 justify-self-start text-sm text-accent underline underline-offset-4">{b.didYouMean(fixEmail)}</button>}
-              {settings.verify_email && codeFor && codeFor === form.email.trim().toLowerCase() && (
+              {needCode && codeFor && codeFor === form.email.trim().toLowerCase() && (
                 <div className="grid gap-3 rounded-2xl bg-soft p-4">
                   <p className="text-sm">{b.codeSent(codeFor)}</p>
                   <Field label={b.codePh}><input required autoFocus inputMode="numeric" autoComplete="one-time-code" placeholder={b.codePh} className="input tracking-[.3em]" value={code} onChange={(e) => setCode(e.target.value)} /></Field>
@@ -403,7 +438,7 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
               )}
               {codeErr && <p role="alert" className="text-sm text-accent">{codeErr}</p>}
               <div className="grid gap-2">
-                <Field label={b.notes}><textarea rows={3} placeholder={b.notesPh} className="input" value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} /></Field>
+                <Field label={b.notes}><textarea name="notes" rows={3} placeholder={b.notesPh} className="input" value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} /></Field>
                 {form.notes && (hairLook || nailLook) && <button type="button" className="justify-self-start text-sm text-muted underline underline-offset-4 hover:text-ink" onClick={() => setForm((f) => ({ ...f, notes: "" }))}>{lang === "el" ? "Αφαίρεση σημείωσης" : "Remove note"}</button>}
               </div>
               <button disabled={sending} className="btn-primary mt-2 hidden !py-4 lg:inline-flex">{sending ? b.booking : codeFor && codeFor === form.email.trim().toLowerCase() ? b.codeConfirm : b.confirmBooking}</button>
