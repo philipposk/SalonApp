@@ -24,8 +24,14 @@ function source(): Src {
 // Phones and computers that have signed in to the team area (/admin) are not counted, so the
 // traffic numbers show clients only. Errors are still reported from them.
 const TEAM_KEY = "emily-team-device";
-export function markTeamDevice() { try { localStorage.setItem(TEAM_KEY, "1"); } catch {} }
-const isTeamDevice = () => { try { return localStorage.getItem(TEAM_KEY) === "1"; } catch { return false; } };
+// Only clear the previous booking draft saved on this browser, never actual bookings or other storage.
+export const BOOKING_DETAILS_KEY = "emily-details";
+export function forgetBookingDetails() { try { localStorage.removeItem(BOOKING_DETAILS_KEY); } catch {} }
+export function markTeamDevice() {
+  try { localStorage.setItem(TEAM_KEY, "1"); } catch {}
+  forgetBookingDetails();
+}
+export const isTeamDevice = () => { try { return localStorage.getItem(TEAM_KEY) === "1"; } catch { return false; } };
 
 export function track(ev: TrackEvent, _detail = "", path = typeof location !== "undefined" ? location.pathname : "/") {
   if (typeof window === "undefined") return;

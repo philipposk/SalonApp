@@ -3,6 +3,7 @@
 // Opens at /staff/today (or /desk). Reads and writes the same bookings as Admin > bookings.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
+import { markTeamDevice } from "@/lib/track";
 import { hasBackend, sb } from "@/lib/supabase";
 import { athens, canDo, fmtDate, fmtDay, fmtTime, intersect, slotsForDay, tzParts } from "@/lib/slots";
 import type { Busy, DayHours, SalonSettings, Service, Staff } from "@/lib/types";
@@ -10,6 +11,7 @@ import { eur } from "@/lib/money";
 import { Avatar } from "./Avatar";
 import { BookingNoteIcon } from "./BookingNote";
 import { useLang } from "./Lang";
+import ClientLookup, {type SelectedClient} from "./ClientLookup";
 import { useA } from "@/lib/i18n-admin";
 import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, CloseIcon, PhoneIcon, PlusIcon } from "./Icons";
 
@@ -20,7 +22,7 @@ type Row = {
   kind?: string; // "block" = time a team member is not available (no client)
 };
 type Ymd = { y: number; m: number; d: number };
-type Draft = { staffId?: string; min?: number };
+type Draft = { staffId?: string; min?: number; client?: SelectedClient };
 
 // Same wording as Admin > bookings.
 const FLAG: Record<string, string> = { two_mani: "two manicures", two_pedi: "two pedicures", two_same: "two similar services", extra_no_colour: "French or nail art without polish", two_removals: "two removals", remove_and_fill: "removal and refill together", same_day: "second booking that day", new_client: "First booking from this number: call once to check it's real" };
@@ -110,6 +112,7 @@ function demoDay(k: Ymd, staff: Staff[], services: Service[], hours: DayHours[])
 function Board({ services, staff, settings, email }: { services: Service[]; staff: Staff[]; settings: SalonSettings; email: string | null }) {
   const a = useA();
   const loc = useLoc();
+  const lang = useLang();
   const demo = !hasBackend;
   const [now, setNow] = useState(() => new Date());
   const [picked, setPicked] = useState<Ymd | null>(null); // null = today, and it follows the calendar overnight
@@ -125,6 +128,8 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
   const [offline, setOffline] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [lookup,setLookup]=useState(false);
+  useEffect(()=>{if(me?.is_admin && location.hash==="#client-search"){setLookup(true); history.replaceState(null,"",location.pathname+location.search);}},[me?.is_admin]);
   const [blocking, setBlocking] = useState(false);
   const [showCancelled, setShowCancelled] = useState(false);
   const [toast, setToast] = useState("");
@@ -141,13 +146,30 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
   // Who is signed in, and any team member who is not on the public team list.
   useEffect(() => {
     const c = sb(); if (!c) return;
-    c.from("site_staff").select("*").order("sort").then(({ data, error }) => {
-      if (error) { setTeamErr(true); return; } // a bad connection is not "you are not on the team"
-      setTeamErr(false);
-      const all = ((data as Staff[]) ?? []).filter((s) => s.active !== false);
-      setMe(all.find((s) => (s.email ?? "").toLowerCase() === (email ?? "").toLowerCase()) ?? null);
-      setTeam((t) => [...t, ...all.filter((s) => !t.some((x) => x.id === s.id))]);
-    });
+    let active = true;
+    let version = 0;
+    const refreshTeam = () => {
+      const mine = ++version;
+      c.from("site_staff").select("*").order("sort").then(({ data, error }) => {
+        if (!active || mine !== version) return;
+        if (error) { setTeamErr(true); return; } // a bad connection is not "you are not on the team"
+        setTeamErr(false);
+        const all = (data as Staff[]) ?? [];
+        const self = email ? all.find(s=>s.active !== false && s.email?.toLowerCase()===email.toLowerCase()) ?? null : null;
+        if (self) markTeamDevice();
+        setMe(self);
+        // Public page props may predate a shift/skill edit. Authenticated rows are the fresher
+        // source for existing people too, not just for newly added team members.
+        setTeam(t => {
+          if (self?.is_admin) return all; // administrator can read the entire current team
+          const byId = new Map(all.map(s=>[s.id,s]));
+          return [...t.map(s=>byId.get(s.id)??s), ...all.filter(s=>!t.some(x=>x.id===s.id))];
+        });
+      });
+    };
+    refreshTeam();
+    window.addEventListener("focus", refreshTeam);
+    return () => { active = false; window.removeEventListener("focus", refreshTeam); };
   }, [email, teamTry]);
   useEffect(() => {
     if (!teamErr) return;
@@ -308,7 +330,7 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
 
   // The public roster is active AND listed in the database, independent of sign-in/admin rights.
   // Keep old real appointments accessible, but do not grant new schedule hours to a hidden admin.
-  const listed = useMemo(() => team.filter((s) => staff.some((x) => x.id === s.id)), [team, staff]);
+  const listed = useMemo(() => team.filter(s => s.active !== false && s.listed !== false && (s.listed === true || staff.some(x=>x.id===s.id))), [team, staff]);
   const bookableIds = useMemo(() => new Set(listed.map((s) => s.id)), [listed]);
   const blockable = me?.is_admin || demo ? listed : listed.filter((s) => s.id === me?.id);
   const cols = useMemo(() => {
@@ -379,6 +401,7 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
       </header>
       )}
 
+      {me?.is_admin && <div className="shrink-0 border-b border-line bg-surface px-2 py-1"><button className="btn-ghost min-h-11 w-full md:w-auto" onClick={()=>setLookup(true)}>{lang==="el"?"Αναζήτηση πελάτη":"Find client"}</button></div>}
       {demo && <Bar>{a("Demo: these are sample bookings. Nothing you tap here is saved.")}</Bar>}
       {offline && <Bar strong>{a("No connection. Showing what was loaded last; it updates by itself when the internet is back.")}</Bar>}
       {!demo && me && !me.is_admin && <Bar>{a("Signed in as {0}: you see your own clients. Other people's times show as “Booked”. Sign in as an admin on this tablet to see everyone.", me.name)}</Bar>}
@@ -426,6 +449,7 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
           </div>
         </Drawer>
       )}
+      {me?.is_admin && lookup && <ClientLookup onClose={()=>setLookup(false)} onCancel={()=>load()} onJump={when=>{setLookup(false); const k=ymd(new Date(when)); setPicked(keyOf(k)===keyOf(today)?null:k);}} onSelect={client=>{setLookup(false);setPicked(null);setDraft({client});}}/>}
       {draft && <NewBooking draft={draft} day={day} today={today} isToday={isToday} now={now} services={services} staff={listed} settings={settings} busy={busy}
         onPickDay={(k) => setPicked(keyOf(k) === keyOf(today) ? null : k)} onClose={() => setDraft(null)} onBook={book} />}
       {toast && <div role="status" className="pointer-events-none fixed inset-x-0 top-24 z-[95] flex justify-center px-4"><div className="rounded-full bg-ink px-6 py-4 text-lg text-bg shadow-xl">{toast}</div></div>}
@@ -775,7 +799,7 @@ function NewBooking({ draft, day, today, isToday, now, services, staff, settings
   const [picked, setPicked] = useState<string[]>([]);
   const [staffId, setStaffId] = useState<string>(draft.staffId ?? "any");
   const [min, setMin] = useState<number | null>(draft.min ?? null);
-  const [name, setName] = useState(""); const [phone, setPhone] = useState(""); const [notes, setNotes] = useState("");
+  const [name, setName] = useState(draft.client?.name ?? ""); const [phone, setPhone] = useState(draft.client?.phone ?? ""); const [notes, setNotes] = useState("");
   const [sending, setSending] = useState(false); const [err, setErr] = useState("");
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [onClose]);
 
@@ -786,7 +810,7 @@ function NewBooking({ draft, day, today, isToday, now, services, staff, settings
   // The website asks for 30 minutes' notice; at the desk a client can sit down straight away.
   const slots = useMemo(() => slotsForDay({ day: noon(day), duration, step: settings.slot_step_minutes, salonHours: settings.hours, staff: who === "any" ? able : able.filter((s) => s.id === who), busy, now: new Date(now.getTime() - 30 * 60000) }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [keyOf(day), duration, who, picked.join(), busy, settings, Math.floor(now.getTime() / 60000)]);
+    [keyOf(day), duration, who, picked.join(), busy, settings, staff, Math.floor(now.getTime() / 60000)]);
   const slot = slots.find((s) => minOf(s.start) === min) ?? null;
   const cats = Array.from(new Set(services.map((s) => s.category)));
   const past = noon(day).getTime() < noon(today).getTime();
@@ -854,9 +878,9 @@ function NewBooking({ draft, day, today, isToday, now, services, staff, settings
 
           <div className={h2}><span className={num}>4</span> {a("Who is it for?")}</div>
           <div className="grid gap-3">
-            <input className="input !py-4 !text-xl" placeholder={a("Client's name")} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />
-            <input className="input !py-4 !text-xl" placeholder={a("Phone (if you have it)")} type="tel" inputMode="tel" autoComplete="off" value={phone} onChange={(e) => setPhone(e.target.value)} />
-            <input className="input !py-4 !text-lg" placeholder={a("Note (optional)")} autoComplete="off" value={notes} onChange={(e) => setNotes(e.target.value)} />
+            <input aria-label={a("Client's name")} className="input !py-4 !text-xl" placeholder={a("Client's name")} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />
+            <input aria-label={a("Phone (if you have it)")} className="input !py-4 !text-xl" placeholder={a("Phone (if you have it)")} type="tel" inputMode="tel" autoComplete="off" value={phone} onChange={(e) => setPhone(e.target.value)} />
+            <input aria-label={a("Note (optional)")} className="input !py-4 !text-lg" placeholder={a("Note (optional)")} autoComplete="off" value={notes} onChange={(e) => setNotes(e.target.value)} />
           </div>
         </div>
       </div>

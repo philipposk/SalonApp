@@ -171,7 +171,7 @@ function Portal({ session, services, homeGalleries, legacyNailLayout }: { sessio
         }} />}
         {tab === "bookings" && <Bookings filter={me.id} />}
         {tab === "work" && <GalleryClaims admin={false} />}
-        {tab === "all" && <Bookings />}
+        {me.is_admin && tab === "all" && <><a href="/staff/today#client-search" className="btn-primary mb-6">{lang==="el"?"Αναζήτηση πελάτη":"Find client"}</a><Bookings /></>}
         {me.is_admin && tab === "online" && <BookingAdmin />}
         {me.is_admin && tab === "traffic" && <TrafficAdmin />}
         {me.is_admin && tab === "members" && <MembersAdmin isAdmin />}

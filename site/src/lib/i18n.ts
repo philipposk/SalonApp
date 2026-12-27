@@ -78,7 +78,7 @@ const en = {
   },
   manage: {
     title: "Your booking", loading: "Loading…", notFound: "We couldn't find this booking. Use the link from your confirmation, or call the salon.",
-    noLink: "To change or cancel, open the link in your booking confirmation email. No email? Call us and we'll sort it out.", call: "Call the salon", bookNew: "Book an appointment",
+    noLink: "Your booking confirmation screen showed your personal management link. If you provided an email address, you may also have received it there. If you don't have the link, contact the salon to change or cancel.", call: "Call the salon", bookNew: "Book an appointment",
     at: "at", with: "with", cancel: "Cancel booking", cancelAsk: (w: string) => `Cancel your booking on ${w}?`, another: "Book another time", change: "Change time",
     changeServices: "Want different services? Cancel this booking and book again.",
     cancelled: "Your booking is cancelled and the time is free for someone else. Hope to see you soon!", cantCancel: "Could not cancel.",
@@ -180,7 +180,7 @@ const el: Dict = {
   },
   manage: {
     title: "Το ραντεβού σας", loading: "Φόρτωση…", notFound: "Δεν βρήκαμε αυτό το ραντεβού. Χρησιμοποιήστε τον σύνδεσμο της επιβεβαίωσης ή καλέστε μας.",
-    noLink: "Για αλλαγή ή ακύρωση, ανοίξτε τον σύνδεσμο στο email επιβεβαίωσης του ραντεβού. Δεν έχετε email; Καλέστε μας και θα το κανονίσουμε.", call: "Καλέστε το κατάστημα", bookNew: "Κλείστε ραντεβού",
+    noLink: "Ο σύνδεσμος διαχείρισης εμφανίστηκε στην οθόνη επιβεβαίωσης του ραντεβού σας και, αν δώσατε email, μπορεί να σας έχει σταλεί και εκεί. Αν δεν τον έχετε, επικοινωνήστε μαζί μας για αλλαγή ή ακύρωση.", call: "Καλέστε το κατάστημα", bookNew: "Κλείστε ραντεβού",
     at: "στις", with: "με", cancel: "Ακύρωση ραντεβού", cancelAsk: (w: string) => `Να ακυρωθεί το ραντεβού σας, ${w};`, another: "Κλείστε άλλη ώρα", change: "Αλλαγή ώρας",
     changeServices: "Θέλετε άλλες υπηρεσίες; Ακυρώστε αυτό το ραντεβού και κλείστε νέο.",
     cancelled: "Το ραντεβού σας ακυρώθηκε και η ώρα ελευθερώθηκε. Ελπίζουμε να σας δούμε σύντομα!", cantCancel: "Η ακύρωση δεν έγινε.",
@@ -248,7 +248,7 @@ const elSingular: Dict = {
   manage: {
     ...el.manage,
     title: "Το ραντεβού σου", cancelAsk: (w: string) => `Να ακυρωθεί το ραντεβού σου, ${w};`, notFound: "Δεν βρήκαμε αυτό το ραντεβού. Χρησιμοποίησε τον σύνδεσμο της επιβεβαίωσης ή κάλεσέ μας.",
-    noLink: "Για αλλαγή ή ακύρωση, άνοιξε τον σύνδεσμο στο email επιβεβαίωσης του ραντεβού. Δεν έχεις email; Κάλεσέ μας και θα το κανονίσουμε.", call: "Κάλεσε το κατάστημα", bookNew: "Κλείσε ραντεβού",
+    noLink: "Ο σύνδεσμος διαχείρισης εμφανίστηκε στην οθόνη επιβεβαίωσης του ραντεβού σου και, αν έδωσες email, μπορεί να σου έχει σταλεί και εκεί. Αν δεν τον έχεις, επικοινώνησε μαζί μας για αλλαγή ή ακύρωση.", call: "Κάλεσε το κατάστημα", bookNew: "Κλείσε ραντεβού",
     another: "Κλείσε άλλη ώρα", changeServices: "Θέλεις άλλες υπηρεσίες; Ακύρωσε αυτό το ραντεβού και κλείσε νέο.",
     cancelled: "Το ραντεβού σου ακυρώθηκε και η ώρα ελευθερώθηκε. Ελπίζουμε να σε δούμε σύντομα!",
   },
