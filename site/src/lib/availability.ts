@@ -6,7 +6,7 @@ import type { Busy, SalonSettings, Service, Staff } from "./types";
 // engines read those, because they can't click through the booking page. Same rules as the booking
 // page: booking window, "fully booked" switch, opened days, hours, 30 minutes' notice.
 
-export type DayStatus = "free" | "full" | "closed"; // closed = the salon or the person doesn't work that day
+export type DayStatus = "free" | "full" | "closed" | "unavailable"; // closed = the salon or the person doesn't work that day
 export type AvailDay = { date: string; status: DayStatus; slots: Slot[] };
 export type Query = { serviceIds: string[]; unknown: string[]; staffId: string | null; badStaff: boolean; date: string | null; badDate: boolean; time: string | null; badTime: boolean };
 

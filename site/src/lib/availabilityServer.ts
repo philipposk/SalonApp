@@ -1,5 +1,6 @@
-import { getBusy, getServices, getSettings, getStaff } from "./data";
-import { freeDays, parseQuery, type AvailDay } from "./availability";
+import { getDateStarts } from "./dateAvailability";
+import { getServices, getSettings, getStaff } from "./data";
+import { parseQuery, type AvailDay } from "./availability";
 import { salonDays } from "./slots";
 import { windowDays } from "./bookingWindow";
 
@@ -9,9 +10,7 @@ export async function loadAvailability(q: URLSearchParams) {
   const query = parseQuery(q, services, staff);
   let days: AvailDay[] | null = null;
   if (query.serviceIds.length && !query.unknown.length && !query.badStaff && staff.length) {
-    const all = salonDays(windowDays(settings)), day = 86400000;
-    const busy = await getBusy(new Date(+all[0] - day).toISOString(), new Date(+all[all.length - 1] + day).toISOString());
-    if (busy) days = freeDays({ settings, services, staff, busy, serviceIds: query.serviceIds, staffId: query.staffId });
+    days=await getDateStarts({settings,services,staff,ids:query.serviceIds,artist:query.staffId,days:salonDays(windowDays(settings))}).catch(()=>null);
   }
   return { settings, services, staff, query, days };
 }

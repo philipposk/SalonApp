@@ -124,7 +124,7 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
 
   const [rows, setRows] = useState<Row[] | null>(null);
   const [busy, setBusy] = useState<Busy[]>([]);
-  const [team, setTeam] = useState<Staff[]>(staff);
+  const [weeklyTeam, setTeam] = useState<Staff[]>(staff);
   const [me, setMe] = useState<Staff | null | undefined>(demo ? null : undefined); const [teamErr, setTeamErr] = useState(false); const [teamTry, setTeamTry] = useState(0);
   const [offline, setOffline] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -144,6 +144,43 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
   }, [dayId]);
 
   const say = useCallback((t: string) => { setToast(t); window.setTimeout(() => setToast((x) => (x === t ? "" : x)), 5000); }, []);
+
+  // Private selected-day overlay. Never write these dates back into weekly hours.
+  const isoRosterDate = `${day.y}-${String(day.m).padStart(2,"0")}-${String(day.d).padStart(2,"0")}`;
+  const [roster,setRoster]=useState<{day:string;rows:Record<string,DayHours>|null}|null>(null);
+  const [rosterTry,setRosterTry]=useState(0);
+  useEffect(()=>{
+    if(demo || !me)return;
+    const c=sb();if(!c)return;
+    let active=true,revision=0;
+    async function read(){
+      const version=++revision;
+      const {data,error}=await c!.rpc("site_desk_date_hours",{p_day:isoRosterDate});
+      if(!active||version!==revision)return;
+      if(error){setRoster({day:isoRosterDate,rows:null});return}
+      const rows:Record<string,DayHours>=Object.create(null);
+      if(!Array.isArray(data)){setRoster({day:isoRosterDate,rows:null});return}
+      for(const row of data){
+        if(!row||typeof row.staff_id!=="string"||(row.hours!==null&&(!row.hours||typeof row.hours.open!=="string"||typeof row.hours.close!=="string"))){setRoster({day:isoRosterDate,rows:null});return}
+        rows[row.staff_id]=row.hours;
+      }
+      setRoster({day:isoRosterDate,rows});
+    }
+    void read().catch(()=>{if(active)setRoster({day:isoRosterDate,rows:null})});
+    const focus=()=>{void read().catch(()=>{if(active)setRoster({day:isoRosterDate,rows:null})})};
+    window.addEventListener("focus",focus);
+    return ()=>{active=false;window.removeEventListener("focus",focus)};
+  },[demo,me,isoRosterDate,rosterTry]);
+  const team=useMemo(()=>{
+    const rows=roster?.day===isoRosterDate?roster.rows:null;
+    if(!rows)return weeklyTeam;
+    const dow=tzParts(noon(day)).dow;
+    return weeklyTeam.map(person=>{
+      if(!Object.prototype.hasOwnProperty.call(rows,person.id))return person;
+      const hours=Array.from({length:7},(_,i)=>person.hours?.[i]??null);
+      hours[dow]=rows[person.id];return {...person,hours};
+    })
+  },[weeklyTeam,roster,isoRosterDate,day]);
 
   // Who is signed in, and any team member who is not on the public team list.
   useEffect(() => {
@@ -369,6 +406,11 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
     </Notice>
   );
 
+  if (!demo && me && (roster?.day!==isoRosterDate || roster.rows===null)) return (
+    <Notice title={roster?.day===isoRosterDate?"Could not load working hours":"Loading working hours…"}>
+      <button className="btn-ghost mt-3" onClick={()=>setRosterTry(n=>n+1)}>Try again</button>
+    </Notice>
+  );
   return (
     <>
       {narrow ? (

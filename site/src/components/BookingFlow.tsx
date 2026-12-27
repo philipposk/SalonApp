@@ -4,9 +4,9 @@ import { LegalNote } from "./LegalNote";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { createBooking, getBusy, lookupBooking, rescheduleBooking, type BookingInfo } from "@/lib/data";
-import { canDo, fmtDate, fmtDay, fmtTime, indexBusyByStaff, salonDays, slotsForDay, tzParts, type Slot } from "@/lib/slots";
-import type { BookingResult, Busy, SalonSettings, Service, Staff } from "@/lib/types";
+import { createBooking, lookupBooking, rescheduleBooking, type BookingInfo } from "@/lib/data";
+import { canDo, fmtDate, fmtDay, fmtTime, salonDays, tzParts, type Slot } from "@/lib/slots";
+import type { BookingResult, SalonSettings, Service, Staff } from "@/lib/types";
 import { isSimple } from "@/lib/types";
 import { Avatar } from "./Avatar";
 import { StaffProfilePreview } from "./StaffProfilePreview";
@@ -20,8 +20,11 @@ import { useClubT, useMember } from "./Club";
 import { sb } from "@/lib/supabase";
 import { emailFix, phoneOk, pickFlags } from "@/lib/checks";
 import { hairBookingNote, nailBookingNote } from "@/lib/tryOnBooking";
-import { fromIsoDay, isClosedDay, isoDay, windowDays } from "@/lib/bookingWindow";
+import { fromIsoDay, isoDay, windowDays } from "@/lib/bookingWindow";
 import { detailsFromHash, validDay } from "@/lib/availability";
+
+import { getDateStarts } from "@/lib/dateAvailability";
+import type { AvailDay } from "@/lib/availability";
 
 type Step = 0 | 1 | 2 | 3;
 
@@ -58,8 +61,7 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
   // A link from /availability (or an AI assistant) names the day and time. Used once, when free times load.
   const wanted = useRef(!rid && picked.length && validDay(params.get("date") ?? "") ? { date: params.get("date")!, time: params.get("time") ?? "" } : null);
   const [gone, setGone] = useState("");
-  const [busy, setBusy] = useState<Busy[] | null>(null);
-  const [busyErr, setBusyErr] = useState(false);
+  const [calendar,setCalendar] = useState<{key:string;rows:AvailDay[]|null}|null>(null);
   const [busyRetry, setBusyRetry] = useState(0);
   const hairLook = hairBookingNote(params.get("hairLook"), services.find(({ id }) => id === params.get("service"))?.id ?? null, lang);
   const nailLook = nailBookingNote(params.get("nailLook"), lang);
@@ -121,7 +123,6 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
   const duration = chosen.reduce((a, s) => a + s.duration, 0);
   const price = chosen.reduce((a, s) => a + s.price, 0);
   const eligible = useMemo(() => staff.filter((s) => canDo(s, picked)), [staff, picked]);
-  const team = useMemo(() => staffId === "any" ? eligible : eligible.filter((s) => s.id === staffId), [eligible, staffId]);
   const person = staff.find((s) => s.id === staffId);
   const deal = club && slot && !moving ? dealFor(deals, !!me, slot.start, chosen) : null;
   // Short hints for picks that are usually a mistake. They never block; the salon sees the same flags on the booking.
@@ -137,41 +138,23 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
 
   const days = useMemo(() => salonDays(windowDays(settings)), [settings]);
 
-  // Load busy times for the whole booking window once we reach the time step.
-  useEffect(() => {
-    if (step !== 2 || busy || (rid && !moving)) return;
-    let active = true;
-    const from = new Date(days[0].getTime() - 86400000); const to = new Date(days[days.length - 1].getTime() + 86400000);
-    setBusyErr(false);
-    getBusy(from.toISOString(), to.toISOString()).then((b) => {
-      if (!active) return;
-      if (!b) { setBusyErr(true); return; }
-      const movedStart = moving ? Date.parse(moving.starts_at) : null;
-      setBusy(moving ? b.filter((x) => !(x.staff_id === moving.staff_id && Date.parse(x.starts_at) === movedStart)) : b);
-    }).catch(() => { if (active) setBusyErr(true); });
-    return () => { active = false; };
-  }, [step, busy, days, busyRetry, moving, rid]);
-
-  const needsSlots = step >= 2;
-  const slotsByDay = useMemo(() => {
-    if (!needsSlots || !busy || !duration) return new Map<number, Slot[]>();
-    const m = new Map<number, Slot[]>();
-    const busyByStaff = indexBusyByStaff(busy);
-    const now = new Date();
-    for (const d of days) m.set(d.getTime(), isClosedDay(settings, d) ? [] : slotsForDay({ day: d, duration, step: settings.slot_step_minutes, salonHours: settings.hours, staff: team, busy, busyByStaff, now }));
-    return m;
-  }, [needsSlots, busy, days, duration, team, settings]);
-  // Times a day would have with nobody booked. A working day with no free time shows these as taken,
-  // so a full day reads "fully booked" rather than "closed".
-  const takenByDay = useMemo(() => {
-    const m = new Map<number, Slot[]>();
-    if (!needsSlots || !busy || !duration) return m;
-    const now = new Date();
-    for (const d of days) if (!slotsByDay.get(d.getTime())?.length) m.set(d.getTime(), slotsForDay({ day: d, duration, step: settings.slot_step_minutes, salonHours: settings.hours, staff: team, busy: [], now }));
-    return m;
-  }, [needsSlots, busy, days, duration, team, settings, slotsByDay]);
-  const allFull = !!busy && days.every((d) => !slotsByDay.get(d.getTime())?.length);
-
+  const serviceKey=JSON.stringify(picked);
+  const key=JSON.stringify([serviceKey,staffId,rid,rtoken,busyRetry,days.length,days[0]?.getTime()]);
+  const rows=calendar?.key===key?calendar.rows:undefined;
+  const busy=rows!==undefined && rows!==null;
+  const busyErr=rows===null;
+  useEffect(()=>{
+    if(step!==2 || (rid&&!moving))return;
+    let active=true;
+    getDateStarts({settings,services,staff,ids:JSON.parse(serviceKey),artist:staffId==="any"?null:staffId,days,move:rid?{id:rid,token:rtoken}:undefined})
+      .then(rows=>{if(active)setCalendar({key,rows})}).catch(()=>{if(active)setCalendar({key,rows:null})});
+    return ()=>{active=false};
+  },[step,rid,rtoken,moving,days,serviceKey,staffId,key,settings,services,staff]);
+  const slotsByDay=useMemo(()=>{
+    const byDate=new Map((rows??[]).map(d=>[d.date,d.slots]));
+    return new Map(days.map(d=>[d.getTime(),byDate.get(isoDay(d))??[]]));
+  },[rows,days]);
+  const allFull=busy && days.every(d=>!slotsByDay.get(d.getTime())?.length);
   useEffect(() => {
     if (step !== 2 || !busy) return;
     const w = wanted.current;
@@ -187,9 +170,9 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
     if (!day || !(slotsByDay.get(day.getTime())?.length)) {
       const first = days.find((d) => slotsByDay.get(d.getTime())?.length);
       if (first) setDay(first);
-      else if (!day || !takenByDay.get(day.getTime())?.length) setDay(days.find((d) => takenByDay.get(d.getTime())?.length) ?? days[0]);
+      else setDay(days[0]);
     }
-  }, [step, busy, slotsByDay, takenByDay, day, days, loc]);
+  }, [step, busy, slotsByDay, day, days, loc]);
 
   // Opened days can sit weeks along the strip: bring the picked one into view.
   useEffect(() => {
@@ -199,8 +182,7 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
   useEffect(() => { if (result && !result.ok) errRef.current?.scrollIntoView({ block: "center" }); }, [result]);
 
   const daySlots = day ? slotsByDay.get(day.getTime()) ?? [] : [];
-  const dayTaken = day && !daySlots.length ? takenByDay.get(day.getTime()) ?? [] : [];
-  const shown = daySlots.length ? daySlots : dayTaken;
+  const shown = daySlots;
   const groups = [
     { label: b.morning, list: shown.filter((s) => tzParts(s.start).h < 12) },
     { label: b.afternoon, list: shown.filter((s) => tzParts(s.start).h >= 12 && tzParts(s.start).h < 17) },
@@ -215,7 +197,7 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
     setSending(true);
     const r = await rescheduleBooking(rid, rtoken, staffId === "any" ? (slot.staffIds.length === 1 ? slot.staffIds[0] : null) : staffId, slot.start.toISOString());
     setSending(false);
-    if (!r.ok) { setBusy(null); setSlot(null); router.refresh(); }
+    if (!r.ok) { setCalendar(null); setBusyRetry(n=>n+1); setSlot(null); router.refresh(); }
     setResult(r);
   }
 
@@ -271,7 +253,7 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
     }
     if (!r.ok) {
       // Only a problem with the time sends the client back to pick another. Opening rules may have changed meanwhile.
-      if (["slot", "hours", "past", "full", "far"].includes(r.error)) { setBusy(null); setSlot(null); setStep(2); router.refresh(); }
+      if (["slot", "hours", "past", "full", "far"].includes(r.error)) { setCalendar(null); setBusyRetry(n=>n+1); setSlot(null); setStep(2); router.refresh(); }
     }
     else if (!moving) {
       if (isTeamDevice()) setForm({ name: "", phone: "", email: "", notes: "" });
@@ -390,35 +372,28 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
                 <div className="-mx-4 mt-6 flex gap-2 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
                   {days.map((d) => {
                     const n = slotsByDay.get(d.getTime())?.length ?? 0;
-                    const full = !n && !!takenByDay.get(d.getTime())?.length;
+                    const full = !n;
                     const on = day?.getTime() === d.getTime();
                     return (
-                      <button key={d.getTime()} ref={on ? dayRef : undefined} disabled={!n && !full} aria-pressed={on} onClick={() => { setDay(d); setSlot(null); }}
-                        aria-label={full ? `${fmtDay(d, loc)}, ${b.full}` : undefined}
+                      <button key={d.getTime()} ref={on ? dayRef : undefined} disabled={!n} aria-pressed={on} onClick={() => { setDay(d); setSlot(null); }}
+                        aria-label={full ? `${fmtDay(d, loc)}, ${lang==="el"?"Δεν υπάρχουν διαθέσιμες ώρες":"No times available"}` : undefined}
                         className={`salon-control flex w-16 shrink-0 flex-col items-center rounded-2xl border py-3 ${on ? (full ? "border-ink/40 bg-soft text-ink" : "border-accent bg-accent text-accent-ink") : full ? "border-line bg-surface text-muted" : "border-line bg-surface"} disabled:opacity-35`}>
                         <span className="text-[11px] uppercase tracking-wider opacity-80">{fmtDate(d, { weekday: "short" }, loc)}</span>
                         <span className={`text-xl font-light ${full ? "line-through decoration-1" : ""}`}>{tzParts(d).d}</span>
                         <span className="text-[10px] opacity-80">{fmtDate(d, { month: "short" }, loc)}</span>
-                        {full ? <span className="mt-0.5 text-[9px] font-medium uppercase leading-[10px] tracking-wide">{b.full}</span>
+                        {full ? <span className="mt-0.5 text-[9px] font-medium uppercase leading-[10px] tracking-wide">{lang==="el"?"Χωρίς ώρες":"No times"}</span>
                           : <span className={`mt-1 h-1.5 w-1.5 rounded-full ${n ? (on ? "bg-accent-ink" : "bg-accent") : "bg-transparent"}`} />}
                       </button>
                     );
                   })}
                 </div>
                 {day && <div className="mt-6 text-sm font-medium">{fmtDay(day, loc)}</div>}
-                {!daySlots.length && dayTaken.length > 0 && <p className="mt-1 text-sm text-muted">{b.fullDay}</p>}
                 {(() => { const p = daySlots.map(slotDeal).find(Boolean)?.deal.percent; return p && !me ? <p className="mt-1 text-sm text-accent">{b.memberOff(p)}. <Link href="/account" className="underline">{ct.signIn}</Link></p> : null; })()}
                 {groups.length ? groups.map((g) => (
                   <div key={g.label} className="mt-4">
                     <div className="mb-2 text-xs uppercase tracking-wider text-muted">{g.label}</div>
                     <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
                       {g.list.map((s) => {
-                        if (!daySlots.length) return (
-                          <button key={s.start.getTime()} type="button" disabled aria-label={b.takenTime(fmtTime(s.start))}
-                            className="min-h-11 cursor-not-allowed rounded-xl border border-dashed border-line bg-soft/40 py-2.5 text-sm tabular-nums text-muted/70 line-through">
-                            {fmtTime(s.start)}
-                          </button>
-                        );
                         const on = slot?.start.getTime() === s.start.getTime();
                         const sd = slotDeal(s);
                         return (

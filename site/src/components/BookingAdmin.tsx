@@ -1,4 +1,5 @@
 "use client";
+import { AdminDateHours } from "./AdminDateHours";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { sb } from "@/lib/supabase";
 import { updateSiteSettings } from "@/lib/updateSiteSettings";
@@ -105,6 +106,7 @@ export function BookingAdmin() {
 
   return (
     <div className="grid max-w-xl gap-6">
+      <AdminDateHours weekHours={hours} fullyBooked={cfg.fully_booked} openDays={cfg.open_days} bookingWindowDays={cfg.booking_window_days} />
       {/* Fixed at the bottom of the screen: at the top the site header would cover it on a phone. */}
       <div role="status" aria-live="polite" className={state ? `fixed inset-x-4 bottom-4 z-50 mx-auto flex max-w-md items-center justify-center gap-3 rounded-2xl px-4 py-3 text-center text-sm shadow-lg ${state === "error" ? "bg-accent text-accent-ink" : "border border-line bg-surface text-ink"}` : "sr-only"}>
         {state === "saving" ? a("Saving…") : state === "saved" ? a("Saved. The booking page updates within a minute.") : state === "error" ? a("Not saved yet. Check the internet.") : ""}
