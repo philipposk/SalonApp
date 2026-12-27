@@ -1,5 +1,6 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
+import EditBooking from "./EditBooking";
 import { TrafficAdmin } from "./TrafficAdmin";
 import { markTeamDevice } from "@/lib/track";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -335,6 +336,7 @@ function Bookings({ filter }: { filter?: string }) {
   const a = useA();
   const lang = useLang();
   const c = sb()!;
+  const [editing,setEditing]=useState<string|null>(null);
   const [rows, setRows] = useState<BookingRow[] | null>(null);
   const [staff, setStaff] = useState<Record<string, string>>({}); const [err, setErr] = useState("");
   const load = useCallback(async () => {
@@ -361,6 +363,7 @@ function Bookings({ filter }: { filter?: string }) {
   const byDay = rows.reduce<Record<string, BookingRow[]>>((m, r) => { const k = dayKey(new Date(r.starts_at)); (m[k] ||= []).push(r); return m; }, {});
   return (
     <div className="grid gap-8">
+      {!filter&&editing&&<EditBooking id={editing} onClose={()=>setEditing(null)} onSaved={()=>{setEditing(null);void load();}}/>}
       {err && <p role="alert" className="fixed inset-x-4 bottom-4 z-50 mx-auto max-w-md rounded-xl bg-accent p-4 text-center text-sm text-accent-ink shadow-lg">{err}</p>}
       {Object.entries(byDay).map(([k, list]) => (
         <div key={k}>
@@ -380,6 +383,7 @@ function Bookings({ filter }: { filter?: string }) {
                 </div>
                 {r.status === "confirmed" && <div className="flex basis-full flex-wrap items-center gap-x-5 gap-y-2 sm:order-2 sm:basis-auto sm:gap-x-4">
                   {new Date(r.starts_at) < new Date() && <button onClick={() => setStatus(r.id, "done")} className="btn-ghost !px-4 !py-2 text-sm">{a("Done")}{r.member_id ? ` ${a("(adds stamp)")}` : ""}</button>}
+                  {!filter&&Date.parse(r.starts_at)>Date.now()&&<button className="btn-ghost" onClick={()=>setEditing(r.id)}>{lang==="el"?"Επεξεργασία ραντεβού":"Edit appointment"}</button>}
                   <button onClick={() => cancel(r)} className="py-2 text-sm text-muted hover:text-ink">{a("Cancel")}</button>
                   {new Date(r.starts_at) < new Date() && <button onClick={() => setStatus(r.id, "no_show")} className="py-2 text-sm text-muted hover:text-ink">{a("No-show")}</button>}
                 </div>}

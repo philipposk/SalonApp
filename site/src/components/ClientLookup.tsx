@@ -6,7 +6,7 @@ import {fmtDate,fmtTime} from "@/lib/slots";
 type Match={id:string;staff_id:string;staff_name:string;starts_at:string;ends_at:string;customer_name:string;customer_phone:string;status:string;service_names:string};
 export type SelectedClient={name:string;phone:string};
 function valid(v:string){const s=v.trim();return s.length<=100&&(/^[0-9+(). -]+$/.test(s)?s.replace(/\D/g,"").length>=4:s.length>=3);}
-export default function ClientLookup({onClose,onSelect,onCancel,onJump}:{onClose:()=>void;onSelect:(client:SelectedClient)=>void;onCancel:()=>void;onJump:(startsAt:string)=>void}){
+export default function ClientLookup({onClose,onSelect,onCancel,onJump,onEdit}:{onClose:()=>void;onSelect:(client:SelectedClient)=>void;onCancel:()=>void;onJump:(startsAt:string)=>void;onEdit:(id:string)=>void}){
  const el=useLang()==="el", l=(g:string,e:string)=>el?g:e;
  const [query,Q]=useState(""),[results,R]=useState<Match[]|null>(null),[busy,B]=useState(false),[error,E]=useState(""),[target,T]=useState<Match|null>(null);
  const pending=useRef(false), version=useRef(0);useEffect(()=>()=>{version.current++},[]);
@@ -45,6 +45,7 @@ export default function ClientLookup({onClose,onSelect,onCancel,onJump}:{onClose
  <div className="flex gap-2"><button disabled={busy} className="btn-primary" onClick={()=>void cancel(r)}>{l("Ναι, ακύρωση","Yes, cancel")}</button><button disabled={busy} className="btn-ghost" onClick={()=>T(null)}>{l("Όχι","No")}</button></div></div>:
  <div className="flex flex-wrap gap-2"><button disabled={busy} className="btn-primary" onClick={()=>onSelect({name:r.customer_name,phone:r.customer_phone})}>{l("Νέο ραντεβού για αυτόν τον πελάτη","New appointment for this client")}</button>
  <button disabled={busy} className="btn-ghost" onClick={()=>onJump(r.starts_at)}>{l("Άνοιγμα ημέρας","Open day")}</button>
+ {r.status==="confirmed"&&Date.parse(r.starts_at)>=Date.now()&&<button disabled={busy} className="btn-ghost" onClick={()=>onEdit(r.id)}>{l("Επεξεργασία ραντεβού","Edit appointment")}</button>}
  {r.status==="confirmed"&&Date.parse(r.starts_at)>=Date.now()&&<button disabled={busy} className="btn-ghost" onClick={()=>T(r)}>{l("Ακύρωση ραντεβού","Cancel appointment")}</button>}</div>}
  </li>)}</ul>)}
  <button className="btn-ghost" disabled={busy} onClick={()=>onSelect({name:"",phone:""})}>{l("Νέος πελάτης (κενή φόρμα)","New client (blank form)")}</button>

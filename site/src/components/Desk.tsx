@@ -11,6 +11,7 @@ import { eur } from "@/lib/money";
 import { Avatar } from "./Avatar";
 import { BookingNoteIcon } from "./BookingNote";
 import { useLang } from "./Lang";
+import EditBooking from "./EditBooking";
 import ClientLookup, {type SelectedClient} from "./ClientLookup";
 import { useA } from "@/lib/i18n-admin";
 import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, CloseIcon, PhoneIcon, PlusIcon } from "./Icons";
@@ -129,6 +130,7 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
   const [openId, setOpenId] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [lookup,setLookup]=useState(false);
+  const [editing,setEditing]=useState<string|null>(null);
   useEffect(()=>{if(me?.is_admin && location.hash==="#client-search"){setLookup(true); history.replaceState(null,"",location.pathname+location.search);}},[me?.is_admin]);
   const [blocking, setBlocking] = useState(false);
   const [showCancelled, setShowCancelled] = useState(false);
@@ -435,7 +437,7 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
       {open && isBlock(open) && <BlockDetails r={open} staffName={nameOf(open.staff_id)} onClose={() => setOpenId(null)} onRemove={() => setStatus(open, "cancelled")} />}
       {blocking && <BlockTime day={day} today={today} isToday={isToday} staff={blockable} hours={settings.hours} step={settings.slot_step_minutes}
         onPickDay={(k) => setPicked(keyOf(k) === keyOf(today) ? null : k)} onClose={() => setBlocking(false)} onBlock={block} />}
-      {open && !isBlock(open) && <Details r={open} staffName={nameOf(open.staff_id)} now={now} onClose={() => setOpenId(null)} onStatus={(s) => setStatus(open, s)} onCalled={() => calledOk(open)} />}
+      {open && !isBlock(open) && <Details r={open} staffName={nameOf(open.staff_id)} now={now} onClose={() => setOpenId(null)} onStatus={(s) => setStatus(open, s)} onCalled={() => calledOk(open)} onEdit={me?.is_admin&&open.status==="confirmed"&&Date.parse(open.starts_at)>now.getTime()?()=>{setOpenId(null);setEditing(open.id);}:undefined} />}
       {showCancelled && (
         <Drawer title={a("Cancelled bookings")} onClose={() => setShowCancelled(false)}>
           <div className="grid gap-3">
@@ -449,7 +451,8 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
           </div>
         </Drawer>
       )}
-      {me?.is_admin && lookup && <ClientLookup onClose={()=>setLookup(false)} onCancel={()=>load()} onJump={when=>{setLookup(false); const k=ymd(new Date(when)); setPicked(keyOf(k)===keyOf(today)?null:k);}} onSelect={client=>{setLookup(false);setPicked(null);setDraft({client});}}/>}
+      {me?.is_admin && lookup && <ClientLookup onClose={()=>setLookup(false)} onCancel={()=>load()} onJump={when=>{setLookup(false); const k=ymd(new Date(when)); setPicked(keyOf(k)===keyOf(today)?null:k);}} onSelect={client=>{setLookup(false);setPicked(null);setDraft({client});}} onEdit={id=>{setLookup(false);setEditing(id);}}/>}
+      {me?.is_admin&&editing&&<EditBooking id={editing} onClose={()=>setEditing(null)} onSaved={date=>{setEditing(null);const [y,m,d]=date.split("-").map(Number);setPicked(keyOf({y,m,d})===keyOf(today)?null:{y,m,d});void load();say(lang==="el"?"Το ραντεβού ενημερώθηκε.":"Appointment updated.");}}/>}
       {draft && <NewBooking draft={draft} day={day} today={today} isToday={isToday} now={now} services={services} staff={listed} settings={settings} busy={busy}
         onPickDay={(k) => setPicked(keyOf(k) === keyOf(today) ? null : k)} onClose={() => setDraft(null)} onBook={book} />}
       {toast && <div role="status" className="pointer-events-none fixed inset-x-0 top-24 z-[95] flex justify-center px-4"><div className="rounded-full bg-ink px-6 py-4 text-lg text-bg shadow-xl">{toast}</div></div>}
@@ -662,8 +665,8 @@ function Drawer({ title, onClose, children, footer }: { title: React.ReactNode; 
   );
 }
 
-function Details({ r, staffName, now, onClose, onStatus, onCalled }: { r: Row; staffName: string; now: Date; onClose: () => void; onStatus: (s: string) => Promise<void>; onCalled: () => Promise<void> }) {
-  const a = useA();
+function Details({ r, staffName, now, onClose, onStatus, onCalled, onEdit }: { r: Row; staffName: string; now: Date; onClose: () => void; onStatus: (s: string) => Promise<void>; onCalled: () => Promise<void>; onEdit?:()=>void }) {
+  const a = useA();const editLang=useLang();
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const go = async (s: string) => { setBusy(true); await onStatus(s); setBusy(false); };
@@ -683,6 +686,7 @@ function Details({ r, staffName, now, onClose, onStatus, onCalled }: { r: Row; s
             <button disabled={busy} onClick={() => go("done")} className={`${big} flex items-center justify-center gap-2 bg-accent text-accent-ink`}><CheckIcon size={24} /> {a("Finished")}{r.member_id ? ` ${a("(adds a Club stamp)")}` : ""}</button>
             <button disabled={busy} onClick={() => go("no_show")} className={`${big} border border-line`}>{a("Didn't come (no-show)")}</button>
           </> : <p className="text-base text-muted">{a("Done and No-show appear here once the appointment has started.")}</p>}
+          {onEdit&&<button disabled={busy} onClick={onEdit} className={`${big} border border-line`}>{editLang==="el"?"Επεξεργασία ραντεβού":"Edit appointment"}</button>}
           <button disabled={busy} onClick={() => setConfirm(true)} className={`${big} border border-line text-muted`}>{a("Cancel booking")}</button>
         </>
       ) : r.status !== "cancelled" ? (
