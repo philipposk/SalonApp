@@ -14,7 +14,7 @@ export default async function ServicesPage() {
   const lang = getLang(); const t = visitorDict(lang, settings.greek_address); const h = t.home;
   const popular = services.filter((s) => s.popular).slice(0, 4);
   const categories = Array.from(new Set(services.map((s) => s.category)));
-  // Prices and durations for search engines and AI assistants.
+  // Service names and prices for search engines and AI assistants.
   const catalogLd = {
     "@context": "https://schema.org", "@type": "OfferCatalog", name: h.pricesTitle, url: `${SITE_URL}/services`, provider: { "@id": `${SITE_URL}/#salon` },
     itemListElement: services.map((s) => ({
@@ -88,7 +88,6 @@ function ServiceRow({ s, lang, t }: { s: Service; lang: Lang; t: Dict }) {
         </div>
         <div className="shrink-0 text-right">
           <div className="text-lg font-semibold tabular-nums text-accent">{["french-ombre", "nail-art"].includes(s.id) ? "+" : ""}€{s.price}</div>
-          <div className="text-xs text-muted">{s.duration} {t.home.min}</div>
         </div>
       </Link>
     </li>

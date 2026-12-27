@@ -3,7 +3,7 @@ import { answer, slotHref, timeRanges } from "@/lib/availability";
 import { loadAvailability } from "@/lib/availabilityServer";
 import { fromIsoDay } from "@/lib/bookingWindow";
 import { getSettings } from "@/lib/data";
-import { locale, visitorDict } from "@/lib/i18n";
+import { locale } from "@/lib/i18n";
 import { availabilityDicts } from "@/lib/i18n-availability";
 import { getLang } from "@/lib/lang";
 import { fmtDay, fmtTime, type Slot } from "@/lib/slots";
@@ -23,7 +23,7 @@ export default async function AvailabilityPage({ searchParams }: { searchParams:
   const params = new URLSearchParams();
   for (const [k, v] of Object.entries(searchParams)) { const one = Array.isArray(v) ? v[0] : v; if (one) params.set(k, one); }
   const { settings, services, staff, query: q, days } = await loadAvailability(params);
-  const lang = getLang(); const t = availabilityDicts[lang]; const site = visitorDict(lang, settings.greek_address); const loc = locale(lang);
+  const lang = getLang(); const t = availabilityDicts[lang]; const loc = locale(lang);
 
   // Both languages, so a question in either finds the service.
   const name = (s: Service) => (s.name_en && s.name_en !== s.name ? (lang === "el" ? `${s.name} (${s.name_en})` : `${s.name_en} (${s.name})`) : s.name);
@@ -57,7 +57,7 @@ export default async function AvailabilityPage({ searchParams }: { searchParams:
 
       {!bad && chosen.length > 0 && (
         <>
-          <p className="mt-4 text-lg">{t.chosen(chosen.map(name).join(" + "), chosen.reduce((a, s) => a + s.price, 0), chosen.reduce((a, s) => a + s.duration, 0))}</p>
+          <p className="mt-4 text-lg">{t.chosen(chosen.map(name).join(" + "), chosen.reduce((a, s) => a + s.price, 0))}</p>
           {person && <p className="mt-1 text-muted">{t.withWho(person.name)}</p>}
 
           {!days ? <div className="card mt-8 p-6"><p>{t.error}</p>{tel}</div> : (
@@ -108,7 +108,7 @@ export default async function AvailabilityPage({ searchParams }: { searchParams:
           <li key={s.id}>
             <Link prefetch={false} href={here(s.id)} className="flex min-h-11 items-baseline justify-between gap-6 py-3 hover:text-accent">
               <span>{name(s)}</span>
-              <span className="shrink-0 text-sm text-muted"><span className="font-semibold text-accent">€{s.price}</span>, {s.duration} {site.home.min}</span>
+              <span className="shrink-0 text-sm font-semibold text-accent">€{s.price}</span>
             </Link>
           </li>
         ))}

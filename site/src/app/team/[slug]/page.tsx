@@ -4,7 +4,6 @@ import { notFound } from "next/navigation";
 import { getServices, getSettings, getStaff, getStaffBySlug } from "@/lib/data";
 import { getGalleryMedia } from "@/lib/galleryMedia";
 import { Avatar } from "@/components/Avatar";
-import { HoursTable } from "@/components/HoursTable";
 import { WorkGallery } from "@/components/immersive/WorkGallery";
 import { ArrowLeftIcon } from "@/components/Icons";
 import { getLang } from "@/lib/lang";
@@ -46,7 +45,6 @@ export default async function Profile({ params }: { params: { slug: string } }) 
           {socials.length > 0 && <div className="mt-3 flex flex-wrap gap-2">
             {socials.map(({ platform, label, href }) => <a key={platform} href={href} target="_blank" rel="noopener noreferrer" className="btn-ghost min-h-11 flex-1 justify-center">{label}</a>)}
           </div>}
-          {bookable && <div className="mt-8 text-sm"><div className="mb-2 font-semibold">{tm.worksOn}</div><HoursTable hours={p.hours} /></div>}
         </aside>
         <div className="min-w-0">
           <p className="max-w-2xl text-xl font-light leading-relaxed">{p.bio}</p>
@@ -55,7 +53,7 @@ export default async function Profile({ params }: { params: { slug: string } }) 
             {offers.map((s) => (
               <li key={s.id}>
                 <Link href={`/book?service=${s.id}&staff=${p.id}`} className="card flex items-center justify-between p-4 transition hover:border-accent">
-                  <span><span className="block font-medium">{pick(lang, s.name, s.name_en)}</span><span className="text-xs text-muted">{s.duration} {t.home.min}</span></span>
+                  <span className="font-medium">{pick(lang, s.name, s.name_en)}</span>
                   <span className="font-semibold tabular-nums text-accent">€{s.price}</span>
                 </Link>
               </li>

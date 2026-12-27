@@ -309,7 +309,6 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
                         <span className="font-semibold tabular-nums text-accent">€{s.price}</span>
                       </span>
                       <span className="mt-1 block text-sm text-muted">{pick(lang, s.description, s.description_en)}</span>
-                      <span className="mt-2 block text-xs text-muted">{s.duration} {t.home.min}</span>
                     </span>
                   </button>
                 );
@@ -351,7 +350,7 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
         {step === 2 && (
           <section>
             <h1 ref={dateHeadingRef} tabIndex={-1} className="title text-2xl sm:text-3xl focus:outline-none">{moving ? b.moving : b.timeTitle}</h1>
-            <p className="mt-2 text-muted">{moving ? b.movingSub(`${chosen.map(nm).join(" + ")}, ${fmtDay(new Date(moving.starts_at), loc)} ${fmtTime(new Date(moving.starts_at))}`) : b.timeSub(duration, person ? person.name : b.anyoneLower)}</p>
+            <p className="mt-2 text-muted">{moving ? b.movingSub(`${chosen.map(nm).join(" + ")}, ${fmtDay(new Date(moving.starts_at), loc)} ${fmtTime(new Date(moving.starts_at))}`) : b.timeSub(person ? person.name : b.anyoneLower)}</p>
             {busyErr ? (
               <div className="mt-8"><p className="text-muted">{b.loadErr}</p><button type="button" onClick={() => setBusyRetry((n) => n + 1)} className="btn-ghost mt-3">{b.tryAgain}</button></div>
             ) : !busy ? (
@@ -451,7 +450,7 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
       {/* Summary: sidebar on desktop, sticky bar on mobile */}
       <aside className="hidden lg:block">
         <div className="card sticky top-24 p-6">
-          <Summary chosen={chosen} duration={duration} price={price} person={person} slot={slot} deal={deal} />
+          <Summary chosen={chosen} price={price} person={person} slot={slot} deal={deal} />
           {hints.map((h) => <p key={h} className="mt-3 text-sm text-accent">{h}</p>)}
           <NextButton step={step} canNext={canNext} sending={sending} onNext={() => setStep((step + 1) as Step)} onMove={moving ? move : undefined} />
         </div>
@@ -461,7 +460,7 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
         <div className="mx-auto flex max-w-6xl items-center gap-4">
           <div className="min-w-0 flex-1 text-sm">
             <div className="truncate font-medium">{chosen.length ? chosen.map(nm).join(" + ") : b.choose}</div>
-            <div className="text-muted">{duration ? <><span className="font-medium text-ink">{eur(price - (deal?.discount ?? 0))}</span>, {duration} {t.home.min}</> : " "}</div>
+            <div className="text-muted">{chosen.length > 0 && <span className="font-medium text-ink">{eur(price - (deal?.discount ?? 0))}</span>}</div>
             {slot && <div className="truncate text-muted">{fmtDate(slot.start, { weekday: "short", day: "numeric", month: "short" }, loc)}, {fmtTime(slot.start)}</div>}
             {hints.map((h) => <div key={h} className="truncate text-accent">{h}</div>)}
           </div>
@@ -480,7 +479,7 @@ function NextButton({ step, canNext, sending, onNext, onMove }: { step: Step; ca
   return <button key="advance" type="button" onClick={(event) => { event.preventDefault(); onNext(); }} disabled={!canNext} className="btn-primary w-full lg:mt-6">{b.next}</button>;
 }
 
-function Summary({ chosen, duration, price, person, slot, deal }: { chosen: Service[]; duration: number; price: number; person?: Staff; slot: Slot | null; deal?: { deal: Deal; discount: number } | null }) {
+function Summary({ chosen, price, person, slot, deal }: { chosen: Service[]; price: number; person?: Staff; slot: Slot | null; deal?: { deal: Deal; discount: number } | null }) {
   const lang = useLang(); const t = useT(); const b = t.book; const ct = useClubT();
   return (
     <div>
@@ -493,7 +492,6 @@ function Summary({ chosen, duration, price, person, slot, deal }: { chosen: Serv
       <div className="mt-4 space-y-2 border-t border-line pt-4 text-sm">
         <Row k={b.with} v={person ? person.name : b.anyone} />
         <Row k={b.when} v={slot ? `${fmtDate(slot.start, { weekday: "short", day: "numeric", month: "short" }, locale(lang))}, ${fmtTime(slot.start)}` : "—"} />
-        <Row k={b.duration} v={duration ? `${duration} ${t.home.min}` : "—"} />
       </div>
       {deal && <div className="mt-4 flex justify-between gap-3 border-t border-line pt-4 text-sm text-accent"><span>{ct.deal}: {pick(lang, deal.deal.title, deal.deal.title_en)}</span><span>-{eur(deal.discount)}</span></div>}
       <div className="mt-4 flex items-baseline justify-between border-t border-line pt-4">

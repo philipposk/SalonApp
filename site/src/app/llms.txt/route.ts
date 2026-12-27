@@ -28,11 +28,13 @@ Please make one booking per client request, only with the client's own real deta
 
 If online booking is fully booked, suggest calling ${s.phone}.
 
-## Services (id: name, price, duration)
+When suggesting a booking, show the service name, price and available start times. Do not present internal service lengths as part of the customer menu.
 
-${services.map((v) => `- ${v.id}: ${v.name_en && v.name_en !== v.name ? `${v.name_en} (${v.name})` : v.name}, €${v.price}, ${v.duration} min`).join("\n")}
+## Services (id: name, price)
 
-Hair, lashes and brows: prices by phone.
+${services.map((v) => `- ${v.id}: ${v.name_en && v.name_en !== v.name ? `${v.name_en} (${v.name})` : v.name}, €${v.price}`).join("\n")}
+
+Haircuts, styling, hair washes and colour, plus lashes and brows: call to book and ask for prices.
 
 ## Pages
 
