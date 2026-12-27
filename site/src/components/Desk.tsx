@@ -10,9 +10,11 @@ import type { Busy, DayHours, SalonSettings, Service, Staff } from "@/lib/types"
 import { eur } from "@/lib/money";
 import { Avatar } from "./Avatar";
 import { BookingNoteIcon } from "./BookingNote";
+import { BookingFollowupDetail } from "./BookingFollowups";
 import { useLang } from "./Lang";
 import EditBooking from "./EditBooking";
 import ClientLookup, {type SelectedClient} from "./ClientLookup";
+import {AdminWaitlist,type WaitlistDraft} from "./AdminWaitlist";
 import { useA } from "@/lib/i18n-admin";
 import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, CloseIcon, PhoneIcon, PlusIcon } from "./Icons";
 
@@ -130,6 +132,7 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
   const [openId, setOpenId] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [lookup,setLookup]=useState(false);
+  const [waitlist,setWaitlist]=useState<{draft?:WaitlistDraft}|null>(null);
   const [editing,setEditing]=useState<string|null>(null);
   useEffect(()=>{if(me?.is_admin && location.hash==="#client-search"){setLookup(true); history.replaceState(null,"",location.pathname+location.search);}},[me?.is_admin]);
   const [blocking, setBlocking] = useState(false);
@@ -406,13 +409,12 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
     </Notice>
   );
 
-  if (!demo && me && (roster?.day!==isoRosterDate || roster.rows===null)) return (
-    <Notice title={roster?.day===isoRosterDate?"Could not load working hours":"Loading working hours…"}>
-      <button className="btn-ghost mt-3" onClick={()=>setRosterTry(n=>n+1)}>Try again</button>
-    </Notice>
-  );
+  const rosterUnavailable=!demo&&me&&(roster?.day!==isoRosterDate||roster.rows===null);
   return (
     <>
+      {rosterUnavailable?<Notice title={roster?.day===isoRosterDate?"Could not load working hours":"Loading working hours…"}>
+        <button className="btn-ghost mt-3" onClick={()=>setRosterTry(n=>n+1)}>Try again</button>
+      </Notice>:<>
       {narrow ? (
         <header className="grid gap-1 border-b border-line bg-surface px-2 pb-1 pt-[max(env(safe-area-inset-top),8px)]">
           <div className="flex items-center gap-2">
@@ -445,7 +447,7 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
       </header>
       )}
 
-      {me?.is_admin && <div className="shrink-0 border-b border-line bg-surface px-2 py-1"><button className="btn-ghost min-h-11 w-full md:w-auto" onClick={()=>setLookup(true)}>{lang==="el"?"Αναζήτηση πελάτη":"Find client"}</button></div>}
+      {me?.is_admin && <div className="shrink-0 border-b border-line bg-surface px-2 py-1 flex flex-wrap gap-1"><button className="btn-ghost min-h-11 flex-1 md:flex-none" onClick={()=>setLookup(true)}>{lang==="el"?"Αναζήτηση πελάτη":"Find client"}</button><button className="btn-ghost min-h-11 flex-1 md:flex-none" onClick={()=>setWaitlist({})}>{lang==="el"?"Εκκρεμότητες":"Pending requests"}</button></div>}
       {demo && <Bar>{a("Demo: these are sample bookings. Nothing you tap here is saved.")}</Bar>}
       {offline && <Bar strong>{a("No connection. Showing what was loaded last; it updates by itself when the internet is back.")}</Bar>}
       {!demo && me && !me.is_admin && <Bar>{a("Signed in as {0}: you see your own clients. Other people's times show as “Booked”. Sign in as an admin on this tablet to see everyone.", me.name)}</Bar>}
@@ -496,7 +498,9 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
       {me?.is_admin && lookup && <ClientLookup onClose={()=>setLookup(false)} onCancel={()=>load()} onJump={when=>{setLookup(false); const k=ymd(new Date(when)); setPicked(keyOf(k)===keyOf(today)?null:k);}} onSelect={client=>{setLookup(false);setPicked(null);setDraft({client});}} onEdit={id=>{setLookup(false);setEditing(id);}}/>}
       {me?.is_admin&&editing&&<EditBooking id={editing} onClose={()=>setEditing(null)} onSaved={date=>{setEditing(null);const [y,m,d]=date.split("-").map(Number);setPicked(keyOf({y,m,d})===keyOf(today)?null:{y,m,d});void load();say(lang==="el"?"Το ραντεβού ενημερώθηκε.":"Appointment updated.");}}/>}
       {draft && <NewBooking draft={draft} day={day} today={today} isToday={isToday} now={now} services={services} staff={listed} settings={settings} busy={busy}
-        onPickDay={(k) => setPicked(keyOf(k) === keyOf(today) ? null : k)} onClose={() => setDraft(null)} onBook={book} />}
+        onPickDay={(k) => setPicked(keyOf(k) === keyOf(today) ? null : k)} onClose={() => setDraft(null)} onBook={book} onWait={me?.is_admin?w=>{setDraft(null);setWaitlist({draft:w});}:undefined} /> }
+      </>}
+      {me?.is_admin&&waitlist&&<AdminWaitlist initial={waitlist.draft} day={isoRosterDate} services={services} staff={listed} onClose={()=>setWaitlist(null)} onBooked={date=>{setWaitlist(null);const [y,m,d]=date.split("-").map(Number);setPicked(keyOf({y,m,d})===keyOf(today)?null:{y,m,d});void load();say(lang==="el"?"Το ραντεβού οριστικοποιήθηκε.":"Appointment confirmed.");}}/>}
       {toast && <div role="status" className="pointer-events-none fixed inset-x-0 top-24 z-[95] flex justify-center px-4"><div className="rounded-full bg-ink px-6 py-4 text-lg text-bg shadow-xl">{toast}</div></div>}
     </>
   );
@@ -744,6 +748,7 @@ function Details({ r, staffName, now, onClose, onStatus, onCalled, onEdit }: { r
         <Field label={a("Services")}>{r.service_names}</Field>
         {r.price != null && <Field label={a("Price")}>{Number(r.discount) ? <>{eur(pays(r))} <span className="text-muted">{a("(deal: {0} off {1})", eur(Number(r.discount)), eur(Number(r.price)))}</span></> : <>{a("from {0}", eur(Number(r.price)))}</>}</Field>}
         {!!r.notes?.trim() && <Field label={a("Note from the client")}><p className="rounded-lg border border-line bg-soft/55 p-3 text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">{r.notes}</p></Field>}
+        {r.status==="confirmed"&&<BookingFollowupDetail key={r.id} id={r.id} clientNote={r.notes}/>}
         {r.member_id && <Field label={a("Club")}><span className="chip !px-4 !py-1.5 !text-base !text-ink">{a("Club member")}</span></Field>}
         {!!r.flags?.length && r.status === "confirmed" && (
           <div className="rounded-2xl border-2 border-accent p-4">
@@ -834,10 +839,11 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 // ---------- New booking: everything on one screen, top to bottom ----------
-function NewBooking({ draft, day, today, isToday, now, services, staff, settings, busy, onPickDay, onClose, onBook }: {
+function NewBooking({ draft, day, today, isToday, now, services, staff, settings, busy, onPickDay, onClose, onBook, onWait }: {
   draft: Draft; day: Ymd; today: Ymd; isToday: boolean; now: Date; services: Service[]; staff: Staff[]; settings: SalonSettings; busy: Busy[];
   onPickDay: (k: Ymd) => void; onClose: () => void;
   onBook: (b: { serviceIds: string[]; staffId: string | null; start: Date; name: string; phone: string; notes: string }) => Promise<string | undefined>;
+  onWait?: (draft:WaitlistDraft)=>void;
 }) {
   const a = useA();
   const wide = !useNarrow(1023);
@@ -867,6 +873,7 @@ function NewBooking({ draft, day, today, isToday, now, services, staff, settings
     const e = await onBook({ serviceIds: picked, staffId: who === "any" ? null : who, start: slot.start, name: name.trim(), phone: phone.trim(), notes: notes.trim() });
     setSending(false); if (e) setErr(e);
   }
+  const waitLang=useLang();
   const missing = !picked.length ? a("Pick a service") : !slot ? a("Pick a time") : !name.trim() ? a("Type the client's name") : "";
   const pill = (on: boolean) => `min-h-[56px] rounded-2xl border px-4 text-left text-lg transition active:scale-[.99] ${on ? "border-accent bg-accent text-accent-ink" : "border-line bg-surface"}`;
   const h2 = "mb-3 flex items-baseline gap-3 text-sm font-semibold uppercase tracking-wider text-muted";
@@ -937,6 +944,7 @@ function NewBooking({ draft, day, today, isToday, now, services, staff, settings
             : missing ? <span className="text-muted">{a("{0} to finish.", missing)}</span>
             : <span><b className="font-semibold">{name.trim()}</b>{a(", {0} to {1}", clock(min!), clock(min! + duration))}{who !== "any" ? a(" with {0}", able.find((s) => s.id === who)?.name ?? "") : ""}{a(", from {0}", eur(chosen.reduce((t, s) => t + s.price, 0)))}</span>}
         </div>
+        <>{onWait&&<button disabled={sending||past} className="btn-ghost min-h-14 w-full sm:w-auto" onClick={()=>onWait({day:`${day.y}-${String(day.m).padStart(2,"0")}-${String(day.d).padStart(2,"0")}`,time:min==null?"":clock(min),serviceIds:picked,staffId:who==="any"?null:who,name,phone,notes})}>{waitLang==="el"?"Αποθήκευση ως εκκρεμότητα":"Save as pending"}</button>}</>
         <button disabled={!!missing || sending} onClick={submit} className="btn-primary h-14 w-full !px-12 !text-xl sm:h-16 sm:w-auto">{sending ? a("Saving…") : a("Book it")}</button>
       </div>
     </div>

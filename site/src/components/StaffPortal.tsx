@@ -19,6 +19,8 @@ import { useLang } from "./Lang";
 import { ProductImage } from "./ProductImage";
 import { Avatar } from "./Avatar";
 import { BookingNote } from "./BookingNote";
+import { BookingFollowup, FollowupFilters, FollowupLoad, useBookingFollowups } from "./BookingFollowups";
+import { matchesFollowup, type FollowupFilter } from "@/lib/bookingFollowups";
 import { StaffGalleryFields, StaffPortraitFields, useStaffMedia } from "./StaffMediaEditor";
 import { StaffSocialFields, useStaffSocialEditor } from "./StaffSocialEditor";
 import { HairCatalogAdmin } from "./HairCatalogAdmin";
@@ -170,9 +172,9 @@ function Portal({ session, services, homeGalleries, legacyNailLayout }: { sessio
           if (!error) setMe((current) => current && ({ ...current, ...patch }));
           return error?.message;
         }} />}
-        {tab === "bookings" && <Bookings filter={me.id} />}
+        {tab === "bookings" && <Bookings key={session.user.id+":own"} filter={me.id} />}
         {tab === "work" && <GalleryClaims admin={false} />}
-        {me.is_admin && tab === "all" && <><a href="/staff/today#client-search" className="btn-primary mb-6">{lang==="el"?"Αναζήτηση πελάτη":"Find client"}</a><Bookings /></>}
+        {me.is_admin && tab === "all" && <><a href="/staff/today#client-search" className="btn-primary mb-6">{lang==="el"?"Αναζήτηση πελάτη":"Find client"}</a><Bookings key={session.user.id+":all"}/></>}
         {me.is_admin && tab === "online" && <BookingAdmin />}
         {me.is_admin && tab === "traffic" && <TrafficAdmin />}
         {me.is_admin && tab === "members" && <MembersAdmin isAdmin />}
@@ -339,6 +341,9 @@ function Bookings({ filter }: { filter?: string }) {
   const [editing,setEditing]=useState<string|null>(null);
   const [rows, setRows] = useState<BookingRow[] | null>(null);
   const [staff, setStaff] = useState<Record<string, string>>({}); const [err, setErr] = useState("");
+  const [followFilter,setFollowFilter]=useState<FollowupFilter>("all");
+  const followup=useBookingFollowups((rows??[]).filter(r=>r.status==="confirmed").map(r=>r.id),filter??"admin");
+
   const load = useCallback(async () => {
     let q = c.from("site_bookings").select("*").gte("starts_at", new Date(Date.now() - 86400000).toISOString()).order("starts_at").limit(300);
     if (filter) q = q.eq("staff_id", filter);
@@ -360,11 +365,15 @@ function Bookings({ filter }: { filter?: string }) {
   async function calledOk(r: BookingRow) { await c.from("site_bookings").update({ flags: (r.flags ?? []).filter((f) => f !== "new_client") }).eq("id", r.id).then(({ error }) => setErr(error ? a("Couldn't save. Please try again.") : "")); load(); }
   if (!rows) return err ? <div><p className="text-muted">{err}</p><button onClick={() => { setErr(""); load(); }} className="btn-ghost mt-3">{a("Try again")}</button></div> : <Loading />;
   if (!rows.length) return <p className="text-muted">{a("No upcoming bookings.")}</p>;
-  const byDay = rows.reduce<Record<string, BookingRow[]>>((m, r) => { const k = dayKey(new Date(r.starts_at)); (m[k] ||= []).push(r); return m; }, {});
+  const visibleRows=followFilter==="all"?rows:followup.data?rows.filter(r=>matchesFollowup(followup.data?.[r.id],followFilter)):[];
+  const byDay = visibleRows.reduce<Record<string, BookingRow[]>>((m, r) => { const k = dayKey(new Date(r.starts_at)); (m[k] ||= []).push(r); return m; }, {});
   return (
     <div className="grid gap-8">
       {!filter&&editing&&<EditBooking id={editing} onClose={()=>setEditing(null)} onSaved={()=>{setEditing(null);void load();}}/>}
       {err && <p role="alert" className="fixed inset-x-4 bottom-4 z-50 mx-auto max-w-md rounded-xl bg-accent p-4 text-center text-sm text-accent-ink shadow-lg">{err}</p>}
+      <FollowupFilters value={followFilter} onChange={setFollowFilter}/>
+      {(followup.data===undefined||followup.data===null)&&<FollowupLoad failed={followup.data===null} reload={followup.reload}/>}
+      {followup.data&&!visibleRows.length&&<p className="text-muted">{lang==="el"?"Δεν βρέθηκαν ραντεβού με αυτή την εκκρεμότητα.":"No appointments match this follow-up."}</p>}
       {Object.entries(byDay).map(([k, list]) => (
         <div key={k}>
           <div className="mb-3 font-display text-xl">{fmtDay(new Date(list[0].starts_at), locale(lang))}</div>
@@ -378,6 +387,7 @@ function Bookings({ filter }: { filter?: string }) {
                   <div className="text-sm">{r.service_names}</div>
                   <div className="text-sm text-muted"><a href={`tel:${r.customer_phone}`} className="hover:text-ink">{r.customer_phone}</a>{!filter && `, ${a("with")} ${staff[r.staff_id] ?? "?"}`}</div>
                   {!!r.notes?.trim() && <BookingNote text={r.notes} />}
+                  {r.status==="confirmed"&&followup.data&&<BookingFollowup id={r.id} value={followup.data[r.id]} clientNote={r.notes} onSaved={followup.update} onReload={followup.reload}/>}
                   {!!r.flags?.length && r.status === "confirmed" && <div className="mt-1 flex flex-wrap items-center gap-2">{r.flags.map((f) => <span key={f} className="chip !border-accent !text-accent">{a("Check")}: {a(FLAG[f] ?? f)}</span>)}{r.flags.includes("new_client") && <button onClick={() => calledOk(r)} className="text-sm text-accent underline underline-offset-4">{a("Called, OK")}</button>}</div>}
                   {(r.member_id || !!Number(r.discount)) && <div className="mt-1 flex flex-wrap gap-2">{r.member_id && <span className="chip">{a("Club member")}</span>}{!!Number(r.discount) && <span className="chip !border-accent !text-accent">{a("Deal: {0} off, pays {1}", eur(Number(r.discount)), eur(Number(r.price) - Number(r.discount)))}</span>}</div>}
                 </div>
