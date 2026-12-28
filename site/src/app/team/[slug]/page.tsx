@@ -9,7 +9,7 @@ import { ArrowLeftIcon } from "@/components/Icons";
 import { getLang } from "@/lib/lang";
 import { salonInspirationByStaff } from "@/lib/photos";
 import { getPublicStaffSocials } from "@/lib/staffSocials";
-import { staffTitle } from "@/lib/staff-title";
+import { staffText, staffTitle } from "@/lib/staff-title";
 import { visitorDict, pick } from "@/lib/i18n";
 
 
@@ -40,14 +40,14 @@ export default async function Profile({ params }: { params: { slug: string } }) 
           <Avatar name={p.name} src={p.photo_url} size={160} illustrated={bookable} seed={p.slug} decorative />
           <h1 className="title mt-6 text-3xl">{p.name}</h1>
           <p className="mt-1 text-muted">{staffTitle(p.title, lang)}</p>
-          <div className="mt-4 flex flex-wrap gap-1.5">{p.specialties.map((t) => <span key={t} className="chip">{t}</span>)}</div>
+          <div className="mt-4 flex flex-wrap gap-1.5">{p.specialties.map((t) => <span key={t} className="chip">{staffText(t, lang)}</span>)}</div>
           {bookable && <Link href={`/book?staff=${p.id}`} className="btn-primary mt-8 w-full !py-4">{tm.bookWith(p.name)}</Link>}
           {socials.length > 0 && <div className="mt-3 flex flex-wrap gap-2">
             {socials.map(({ platform, label, href }) => <a key={platform} href={href} target="_blank" rel="noopener noreferrer" className="btn-ghost min-h-11 flex-1 justify-center">{label}</a>)}
           </div>}
         </aside>
         <div className="min-w-0">
-          <p className="max-w-2xl text-xl font-light leading-relaxed">{p.bio}</p>
+          <p className="max-w-2xl text-xl font-light leading-relaxed">{staffText(p.bio, lang)}</p>
           {bookable && <><h2 className="sr-only">{t.nav.services}</h2>
           <ul className="mt-8 grid gap-2 sm:grid-cols-2">
             {offers.map((s) => (
