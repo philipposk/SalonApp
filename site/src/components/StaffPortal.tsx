@@ -33,6 +33,8 @@ import { ArrowUpRightIcon, CloseIcon } from "./Icons";
 import { ClubSettingsAdmin, DealsAdmin, MembersAdmin } from "./ClubAdmin";
 import { WhatsAppAdmin } from "./WhatsAppAdmin";
 import { BookingAdmin } from "./BookingAdmin";
+import { ClosedDayAlert } from "./ClosedDayAlert";
+import { checkFlags } from "@/lib/closedDays";
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const Loading = () => { const a = useA(); return <p className="text-muted">{a("Loading…")}</p>; };
@@ -370,6 +372,7 @@ function Bookings({ filter }: { filter?: string }) {
     <div className="grid gap-8">
       {!filter&&editing&&<EditBooking id={editing} onClose={()=>setEditing(null)} onSaved={()=>{setEditing(null);void load();}}/>}
       {err && <p role="alert" className="fixed inset-x-4 bottom-4 z-50 mx-auto max-w-md rounded-xl bg-accent p-4 text-center text-sm text-accent-ink shadow-lg">{err}</p>}
+      {!filter && <ClosedDayAlert staff={staff} version={rows} onEdit={setEditing} />}
       <FollowupFilters value={followFilter} onChange={setFollowFilter}/>
       {(followup.data===undefined||followup.data===null)&&<FollowupLoad failed={followup.data===null} reload={followup.reload}/>}
       {followup.data&&!visibleRows.length&&<p className="text-muted">{lang==="el"?"Δεν βρέθηκαν ραντεβού με αυτή την εκκρεμότητα.":"No appointments match this follow-up."}</p>}
@@ -387,7 +390,7 @@ function Bookings({ filter }: { filter?: string }) {
                   <div className="text-sm text-muted"><a href={`tel:${r.customer_phone}`} className="hover:text-ink">{r.customer_phone}</a>{!filter && `, ${a("with")} ${staff[r.staff_id] ?? "?"}`}</div>
                   {!!r.notes?.trim() && <BookingNote text={r.notes} />}
                   {r.status==="confirmed"&&followup.data&&<BookingFollowup id={r.id} value={followup.data[r.id]} clientNote={r.notes} onSaved={followup.update} onReload={followup.reload}/>}
-                  {!!r.flags?.length && r.status === "confirmed" && <div className="mt-1 flex flex-wrap items-center gap-2">{r.flags.map((f) => <span key={f} className="chip !border-accent !text-accent">{a("Check")}: {a(FLAG[f] ?? f)}</span>)}{r.flags.includes("new_client") && <button onClick={() => calledOk(r)} className="text-sm text-accent underline underline-offset-4">{a("Called, OK")}</button>}</div>}
+                  {!!checkFlags(r.flags).length && r.status === "confirmed" && <div className="mt-1 flex flex-wrap items-center gap-2">{checkFlags(r.flags).map((f) => <span key={f} className="chip !border-accent !text-accent">{a("Check")}: {a(FLAG[f] ?? f)}</span>)}{r.flags?.includes("new_client") && <button onClick={() => calledOk(r)} className="text-sm text-accent underline underline-offset-4">{a("Called, OK")}</button>}</div>}
                   {(r.member_id || !!Number(r.discount)) && <div className="mt-1 flex flex-wrap gap-2">{r.member_id && <span className="chip">{a("Club member")}</span>}{!!Number(r.discount) && <span className="chip !border-accent !text-accent">{a("Deal: {0} off, pays {1}", eur(Number(r.discount)), eur(Number(r.price) - Number(r.discount)))}</span>}</div>}
                 </div>
                 {r.status === "confirmed" && <div className="flex basis-full flex-wrap items-center gap-x-5 gap-y-2 sm:order-2 sm:basis-auto sm:gap-x-4">

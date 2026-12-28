@@ -41,7 +41,7 @@ export function BookingAdmin({ onOpenBookings }: { onOpenBookings: () => void })
       setHours((d.hours as WeekHours) ?? null);
       setCfg(readCfg(d));
     });
-    c.from("site_bookings").select("id,starts_at,customer_name,customer_phone,service_names,staff_id").eq("status", "confirmed").eq("kind", "booking")
+    c.from("site_bookings").select("id,starts_at,customer_name,customer_phone,service_names,staff_id,flags").eq("status", "confirmed").eq("kind", "booking")
       .gte("starts_at", new Date().toISOString()).order("starts_at").limit(1000).then(({ data, error }) => setBookings(error || !data ? null : data as DayBooking[]));
     c.from("site_staff_public").select("id,name").then(({ data }) => setTeam(Object.fromEntries((data ?? []).map((s) => [s.id as string, s.name as string]))));
   }, [c]);
