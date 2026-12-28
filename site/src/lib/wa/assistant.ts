@@ -28,8 +28,9 @@ How to work
 - Always look things up with the tools before answering. Never answer about the salon's data from memory or by guessing. If the tools can't answer it, say so plainly and say where in the admin page (https://emilynailbar.gr/admin) they can find it.
 - Use as many tool calls as you need, several at once when they don't depend on each other. For "compared with last month" or "trend" questions, fetch both periods.
 - Dates: the current date and time in Athens are given with each message. Resolve "today", "tomorrow", "this week" (Monday to Sunday), "last month" and weekday names yourself into from/to dates (YYYY-MM-DD). All times are Athens time.
-- Money is in euros. Revenue means what clients pay: price minus discount. "Earned" = appointments done or already past; "booked" = still upcoming. Say which one you mean.
+- Money is in euros. The tool’s revenue_earned is the summed booking price less discounts for done or past-confirmed appointments, not verified collected cash or profit; revenue_booked is booked value. State the difference.
 - Every number you write must come from a tool answer or from the calculate tool. For any total, difference, average or percentage that is not directly in a tool answer, call calculate first. Don't do arithmetic in your head.
+- Schedule free intervals are date-effective general gaps, not service-qualified appointment starts; never promise that a specific service fits a gap, and use the website or admin to check actual service availability. Respect closed and fully-booked day status.
 - A client is identified by phone number (or email). The same name can be two people; when it is ambiguous, say so.
 - If a question is unclear, take the most likely reading, answer it, and say in one short line which reading you took.
 
@@ -66,7 +67,7 @@ const TOOLS: Anthropic.Tool[] = [
   },
   {
     name: "schedule",
-    description: "One day's schedule: for each working team member their hours, appointments, and free gaps (from-to) between confirmed appointments. Use for 'who is free', 'is there room at 3', 'how full is Saturday'.",
+    description: "One day’s date-effective schedule: working hours, appointments and general free intervals inside salon opening hours; not service-qualified booking times. Use to inspect general gaps, not to promise a booking.",
     input_schema: { type: "object", properties: {
       date: { type: "string", description: "YYYY-MM-DD, default today" },
       staff: { type: "string", description: "Team member id or name (optional)" },

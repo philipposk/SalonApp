@@ -51,7 +51,7 @@ export function freeDays(o: { settings: SalonSettings; services: Service[]; staf
   const base = { duration, step: settings.slot_step_minutes, salonHours: settings.hours, staff: team, now };
   return salonDays(windowDays(settings), now).map((day) => {
     const slots = isClosedDay(settings, day) ? [] : slotsForDay({ ...base, day, busy, busyByStaff });
-    const works = slots.length > 0 || slotsForDay({ ...base, day, busy: [] }).length > 0;
+    const works = slots.length > 0 || slotsForDay({ ...base, day, busy: [], now: new Date(+day-86400000) }).length > 0;
     return { date: isoDay(day), status: slots.length ? "free" : works ? "full" : "closed", slots };
   });
 }

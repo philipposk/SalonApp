@@ -2,8 +2,8 @@ from playwright.sync_api import sync_playwright,expect
 from datetime import datetime,timedelta
 from zoneinfo import ZoneInfo
 from urllib.parse import urlparse,parse_qs
-import os,json,re
-base="http://localhost:45222"
+import os,json,re,base64,time
+base=os.environ.get("EMILY_LOCAL_TEST_ORIGIN","http://localhost:45222")
 count=0
 def check(ok,label):
  global count
@@ -12,15 +12,15 @@ def check(ok,label):
 def action(p,a,**fields):
  return p.evaluate("""async x=>{let r=await fetch('/api/booking-access',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(x)});return [r.status,await r.json()]}""",dict(action=a,**fields))
 with sync_playwright() as pw:
- br=pw.chromium.launch(executable_path=os.environ.get("CHROMIUM_BIN","/usr/bin/chromium"),args=["--no-sandbox"])
+ br=pw.chromium.launch(executable_path=os.environ.get("CHROMIUM_BIN","/usr/bin/chromium"),args=["--no-sandbox"]+([f"--ignore-certificate-errors-spki-list={os.environ['EMILY_TEST_CERT_PIN']}"] if os.environ.get("EMILY_TEST_CERT_PIN") else []))
  ctx=br.new_context(viewport={"width":393,"height":852},is_mobile=True,has_touch=True,timezone_id="Europe/Copenhagen")
  p=ctx.new_page()
  ctx.route("**/*",lambda route:route.continue_() if urlparse(route.request.url).hostname in ("localhost","127.0.0.1") else route.abort())
  errors=[];p.on("pageerror",lambda e:errors.append(str(e)))
- def book(p,hour,day=3):
+ def book(p,hour,day=3,name="Synthetic Visitor"):
   d=(datetime.now(ZoneInfo("Europe/Athens"))+timedelta(days=day)).date().isoformat()
   p.goto(f"{base}/book?service=test-mani&staff=test-staff&date={d}&time={hour}",wait_until="domcontentloaded",timeout=120000)
-  p.locator('input[autocomplete=name],form input[required]:not([type])').first.fill("Synthetic Visitor",timeout=50000)
+  p.locator('input[autocomplete=name],form input[required]:not([type])').first.fill(name,timeout=50000)
   p.locator('input[type=tel]').fill("6900000001")
   with p.expect_response(lambda r:"/rpc/site_book" in r.url) as rpc:
    p.locator('button[form=details]:visible').click(timeout=15000)
@@ -58,6 +58,16 @@ with sync_playwright() as pw:
  p.wait_for_function("document.body.innerText.includes('κυρώθ')",timeout=5000) if False else None
  expect(p.locator('a[href^="/book?reschedule="]')).to_have_count(0,timeout=10000)
  check(action(p,"list")[1]["items"]==[],"cancel through saved detail, reservation disappears")
+ # #81 introduced client-only surname validation. A pasted single name is not accepted;
+ # a valid full name with a placeholder phone is not accepted, and email stays optional.
+ test_day=(datetime.now(ZoneInfo("Europe/Athens"))+timedelta(days=4)).date().isoformat()
+ p.goto(f"{base}/book?service=test-mani&staff=test-staff&date={test_day}&time=11:00#name=Single&phone=6900000001",timeout=120000)
+ expect(p.locator('input[autocomplete=name]').first).to_have_value("Single",timeout=50000)
+ calls=[];p.on("request",lambda r:calls.append(r.url) if "/rpc/site_book" in r.url else None)
+ p.locator('button[form=details]:visible').click();expect(p.get_by_text(re.compile(r"Γράψ(?:ε|τε) όνομα και επώνυμο")).first).to_be_visible(timeout=10000)
+ p.locator('input[autocomplete=name]').first.fill("Synthetic Visitor");p.locator('input[type=tel]').fill("0000000000");p.locator('button[form=details]:visible').click();expect(p.get_by_text(re.compile(r"Βάλ(?:ε|τε) ένα πραγματικό κινητό")).first).to_be_visible(timeout=10000)
+ check(not calls,"pasted single customer name and placeholder phone reject before booking RPC")
+ expect(p.locator('input[type=email]')).to_have_value("");check(p.locator('input[type=email]').get_attribute("required") is None,"customer email remains optional")
  row2,_=book(p,"11:00",4)
  expect(p.get_by_text("Το ραντεβού σας αποθηκεύτηκε σε αυτόν τον browser.")).to_be_visible()
  p.goto(base+"/book/manage");p.once("dialog",lambda d:d.accept());p.get_by_role("button",name="Διαγραφή από αυτή τη συσκευή").click()
@@ -65,13 +75,42 @@ with sync_playwright() as pw:
  check(action(p,"detail",id=row2["id"])[0]==404,"forget does not retain access")
  q.goto(base+"/book/manage?id="+row2["id"]+"&token="+row2["token"]);expect(q.locator('a[href^="/book?reschedule="]')).to_be_visible(timeout=10000)
  check(action(q,"list")[1]["items"]==[],"legacy email link works without auto-enrolling another device")
+ # Open customer draft before the same browser transitions to shared team mode in a second tab.
+ future=(datetime.now(ZoneInfo("Europe/Athens"))+timedelta(days=6)).date().isoformat()
+ q.goto(f"{base}/book?service=test-mani&staff=test-staff&date={future}&time=11:00",timeout=120000)
+ field=q.locator('input[autocomplete=name],form input[required]:not([type])').first
+ field.fill("Previous Private Draft",timeout=50000)
+ marker=other.new_page();marker.goto(base+"/book/manage");marker.evaluate("localStorage.setItem('emily-team-device','1')");check(action(marker,"team")[1]["shared"],"shared marker from another tab")
+ expect(q.locator('form input[required]:not([type])').first).to_have_value("",timeout=10000)
+ fresh=q.locator('form input[required]:not([type])').first;fresh.fill("New Manual Entry");marker.close();q.bring_to_front();expect(fresh).to_have_value("New Manual Entry");check(True,"cross-tab shared transition clears old draft; subsequent focus retains new manual entry")
  # Marking the terminal is a consequence of real admin/staff authentication (outside synthetic scope).
  q.evaluate("localStorage.setItem('emily-team-device','1')");check(action(q,"team")[1]["shared"],"shared-device exclusion")
- row3,_=book(q,"11:00",5)
- q.goto(base+"/book/manage");expect(q.get_by_text("Δεν βρέθηκε επερχόμενο",exact=False)).to_be_visible()
+ row3,_=book(q,"11:00",5,name="StaffSingle")
+ q.goto(base+"/book/manage");expect(q.get_by_text("Αυτή η συσκευή χρησιμοποιείται από την ομάδα",exact=False)).to_be_visible()
  check(not [c for c in other.cookies() if c["name"].startswith("__Host-emily-visit-")] and not action(q,"remember",id=row3["id"],token=row3["token"])[1].get("remembered"),"staff-created reservation does not attach private access on shared terminal")
  check(action(q,"cancel",id=row3["id"])[0]==404,"shared session cannot report a successful private cancellation")
  check("screenshot" not in p.locator("body").inner_text().lower(),"no screenshot or recovery code requirement")
+ # Synthetic legacy non-admin session: public weekly shifts are redacted; private REST mock exposes
+ # only the signed-in staff row, while existing staff selected-date RPC supplies colleague intervals.
+ staffctx=br.new_context(viewport={"width":393,"height":852},is_mobile=True,has_touch=True,timezone_id="Europe/Copenhagen")
+ staffctx.route("**/*",lambda route:route.continue_() if urlparse(route.request.url).hostname in ("localhost","127.0.0.1") else route.abort())
+ staffctx.add_cookies([{"name":"lang","value":"en","url":base}]);now=int(time.time())
+ def enc(x):return base64.urlsafe_b64encode(json.dumps(x).encode()).decode().rstrip('=')
+ user=dict(id="00000000-0000-4000-8000-000000000001",aud="authenticated",role="authenticated",email="staff@fixture.invalid",user_metadata={},app_metadata={},created_at="2026-01-01T00:00:00Z")
+ session=dict(access_token=enc({"alg":"none","typ":"JWT"})+"."+enc({"sub":user["id"],"email":user["email"],"aud":"authenticated","role":"authenticated","exp":now+7200})+".synthetic",token_type="bearer",expires_in=7200,expires_at=now+7200,refresh_token="synthetic",user=user)
+ staffctx.add_init_script('if (location.origin === '+json.dumps(base)+' && !sessionStorage.getItem("test-seeded")) {sessionStorage.setItem("test-seeded","yes");localStorage.setItem("sb-127-auth-token",'+json.dumps(json.dumps(session))+');}')
+ w=staffctx.new_page();w.on("pageerror",lambda e:errors.append(str(e)));w.goto(base+"/staff/today",timeout=120000)
+ expect(w.get_by_role("button",name="New booking",exact=True)).to_be_visible(timeout=50000)
+ expect(w.get_by_role("button",name=re.compile(r"^Weekly Colleague \d+$"))).to_be_visible(timeout=15000)
+ w.get_by_role("button",name="New booking",exact=True).click();drawer=w.get_by_role("dialog",name="New booking");expect(drawer).to_be_visible()
+ drawer.get_by_role("button",name="Next day",exact=True).click();drawer.get_by_role("button",name="Μανικιούρ δοκιμής",exact=False).click()
+ drawer.get_by_role("button",name="Weekly Colleague",exact=True).click();expect(drawer.get_by_role("button",name="10:00",exact=True)).to_be_visible(timeout=15000)
+ drawer.get_by_role("button",name="10:00",exact=True).click();drawer.get_by_label("Client's name").fill("StaffSingle");drawer.get_by_label("Phone (if you have it)").fill("0000000000")
+ with w.expect_response(lambda r:"/rpc/site_book" in r.url) as manual:drawer.get_by_role("button",name="Book it",exact=True).click()
+ check(manual.value.ok and manual.value.request.post_data_json["p_staff_id"]=="weekly-colleague" and manual.value.request.post_data_json["p_name"]=="StaffSingle" and manual.value.request.post_data_json["p_phone"]=="0000000000","non-admin Desk uses masked roster, single-name and placeholder manual entry through existing RPC")
+ expect(drawer).to_have_count(0);staffctx.close()
+ # Top-level public availability distinguishes all-closed selection without exposing hours or durations.
+ avail=p.request.get(base+"/api/availability?service=test-mani&staff=weekly-colleague").json();check(avail["online_booking"]=="closed" and "total_minutes" not in avail,"public all-closed availability classified separately; no duration in response")
  check(not errors,"no unhandled mobile page errors")
  print("PASSED",count)
  br.close()

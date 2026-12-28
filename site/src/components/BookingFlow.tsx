@@ -124,8 +124,26 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
     })); } catch {}
   }, [rid]);
 
+  // A staff login may occur in another tab while a customer's form or receipt is visible.
+  // Clear a pre-existing personal draft exactly once on becoming a shared device; never erase
+  // the new details staff manually entered on ordinary focus/visibility changes afterwards.
+  useEffect(() => {
+    let wasTeam = isTeamDevice();
+    const enteredTeam = () => {
+      if (wasTeam || !isTeamDevice()) return;
+      wasTeam = true; setTeamDevice(true); forgetBookingDetails();
+      setForm({name:"",phone:"",email:"",notes:""}); setFromLink(false); setResult(null);
+      setCodeFor("");setCode("");setCodeErr("");setAskCode(false);
+      const fragment=new URLSearchParams(window.location.hash.slice(1));
+      if (["name","phone","email","notes"].some(k=>fragment.has(k))) window.history.replaceState(window.history.state,"",window.location.pathname+window.location.search);
+      if(rid){setMoving(null);setSlot(null);router.replace("/book");}
+    };
+    window.addEventListener("storage",enteredTeam);window.addEventListener("pageshow",enteredTeam);
+    document.addEventListener("visibilitychange",enteredTeam);window.addEventListener("focus",enteredTeam);
+    return()=>{window.removeEventListener("storage",enteredTeam);window.removeEventListener("pageshow",enteredTeam);document.removeEventListener("visibilitychange",enteredTeam);window.removeEventListener("focus",enteredTeam);};
+  },[rid,router]);
+
   const chosen = useMemo(() => services.filter((s) => picked.includes(s.id)), [services, picked]);
-  const duration = chosen.reduce((a, s) => a + s.duration, 0);
   const price = chosen.reduce((a, s) => a + s.price, 0);
   const eligible = useMemo(() => staff.filter((s) => canDo(s, picked)), [staff, picked]);
   const person = staff.find((s) => s.id === staffId);
@@ -241,6 +259,7 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!slot) return;
+    if (isTeamDevice() && !teamDevice) { forgetBookingDetails();setTeamDevice(true);setForm({name:"",phone:"",email:"",notes:""});setFromLink(false);return; }
     setResult(null);
     // Clients give first name and surname. The salon's own devices may enter what they have.
     if (!isTeamDevice() && !fullNameOk(form.name)) { setResult({ ok: false, error: "need_surname" }); return; }
@@ -385,15 +404,17 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
                   {days.map((d) => {
                     const n = slotsByDay.get(d.getTime())?.length ?? 0;
                     const full = !n;
+                    const status=rows?.find(x=>x.date===isoDay(d))?.status??"unavailable";
+                    const label=status==="closed"?(lang==="el"?"Κλειστά":"Closed"):status==="full"?(lang==="el"?"Πλήρες":"Fully booked"):(lang==="el"?"Χωρίς ώρες":"No times");
                     const on = day?.getTime() === d.getTime();
                     return (
                       <button key={d.getTime()} ref={on ? dayRef : undefined} disabled={!n} aria-pressed={on} onClick={() => { setDay(d); setSlot(null); }}
-                        aria-label={full ? `${fmtDay(d, loc)}, ${lang==="el"?"Δεν υπάρχουν διαθέσιμες ώρες":"No times available"}` : undefined}
+                        aria-label={full ? `${fmtDay(d, loc)}, ${label}` : undefined}
                         className={`salon-control flex w-16 shrink-0 flex-col items-center rounded-2xl border py-3 ${on ? (full ? "border-ink/40 bg-soft text-ink" : "border-accent bg-accent text-accent-ink") : full ? "border-line bg-surface text-muted" : "border-line bg-surface"} disabled:opacity-35`}>
                         <span className="text-[11px] uppercase tracking-wider opacity-80">{fmtDate(d, { weekday: "short" }, loc)}</span>
                         <span className={`text-xl font-light ${full ? "line-through decoration-1" : ""}`}>{tzParts(d).d}</span>
                         <span className="text-[10px] opacity-80">{fmtDate(d, { month: "short" }, loc)}</span>
-                        {full ? <span className="mt-0.5 text-[9px] font-medium uppercase leading-[10px] tracking-wide">{lang==="el"?"Χωρίς ώρες":"No times"}</span>
+                        {full ? <span className="mt-0.5 text-[9px] font-medium uppercase leading-[10px] tracking-wide">{label}</span>
                           : <span className={`mt-1 h-1.5 w-1.5 rounded-full ${n ? (on ? "bg-accent-ink" : "bg-accent") : "bg-transparent"}`} />}
                       </button>
                     );

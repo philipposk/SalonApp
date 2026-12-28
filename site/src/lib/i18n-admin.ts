@@ -11,6 +11,8 @@ const el: Record<string, string> = {
   "Team only": "Μόνο για την ομάδα",
   "Sign in": "Σύνδεση",
   "For the salon team. Emily adds you under Team, then you get a sign-in code by email.": "Για την ομάδα του καταστήματος. Η Emily σας προσθέτει στην Ομάδα και μετά λαμβάνετε κωδικό σύνδεσης με email.",
+  "Could not load working hours": "Δεν φορτώθηκε το ωράριο.",
+  "Loading working hours…": "Φόρτωση ωραρίου…",
   "Password": "Κωδικός",
   "Signing in…": "Σύνδεση…",
   "Use an email code instead": "Σύνδεση με κωδικό στο email",
