@@ -65,7 +65,9 @@ export async function POST(req:NextRequest){
    if(typeof d!=="string"||!validDay(d)||!Number.isInteger(days)||days<1||days>14||
      (artist!==null&&(typeof artist!=="string"||artist.length>100)))return reply({ok:false},400);
    const c=sb();if(!c)return failed();
-   const {data,error}=await c.rpc("site_date_available_starts",{p_from:d,p_days:days,p_artist:artist,p_service_ids:v.service_ids,p_id:id,p_token:token});
+   const params={p_from:d,p_days:days,p_artist:artist,p_service_ids:v.service_ids,p_id:id,p_token:token};
+   const v2=await c.rpc("site_date_available_starts_v2",params);
+   const {data,error}=v2.error?.code==="PGRST202"?await c.rpc("site_date_available_starts",params):v2;
    return error?failed():reply({ok:true,times:data});
   }
   if(b.action==="cancel"){

@@ -16,7 +16,7 @@ export async function GET(req: Request) {
   const reply = (body: object, status = 200) => NextResponse.json(body, { status, headers: HEADERS });
   const salon = { name: settings.name, phone: settings.phone, address: settings.address, website: SITE_URL };
   const catalogue = {
-    services: services.map((s) => ({ id: s.id, name: s.name, name_en: s.name_en || s.name, price_eur: s.price, minutes: s.duration })),
+    services: services.map((s) => ({ id: s.id, name: s.name, name_en: s.name_en || s.name, price_eur: s.price })),
     staff: staff.map((s) => ({ id: s.id, name: s.name })),
   };
   const usage = `${SITE_URL}/api/availability?service=gel-nails&date=YYYY-MM-DD&time=HH:MM (date, time and staff are optional; several services: service=gel-nails,pedi-gel)`;
@@ -29,14 +29,15 @@ export async function GET(req: Request) {
   const url = (s: Slot) => ({ date: isoDay(s.start), time: fmtTime(s.start), book_url: SITE_URL + slotHref(s, q.serviceIds, q.staffId, "ai") });
   const chosen = services.filter((s) => q.serviceIds.includes(s.id));
   const free = days.filter((d) => d.slots.length);
+  const onlineBooking = free.length ? "open" : days.some(d=>d.status==="full") ? "fully_booked" : days.every(d=>d.status==="closed") ? "closed" : "unavailable";
   const a = q.date ? answer(days, q.date, q.time) : null;
   return reply({
     salon, timezone: TZ, checked_at: new Date().toISOString(),
     services: chosen.map((s) => ({ id: s.id, name: s.name, name_en: s.name_en || s.name })),
-    total_price_eur: chosen.reduce((n, s) => n + s.price, 0), total_minutes: chosen.reduce((n, s) => n + s.duration, 0),
+    total_price_eur: chosen.reduce((n, s) => n + s.price, 0),
     ...(q.staffId ? { staff: staff.find((s) => s.id === q.staffId)?.name } : {}),
-    online_booking: free.length ? "open" : "fully_booked",
-    ...(free.length ? {} : { message: `No free time online on any day right now, and no reopening date is known. Call ${settings.phone} to ask about a cancellation or new dates.` }),
+    online_booking: onlineBooking,
+    ...(free.length ? {} : { message: `No online appointment start is available for this selection in the booking window. Call ${settings.phone} to ask about a cancellation or new dates.` }),
     ...(a ? { requested: {
       date: q.date, day_status: a.status, free_times: days.find((d) => d.date === q.date)?.slots.map((s) => fmtTime(s.start)) ?? [],
       ...(q.time ? { time: q.time, available: !!a.slot } : {}), ...(a.slot ? { book_url: url(a.slot).book_url } : {}),

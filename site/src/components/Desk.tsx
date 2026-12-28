@@ -412,8 +412,8 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
   const rosterUnavailable=!demo&&me&&(roster?.day!==isoRosterDate||roster.rows===null);
   return (
     <>
-      {rosterUnavailable?<Notice title={roster?.day===isoRosterDate?"Could not load working hours":"Loading working hours…"}>
-        <button className="btn-ghost mt-3" onClick={()=>setRosterTry(n=>n+1)}>Try again</button>
+      {rosterUnavailable?<Notice title={roster?.day===isoRosterDate?a("Could not load working hours"):a("Loading working hours…")}>
+        <button className="btn-ghost mt-3" onClick={()=>setRosterTry(n=>n+1)}>{a("Try again")}</button>
       </Notice>:<>
       {narrow ? (
         <header className="grid gap-1 border-b border-line bg-surface px-2 pb-1 pt-[max(env(safe-area-inset-top),8px)]">
@@ -447,7 +447,7 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
       </header>
       )}
 
-      {me?.is_admin && <div className="shrink-0 border-b border-line bg-surface px-2 py-1 flex flex-wrap gap-1"><button className="btn-ghost min-h-11 flex-1 md:flex-none" onClick={()=>setLookup(true)}>{lang==="el"?"Αναζήτηση πελάτη":"Find client"}</button><button className="btn-ghost min-h-11 flex-1 md:flex-none" onClick={()=>setWaitlist({})}>{lang==="el"?"Εκκρεμότητες":"Pending requests"}</button></div>}
+      {me?.is_admin && <div className="shrink-0 border-b border-line bg-surface px-2 py-1 flex flex-wrap gap-1"><button className="btn-ghost min-h-11 flex-1 md:flex-none" onClick={()=>setLookup(true)}>{lang==="el"?"Αναζήτηση πελάτη":"Find client"}</button><button className="btn-ghost min-h-11 flex-1 md:flex-none" onClick={()=>setWaitlist({})}>{lang==="el"?"Αιτήματα σε αναμονή":"Pending requests"}</button></div>}
       {demo && <Bar>{a("Demo: these are sample bookings. Nothing you tap here is saved.")}</Bar>}
       {offline && <Bar strong>{a("No connection. Showing what was loaded last; it updates by itself when the internet is back.")}</Bar>}
       {!demo && me && !me.is_admin && <Bar>{a("Signed in as {0}: you see your own clients. Other people's times show as “Booked”. Sign in as an admin on this tablet to see everyone.", me.name)}</Bar>}

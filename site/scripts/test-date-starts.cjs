@@ -11,3 +11,12 @@ test('dated range uses 14-day batches, no individual working intervals; exact lo
 test('incomplete or raw-shift response fails closed',async()=>{
  const q={ids:['fixture'],days:days.slice(0,1),artist:null};A.equal(await reader.readDateStarts(q,async()=>[]),null);A.equal(await reader.readDateStarts(q,async()=>[{day:'2027-01-01',starts_at:[],hours:{open:'09:00',close:'21:00'}}]),null);
 });
+
+test('v2 statuses are explicit, legacy empty is unavailable, mismatch and private fields fail closed',async()=>{
+ const q={ids:['fixture'],days:days.slice(0,1),artist:null};let day=cal.isoDay(q.days[0]);
+ for(const status of ['full','closed','unavailable']) {let rows=await reader.readDateStarts(q,async()=>[{day,status,starts_at:[]}]);A.equal(rows[0].status,status);}
+ A.equal((await reader.readDateStarts(q,async()=>[{day,starts_at:[]}]))[0].status,'unavailable');
+ A.equal(await reader.readDateStarts(q,async()=>[{day,status:'free',starts_at:[]}]),null);
+ A.equal(await reader.readDateStarts(q,async()=>[{day,status:'closed',starts_at:['2027-01-01T07:00:00Z']}]),null);
+ A.equal(await reader.readDateStarts(q,async()=>[{day,starts_at:[],hours:[]}]),null);
+});
