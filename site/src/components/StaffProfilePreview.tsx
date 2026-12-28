@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef } from "react";
 import type { MouseEvent, PointerEvent, ReactNode } from "react";
 import type { Staff } from "@/lib/types";
-import { staffTitle } from "@/lib/staff-title";
+import { staffText, staffTitle } from "@/lib/staff-title";
 import { Avatar } from "./Avatar";
 import { ArrowLeftIcon, CloseIcon } from "./Icons";
 import { useGreekAddress, useLang } from "./Lang";
@@ -108,8 +108,8 @@ export function StaffProfilePreview({ person, children, className, onChoose, ins
             <p className="font-medium">{staffTitle(person.title, greek ? "el" : "en")}</p>
           </div>
         </div>
-        {person.bio?.trim() && <p className="break-words text-sm leading-relaxed text-muted">{person.bio}</p>}
-        {person.specialties.length > 0 && <ul className="flex flex-wrap gap-2">{person.specialties.map((label, index) => <li key={index} className="chip">{label}</li>)}</ul>}
+        {person.bio?.trim() && <p className="break-words text-sm leading-relaxed text-muted">{staffText(person.bio, greek ? "el" : "en")}</p>}
+        {person.specialties.length > 0 && <ul className="flex flex-wrap gap-2">{person.specialties.map((label, index) => <li key={index} className="chip">{staffText(label, greek ? "el" : "en")}</li>)}</ul>}
         {onChoose ? <button type="button" className="btn-primary min-h-11 w-full justify-center" onClick={() => { close(); onChoose(); }}>
           {greek ? (plural ? "Επιλέξτε" : "Επίλεξε") : "Choose"}
         </button> : <a className="btn-ghost min-h-11 w-full justify-center" href={fullProfile}>{greek ? "Περισσότερα" : "More"}</a>}

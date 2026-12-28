@@ -77,13 +77,21 @@ function LightboxVideo({ item, label, el }: { item: WorkItem; label: string; el:
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     const video = ref.current;
+    // The visitor already pressed play on the card, so start straight away. If the
+    // browser refuses sound (e.g. after a slow load), play muted; controls can unmute.
+    let open = true;
+    video?.play().catch((error: unknown) => {
+      if (!open || !(error instanceof DOMException) || error.name !== "NotAllowedError") return;
+      video.muted = true;
+      video.play().catch(() => {});
+    });
     // The keyed player is removed on slide change/close. Pause immediately
     // without clearing its source during React's development effect replay.
-    return () => video?.pause();
+    return () => { open = false; video?.pause(); };
   }, []);
   return <>
     <video ref={ref} src={item.src} poster={workStill(item)} aria-label={label}
-      className="h-full w-full object-contain" controls playsInline preload="none" onError={() => setFailed(true)} />
+      className="h-full w-full object-contain" controls playsInline preload="auto" onError={() => setFailed(true)} />
     {failed && <p role="status" className="pointer-events-none absolute inset-x-4 bottom-12 text-center text-sm text-white">
       {el ? "Το βίντεο δεν ήταν διαθέσιμο." : "This video couldn’t play."}
     </p>}

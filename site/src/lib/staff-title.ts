@@ -19,3 +19,20 @@ export function staffTitle(title: string, lang: Lang): string {
   }
   return title;
 }
+
+// Profile text is stored in one language. Known texts are shown in the visitor's
+// language; anything else the salon writes stays exactly as entered.
+const profileTexts: { el: string; en: string }[] = [
+  {
+    el: "Η Emily άνοιξε το στούντιο για να δημιουργήσει έναν χώρο όπου κάθε λεπτομέρεια μετράει. Αγαπά το καθαρό ρωσικό μανικιούρ και τα απαλά, φυσικά σχήματα.",
+    en: "Emily opened the studio to create a place where every detail matters. She loves clean Russian manicures and soft, natural shapes.",
+  },
+  { el: "Ρωσικό μανικιούρ", en: "Russian manicure" },
+  { el: "Ημιμόνιμο", en: "Gel" },
+  { el: "Σχέδια νυχιών", en: "Nail art" },
+];
+
+export function staffText(text: string, lang: Lang): string {
+  const key = roleKey(text);
+  return profileTexts.find(({ el, en }) => roleKey(el) === key || roleKey(en) === key)?.[lang] ?? text;
+}
