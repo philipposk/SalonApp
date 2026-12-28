@@ -1,4 +1,8 @@
 "use client";
+import { deviceAction, deviceBookingsEnabled } from "@/lib/deviceBookings";
+import { isTeamDevice } from "@/lib/track";
+import { SavedBookings } from "./SavedBookings";
+import { BookingHelp } from "./BookingHelp";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -9,10 +13,12 @@ import { useLang, useT } from "./Lang";
 
 type B = BookingInfo;
 
-export function ManageBooking({ phone = "" }: { phone?: string }) {
+export function ManageBooking({ phone = "", email="", address="", name="" }: { phone?: string;email?:string;address?:string;name?:string }) {
   const p = useSearchParams();
   const lang = useLang(); const t = useT(); const m = t.manage;
   const id = p.get("id") ?? ""; const token = p.get("token") ?? "";
+  const [epoch, refresh]=useState(0);
+  useEffect(()=>{const update=()=>{if(!token && document.visibilityState==="visible")refresh(n=>n+1);};window.addEventListener("storage",update);window.addEventListener("pageshow",update);document.addEventListener("visibilitychange",update);return()=>{window.removeEventListener("storage",update);window.removeEventListener("pageshow",update);document.removeEventListener("visibilitychange",update);};},[token]);
   const [b, setB] = useState<B | null | undefined>(undefined);
   const noLink = !id || !token;
   const tel = phone ? `tel:${phone.replace(/[^0-9+]/g, "")}` : "";
@@ -20,26 +26,28 @@ export function ManageBooking({ phone = "" }: { phone?: string }) {
   useEffect(() => {
     let current = true;
     setB(undefined); setMsg("");
-    if (!id || !token) { setB(null); return; }
-    lookupBooking(id, token).then((r) => { if (current) setB(r); });
+    if (!id || (!token && (!deviceBookingsEnabled||isTeamDevice()))) { setB(null); return; }
+    (token ? lookupBooking(id, token) : deviceAction("detail",{id}).then(r=>r.booking||null)).then((r) => { if (current) setB(r); });
     return () => { current = false; };
-  }, [id, token]);
+  }, [id, token,epoch]);
   async function cancel() {
     if (!b || b.id !== id || cancelling) return;
     if (!window.confirm(m.cancelAsk(`${fmtDay(new Date(b.starts_at), locale(lang))} ${m.at} ${fmtTime(new Date(b.starts_at))}`))) return;
     setCancelling(true);
-    const r = await cancelBooking(b.id, token);
+    const r = token ? await cancelBooking(b.id, token) : await deviceAction("cancel",{id:b.id});
     setCancelling(false);
     if (r.ok) { setB((x) => (x ? { ...x, status: "cancelled" } : x)); setMsg(m.cancelled); }
     else setMsg((t.errors as Record<string, string>)[r.error ?? ""] ?? m.cantCancel);
   }
+  if(deviceBookingsEnabled && !id && !token)return <SavedBookings {...{phone,email,address,name}}/>;
   return (
     <div className="container-x max-w-xl py-16">
       <h1 className="title text-2xl sm:text-3xl">{m.title}</h1>
       {b === undefined && <p className="mt-6 text-muted">{m.loading}</p>}
       {b === null && (
         <>
-          <p className="mt-6 text-muted">{noLink ? m.noLink : m.notFound}</p>
+          <p className="mt-6 text-muted">{noLink && !deviceBookingsEnabled ? m.noLink : m.notFound}</p>
+          {deviceBookingsEnabled && <BookingHelp phone={phone} email={email}/>}
           <div className="mt-6 flex flex-wrap gap-3">
             {tel && <a href={tel} className="btn-primary">{m.call}{phone ? ` · ${phone}` : ""}</a>}
             <Link href="/book" className={tel ? "btn-ghost" : "btn-primary"}>{m.bookNew}</Link>
@@ -54,7 +62,7 @@ export function ManageBooking({ phone = "" }: { phone?: string }) {
           {b.status === "confirmed" && new Date(b.starts_at) > new Date() && (
             <>
               <div className="mt-6 flex flex-wrap gap-3">
-                <Link href={`/book?reschedule=${b.id}&token=${encodeURIComponent(token)}`} className="btn-primary">{m.change}</Link>
+                <Link href={token ? `/book?reschedule=${b.id}&token=${encodeURIComponent(token)}` : `/book?reschedule=${b.id}`} className="btn-primary">{m.change}</Link>
                 <button onClick={cancel} disabled={cancelling} className="btn-ghost">{m.cancel}</button>
               </div>
               <p className="mt-4 text-sm text-muted">{m.changeServices}</p>

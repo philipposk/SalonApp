@@ -1,4 +1,5 @@
 "use client";
+import { deviceAction,deviceBookingsEnabled } from "@/lib/deviceBookings";
 import { LegalNote } from "./LegalNote";
 import { track } from "@/lib/track";
 import Link from "next/link";
@@ -13,6 +14,13 @@ import { fmtDay, fmtTime } from "@/lib/slots";
 import { GIFT_STYLES, GiftCardFace } from "./GiftCard";
 import { CheckIcon } from "./Icons";
 import { useGreekAddress, useLang } from "./Lang";
+
+async function signOutPrivate(){
+ // A club logout on a shared browser should also forget local booking access.
+ // Does not cancel a reservation or revoke an emailed link.
+ if(deviceBookingsEnabled)await deviceAction("forget");
+ return sb()!.auth.signOut();
+}
 
 export const useClubT = () => visitorClubDict(useLang(), useGreekAddress());
 
@@ -131,7 +139,7 @@ export function AccountView({ cfg, plans }: { cfg: ClubCfg; plans: Plan[] }) {
       <h1 className="title mt-2 text-2xl sm:text-3xl">{t.joinTitle}</h1>
       <p className="mb-8 mt-3 text-muted">{t.joinSub}</p>
       <DetailsForm me={null} first onDone={reload} />
-      <button onClick={() => sb()!.auth.signOut()} className="mt-8 text-sm text-muted hover:text-ink">{t.signOut}</button>
+      <button onClick={() => signOutPrivate()} className="mt-8 text-sm text-muted hover:text-ink">{t.signOut}</button>
     </div></div>
   );
 
@@ -210,8 +218,8 @@ export function AccountView({ cfg, plans }: { cfg: ClubCfg; plans: Plan[] }) {
               <button onClick={() => setEdit(true)} className="btn-ghost mt-4 !px-4 !py-2">{t.details}</button></div>
           )}
           <div className="mt-5 flex flex-wrap gap-4 border-t border-line pt-4 text-sm text-muted">
-            <button onClick={() => sb()!.auth.signOut()} className="hover:text-ink">{t.signOut}</button>
-            <button onClick={async () => { if (confirm(t.removeAsk)) { await leaveClub(); await sb()!.auth.signOut(); } }} className="hover:text-ink">{t.remove}</button>
+            <button onClick={() => signOutPrivate()} className="hover:text-ink">{t.signOut}</button>
+            <button onClick={async () => { if (confirm(t.removeAsk)) { await leaveClub(); await signOutPrivate(); } }} className="hover:text-ink">{t.remove}</button>
           </div>
         </Box>
       </div>

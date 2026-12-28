@@ -5,7 +5,8 @@ import { useEffect, useState } from "react";
 import { CloseIcon, MenuIcon, PhoneIcon } from "./Icons";
 import { ThemeMenu } from "./ThemeMenu";
 import { BagButton } from "./AddToBag";
-import { LangSwitch, useT } from "./Lang";
+import { LangSwitch, useLang, useT } from "./Lang";
+import { deviceBookingsEnabled,myLabel } from "@/lib/deviceBookings";
 import { AccountLink } from "./Club";
 
 
@@ -13,13 +14,14 @@ export function Header({ name, phone, club, simple }: { name: string; phone?: st
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const path = usePathname();
-  const t = useT();
+  const t = useT(); const lang=useLang();
   const links = [
     { href: "/about", label: t.nav.about },
     { href: "/about#gallery", label: "Gallery" },
     { href: "/services", label: t.nav.services },
     ...(simple ? [] : [{ href: "/shop", label: t.nav.shop }]),
     { href: "/try-on", label: t.nav.tryon },
+    ...(deviceBookingsEnabled?[{href:"/book/manage",label:myLabel(lang)}]:[]),
     { href: "/visit", label: t.nav.visit },
   ];
   useEffect(() => {
