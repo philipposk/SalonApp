@@ -1,4 +1,5 @@
 "use client";
+import {preferenceLabel} from "@/lib/priority";
 import Link from "next/link";
 import {useEffect,useState} from "react";
 import {deviceAction, type DeviceVisit,myLabel} from "@/lib/deviceBookings";
@@ -28,7 +29,7 @@ export function SavedBookings({phone,email,address,name}:{phone:string;email:str
  issue?<div role="status" className="mt-4">{el?"Δεν μπορέσαμε να φορτώσουμε τα ραντεβού.":"Could not load your appointments."} <button className="underline" onClick={()=>setRetry(x=>x+1)}>{el?"Δοκιμάστε ξανά":"Try again"}</button></div>:
  shared?<p className="mt-4">{el?"Αυτή η συσκευή χρησιμοποιείται από την ομάδα. Για την ασφάλεια των πελατών, δεν κρατά προσωπικά ραντεβού ακόμη και μετά την αποσύνδεση. Χρησιμοποιήστε το προσωπικό σας κινητό για να αποθηκεύσετε κρατήσεις.":"This device is used by the salon team. To protect clients, it does not save personal appointments even after sign-out. Use your personal phone to save bookings."}</p>:
  list.length===0?<p className="mt-4">{el?"Δεν βρέθηκε επερχόμενο ραντεβού σε αυτόν τον browser.":"No upcoming appointments were found in this browser."}</p>:
- <><ul>{list.map(b=><li key={b.id} className="card mt-4 p-5"><p className="font-medium">{b.services}</p><p>{fmtDay(new Date(b.starts_at),locale(lang))} · {fmtTime(new Date(b.starts_at))} · {b.staff_name}</p>
+ <><ul>{list.map(b=><li key={b.id} className="card mt-4 p-5"><p className="font-medium">{b.services}</p><p>{fmtDay(new Date(b.starts_at),locale(lang))} · {fmtTime(new Date(b.starts_at))} · {preferenceLabel(undefined,b.staff_name,lang==="el")}</p>
  <Link href={"/book/manage?id="+b.id} className="mt-3 inline-block underline">{el?"Διαχείριση ραντεβού":"Manage appointment"}</Link>
  <VisitCalendar id={b.id} title={name+" · "+b.services} starts={b.starts_at} ends={b.ends_at} address={address}/></li>)}</ul>
  <button onClick={forget} className="mt-4 text-sm underline">{el?"Διαγραφή από αυτή τη συσκευή":"Forget on this device"}</button></>}

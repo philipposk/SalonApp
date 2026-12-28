@@ -108,7 +108,9 @@ export async function createBooking(req: BookingRequest): Promise<BookingResult>
       ends_at: new Date(new Date(req.starts_at).getTime() + dur * 60000).toISOString(),
     };
   }
-  const { data, error } = await c.rpc("site_book", {
+  const choice=req.choice??"fixed";
+  const { data,error }=await c.rpc(choice==="fixed"?"site_book":"site_book_priority", {
+    ...(choice==="fixed"?{}:{p_choice:choice}),
     p_service_ids: req.service_ids,
     p_staff_id: req.staff_id === "any" ? null : req.staff_id,
     p_starts_at: req.starts_at,
@@ -150,6 +152,7 @@ export async function cancelBooking(id: string, token: string) {
 
 // Returns an error code; the UI shows it in the visitor's language (t.errors[code]).
 function friendly(msg: string) {
+  if(msg.includes("priority_disabled")||msg.includes("price_changed")||msg.includes("preference_changed"))return "slot";
   if (msg.includes("slot_taken")) return "slot";
   if (msg.includes("outside_hours")) return "hours";
   if (msg.includes("past")) return "past";

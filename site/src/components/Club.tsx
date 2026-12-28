@@ -1,4 +1,5 @@
 "use client";
+import {preferenceLabel} from "@/lib/priority";
 import { deviceAction,deviceBookingsEnabled } from "@/lib/deviceBookings";
 import { LegalNote } from "./LegalNote";
 import { track } from "@/lib/track";
@@ -180,7 +181,7 @@ export function AccountView({ cfg, plans }: { cfg: ClubCfg; plans: Plan[] }) {
                 return (
                   <li key={b.id} className={`flex flex-wrap items-center justify-between gap-3 py-3 text-sm ${soon ? "" : "text-muted"}`}>
                     <div className="min-w-0"><div className={soon ? "font-medium" : ""}>{b.services}</div>
-                      <div className="text-muted">{fmtDay(d, loc)}, {fmtTime(d)}, {b.staff_name}</div>
+                      <div className="text-muted">{fmtDay(d, loc)}, {fmtTime(d)}, {preferenceLabel(undefined,b.staff_name,lang==="el")}</div>
                       {!!Number(b.discount) && <div className="text-accent">{t.saved(eur(Number(b.discount)))}</div>}</div>
                     {soon ? <Link className="btn-ghost !px-4 !py-2" href={`/book/manage?id=${b.id}&token=${b.token}`}>{t.manage}</Link>
                       : <Link className="btn-ghost !px-4 !py-2" href={`/book?service=${b.service_ids[0] ?? ""}&staff=${b.staff_id}`}>{t.again}</Link>}

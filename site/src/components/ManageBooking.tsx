@@ -1,4 +1,5 @@
 "use client";
+import {preferenceLabel} from "@/lib/priority";
 import { deviceAction, deviceBookingsEnabled } from "@/lib/deviceBookings";
 import { isTeamDevice } from "@/lib/track";
 import { SavedBookings } from "./SavedBookings";
@@ -57,7 +58,7 @@ export function ManageBooking({ phone = "", email="", address="", name="" }: { p
       {b && (
         <div className="card mt-6 p-6">
           <div className="text-lg font-medium">{b.services}</div>
-          <div className="mt-1 text-muted">{fmtDay(new Date(b.starts_at), locale(lang))} {m.at} {fmtTime(new Date(b.starts_at))} {m.with} {b.staff_name}</div>
+          <div className="mt-1 text-muted">{fmtDay(new Date(b.starts_at), locale(lang))} {m.at} {fmtTime(new Date(b.starts_at))} {m.with} {preferenceLabel(undefined,b.staff_name,lang==="el")}</div>
           <div className="mt-3 chip">{m.status[b.status] ?? b.status}</div>
           {b.status === "confirmed" && new Date(b.starts_at) > new Date() && (
             <>

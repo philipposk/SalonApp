@@ -99,6 +99,7 @@ export type Busy = { staff_id: string; starts_at: string; ends_at: string };
 
 export type BookingRequest = {
   service_ids: string[];
+  choice?: "fixed"|"named"|"flexible";
   staff_id: string | "any";
   starts_at: string; // ISO
   name: string;
@@ -108,7 +109,7 @@ export type BookingRequest = {
 };
 
 export type BookingResult =
-  | { ok: true; id: string; staff_id: string; staff_name: string; starts_at: string; ends_at: string; token?: string; demo?: boolean }
+  | { ok: true; id: string; staff_id: string; staff_name: string; starts_at: string; ends_at: string; token?: string; demo?: boolean; assignment_flexible?:boolean }
   | { ok: false; error: string };
 
 export type Product = {
