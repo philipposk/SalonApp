@@ -20,7 +20,7 @@ import { clubCfg, dealFor, getDeals, type Deal } from "@/lib/club";
 import { eur } from "@/lib/money";
 import { useClubT, useMember } from "./Club";
 import { sb } from "@/lib/supabase";
-import { emailFix, phoneOk, pickFlags } from "@/lib/checks";
+import { emailFix, fullNameOk, phoneOk, pickFlags } from "@/lib/checks";
 import { hairBookingNote, nailBookingNote } from "@/lib/tryOnBooking";
 import { fromIsoDay, isoDay, windowDays } from "@/lib/bookingWindow";
 import { detailsFromHash, validDay } from "@/lib/availability";
@@ -242,6 +242,8 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
     e.preventDefault();
     if (!slot) return;
     setResult(null);
+    // Clients give first name and surname. The salon's own devices may enter what they have.
+    if (!isTeamDevice() && !fullNameOk(form.name)) { setResult({ ok: false, error: "need_surname" }); return; }
     if (!phoneOk(form.phone)) { setResult({ ok: false, error: "bad_phone" }); return; }
     if (needCode && !(await verified())) return;
     setSending(true);
