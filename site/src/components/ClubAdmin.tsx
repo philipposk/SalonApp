@@ -50,7 +50,7 @@ function GiftAdmin() {
           <label className="text-xs text-muted">{a("From")}<input className="input !py-2" maxLength={40} value={f.buyer} onChange={set("buyer")} /></label>
         </div>
         <label className="text-xs text-muted">{a("A few words on the card page (optional)")}<textarea className="input !py-2" maxLength={200} value={f.message} onChange={set("message")} /></label>
-        <button className="btn-primary justify-self-start !px-5 !py-2.5">{a("Create the gift card")}{plan ? `, ${a("take")} ${eur(Number(plan.price))}` : f.amount ? `, ${a("take")} ${eur(Number(f.amount))}` : ""}</button>
+        <button className="btn-primary justify-self-start !px-5 !py-2.5">{a("Create the gift card")}{plan || f.amount ? ` (${a("client pays {0}", eur(Number(plan ? plan.price : f.amount)))})` : ""}</button>
         {msg && <p className="text-sm text-accent">{msg}</p>}
         {made && <div className="rounded-xl bg-soft p-4 text-sm">
           <div>{a("Gift card ready. Code:")} <b className="tracking-[.2em]">{giftCodeText(made)}</b>. {a("Valid for 12 months.")}</div>

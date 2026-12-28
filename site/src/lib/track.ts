@@ -2,6 +2,7 @@
 // No cookies: where the visit came from is kept in sessionStorage for this tab only.
 import {deviceAction,deviceBookingsEnabled,teamMarker} from "./deviceBookings";
 import { publicAnalyticsPath } from "./analytics-path";
+import { cleanErrorKind } from "./errorKind";
 
 export type TrackEvent = "view" | "book" | "order" | "club" | "gift" | "tryon" | "error";
 
@@ -39,14 +40,14 @@ export function markTeamDevice() {
 }
 export const isTeamDevice = () => { try { return localStorage.getItem(TEAM_KEY) === "1"; } catch { return false; } };
 
-export function track(ev: TrackEvent, _detail = "", path = typeof location !== "undefined" ? location.pathname : "/") {
+export function track(ev: TrackEvent, detail = "", path = typeof location !== "undefined" ? location.pathname : "/") {
   if (typeof window === "undefined") return;
   const safePath = publicAnalyticsPath(path, location.search);
   if (!safePath || !publicAnalyticsPath(location.pathname, location.search)) return;
   if (navigator.webdriver) return; // automated browsers
   if (ev !== "error" && isTeamDevice()) return;
-  // Error text can include private links or form data. Counts are enough for traffic reporting.
-  const body = JSON.stringify({ ev, path: safePath, lang: document.documentElement.lang, ...source() });
+  const kind = ev === "error" ? cleanErrorKind(detail) : "";
+  const body = JSON.stringify({ ev, path: safePath, ...(kind ? { kind } : {}), lang: document.documentElement.lang, ...source() });
   try {
     if (navigator.sendBeacon && navigator.sendBeacon("/api/hit", new Blob([body], { type: "application/json" }))) return;
   } catch {}

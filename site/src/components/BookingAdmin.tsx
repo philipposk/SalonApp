@@ -6,7 +6,8 @@ import { updateSiteSettings } from "@/lib/updateSiteSettings";
 import { useA } from "@/lib/i18n-admin";
 import { useLang } from "./Lang";
 import { locale } from "@/lib/i18n";
-import { fmtDate, salonDays, tzParts } from "@/lib/slots";
+import { fmtDate, fmtDay, fmtTime, salonDays, tzParts } from "@/lib/slots";
+import { bookingsByDay, closedDaysWithBookings, type DayBooking } from "@/lib/closedDays";
 import { WINDOW_CHOICES, cleanOpenDays, isoDay, windowDays } from "@/lib/bookingWindow";
 import type { WeekHours } from "@/lib/types";
 
@@ -16,12 +17,14 @@ const readCfg = (d: Record<string, unknown>): Cfg => ({ booking_window_days: win
 const CHOICE_LABEL: Record<number, string> = { 14: "2 weeks", 30: "1 month", 60: "2 months", 90: "3 months", 180: "6 months", 365: "1 year" };
 
 // Admin > Online booking. Phone first: big tap targets, every change saves by itself.
-export function BookingAdmin() {
+export function BookingAdmin({ onOpenBookings }: { onOpenBookings: () => void }) {
   const a = useA();
   const lang = useLang(); const loc = locale(lang);
   const c = sb()!;
   const [cfg, setCfg] = useState<Cfg | null>(null);
   const [hours, setHours] = useState<WeekHours | null>(null);
+  const [bookings, setBookings] = useState<DayBooking[] | null>(null); // null: not known, so never shown as "none"
+  const [team, setTeam] = useState<Record<string, string>>({});
   const [loadErr, setLoadErr] = useState(false);
   const [state, setState] = useState<"" | "saving" | "saved" | "error">("");
   // Each tap is kept as a change ("open 24 Dec"), not as a copy of the whole tab, and applied to the
@@ -38,6 +41,9 @@ export function BookingAdmin() {
       setHours((d.hours as WeekHours) ?? null);
       setCfg(readCfg(d));
     });
+    c.from("site_bookings").select("id,starts_at,customer_name,customer_phone,service_names,staff_id").eq("status", "confirmed").eq("kind", "booking")
+      .gte("starts_at", new Date().toISOString()).order("starts_at").limit(1000).then(({ data, error }) => setBookings(error || !data ? null : data as DayBooking[]));
+    c.from("site_staff_public").select("id,name").then(({ data }) => setTeam(Object.fromEntries((data ?? []).map((s) => [s.id as string, s.name as string]))));
   }, [c]);
   useEffect(() => { load(); }, [load]);
 
@@ -98,11 +104,19 @@ export function BookingAdmin() {
   const workDays = days.filter(salonOpen);
   const openCount = workDays.filter((d) => cfg.open_days.includes(isoDay(d))).length;
   const weekdays = Array.from({ length: 7 }, (_, i) => fmtDate(new Date(Date.UTC(2024, 0, 1 + i, 12)), { weekday: "narrow" }, loc));
+  const byDay = bookingsByDay(bookings ?? []);
+  const closed = closedDaysWithBookings(bookings ?? [], cfg, hours);
+  const kept = (n: number) => n === 1 ? a("1 booking is already made and stays as it is. Clients just can't book more online.") : a("{0} bookings are already made and stay as they are. Clients just can't book more online.", n);
   const setAll = (open: boolean) => {
-    if (!window.confirm(open ? a("Open all {0} days for online booking?", workDays.length) : a("Close all {0} open days?", openCount))) return;
+    const affected = open ? 0 : workDays.reduce((n, d) => n + (cfg.open_days.includes(isoDay(d)) ? byDay.get(isoDay(d))?.length ?? 0 : 0), 0);
+    if (!window.confirm(open ? a("Open all {0} days for online booking?", workDays.length) : [a("Close all {0} open days?", openCount), affected ? kept(affected) : ""].filter(Boolean).join("\n\n"))) return;
     change((now) => ({ open_days: open ? cleanOpenDays([...now.open_days, ...workDays.map(isoDay)]) : [] }));
   };
-  const setDay = (key: string, open: boolean) => change((now) => ({ open_days: cleanOpenDays(open ? [...now.open_days, key] : now.open_days.filter((d) => d !== key)) }));
+  const setDay = (key: string, open: boolean) => {
+    const n = open ? 0 : byDay.get(key)?.length ?? 0;
+    if (n && !window.confirm(`${a("Close this day for online booking?")}\n\n${kept(n)}`)) return;
+    change((now) => ({ open_days: cleanOpenDays(open ? [...now.open_days, key] : now.open_days.filter((d) => d !== key)) }));
+  };
 
   return (
     <div className="grid max-w-xl gap-6">
@@ -112,6 +126,21 @@ export function BookingAdmin() {
         {state === "saving" ? a("Saving…") : state === "saved" ? a("Saved. The booking page updates within a minute.") : state === "error" ? a("Not saved yet. Check the internet.") : ""}
         {state === "error" && <button type="button" onClick={() => void flush()} className="min-h-11 shrink-0 rounded-full border border-current px-4">{a("Try again")}</button>}
       </div>
+
+      {closed.length > 0 && <section className="grid gap-3 rounded-2xl border border-accent/50 bg-soft/50 p-4">
+        <h2 className="font-medium">{a("Closed days that have bookings")}</h2>
+        <p className="text-sm text-muted">{a("These bookings are still valid. If the salon will not work that day, call the clients to move or cancel them.")}</p>
+        {closed.map(([day, list]) => <div key={day}>
+          <h3 className="text-sm font-medium">{fmtDay(new Date(list[0].starts_at), loc)}</h3>
+          <ul className="mt-1 grid gap-1 text-sm">
+            {list.map((b) => <li key={b.id} className="flex flex-wrap items-center gap-x-3">
+              <span className="tabular-nums">{fmtTime(new Date(b.starts_at))}</span><span>{b.customer_name}{team[b.staff_id] ? `, ${a("with")} ${team[b.staff_id]}` : ""}</span>
+              {/\d/.test(b.customer_phone) && <a href={`tel:${b.customer_phone}`} className="inline-flex min-h-11 items-center text-accent underline underline-offset-4">{b.customer_phone}</a>}
+            </li>)}
+          </ul>
+        </div>)}
+        <button type="button" onClick={onOpenBookings} className="btn-ghost min-h-11 justify-self-start">{a("Open all bookings")}</button>
+      </section>}
 
       <section className="grid gap-3">
         <h2 className="font-medium">{a("How far ahead clients can book")}</h2>
@@ -129,9 +158,9 @@ export function BookingAdmin() {
         <button type="button" role="switch" aria-checked={cfg.fully_booked} onClick={() => { const on = !cfg.fully_booked; if (on || window.confirm(a("Let clients book any free time on every day?"))) change(() => ({ fully_booked: on })); }}
           className="flex min-h-12 items-center justify-between gap-4 text-left">
           <span>
-            <span className="block font-medium">{a("Show as fully booked")}</span>
+            <span className="block font-medium">{a("Clients book only on the days you open")}</span>
             <span className="mt-1 block text-sm text-muted">{cfg.fully_booked
-              ? a("Every online time shows as taken. Only the days you open below can be booked.")
+              ? a("On: only the days marked open in the calendar can be booked online. The rest show as full.")
               : a("Off: clients can book any free time your team works.")}</span>
           </span>
           <span aria-hidden="true" className={`relative h-7 w-12 shrink-0 rounded-full transition ${cfg.fully_booked ? "bg-accent" : "bg-line"}`}>
@@ -147,7 +176,7 @@ export function BookingAdmin() {
               <button type="button" disabled={!openCount} onClick={() => setAll(false)} className="btn-ghost min-h-11 px-3 text-sm disabled:opacity-40">{a("Close all")}</button>
             </span>
           </div>
-          <p className="text-sm text-muted">{a("Tap a day to open it for online booking. Tap again to close it.")}</p>
+          <p className="text-sm text-muted">{a("Tap a day to open or close it for online booking. The small number is how many bookings it has. Closing a day never deletes them.")}</p>
           <div className="flex flex-wrap gap-4 text-xs text-muted">
             <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-accent" />{a("Open for booking")}</span>
             <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded border border-line bg-surface" />{a("Fully booked")}</span>
@@ -163,11 +192,12 @@ export function BookingAdmin() {
                   const key = isoDay(d); const n = tzParts(d).d;
                   if (!salonOpen(d)) return <div key={key} aria-label={`${fmtDate(d, { weekday: "long", day: "numeric", month: "long" }, loc)}: ${a("Salon closed")}`} className="grid aspect-square place-items-center rounded-lg bg-line/30 text-sm text-muted/60">{n}</div>;
                   const open = cfg.open_days.includes(key);
+                  const booked = byDay.get(key)?.length ?? 0;
                   return (
                     <button key={key} type="button" aria-pressed={open} onClick={() => setDay(key, !open)}
-                      aria-label={`${fmtDate(d, { weekday: "long", day: "numeric", month: "long" }, loc)}: ${open ? a("Open for booking") : a("Fully booked")}`}
-                      className={`grid aspect-square min-h-11 place-items-center rounded-lg border text-sm tabular-nums transition ${open ? "border-accent bg-accent font-medium text-accent-ink" : "border-line bg-surface text-ink"}`}>
-                      {n}
+                      aria-label={`${fmtDate(d, { weekday: "long", day: "numeric", month: "long" }, loc)}: ${open ? a("Open for booking") : a("Fully booked")}${booked ? `, ${a("{0} bookings", booked)}` : ""}`}
+                      className={`relative grid aspect-square min-h-11 place-items-center rounded-lg border text-sm tabular-nums transition ${open ? "border-accent bg-accent font-medium text-accent-ink" : "border-line bg-surface text-ink"}`}>
+                      {n}{booked > 0 && <span aria-hidden="true" className="absolute bottom-0.5 right-1 text-[10px] leading-none opacity-80">{booked}</span>}
                     </button>
                   );
                 })}
@@ -176,7 +206,7 @@ export function BookingAdmin() {
           ))}
         </>}
       </section>
-      <p className="text-sm text-muted">{a("The team can still add bookings on any day from Today and the desk. This only changes what clients see online.")}</p>
+      <p className="text-sm text-muted">{a("You can still add bookings yourselves on any day, open or closed, from Today's schedule, within the technician's hours. This only changes what clients see online.")}</p>
     </div>
   );
 }

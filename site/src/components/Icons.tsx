@@ -14,6 +14,10 @@ export const ArrowUpRightIcon = ({ className, size }: P) => (<svg {...base(size)
 export const CameraIcon = ({ className, size }: P) => (
   <svg {...base(size)} className={className}><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2l1.4-2h6.2L16.5 7h2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5Z" /><circle cx="12" cy="13" r="3.4" /></svg>
 );
+export const PhotosIcon = ({ className, size }: P) => (
+  <svg {...base(size)} className={className}><rect x="3.5" y="4.5" width="17" height="15" rx="2" /><circle cx="8.6" cy="9.4" r="1.6" /><path d="m4 17 4.6-4.4 3.2 3 3.9-4.1 4.5 4.6" /></svg>
+);
+export const TrashIcon = ({ className, size }: P) => (<svg {...base(size)} className={className}><path d="M4.5 7h15M9.5 7V4.8h5V7M6.5 7l.8 12.2h9.4L17.5 7M10.2 10.5v5.5M13.8 10.5v5.5" /></svg>);
 export const HandIcon = ({ className, size }: P) => (
   <svg {...base(size)} className={className}><path d="M8 13V6.5a1.5 1.5 0 0 1 3 0V12m0-6.5V4.5a1.5 1.5 0 0 1 3 0V12m0-6a1.5 1.5 0 0 1 3 0v6m0-3.5a1.5 1.5 0 0 1 3 0V14a7 7 0 0 1-7 7h-.6a6 6 0 0 1-4.6-2.2L5 15.4a1.5 1.5 0 0 1 2.3-1.9L8 14.4" /></svg>
 );
