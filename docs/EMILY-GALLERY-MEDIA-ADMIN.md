@@ -12,7 +12,7 @@ Publication uses the existing admin-only `site_settings` policy and compare-and-
 
 ## Optional claim/review migration
 
-`supabase/migrations/20261204030000_site_gallery_claims.sql` is separate. Until it is applied to an authorized project, **My work** directs staff to ask Emily; admins can still assign directly above. Once applied, a listed active staff member can request credit for a published, unassigned item using their own verified salon identity. The claim stays private to that staff member and salon admins. An admin can inspect the original and approve or decline; only approval changes public attribution. Other pending claims for the same item are declined automatically when a competing one is approved. A removed item or a conflicting credited item cannot be approved. A claim cannot edit homepage placements, publishing settings, or other staff profiles.
+`supabase/migrations/20261204030000_site_gallery_claims.sql` is separate. It was never applied, and the claim and review screens were removed from the admin on 28 December 2026; admins assign work directly above. As designed, a listed active staff member can request credit for a published, unassigned item using their own verified salon identity. The claim stays private to that staff member and salon admins. An admin can inspect the original and approve or decline; only approval changes public attribution. Other pending claims for the same item are declined automatically when a competing one is approved. A removed item or a conflicting credited item cannot be approved. A claim cannot edit homepage placements, publishing settings, or other staff profiles.
 
 ## Verification
 

@@ -28,7 +28,6 @@ import { HairGridAdmin } from "./HairGridAdmin";
 import { GalleryLayoutAdmin } from "./GalleryLayoutAdmin";
 import { HomeGalleryAdmin, type HomeGalleryBases } from "./HomeGalleryAdmin";
 import { GalleryMediaAdmin } from "./GalleryMediaAdmin";
-import { GalleryClaims } from "./GalleryClaims";
 import type { GalleryLayout } from "@/lib/types";
 import { ArrowUpRightIcon, CloseIcon } from "./Icons";
 import { ClubSettingsAdmin, DealsAdmin, MembersAdmin } from "./ClubAdmin";
@@ -154,7 +153,7 @@ function Portal({ session, services, homeGalleries, legacyNailLayout }: { sessio
 
   // The team shares one admin login, so an admin account has no page, bookings or work of its own:
   // each technician's page and hours are edited under Team. Personal logins keep their own tabs.
-  const personal = [["profile", "My profile"], ["bookings", "My bookings"], ["work", lang === "el" ? "Η δουλειά μου" : "My work"]];
+  const personal = [["profile", "My profile"], ["bookings", "My bookings"]];
   const tabs = (me.is_admin ? [["all", "All bookings"], ["online", "Online booking"], ["team", "Team"], ["services", "Services"], ["salon", "Salon info"], ["gallery", "Gallery styles"], ["themes", "Themes and effects"], ["traffic", "Traffic"], ["members", "Members"], ["deals", "Deals"], ["club", "Club"], ["orders", "Shop orders"], ["products", "Products"], ["whatsapp", "WhatsApp"]] : personal).map(([k, l]) => [k, a(l)]);
   return (
     <Shell wide>
@@ -176,7 +175,6 @@ function Portal({ session, services, homeGalleries, legacyNailLayout }: { sessio
           return error?.message;
         }} />}
         {!me.is_admin && tab === "bookings" && <Bookings key={session.user.id+":own"} filter={me.id} />}
-        {!me.is_admin && tab === "work" && <GalleryClaims admin={false} />}
         {me.is_admin && tab === "all" && <><a href="/staff/today#client-search" className="btn-primary mb-6">{lang==="el"?"Αναζήτηση πελάτη":"Find client"}</a><Bookings key={session.user.id+":all"}/></>}
         {me.is_admin && tab === "online" && <BookingAdmin onOpenBookings={() => setTab("all")} />}
         {me.is_admin && tab === "traffic" && <TrafficAdmin />}
@@ -190,7 +188,6 @@ function Portal({ session, services, homeGalleries, legacyNailLayout }: { sessio
         {me.is_admin && tab === "salon" && <SalonAdmin />}
         {me.is_admin && tab === "gallery" && <div className="grid max-w-3xl gap-5">
           <GalleryMediaAdmin uid={session.user.id} />
-          <GalleryClaims admin />
           <HomeGalleryAdmin uid={session.user.id} bases={homeGalleries} legacyNailLayout={legacyNailLayout} />
           <GalleryLayoutAdmin />
         </div>}
