@@ -3,7 +3,7 @@ import { freeDays, type AvailDay } from "./availability";
 import { isoDay } from "./bookingWindow";
 import type { Service, SalonSettings, Staff } from "./types";
 import { getBusy } from "./data";
-export type DateAvailabilityQuery={settings:SalonSettings;services:Service[];staff:Staff[];ids:string[];artist:string|null;days:Date[];move?:{id:string;token:string}};
+export type DateAvailabilityQuery={settings:SalonSettings;services:Service[];staff:Staff[];ids:string[];artist:string|null;days:Date[];priority?:boolean;move?:{id:string;token:string}};
 type Read=(params:Record<string,unknown>)=>Promise<unknown[]|null>;
 export async function readDateStarts(q:DateAvailabilityQuery,read:Read):Promise<AvailDay[]|null>{
  const result:AvailDay[]=[];
@@ -35,7 +35,8 @@ export async function getDateStarts(q:DateAvailabilityQuery):Promise<AvailDay[]|
   return busy?freeDays({settings:q.settings,services:q.services,staff:q.staff,busy,serviceIds:q.ids,staffId:q.artist}):null;
  }
  return readDateStarts(q,async params=>{
-  const v2=await c.rpc("site_date_available_starts_v2",params);
+  let v2=await c.rpc(q.priority&&q.artist&&!q.move?"site_priority_date_available_starts_v2":"site_date_available_starts_v2",params);
+  if(v2.error?.code==="PGRST202"&&q.priority)v2=await c.rpc("site_date_available_starts_v2",params);
   // Additive rollout/rollback only: an absent v2 must not break v1 booking availability.
   const {data,error}=v2.error?.code==="PGRST202"?await c.rpc("site_date_available_starts",params):v2;
   return error?null:data as unknown[]|null;

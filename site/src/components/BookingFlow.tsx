@@ -25,6 +25,7 @@ import { hairBookingNote, nailBookingNote } from "@/lib/tryOnBooking";
 import { fromIsoDay, isoDay, windowDays } from "@/lib/bookingWindow";
 import { detailsFromHash, validDay } from "@/lib/availability";
 
+import {usePriorityState,explicitChoice,consentLabel,preferenceLabel} from "@/lib/priority";
 import { deviceDateStarts as getDateStarts } from "@/lib/deviceDateStarts";
 import type { AvailDay } from "@/lib/availability";
 
@@ -146,6 +147,9 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
   const chosen = useMemo(() => services.filter((s) => picked.includes(s.id)), [services, picked]);
   const price = chosen.reduce((a, s) => a + s.price, 0);
   const eligible = useMemo(() => staff.filter((s) => canDo(s, picked)), [staff, picked]);
+  const priorityState=usePriorityState(),priorityEnabled=priorityState===true,[flexConsent,setFlexConsent]=useState(false);
+  useEffect(()=>setFlexConsent(false),[staffId,priorityEnabled,teamDevice]);
+  const consentNeeded=priorityEnabled&&!rid&&staffId==="any";
   const person = staff.find((s) => s.id === staffId);
   const deal = club && slot && !moving ? dealFor(deals, !!me, slot.start, chosen) : null;
   // Short hints for picks that are usually a mistake. They never block; the salon sees the same flags on the booking.
@@ -162,14 +166,14 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
   const days = useMemo(() => salonDays(windowDays(settings)), [settings]);
 
   const serviceKey=JSON.stringify(picked);
-  const key=JSON.stringify([serviceKey,staffId,rid,rtoken,busyRetry,days.length,days[0]?.getTime()]);
+  const key=JSON.stringify([serviceKey,staffId,priorityState,rid,rtoken,busyRetry,days.length,days[0]?.getTime()]);
   const rows=calendar?.key===key?calendar.rows:undefined;
   const busy=rows!==undefined && rows!==null;
   const busyErr=rows===null;
   useEffect(()=>{
-    if(step!==2 || (rid&&!moving))return;
+    if(step!==2 || (rid&&!moving) || (priorityState===null&&staffId!=="any"&&!rid))return;
     let active=true;
-    getDateStarts({settings,services,staff,ids:JSON.parse(serviceKey),artist:staffId==="any"?null:staffId,days,move:rid?{id:rid,token:rtoken}:undefined})
+    getDateStarts({settings,services,staff,ids:JSON.parse(serviceKey),artist:staffId==="any"?null:staffId,priority:priorityEnabled&&!rid,days,move:rid?{id:rid,token:rtoken}:undefined})
       .then(rows=>{if(active)setCalendar({key,rows})}).catch(()=>{if(active)setCalendar({key,rows:null})});
     return ()=>{active=false};
   },[step,rid,rtoken,moving,days,serviceKey,staffId,key,settings,services,staff]);
@@ -258,7 +262,7 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!slot) return;
+    if (!slot || (consentNeeded && !flexConsent)) return;
     if (isTeamDevice() && !teamDevice) { forgetBookingDetails();setTeamDevice(true);setForm({name:"",phone:"",email:"",notes:""});setFromLink(false);return; }
     setResult(null);
     // Clients give first name and surname. The salon's own devices may enter what they have.
@@ -272,7 +276,7 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
     }
     const r = await createBooking({
       service_ids: picked,
-      staff_id: staffId === "any" ? (slot.staffIds.length === 1 ? slot.staffIds[0] : "any") : staffId,
+      staff_id:staffId, choice:explicitChoice(priorityEnabled,staffId,flexConsent),
       starts_at: slot.start.toISOString(), ...form,
     });
     setSending(false);
@@ -452,6 +456,7 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
             {club && !teamDevice && (me ? <p className="mt-3 text-sm text-accent">{ct.bookAs(me.name.split(" ")[0])}</p>
               : <p className="mt-3 text-sm text-muted">{ct.bookHint} <Link href="/account" className="text-accent underline">{ct.signIn}</Link></p>)}
             <form id="details" autoComplete={teamDevice ? "off" : undefined} onSubmit={submit} className="mt-6 grid max-w-lg gap-4">
+              {consentNeeded&&<label className="flex items-start gap-2"><input type="checkbox" required checked={flexConsent} onChange={e=>setFlexConsent(e.target.checked)}/>{consentLabel(lang==="el",teamDevice)}</label>}
               <Field label={b.name}><input required name={fieldName("name",1)} autoComplete={teamDevice ? "off" : "name"} placeholder={b.name} className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
               <Field label={b.mobile}><input required name={fieldName("phone",2)} type="tel" autoComplete={teamDevice ? "off" : "tel"} inputMode="tel" placeholder={b.mobile} pattern="[+0-9 \(\)\-]{10,20}" title={t.errors.bad_phone} className="input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></Field>
               <Field label={b.email}><input name={fieldName("email",3)} type="email" required={needCode} autoComplete={teamDevice ? "off" : "email"} placeholder={needCode ? b.email.replace(/ \(.*\)$/, "") : b.email} className="input" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></Field>
@@ -561,14 +566,15 @@ function Confirmed({ r, services, settings, moved, joinHint }: { r: Extract<Book
   const title = b.calTitle(services.map((s) => pick(lang, s.name, s.name_en)).join(" + "), settings.name);
   const manage = r.token ? `/book/manage?id=${r.id}&token=${r.token}` : null;
 
-  const desc = b.calDesc(r.staff_name, settings.phone);
+  const receiptStaff=preferenceLabel(r.assignment_flexible,r.staff_name,lang==="el");
+  const desc = b.calDesc(receiptStaff, settings.phone);
   const ics = `/api/ics?${new URLSearchParams({ title, start: start.toISOString(), end: end.toISOString(), loc: settings.address, desc })}`;
   const gcal = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${[start, end].map((d) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "")).join("/")}&location=${encodeURIComponent(settings.address)}&details=${encodeURIComponent(desc)}`;
   return (
     <div className="container-x max-w-2xl py-16 text-center">
       <div className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-accent text-accent-ink"><CheckIcon size={34} /></div>
       <h1 className="title mt-6 text-3xl">{moved ? b.moved : b.booked}</h1>
-      <p className="mt-3 text-lg text-muted">{b.bookedSub(fmtDay(start, loc), fmtTime(start), r.staff_name)}</p>
+      <p className="mt-3 text-lg text-muted">{r.assignment_flexible?(lang==="el"?`${fmtDay(start,loc)} στις ${fmtTime(start)} · ${receiptStaff}`:`${fmtDay(start,loc)} at ${fmtTime(start)} · ${receiptStaff}`):b.bookedSub(fmtDay(start, loc), fmtTime(start), receiptStaff)}</p>
       {r.demo && <p className="mx-auto mt-4 max-w-md rounded-xl bg-soft p-3 text-sm">{b.demo}</p>}
       <div className="card mx-auto mt-8 max-w-md p-6 text-left text-sm">
         {services.map((s) => <div key={s.id} className="flex justify-between py-1"><span>{pick(lang, s.name, s.name_en)}</span><span className="text-muted">€{s.price}</span></div>)}

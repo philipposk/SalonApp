@@ -1,5 +1,6 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
+import {AssignmentNotices} from "./AssignmentNotices";
 import EditBooking from "./EditBooking";
 import { TrafficAdmin } from "./TrafficAdmin";
 import { markTeamDevice } from "@/lib/track";
@@ -165,6 +166,7 @@ function Portal({ session, services, homeGalleries, legacyNailLayout }: { sessio
           <button onClick={() => c.auth.signOut({ scope: "local" })} className="btn-ghost">{a("Sign out")}</button>
         </div>
       </div>
+      {tab!=="bookings"&&tab!=="all"&&<AssignmentNotices/>}
       <TabBar tabs={tabs} tab={tab} onPick={setTab} />
       <div className="mt-8">
         {tab === "profile" && <ProfileEditor staff={me} services={services} uid={session.user.id} onSave={async (patch) => {
@@ -364,11 +366,12 @@ function Bookings({ filter }: { filter?: string }) {
   // New clients from the website: the salon calls once, then clears the mark.
   async function calledOk(r: BookingRow) { await c.from("site_bookings").update({ flags: (r.flags ?? []).filter((f) => f !== "new_client") }).eq("id", r.id).then(({ error }) => setErr(error ? a("Couldn't save. Please try again.") : "")); load(); }
   if (!rows) return err ? <div><p className="text-muted">{err}</p><button onClick={() => { setErr(""); load(); }} className="btn-ghost mt-3">{a("Try again")}</button></div> : <Loading />;
-  if (!rows.length) return <p className="text-muted">{a("No upcoming bookings.")}</p>;
+  if (!rows.length) return <><AssignmentNotices onChange={()=>void load()}/><p className="text-muted">{a("No upcoming bookings.")}</p></>;
   const visibleRows=followFilter==="all"?rows:followup.data?rows.filter(r=>matchesFollowup(followup.data?.[r.id],followFilter)):[];
   const byDay = visibleRows.reduce<Record<string, BookingRow[]>>((m, r) => { const k = dayKey(new Date(r.starts_at)); (m[k] ||= []).push(r); return m; }, {});
   return (
     <div className="grid gap-8">
+      <AssignmentNotices onChange={()=>void load()}/>
       {!filter&&editing&&<EditBooking id={editing} onClose={()=>setEditing(null)} onSaved={()=>{setEditing(null);void load();}}/>}
       {err && <p role="alert" className="fixed inset-x-4 bottom-4 z-50 mx-auto max-w-md rounded-xl bg-accent p-4 text-center text-sm text-accent-ink shadow-lg">{err}</p>}
       <FollowupFilters value={followFilter} onChange={setFollowFilter}/>

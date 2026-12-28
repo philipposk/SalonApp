@@ -12,6 +12,8 @@ import { Avatar } from "./Avatar";
 import { BookingNoteIcon } from "./BookingNote";
 import { BookingFollowupDetail } from "./BookingFollowups";
 import { useLang } from "./Lang";
+import {usePriorityEnabled,useNamedPriorityStarts,mergeNamedPriorityStarts,explicitChoice,consentLabel,type AppointmentChoice} from "@/lib/priority";
+import {AssignmentNotices} from "./AssignmentNotices";
 import EditBooking from "./EditBooking";
 import ClientLookup, {type SelectedClient} from "./ClientLookup";
 import {AdminWaitlist,type WaitlistDraft} from "./AdminWaitlist";
@@ -314,7 +316,7 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
     say(a("{0}: checked", r.customer_name)); load();
   }
 
-  async function book(b: { serviceIds: string[]; staffId: string | null; start: Date; name: string; phone: string; notes: string }): Promise<string | undefined> {
+  async function book(b: { serviceIds: string[]; staffId: string | null; start: Date; name: string; phone: string; notes: string;choice?:AppointmentChoice }): Promise<string | undefined> {
     const chosen = services.filter((s) => b.serviceIds.includes(s.id));
     const dur = chosen.reduce((a, s) => a + s.duration, 0);
     const c = sb();
@@ -328,10 +330,11 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
       demoStore.current.set(dayId, [...list, { id: `demo-new-${st}-${who}`, staff_id: who, starts_at: b.start.toISOString(), ends_at: new Date(en).toISOString(), customer_name: b.name, customer_phone: b.phone || "-", notes: b.notes || null, status: "confirmed", service_names: chosen.map((s) => s.name).join(" + "), price: chosen.reduce((a, s) => a + s.price, 0), flags: [] }]);
     } else {
       // The same booking function the website uses, so the double-booking and opening-hours rules are the same.
-      const { data, error } = await c.rpc("site_book", { p_service_ids: b.serviceIds, p_staff_id: b.staffId, p_starts_at: b.start.toISOString(), p_name: b.name, p_phone: b.phone || "-", p_email: "", p_notes: b.notes });
+      const choice=b.choice??"fixed";
+      const { data, error } = await c.rpc(choice==="fixed"?"site_book":"site_book_priority", { ...(choice==="fixed"?{}:{p_choice:choice}), p_service_ids: b.serviceIds, p_staff_id: b.staffId, p_starts_at: b.start.toISOString(), p_name: b.name, p_phone: b.phone || "-", p_email: "", p_notes: b.notes });
       if (error) {
         const m = error.message;
-        return m.includes("slot_taken") ? a("That time was just taken. Pick another time.") : m.includes("outside_hours") ? a("That is outside working hours. Pick another time.") : m.includes("past") ? a("That time has already passed. Pick a later time.") : a("The booking didn't save. Check the internet and try again.");
+        return (m.includes("slot_taken")||m.includes("priority_disabled")||m.includes("preference_changed")) ? a("That time was just taken. Pick another time.") : m.includes("outside_hours") ? a("That is outside working hours. Pick another time.") : m.includes("past") ? a("That time has already passed. Pick a later time.") : a("The booking didn't save. Check the internet and try again.");
       }
       const row = Array.isArray(data) ? data[0] : data;
       who = row?.staff_id ?? who;
@@ -448,6 +451,7 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
       )}
 
       {me?.is_admin && <div className="shrink-0 border-b border-line bg-surface px-2 py-1 flex flex-wrap gap-1"><button className="btn-ghost min-h-11 flex-1 md:flex-none" onClick={()=>setLookup(true)}>{lang==="el"?"Αναζήτηση πελάτη":"Find client"}</button><button className="btn-ghost min-h-11 flex-1 md:flex-none" onClick={()=>setWaitlist({})}>{lang==="el"?"Αιτήματα σε αναμονή":"Pending requests"}</button></div>}
+      {!demo&&me&&<AssignmentNotices onChange={()=>void load(true)}/>}
       {demo && <Bar>{a("Demo: these are sample bookings. Nothing you tap here is saved.")}</Bar>}
       {offline && <Bar strong>{a("No connection. Showing what was loaded last; it updates by itself when the internet is back.")}</Bar>}
       {!demo && me && !me.is_admin && <Bar>{a("Signed in as {0}: you see your own clients. Other people's times show as “Booked”. Sign in as an admin on this tablet to see everyone.", me.name)}</Bar>}
@@ -842,7 +846,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 function NewBooking({ draft, day, today, isToday, now, services, staff, settings, busy, onPickDay, onClose, onBook, onWait }: {
   draft: Draft; day: Ymd; today: Ymd; isToday: boolean; now: Date; services: Service[]; staff: Staff[]; settings: SalonSettings; busy: Busy[];
   onPickDay: (k: Ymd) => void; onClose: () => void;
-  onBook: (b: { serviceIds: string[]; staffId: string | null; start: Date; name: string; phone: string; notes: string }) => Promise<string | undefined>;
+  onBook: (b: { serviceIds: string[]; staffId: string | null; start: Date; name: string; phone: string; notes: string;choice?:AppointmentChoice }) => Promise<string | undefined>;
   onWait?: (draft:WaitlistDraft)=>void;
 }) {
   const a = useA();
@@ -858,11 +862,14 @@ function NewBooking({ draft, day, today, isToday, now, services, staff, settings
   const chosen = services.filter((s) => picked.includes(s.id));
   const duration = chosen.reduce((a, s) => a + s.duration, 0);
   const able = staff.filter((s) => canDo(s, picked));
+  const priorityEnabled=usePriorityEnabled(),[flexConsent,setFlexConsent]=useState(false);
   const who = staffId !== "any" && able.some((s) => s.id === staffId) ? staffId : "any";
+  const priorityStarts=useNamedPriorityStarts(priorityEnabled,who,picked,`${day.y}-${String(day.m).padStart(2,"0")}-${String(day.d).padStart(2,"0")}`,1,Math.floor(now.getTime()/60000));
+  useEffect(()=>setFlexConsent(false),[who,priorityEnabled]);
   // The website asks for 30 minutes' notice; at the desk a client can sit down straight away.
-  const slots = useMemo(() => slotsForDay({ day: noon(day), duration, step: settings.slot_step_minutes, salonHours: settings.hours, staff: who === "any" ? able : able.filter((s) => s.id === who), busy, now: new Date(now.getTime() - 30 * 60000) }),
+  const slots = useMemo(() => mergeNamedPriorityStarts(slotsForDay({ day: noon(day), duration, step: settings.slot_step_minutes, salonHours: settings.hours, staff: who === "any" ? able : able.filter((s) => s.id === who), busy, now: new Date(now.getTime() - 30 * 60000) }),priorityStarts,who,d=>d>=now),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [keyOf(day), duration, who, picked.join(), busy, settings, staff, Math.floor(now.getTime() / 60000)]);
+    [keyOf(day), duration, who, picked.join(), busy, settings, staff,priorityStarts, Math.floor(now.getTime() / 60000)]);
   const slot = slots.find((s) => minOf(s.start) === min) ?? null;
   const cats = Array.from(new Set(services.map((s) => s.category)));
   const past = noon(day).getTime() < noon(today).getTime();
@@ -870,7 +877,7 @@ function NewBooking({ draft, day, today, isToday, now, services, staff, settings
   async function submit() {
     if (!slot || !name.trim()) return;
     setSending(true); setErr("");
-    const e = await onBook({ serviceIds: picked, staffId: who === "any" ? null : who, start: slot.start, name: name.trim(), phone: phone.trim(), notes: notes.trim() });
+    const e = await onBook({ serviceIds: picked, staffId: who === "any" ? null : who, choice:explicitChoice(priorityEnabled,who,flexConsent), start: slot.start, name: name.trim(), phone: phone.trim(), notes: notes.trim() });
     setSending(false); if (e) setErr(e);
   }
   const waitLang=useLang();
@@ -916,6 +923,7 @@ function NewBooking({ draft, day, today, isToday, now, services, staff, settings
             {able.map((s) => <button key={s.id} aria-pressed={who === s.id} onClick={() => setStaffId(s.id)} className={pill(who === s.id)}>{s.name}</button>)}
           </div>
 
+          {priorityEnabled&&who==="any"&&<label className="mb-4 flex items-start gap-2"><input type="checkbox" checked={flexConsent} onChange={e=>setFlexConsent(e.target.checked)}/>{consentLabel(waitLang==="el",true)}</label>}
           <div className={h2}><span className={num}>3</span> {a("What time?")} <span className="normal-case tracking-normal">{fmtDay(noon(day), loc)}{duration ? a(", takes {0} min", duration) : ""}</span></div>
           <div className="mb-6">
             {!picked.length ? <p className="text-lg text-muted">{min != null ? a("Pick a service first, then {0} is chosen for you if it fits.", clock(min)) : a("Pick a service first.")}</p>
