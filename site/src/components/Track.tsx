@@ -1,6 +1,7 @@
 "use client";
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
+import { errorKind } from "@/lib/errorKind";
 import { track } from "@/lib/track";
 
 import { Analytics } from "@vercel/analytics/next";
@@ -24,9 +25,9 @@ export function Track() {
   useEffect(() => { track("view", "", path); }, [path]);
   useEffect(() => {
     let sent = 0;
-    const report = (msg: string) => { if (sent++ < 3 && msg && !/ResizeObserver|Script error/.test(msg)) track("error"); };
-    const onErr = (e: ErrorEvent) => report(e.message);
-    const onRej = (e: PromiseRejectionEvent) => report(`unhandled: ${e.reason instanceof Error ? e.reason.message : String(e.reason)}`);
+    const report = (error: unknown, file?: string) => { const kind = errorKind(error, { file, origin: location.origin }); if (kind && sent++ < 3) track("error", kind); };
+    const onErr = (e: ErrorEvent) => report(e.error ?? e.message, e.filename);
+    const onRej = (e: PromiseRejectionEvent) => report(e.reason);
     window.addEventListener("error", onErr); window.addEventListener("unhandledrejection", onRej);
     return () => { window.removeEventListener("error", onErr); window.removeEventListener("unhandledrejection", onRej); };
   }, []);

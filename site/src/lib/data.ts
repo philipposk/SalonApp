@@ -51,13 +51,8 @@ export async function getStaff(): Promise<Staff[]> {
 }
 
 export async function getStaffBySlug(slug: string) {
-  const listed = (await getStaff()).find((s) => s.slug === slug);
-  if (listed) return listed;
-  // Active staff hidden from the team list (like the owner) still have a page by link.
-  const c = sb();
-  if (!c) return null;
-  const { data } = await c.rpc("site_staff_profile", { p_slug: slug });
-  return ((data as Staff[] | null)?.[0]) ?? null;
+  // Only people shown on the website have a page. The shared admin login is not a person.
+  return (await getStaff()).find((s) => s.slug === slug) ?? null;
 }
 
 export async function getProducts(): Promise<Product[]> {

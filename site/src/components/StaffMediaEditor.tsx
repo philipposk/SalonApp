@@ -8,6 +8,7 @@ import { sb } from "@/lib/supabase";
 import type { Staff } from "@/lib/types";
 import { Avatar } from "./Avatar";
 import { loadImage } from "./PhotoPicker";
+import { CameraIcon, PhotosIcon, TrashIcon } from "./Icons";
 
 type Media = Pick<Staff, "photo_url" | "gallery">;
 type Pending = { jpeg: Blob; preview: string; savedUrl?: string };
@@ -133,22 +134,22 @@ export function StaffPortraitFields({ editor, name, saving }: { editor: Editor; 
   const a = useA();
   const greek = useLang() === "el";
   const disabled = editor.processing || saving;
-  const camera = greek ? "Βγάλε φωτογραφία" : "Take a photo";
-  const library = greek ? "Φωτοθήκη" : "Photo Library";
-  const pickerClass = `btn-ghost min-h-11 cursor-pointer focus-within:ring-2 focus-within:ring-accent ${disabled ? "opacity-50" : ""}`;
+  const camera = greek ? "Λήψη φωτογραφίας" : "Take photo";
+  const library = greek ? "Επιλογή φωτογραφίας" : "Choose photo";
+  const pickerClass = `btn-ghost min-h-11 cursor-pointer gap-2 focus-within:ring-2 focus-within:ring-accent ${disabled ? "opacity-50" : ""}`;
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2 sm:gap-4">
         <Avatar name={name} src={editor.portrait} size={80} />
         <label className={pickerClass}>
-          {camera}
+          <CameraIcon size={20} />{camera}
           <input aria-label={camera} type="file" accept="image/*" capture="user" className="sr-only" disabled={disabled} onChange={(event) => void editor.pick(event, "portrait")} />
         </label>
         <label className={pickerClass}>
-          {library}
+          <PhotosIcon size={20} />{library}
           <input aria-label={library} type="file" accept="image/*" className="sr-only" disabled={disabled} onChange={(event) => void editor.pick(event, "portrait")} />
         </label>
-        {editor.portrait && <button type="button" disabled={disabled} onClick={editor.removePortrait} className="min-h-11 px-2 text-sm text-muted hover:text-ink disabled:opacity-50">{a("Remove")}</button>}
+        {editor.portrait && <button type="button" disabled={disabled} onClick={editor.removePortrait} className="inline-flex min-h-11 items-center gap-1.5 px-2 text-sm text-muted hover:text-ink disabled:opacity-50"><TrashIcon size={18} />{a("Remove photo")}</button>}
         {editor.processing && <span role="status" className="text-sm text-muted">{a("Preparing photos…")}</span>}
       </div>
       <fieldset disabled={disabled} className="min-w-0">
@@ -174,7 +175,7 @@ export function StaffGalleryFields({ editor, saving }: { editor: Editor; saving:
   return (
     <>
       <label className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-line p-5 text-center hover:border-accent focus-within:ring-2 focus-within:ring-accent ${disabled ? "opacity-50" : ""}`}>
-        <span aria-hidden="true" className="text-xl">＋</span>
+        <PhotosIcon size={26} />
         <span className="text-sm font-medium">{editor.processing ? a("Preparing photos…") : a("Add photos")}</span>
         <input aria-label={a("Add photos")} type="file" accept="image/*" multiple className="sr-only" disabled={disabled} onChange={(event) => void editor.pick(event, "add")} />
       </label>

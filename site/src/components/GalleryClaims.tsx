@@ -56,6 +56,8 @@ export function GalleryClaims({ admin }: {admin:boolean}) {
   const pending = (claims ?? []).filter((c) => c.state === "pending");
   const eligible = items.filter((item) => !item.technicianId || claims?.some((claim) => claim.work_id === item.id));
   const heading = admin ? t.review : t.mine;
+  // Requests come from technicians' own logins. Without that table there is nothing for the admin to do.
+  if (admin && (unavailable || !claims)) return null;
   return <section className="card grid gap-3 p-4 sm:p-5" aria-label={heading}>
     <h2 className="font-display text-xl">{heading}</h2>
     {unavailable ? <p className="text-sm text-muted">{t.fallback}</p> : !claims ? <p role="status">{t.loading}</p> : admin ?

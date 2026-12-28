@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { sb } from "@/lib/supabase";
+import { cleanErrorKind } from "@/lib/errorKind";
 import { publicAnalyticsPath, publicAnalyticsReferrer } from "@/lib/analytics-path";
 
 // The site's own visitor counter. No cookies and no IP stored: the visitor id is a hash of
@@ -39,7 +40,8 @@ function sourceOf(utm: string, ref: string) {
   return host.slice(0, 60);
 }
 function deviceOf(ua: string) {
-  if (/ipad|tablet|(android(?!.*mobile))/i.test(ua)) return "tablet";
+  // Instagram on Android names Android twice, once after "Mobile", so look for "Mobile" anywhere.
+  if (/ipad|tablet/i.test(ua) || (/android/i.test(ua) && !/mobile/i.test(ua))) return "tablet";
   if (/mobi|iphone|android/i.test(ua)) return "mobile";
   return "desktop";
 }
@@ -66,7 +68,7 @@ export async function POST(req: NextRequest) {
   const { error } = await db.rpc("site_hit", {
     p_secret: SECRET, p_visitor: visitor, p_ev: event, p_path: path,
     p_source: sourceOf(str(b.utm, 60), str(b.ref, 120)), p_campaign: str(b.campaign, 80),
-    p_country: req.headers.get("x-vercel-ip-country") || "", p_device: deviceOf(ua), p_lang: str(b.lang, 5), p_detail: event === "error" ? "Page error" : "",
+    p_country: req.headers.get("x-vercel-ip-country") || "", p_device: deviceOf(ua), p_lang: str(b.lang, 5), p_detail: event === "error" ? cleanErrorKind(b.kind) || "Page error" : "",
   });
   if (error) console.error("[hit]", error.message);
   return new NextResponse(null, { status: 204 });
