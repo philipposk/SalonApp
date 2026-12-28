@@ -8,7 +8,7 @@ function load(name) {
   return (cache[name] = m.exports);
 }
 const { errorKind, cleanErrorKind } = load("errorKind");
-const { bookingsByDay, closedDaysWithBookings } = load("closedDays");
+const { bookingsByDay, checkFlags, closedDaysWithBookings } = load("closedDays");
 
 test("errors from Instagram's own scripts and add-ons are not reported", () => {
   assert.equal(errorKind(new Error("Java object is gone")), "");
@@ -31,6 +31,12 @@ test("only closed days with bookings are listed, by Athens day", () => {
   const cfg = { fully_booked: true, open_days: ["2027-01-05"] };
   assert.deepEqual(closedDaysWithBookings(rows, cfg, hours).map(([d]) => d), ["2027-01-06", "2027-01-07"]);
   assert.deepEqual(closedDaysWithBookings(rows, { ...cfg, fully_booked: false }, hours), []);
+});
+test("a booking the salon confirmed for a closed day stops asking for attention", () => {
+  const row = { ...at("2027-01-07T08:00:00Z"), flags: ["new_client"] }, cfg = { fully_booked: true, open_days: [] };
+  assert.equal(closedDaysWithBookings([row], cfg, hours).length, 1);
+  assert.equal(closedDaysWithBookings([{ ...row, flags: ["new_client", "closed_ok"] }], cfg, hours).length, 0);
+  assert.deepEqual(checkFlags(["new_client", "closed_ok"]), ["new_client"]);
 });
 test("a weekday the salon is closed counts as closed even when every day is open", () => {
   assert.deepEqual(closedDaysWithBookings([at("2027-01-10T10:00:00Z")], { fully_booked: false, open_days: [] }, hours).map(([d]) => d), ["2027-01-10"]);

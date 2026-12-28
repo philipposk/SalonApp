@@ -17,6 +17,9 @@ import ClientLookup, {type SelectedClient} from "./ClientLookup";
 import {AdminWaitlist,type WaitlistDraft} from "./AdminWaitlist";
 import { useA } from "@/lib/i18n-admin";
 import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, CloseIcon, PhoneIcon, PlusIcon } from "./Icons";
+import { useClosedDayBookings } from "./ClosedDayAlert";
+import { CLOSED_OK, checkFlags } from "@/lib/closedDays";
+import { isClosedDay } from "@/lib/bookingWindow";
 
 type Row = {
   id: string; staff_id: string; starts_at: string; ends_at: string; customer_name: string; customer_phone: string;
@@ -287,6 +290,8 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
     return () => { gone = true; document.removeEventListener("visibilitychange", ask); lock?.release().catch(() => {}); };
   }, []);
 
+  const { list: closedList } = useClosedDayBookings(Boolean(me?.is_admin), `${dayId} ${rows?.map((r) => `${r.id}${r.status}${r.starts_at}`).join()}`);
+
   async function setStatus(r: Row, status: string) {
     const c = sb();
     if (!c) { const list = demoStore.current.get(dayId) ?? []; demoStore.current.set(dayId, list.map((x) => (x.id === r.id ? { ...x, status } : x))); }
@@ -335,6 +340,11 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
       }
       const row = Array.isArray(data) ? data[0] : data;
       who = row?.staff_id ?? who;
+      // Booked here on purpose on a day that is closed online: nothing for anyone to sort out later.
+      if (row?.id && me?.is_admin && isClosedDay(settings, b.start)) {
+        const { data: made } = await c.from("site_bookings").select("flags").eq("id", row.id).single();
+        if (made) await c.from("site_bookings").update({ flags: [...((made.flags as string[] | null) ?? []), CLOSED_OK] }).eq("id", row.id);
+      }
     }
     setDraft(null);
     say(a("Booked: {0}, {1} with {2}", b.name, fmtTime(b.start), team.find((s) => s.id === who)?.name ?? a("the team")));
@@ -449,6 +459,7 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
 
       {me?.is_admin && <div className="shrink-0 border-b border-line bg-surface px-2 py-1 flex flex-wrap gap-1"><button className="btn-ghost min-h-11 flex-1 md:flex-none" onClick={()=>setLookup(true)}>{lang==="el"?"Αναζήτηση πελάτη":"Find client"}</button><button className="btn-ghost min-h-11 flex-1 md:flex-none" onClick={()=>setWaitlist({})}>{lang==="el"?"Αιτήματα σε αναμονή":"Pending requests"}</button></div>}
       {demo && <Bar>{a("Demo: these are sample bookings. Nothing you tap here is saved.")}</Bar>}
+      {closedList.length > 0 && <Bar strong><a href="/admin" className="underline underline-offset-4">{closedList.length === 1 ? a("1 booking on a closed day needs attention. Tap to see it.") : a("{0} bookings on closed days need attention. Tap to see them.", closedList.length)}</a></Bar>}
       {offline && <Bar strong>{a("No connection. Showing what was loaded last; it updates by itself when the internet is back.")}</Bar>}
       {!demo && me && !me.is_admin && <Bar>{a("Signed in as {0}: you see your own clients. Other people's times show as “Booked”. Sign in as an admin on this tablet to see everyone.", me.name)}</Bar>}
 
@@ -668,7 +679,7 @@ function Grid({ cols, rows, hidden, lo, hi, now, isToday, dayId, step, onOpen, o
                         {st === "done" && <CheckIcon size={narrow ? 15 : 18} className="shrink-0" />}
                         {st === "no_show" && <span className={`shrink-0 ${narrow ? "text-xs" : "text-sm"}`}>{a("No-show")}</span>}
                         {late && <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-accent-ink">{a("Done?")}</span>}
-                        {st === "confirmed" && !!r.flags?.length && <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full border border-accent text-xs font-bold text-accent" aria-label={a("Needs a check")}>!</span>}
+                        {st === "confirmed" && !!checkFlags(r.flags).length && <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full border border-accent text-xs font-bold text-accent" aria-label={a("Needs a check")}>!</span>}
                       </div>
                       {two && <div className={`mt-0.5 truncate leading-tight opacity-80 ${narrow ? "text-xs" : "text-[15px]"}`}>{r.service_names}{r.member_id ? " · Club" : ""}</div>}
                       {height >= (narrow ? 53 : 64) && !!r.notes?.trim() && <div className="truncate text-xs leading-tight text-muted">{r.notes}</div>}
@@ -750,11 +761,11 @@ function Details({ r, staffName, now, onClose, onStatus, onCalled, onEdit }: { r
         {!!r.notes?.trim() && <Field label={a("Note from the client")}><p className="rounded-lg border border-line bg-soft/55 p-3 text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">{r.notes}</p></Field>}
         {r.status==="confirmed"&&<BookingFollowupDetail key={r.id} id={r.id} clientNote={r.notes}/>}
         {r.member_id && <Field label={a("Club")}><span className="chip !px-4 !py-1.5 !text-base !text-ink">{a("Club member")}</span></Field>}
-        {!!r.flags?.length && r.status === "confirmed" && (
+        {!!checkFlags(r.flags).length && r.status === "confirmed" && (
           <div className="rounded-2xl border-2 border-accent p-4">
             <div className="font-semibold text-accent">{a("Please check with the client")}</div>
-            <ul className="mt-1 list-disc pl-5">{r.flags.map((f) => <li key={f}>{FLAG[f] ? a(FLAG[f]) : f}</li>)}</ul>
-            {r.flags.includes("new_client") && <button onClick={onCalled} className="mt-3 h-14 w-full rounded-2xl border border-accent text-lg font-medium text-accent active:scale-[.99]">{a("Called, it's OK")}</button>}
+            <ul className="mt-1 list-disc pl-5">{checkFlags(r.flags).map((f) => <li key={f}>{FLAG[f] ? a(FLAG[f]) : f}</li>)}</ul>
+            {r.flags?.includes("new_client") && <button onClick={onCalled} className="mt-3 h-14 w-full rounded-2xl border border-accent text-lg font-medium text-accent active:scale-[.99]">{a("Called, it's OK")}</button>}
           </div>
         )}
       </div>
