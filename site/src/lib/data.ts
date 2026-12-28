@@ -157,6 +157,7 @@ function friendly(msg: string) {
   if (msg.includes("no_items")) return "gone";
   if (msg.includes("bad_phone")) return "bad_phone";
   if (msg.includes("too_many")) return "too_many";
+  if (msg.includes("booking_rate_limited")) return "rate_limited";
   if (msg.includes("need_code")) return "need_code";
   if (msg.includes("fully_booked")) return "full";
   if (msg.includes("too_far")) return "far";
