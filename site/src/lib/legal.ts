@@ -66,6 +66,7 @@ export function privacyDoc(s: SalonSettings, lang: Lang): LegalDoc {
       { h: "Cookies και αποθήκευση στη συσκευή σας", b: [
         "Δεν χρησιμοποιούμε cookies διαφήμισης ή παρακολούθησης, γι' αυτό δεν εμφανίζουμε μήνυμα συγκατάθεσης για cookies. Χρησιμοποιούμε μόνο ό,τι χρειάζεται για να λειτουργεί η σελίδα όπως τη ζητήσατε:",
         [
+          ...(process.env.NEXT_PUBLIC_DEVICE_BOOKINGS !== "0"?["Τα ραντεβού μου: απαραίτητο ασφαλές cookie για κάθε επερχόμενο online ραντεβού, χωρίς όνομα ή τηλέφωνο. Λήγει όταν ξεκινήσει το ραντεβού (το αργότερο σε 100 ημέρες). Η επιλογή «Διαγραφή από αυτή τη συσκευή» δεν ακυρώνει το ραντεβού. Στις κοινόχρηστες συσκευές του καταστήματος η αποθήκευση απενεργοποιείται."]:[]),
           "lang (cookie): η γλώσσα που επιλέξατε, για 1 χρόνο.",
           "emily-hair-visitor (cookie): μετρά τη δωρεάν δοκιμή μαλλιών και αποτρέπει κατάχρηση, για 24 ώρες.",
           "Σύνδεση στο Emily Club ή στη σελίδα της ομάδας (τοπική αποθήκευση): για να παραμένετε συνδεδεμένοι.",
@@ -128,6 +129,7 @@ export function privacyDoc(s: SalonSettings, lang: Lang): LegalDoc {
       { h: "Cookies and storage on your device", b: [
         "We use no advertising or tracking cookies, which is why there is no cookie consent banner. We only store what the site needs to work the way you asked:",
         [
+          ...(process.env.NEXT_PUBLIC_DEVICE_BOOKINGS !== "0"?["My appointments: a secure essential cookie for each upcoming online appointment, without a name or phone number. It expires at the start of the appointment (at most 100 days). Forget on this device removes access without cancelling the booking. Shared salon devices do not remember client appointments."]:[]),
           "lang (cookie): the language you chose, for 1 year.",
           "emily-hair-visitor (cookie): counts the free hair preview and prevents abuse, for 24 hours.",
           "Sign-in to Emily Club or the team page (local storage): keeps you signed in.",

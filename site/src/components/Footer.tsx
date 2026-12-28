@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { SalonSettings } from "@/lib/types";
-import { getT } from "@/lib/lang";
+import {deviceBookingsEnabled,myLabel} from "@/lib/deviceBookings";
+import { getLang,getT } from "@/lib/lang";
 
 export function Footer({ settings: s, simple }: { settings: SalonSettings; simple?: boolean }) {
   const t = getT();
@@ -12,7 +13,7 @@ export function Footer({ settings: s, simple }: { settings: SalonSettings; simpl
           <Link href="/visit" className="hover:text-ink">{t.footer.contact}</Link>
           <Link href="/availability" className="hover:text-ink">{t.footer.times}</Link>
           {!simple && <Link href="/shop" className="hover:text-ink">{t.footer.shop}</Link>}
-          <Link href="/book/manage" className="hover:text-ink">{t.footer.manage}</Link>
+          <Link href="/book/manage" className="hover:text-ink">{deviceBookingsEnabled?myLabel(getLang()):t.footer.manage}</Link>
           <Link href="/terms" className="hover:text-ink">{t.footer.terms}</Link>
           <Link href="/privacy" className="hover:text-ink">{t.footer.privacy}</Link>
         </nav>

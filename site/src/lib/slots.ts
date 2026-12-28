@@ -103,13 +103,13 @@ export const fmtTime = (d: Date) => d.toLocaleTimeString("en-GB", { hour: "2-dig
 export const fmtDay = (d: Date, loc = "el-GR") => d.toLocaleDateString(loc, { weekday: "long", day: "numeric", month: "long", timeZone: TZ });
 export const fmtDate = (d: Date, o: Intl.DateTimeFormatOptions, loc = "el-GR") => d.toLocaleDateString(loc, { ...o, timeZone: TZ });
 
-const icsText = (v: string) => v.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+const icsText = (v: string) => v.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/[\r\n]+/g, "\\n");
 
-export function icsFor(o: { title: string; start: Date; end: Date; location: string; description: string }) {
+export function icsFor(o: { uid?:string; title: string; start: Date; end: Date; location: string; description: string }) {
   const f = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
   return [
     "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Emily Nail Bar//Booking//EN", "BEGIN:VEVENT",
-    `UID:${f(o.start)}-${Math.random().toString(36).slice(2)}@emilysnailbar`,
+    `UID:${f(o.start)}-${/^[a-f0-9-]{36}$/i.test(o.uid||"")?o.uid:Math.random().toString(36).slice(2)}@emilysnailbar`,
     `DTSTAMP:${f(new Date())}`, `DTSTART:${f(o.start)}`, `DTEND:${f(o.end)}`,
     `SUMMARY:${icsText(o.title)}`, `LOCATION:${icsText(o.location)}`, `DESCRIPTION:${icsText(o.description)}`,
     "BEGIN:VALARM", "TRIGGER:-PT2H", "ACTION:DISPLAY", "DESCRIPTION:Reminder", "END:VALARM",

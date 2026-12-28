@@ -1,5 +1,7 @@
 "use client";
 import { BOOKING_DETAILS_KEY, forgetBookingDetails, isTeamDevice, track } from "@/lib/track";
+import { deviceAction, deviceBookingsEnabled, myLabel } from "@/lib/deviceBookings";
+import { VisitCalendar } from "./VisitCalendar";
 import { LegalNote } from "./LegalNote";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -23,7 +25,7 @@ import { hairBookingNote, nailBookingNote } from "@/lib/tryOnBooking";
 import { fromIsoDay, isoDay, windowDays } from "@/lib/bookingWindow";
 import { detailsFromHash, validDay } from "@/lib/availability";
 
-import { getDateStarts } from "@/lib/dateAvailability";
+import { deviceDateStarts as getDateStarts } from "@/lib/deviceDateStarts";
 import type { AvailDay } from "@/lib/availability";
 
 type Step = 0 | 1 | 2 | 3;
@@ -81,10 +83,13 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
   // Changing the time of an existing booking: same services and person, straight to the times.
   useEffect(() => {
     if (!rid) return;
-    lookupBooking(rid, rtoken).then((bk) => {
-      if (!bk || bk.status !== "confirmed") { router.replace(`/book/manage?id=${rid}&token=${encodeURIComponent(rtoken)}`); return; }
+    let current=true;
+    (deviceBookingsEnabled && !rtoken ? (isTeamDevice() ? Promise.resolve(null) : deviceAction("detail",{id:rid}).then(r=>r.booking || null)) : lookupBooking(rid, rtoken)).then((bk) => {
+      if(!current)return;
+      if (!bk || bk.status !== "confirmed" || (!rtoken && isTeamDevice())) { router.replace(rtoken ? `/book/manage?id=${rid}&token=${encodeURIComponent(rtoken)}` : "/book/manage"); return; }
       setMoving(bk); setPicked(bk.service_ids); setStaffId(bk.staff_id); setStep(2);
     });
+    return()=>{current=false;};
   }, [rid, rtoken, router]);
 
   // An assistant can pass the client's details after the # of the link. That part never reaches a
@@ -195,7 +200,12 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
   async function move() {
     if (!slot || !rid) return;
     setSending(true);
-    const r = await rescheduleBooking(rid, rtoken, staffId === "any" ? (slot.staffIds.length === 1 ? slot.staffIds[0] : null) : staffId, slot.start.toISOString());
+    const artist=staffId === "any" ? (slot.staffIds.length === 1 ? slot.staffIds[0] : null) : staffId;
+    let r: BookingResult;
+    if (deviceBookingsEnabled && !rtoken) {
+      const out=isTeamDevice()?{ok:false,error:"notFound",replacement:undefined}:await deviceAction("move",{id:rid,artist,start:slot.start.toISOString()});
+      r=out.ok && out.replacement?{ok:true,...out.replacement}:{ok:false,error:out.error||"generic"};
+    } else r=await rescheduleBooking(rid, rtoken, artist,slot.start.toISOString());
     setSending(false);
     if (!r.ok) { setCalendar(null); setBusyRetry(n=>n+1); setSlot(null); router.refresh(); }
     setResult(r);
@@ -513,10 +523,22 @@ function StaffChoice({ active, onClick, title, sub, icon }: { active: boolean; o
 function Confirmed({ r, services, settings, moved, joinHint }: { r: Extract<BookingResult, { ok: true }>; services: Service[]; settings: SalonSettings; moved?: boolean; joinHint?: string }) {
   const lang = useLang(); const t = useT(); const b = t.book; const loc = locale(lang);
   const start = new Date(r.starts_at); const end = new Date(r.ends_at);
+  const [saved,setSaved]=useState(false);
+  useEffect(()=>{
+   let active=true;
+   if(deviceBookingsEnabled && !r.demo && !isTeamDevice()){
+    void (async()=>{const put=r.token?await deviceAction("remember",{id:r.id,token:r.token}):{ok:true};
+     if(!put.ok)return;
+     // A readback also catches blocked cookies. Never recast persistence failure as a failed booking.
+     const check=await deviceAction("detail",{id:r.id});if(active && !isTeamDevice())setSaved(!!check.booking);
+    })();
+   }
+   return()=>{active=false;};
+  },[r.id,r.token,r.demo]);
   const title = b.calTitle(services.map((s) => pick(lang, s.name, s.name_en)).join(" + "), settings.name);
   const manage = r.token ? `/book/manage?id=${r.id}&token=${r.token}` : null;
-  const origin = typeof window !== "undefined" ? window.location.origin : "";
-  const desc = b.calDesc(r.staff_name, settings.phone) + (manage ? `\n${b.needCancel} ${b.manage}: ${origin}${manage}` : "");
+
+  const desc = b.calDesc(r.staff_name, settings.phone);
   const ics = `/api/ics?${new URLSearchParams({ title, start: start.toISOString(), end: end.toISOString(), loc: settings.address, desc })}`;
   const gcal = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${[start, end].map((d) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "")).join("/")}&location=${encodeURIComponent(settings.address)}&details=${encodeURIComponent(desc)}`;
   return (
@@ -529,12 +551,15 @@ function Confirmed({ r, services, settings, moved, joinHint }: { r: Extract<Book
         {services.map((s) => <div key={s.id} className="flex justify-between py-1"><span>{pick(lang, s.name, s.name_en)}</span><span className="text-muted">€{s.price}</span></div>)}
         <div className="mt-2 border-t border-line pt-3 text-muted">{settings.address}</div>
       </div>
-      <div className="mt-8 flex flex-wrap justify-center gap-3">
+      {deviceBookingsEnabled ? <VisitCalendar id={r.id} title={title} starts={r.starts_at} ends={r.ends_at} address={settings.address}/> : <div className="mt-8 flex flex-wrap justify-center gap-3">
         <a className="btn-primary" href={ics}>{b.addApple}</a>
         <a className="btn-ghost" href={gcal} target="_blank" rel="noreferrer">{b.addGoogle}</a>
-      </div>
+      </div>}
       {joinHint && !moved && <p className="mt-8 text-sm"><Link className="text-accent underline" href="/account">{joinHint}</Link></p>}
-      {manage && <p className="mt-8 text-sm text-muted">{b.needCancel} <Link className="text-accent underline" href={manage}>{b.manage}</Link> {b.saveLink}</p>}
+      {deviceBookingsEnabled ?
+       !r.demo && !isTeamDevice() && <div className="mt-6"><Link className="text-accent underline" href={saved?"/book/manage":manage||"/book/manage"}>{saved?myLabel(lang):b.manage}</Link>
+        {saved && <p className="mt-2 text-sm text-muted">{lang==="el"?"Το ραντεβού σας αποθηκεύτηκε σε αυτόν τον browser.":"Your appointment is saved in this browser."}</p>}</div>
+       : manage && <p className="mt-8 text-sm text-muted">{b.needCancel} <Link className="text-accent underline" href={manage}>{b.manage}</Link> {b.saveLink}</p>}
       <Link href="/" className="mt-10 inline-flex items-center gap-1.5 text-sm text-muted hover:text-ink"><ArrowLeftIcon size={15} />{b.home}</Link>
     </div>
   );

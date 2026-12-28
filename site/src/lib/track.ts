@@ -1,5 +1,6 @@
 // Browser side of the site's own visitor counter (see /api/hit and Admin > Traffic).
 // No cookies: where the visit came from is kept in sessionStorage for this tab only.
+import {deviceAction,deviceBookingsEnabled,teamMarker} from "./deviceBookings";
 import { publicAnalyticsPath } from "./analytics-path";
 
 export type TrackEvent = "view" | "book" | "order" | "club" | "gift" | "tryon" | "error";
@@ -30,6 +31,11 @@ export function forgetBookingDetails() { try { localStorage.removeItem(BOOKING_D
 export function markTeamDevice() {
   try { localStorage.setItem(TEAM_KEY, "1"); } catch {}
   forgetBookingDetails();
+  if(deviceBookingsEnabled){
+    // Set immediately, including when another tab is open or the network is down.
+    try{document.cookie=teamMarker+"=1; Path=/; Max-Age=31536000; Secure; SameSite=Strict";}catch{}
+    void deviceAction("team");
+  }
 }
 export const isTeamDevice = () => { try { return localStorage.getItem(TEAM_KEY) === "1"; } catch { return false; } };
 
