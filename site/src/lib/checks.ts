@@ -47,3 +47,8 @@ export function phoneOk(phone: string): boolean {
   const n = d.slice(-8);
   return !/^([0-9])\1{7}$/.test(n) && !["12345678", "23456789", "87654321", "98765432"].includes(n);
 }
+
+// First name and surname: at least two words of two letters or more.
+export function fullNameOk(name: string): boolean {
+  return name.trim().split(/\s+/).filter((w) => (w.match(/\p{L}/gu) ?? []).length >= 2).length >= 2;
+}
