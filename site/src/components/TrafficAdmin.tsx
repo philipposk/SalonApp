@@ -69,16 +69,42 @@ export function TrafficAdmin() {
             <p className="mt-4 text-xs text-muted">{a("Tip: on posters and posts, link to the site with ?src=qr or ?src=instagram so those visits show by name.")}</p>
           </div>
         </div>
-        <details className="card p-5 text-sm">
-          <summary className="cursor-pointer font-medium">{a("Page errors")} ({t.errors.length})</summary>
-          {t.errors.length === 0 ? <p className="mt-3 text-muted">{a("No errors reported. Good.")}</p> : (
-            <ul className="mt-3 space-y-2">
-              {t.errors.map((e, i) => <li key={i} className="break-words"><span className="text-muted">{new Date(e.at).toLocaleString(lang === "el" ? "el-GR" : "en-GB", { dateStyle: "short", timeStyle: "short" })} {e.path}</span><br />{e.detail}</li>)}
-            </ul>
-          )}
-        </details>
+<PageErrors errors={t.errors} a={a} lang={lang} page={page} />
       </>}
     </div>
+  );
+}
+
+// Says in plain words what went wrong and whether anyone has to do something.
+const ERROR_TEXT: Record<string, string> = {
+  crash: "The page stopped and the visitor saw “Something went wrong”.",
+  load: "Part of the page didn't download, usually a weak connection.",
+  script: "A small part of the page failed. The rest kept working.",
+  old: "Older record without details.",
+};
+function PageErrors({ errors, a, lang, page }: { errors: Traffic["errors"]; a: (s: string, ...x: (string | number)[]) => string; lang: string; page: (p: string) => string }) {
+  const groups = new Map<string, { kind: string; code: string; path: string; n: number; last: string }>();
+  for (const e of errors) {
+    const [head, code = ""] = e.detail.split(":");
+    const kind = head in ERROR_TEXT ? head : "old";
+    const key = `${kind}|${kind === "old" ? "" : code}|${e.path}`;
+    const g = groups.get(key);
+    if (g) { g.n++; if (e.at > g.last) g.last = e.at; } else groups.set(key, { kind, code: kind === "old" ? "" : code, path: e.path, n: 1, last: e.at });
+  }
+  const when = (at: string) => new Date(at).toLocaleString(lang === "el" ? "el-GR" : "en-GB", { dateStyle: "short", timeStyle: "short" });
+  return (
+    <details className="card p-5 text-sm">
+      <summary className="cursor-pointer font-medium">{a("Technical problems on visitors' phones")}</summary>
+      <p className="mt-3 text-muted">{a("The latest 20 times something on the website failed on a visitor's phone. It is for whoever looks after the website; the salon doesn't need to do anything.")}</p>
+      {errors.length === 0 ? <p className="mt-3 text-muted">{a("No errors reported. Good.")}</p> : (
+        <ul className="mt-3 space-y-3">
+          {Array.from(groups.values()).map((g) => <li key={`${g.kind}${g.code}${g.path}`}>
+            <div>{page(g.path)}: {a(ERROR_TEXT[g.kind])}</div>
+            <div className="text-xs text-muted">{g.n === 1 ? a("Once, {0}", when(g.last)) : a("{0} times, last {1}", g.n, when(g.last))}{g.code ? `, ${g.code}` : ""}</div>
+          </li>)}
+        </ul>
+      )}
+    </details>
   );
 }
 

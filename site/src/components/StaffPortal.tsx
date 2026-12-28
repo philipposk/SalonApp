@@ -28,7 +28,6 @@ import { HairGridAdmin } from "./HairGridAdmin";
 import { GalleryLayoutAdmin } from "./GalleryLayoutAdmin";
 import { HomeGalleryAdmin, type HomeGalleryBases } from "./HomeGalleryAdmin";
 import { GalleryMediaAdmin } from "./GalleryMediaAdmin";
-import { GalleryClaims } from "./GalleryClaims";
 import type { GalleryLayout } from "@/lib/types";
 import { ArrowUpRightIcon, CloseIcon } from "./Icons";
 import { ClubSettingsAdmin, DealsAdmin, MembersAdmin } from "./ClubAdmin";
@@ -79,7 +78,7 @@ async function sendCode(email: string): Promise<{ message: string; notOnTeam?: b
 function SignIn() {
   const a = useA();
   const [email, setEmail] = useState(""); const [code, setCode] = useState(""); const [pw, setPw] = useState("");
-  const [mode, setMode] = useState<"code" | "password">("code");
+  const [mode, setMode] = useState<"code" | "password">("password");
   const [sent, setSent] = useState(false); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
   async function send(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setErr("");
@@ -100,7 +99,7 @@ function SignIn() {
     <Shell>
       <p className="eyebrow">{a("Team only")}</p>
       <h1 className="mt-3 font-display text-4xl">{a("Sign in")}</h1>
-      <p className="mt-2 text-muted">{a("For the salon team. Emily adds you under Team, then you get a sign-in code by email.")}</p>
+      <p className="mt-2 text-muted">{a("For the salon team. Use the salon's shared email and password.")}</p>
       {mode === "password" ? (
         <form onSubmit={withPassword} className="mt-8 grid gap-3">
           <input className="input" type="email" required autoComplete="username" placeholder={a("you@email.com")} value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -132,12 +131,12 @@ function Portal({ session, services, homeGalleries, legacyNailLayout }: { sessio
   const lang = useLang();
   const c = sb()!;
   const [me, setMe] = useState<Staff | null | undefined>(undefined);
-  const [tab, setTab] = useState("profile"); const [failed, setFailed] = useState(false);
+  const [tab, setTab] = useState(""); const [failed, setFailed] = useState(false);
   const load = useCallback(async () => {
     setFailed(false);
     const { data, error } = await c.from("site_staff").select("*").ilike("email", session.user.email ?? "").maybeSingle();
     if (error) { setFailed(true); return; } // a bad connection is not "you are not on the team"
-    if (data) markTeamDevice();
+    if (data) { markTeamDevice(); setTab((t) => t || (data.is_admin ? "all" : "profile")); }
     setMe((data as Staff) ?? null);
   }, [c, session.user.email]);
   useEffect(() => { load(); }, [load]);
@@ -152,13 +151,16 @@ function Portal({ session, services, homeGalleries, legacyNailLayout }: { sessio
     </Shell>
   );
 
-  const tabs = [["profile", "My profile"], ["bookings", "My bookings"], ["work", lang === "el" ? "Η δουλειά μου" : "My work"], ...(me.is_admin ? [["all", "All bookings"], ["online", "Online booking"], ["traffic", "Traffic"], ["members", "Members"], ["deals", "Deals"], ["club", "Club"], ["team", "Team"], ["services", "Services"], ["orders", "Shop orders"], ["products", "Products"], ["salon", "Salon info"], ["gallery", "Gallery styles"], ["themes", "Themes and effects"], ["whatsapp", "WhatsApp"]] : [])].map(([k, l]) => [k, a(l)]);
+  // The team shares one admin login, so an admin account has no page, bookings or work of its own:
+  // each technician's page and hours are edited under Team. Personal logins keep their own tabs.
+  const personal = [["profile", "My profile"], ["bookings", "My bookings"]];
+  const tabs = (me.is_admin ? [["all", "All bookings"], ["online", "Online booking"], ["team", "Team"], ["services", "Services"], ["salon", "Salon info"], ["gallery", "Gallery styles"], ["themes", "Themes and effects"], ["traffic", "Traffic"], ["members", "Members"], ["deals", "Deals"], ["club", "Club"], ["orders", "Shop orders"], ["products", "Products"], ["whatsapp", "WhatsApp"]] : personal).map(([k, l]) => [k, a(l)]);
   return (
     <Shell wide>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-4">
-          <Avatar name={me.name} src={me.photo_url} size={56} />
-          <div><div className="text-sm text-muted">{a("Hi,")}</div><div className="font-display text-3xl">{me.name}</div></div>
+          {!me.is_admin && <Avatar name={me.name} src={me.photo_url} size={56} />}
+          {me.is_admin ? <div className="font-display text-3xl">{a("Salon admin")}</div> : <div><div className="text-sm text-muted">{a("Hi,")}</div><div className="font-display text-3xl">{me.name}</div></div>}
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <a href="/staff/today" className="btn-primary">{a("Open today's schedule")}</a>
@@ -167,29 +169,25 @@ function Portal({ session, services, homeGalleries, legacyNailLayout }: { sessio
       </div>
       <TabBar tabs={tabs} tab={tab} onPick={setTab} />
       <div className="mt-8">
-        {tab === "profile" && <ProfileEditor staff={me} services={services} uid={session.user.id} onSave={async (patch) => {
+        {!me.is_admin && tab === "profile" && <ProfileEditor staff={me} services={services} uid={session.user.id} onSave={async (patch) => {
           const { error } = await c.from("site_staff").update(patch).eq("id", me.id).select("id").single();
           if (!error) setMe((current) => current && ({ ...current, ...patch }));
           return error?.message;
         }} />}
-        {tab === "bookings" && <Bookings key={session.user.id+":own"} filter={me.id} />}
-        {tab === "work" && <GalleryClaims admin={false} />}
+        {!me.is_admin && tab === "bookings" && <Bookings key={session.user.id+":own"} filter={me.id} />}
         {me.is_admin && tab === "all" && <><a href="/staff/today#client-search" className="btn-primary mb-6">{lang==="el"?"Αναζήτηση πελάτη":"Find client"}</a><Bookings key={session.user.id+":all"}/></>}
-        {me.is_admin && tab === "online" && <BookingAdmin />}
+        {me.is_admin && tab === "online" && <BookingAdmin onOpenBookings={() => setTab("all")} />}
         {me.is_admin && tab === "traffic" && <TrafficAdmin />}
         {me.is_admin && tab === "members" && <MembersAdmin isAdmin />}
         {me.is_admin && tab === "deals" && <DealsAdmin />}
         {me.is_admin && tab === "club" && <ClubSettingsAdmin />}
-        {me.is_admin && tab === "team" && <TeamAdmin uid={session.user.id} meId={me.id} onStaffSave={(id, patch) => {
-          if (id === me.id) setMe((current) => current && ({ ...current, ...patch }));
-        }} />}
+        {me.is_admin && tab === "team" && <TeamAdmin uid={session.user.id} services={services} />}
         {tab === "services" && <ServicesAdmin />}
         {tab === "orders" && <OrdersAdmin />}
         {tab === "products" && <ProductsAdmin uid={session.user.id} />}
         {me.is_admin && tab === "salon" && <SalonAdmin />}
         {me.is_admin && tab === "gallery" && <div className="grid max-w-3xl gap-5">
           <GalleryMediaAdmin uid={session.user.id} />
-          <GalleryClaims admin />
           <HomeGalleryAdmin uid={session.user.id} bases={homeGalleries} legacyNailLayout={legacyNailLayout} />
           <GalleryLayoutAdmin />
         </div>}
@@ -264,13 +262,13 @@ export function ProfileEditor({ staff, services, uid, onSave }: { staff: Staff; 
         <Block title={a("Photo")}>
           <StaffPortraitFields editor={media} name={d.name} saving={state === "saving"} />
         </Block>
-        <Block title={a("About you")}>
+        <Block title={a("Details")}>
           <div className="grid gap-3 sm:grid-cols-2">
             <L label={a("Name")}><input className="input" value={d.name} onChange={(e) => set({ name: e.target.value })} /></L>
             <L label={a("Job title")}><input className="input" value={d.title} onChange={(e) => set({ title: e.target.value })} /></L>
           </div>
-          <label className="grid gap-1"><span className="sr-only">{a("Short bio")}</span><textarea rows={4} className="input placeholder:text-muted" placeholder={a("Short bio (shown on your page)")} value={d.bio} onChange={(e) => set({ bio: e.target.value })} /></label>
-          <L label={a("What you're great at")}>
+          <label className="grid gap-1"><span className="sr-only">{a("Short bio")}</span><textarea rows={4} className="input placeholder:text-muted" placeholder={a("Short bio (shown on the website)")} value={d.bio} onChange={(e) => set({ bio: e.target.value })} /></label>
+          <L label={a("Specialties")}>
             <div className="flex flex-wrap gap-2">
               {d.specialties.map((t) => <button key={t} onClick={() => set({ specialties: d.specialties.filter((x) => x !== t) })} className="chip gap-1 hover:border-accent">{t} <CloseIcon size={12} /></button>)}
               <form onSubmit={(e) => { e.preventDefault(); if (tag.trim()) { set({ specialties: [...d.specialties, tag.trim()] }); setTag(""); } }}>
@@ -282,10 +280,11 @@ export function ProfileEditor({ staff, services, uid, onSave }: { staff: Staff; 
         <Block title={a("Social links")}>
           <StaffSocialFields editor={socials} disabled={state === "saving"} />
         </Block>
-        <Block title={a("My work")}>
+        <Block title={a("Work gallery")}>
           <StaffGalleryFields editor={media} saving={state === "saving"} />
         </Block>
-        <Block title={a("When I work")}>
+        <Block title={a("Weekly hours")}>
+          <p className="text-sm text-muted">{a("Changing the hours does not move or cancel bookings already made.")}</p>
           <div className="grid gap-2">
             {ORDER.map((i) => (
               <div key={i} className="flex flex-wrap items-center gap-3">
@@ -303,8 +302,8 @@ export function ProfileEditor({ staff, services, uid, onSave }: { staff: Staff; 
             ))}
           </div>
         </Block>
-        <Block title={a("Services I do")}>
-          <p className="mb-3 text-sm text-muted">{a("Leave all unticked if you do everything.")}</p>
+        <Block title={a("Services")}>
+          <p className="mb-3 text-sm text-muted">{a("Leave all unticked for every service.")}</p>
           <div className="grid gap-2 sm:grid-cols-2">
             {services.map((s) => (
               <label key={s.id} className="flex items-center gap-2 text-sm">
@@ -323,9 +322,9 @@ export function ProfileEditor({ staff, services, uid, onSave }: { staff: Staff; 
           <div className="text-sm text-muted">{d.title}</div>
           <p className="mt-3 line-clamp-4 text-sm">{d.bio}</p>
           <button onClick={save} disabled={state === "saving" || media.processing} className="btn-primary mt-6 w-full !py-4">{state === "saving" ? a("Saving…") : a("Save changes")}</button>
-          {state === "saved" && <p className="mt-3 text-center text-sm text-accent">{a("Saved. Your page updates within a minute.")}</p>}
+          {state === "saved" && <p className="mt-3 text-center text-sm text-accent">{a("Saved. The site updates within a minute.")}</p>}
           {state && state !== "saved" && state !== "saving" && <p className="mt-3 text-center text-sm text-accent">{state}</p>}
-          <a href={`/team/${d.slug}`} target="_blank" className="mt-3 flex items-center justify-center gap-1 text-sm text-muted hover:text-ink">{a("View my public page")} <ArrowUpRightIcon size={14} /></a>
+          <a href={`/team/${d.slug}`} target="_blank" className="mt-3 flex items-center justify-center gap-1 text-sm text-muted hover:text-ink">{a("View the public page")} <ArrowUpRightIcon size={14} /></a>
         </div>
       </div>
     </div>
@@ -406,163 +405,66 @@ function Bookings({ filter }: { filter?: string }) {
   );
 }
 
-type StaffMedia = Pick<Staff, "photo_url" | "gallery">;
-type StaffSocial = Partial<Pick<Staff, "instagram" | "social_links">>;
-
-function TeamAdmin({ uid, meId, onStaffSave }: { uid: string; meId: string; onStaffSave: (id: string, patch: StaffMedia | StaffSocial) => void }) {
+// One login runs the salon, so people here are pages and working hours, not accounts.
+// Accounts that can sign in (admins) and switched-off people stay in the database but aren't listed.
+function TeamAdmin({ uid, services }: { uid: string; services: Service[] }) {
   const a = useA();
   const c = sb()!;
-  const [rows, setRows] = useState<Staff[]>([]);
+  const [rows, setRows] = useState<Staff[] | null>(null);
+  const [failed, setFailed] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
-  const [socialEditing, setSocialEditing] = useState<string | null>(null);
-  const [n, setN] = useState({ name: "", email: "" });
+  const [name, setName] = useState("");
   const [msg, setMsg] = useState("");
-  const load = useCallback(async () => { const { data } = await c.from("site_staff").select("*").order("sort"); setRows((data as Staff[]) ?? []); }, [c]);
+  const load = useCallback(async () => {
+    const { data, error } = await c.from("site_staff").select("*").eq("active", true).eq("is_admin", false).order("sort");
+    setFailed(!!error); if (!error) setRows((data as Staff[]) ?? []);
+  }, [c]);
   useEffect(() => { load(); }, [load]);
   async function add(e: React.FormEvent) {
     e.preventDefault();
-    const slug = n.name.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "member";
-    const { error } = await c.from("site_staff").insert({ name: n.name, email: n.email.trim().toLowerCase(), slug: `${slug}-${Math.random().toString(36).slice(2, 5)}`, title: a("Nail technician"), sort: rows.length + 1 });
-    if (error) { setMsg(a("Couldn't add {0}: {1}", n.name, error.message)); return; }
-    const e2 = await sendCode(n.email);
-    setMsg(e2 ? a("Added {0}, but the invite email failed. Try \"Send invite\" again later.", n.name) : a("Added {0} and emailed them a sign-in invite.", n.name));
-    setN({ name: "", email: "" }); load();
-  }
-  async function invite(s: Staff) {
-    if (!s.email) return;
-    const e = await sendCode(s.email);
-    setMsg(e ? a("Invite to {0} failed: {1}", s.email, e.message || a("not on the team list")) : a("Sign-in invite sent to {0}.", s.email));
+    const clean = name.trim(); if (!clean) return;
+    const slug = clean.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "member";
+    // Hidden from the website until her hours and photo are in.
+    const { data, error } = await c.from("site_staff").insert({ name: clean, listed: false, slug: `${slug}-${Math.random().toString(36).slice(2, 5)}`, title: a("Nail technician"), sort: Math.max(0, ...(rows ?? []).map((r) => r.sort ?? 0)) + 1 }).select("id").single();
+    if (error || !data) { setMsg(a("Couldn't save. Please try again.")); return; }
+    setMsg(a("Added {0}. Fill in the hours, then tick “On website”.", clean));
+    setName(""); await load(); setEditing(data.id);
   }
   async function patch(id: string, p: Partial<Staff>) {
     const { data, error } = await c.from("site_staff").update(p).eq("id", id).select("id");
-    setMsg(error || !data?.length ? a("Couldn't save. Please try again.") : "");
-    load();
+    const ok = !error && !!data?.length;
+    setMsg(ok ? "" : a("Couldn't save. Please try again."));
+    if (ok) setRows((all) => (all ?? []).map((s) => s.id === id ? { ...s, ...p } : s));
+    return ok;
   }
-  const setEmail = (s: Staff, input: HTMLInputElement) => {
-    const email = input.value.trim().toLowerCase() || null;
-    if (email === (s.email ?? null)) { input.value = s.email ?? ""; return; }
-    if (!input.reportValidity() || (s.email && !window.confirm(a("Change {0}'s sign-in email? The old email stops working.", s.name)))) { input.value = s.email ?? ""; return; }
-    patch(s.id, { email });
-  };
+  if (!rows) return failed ? <div><p className="text-muted">{a("Couldn't load. Check the internet and try again.")}</p><button onClick={load} className="btn-ghost mt-3">{a("Try again")}</button></div> : <Loading />;
+  const person = rows.find((s) => s.id === editing);
+  if (person) return (
+    <div className="grid gap-6">
+      <div className="flex flex-wrap items-center gap-4">
+        <button type="button" onClick={() => { setMsg(""); setEditing(null); }} className="btn-ghost min-h-11">{a("Back to the team")}</button>
+        <h2 className="font-display text-2xl">{person.name}</h2>
+      </div>
+      {msg && <p role="status" className="text-sm text-accent">{msg}</p>}
+      <ProfileEditor key={person.id} staff={person} services={services} uid={uid} onSave={async (p) => (await patch(person.id, p)) ? undefined : "error"} />
+    </div>
+  );
   return (
     <div className="grid max-w-3xl gap-6">
-      <form onSubmit={add} className="card grid gap-3 p-5 sm:grid-cols-[1fr_1fr_auto]">
-        <input required className="input" placeholder={a("Name")} value={n.name} onChange={(e) => setN({ ...n, name: e.target.value })} />
-        <input required type="email" className="input" placeholder={a("Their email (for sign in)")} value={n.email} onChange={(e) => setN({ ...n, email: e.target.value })} />
-        <button className="btn-primary">{a("Add and invite")}</button>
+      <form onSubmit={add} className="card grid gap-3 p-5 sm:grid-cols-[1fr_auto]">
+        <input required className="input" aria-label={a("Name")} placeholder={a("Name")} value={name} onChange={(e) => setName(e.target.value)} />
+        <button className="btn-primary">{a("Add technician")}</button>
       </form>
-      <p className="-mt-3 text-sm text-muted">{a("Only people on this list can sign in at /admin.")}</p>
-      {msg && <p className="text-sm text-accent">{msg}</p>}
+      {msg && <p role="status" className="text-sm text-accent">{msg}</p>}
       {rows.map((s) => (
         <div key={s.id} className="card flex flex-wrap items-center gap-4 p-4">
           <Avatar name={s.name} src={s.photo_url} size={44} />
-          <div className="min-w-0 flex-1"><div className="font-medium">{s.name}</div><div className="truncate text-sm text-muted">{s.email || a("no email yet")}</div></div>
-          <input className="input !w-full !py-2 text-sm lg:!w-56" type="email" key={s.email ?? ""} disabled={s.id === meId} defaultValue={s.email ?? ""} placeholder={a("email")} onBlur={(e) => setEmail(s, e.target)} />
-          {s.email && <button type="button" onClick={() => invite(s)} className="btn-ghost !px-3 !py-2 text-sm">{a("Send invite")}</button>}
-          <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={!!s.is_admin} disabled={s.id === meId} onChange={(e) => { const on = e.target.checked; if (window.confirm(a(on ? "Give {0} full admin access?" : "Remove admin access from {0}?", s.name))) patch(s.id, { is_admin: on }); }} /> {a("Admin")}</label>
-          <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={s.listed !== false} onChange={(e) => patch(s.id, { listed: e.target.checked })} /> {a("On website")}</label>
-          {editing !== s.id && <button type="button" className="btn-ghost !px-3 !py-2 text-sm" disabled={editing !== null || socialEditing !== null}
-            aria-label={a("Edit photos for {0}", s.name)} onClick={() => setEditing(s.id)}>{a("Edit photos")}</button>}
-          {socialEditing !== s.id && <button type="button" className="btn-ghost !px-3 !py-2 text-sm" disabled={editing !== null || socialEditing !== null}
-            aria-label={a("Edit social links for {0}", s.name)} onClick={() => setSocialEditing(s.id)}>{a("Edit social links")}</button>}
-          {socialEditing === s.id && (
-            <TeamSocialForm key={s.id} staff={s} onClose={() => setSocialEditing(null)} onSave={async (links) => {
-              const { error } = await c.from("site_staff").update(links).eq("id", s.id).select("id").single();
-              if (error) return false;
-              setRows((current) => current.map((person) => person.id === s.id ? { ...person, ...links } : person));
-              onStaffSave(s.id, links);
-              return true;
-            }} />
-          )}
-          {editing === s.id && (
-            <TeamMediaForm key={s.id} staff={s} uid={uid} onClose={() => setEditing(null)} onSave={async (media) => {
-              // Team media saves cannot change permissions, contact data or any other staff fields.
-              const { error } = await c.from("site_staff").update({ photo_url: media.photo_url, gallery: media.gallery }).eq("id", s.id).select("id").single();
-              if (error) return false;
-              setRows((current) => current.map((person) => person.id === s.id ? { ...person, ...media } : person));
-              onStaffSave(s.id, media);
-              return true;
-            }} />
-          )}
+          <div className="min-w-0 flex-1"><div className="font-medium">{s.name}</div><div className="truncate text-sm text-muted">{s.title}</div></div>
+          <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-[rgb(var(--accent))]" checked={s.listed !== false} onChange={(e) => void patch(s.id, { listed: e.target.checked })} /> {a("On website")}</label>
+          <button type="button" className="btn-ghost min-h-11" aria-label={a("Edit {0}", s.name)} onClick={() => { setMsg(""); setEditing(s.id); }}>{a("Edit page and hours")}</button>
         </div>
       ))}
     </div>
-  );
-}
-
-function TeamMediaForm({ staff, uid, onClose, onSave }: {
-  staff: Staff; uid: string; onClose: () => void; onSave: (media: StaffMedia) => Promise<boolean>;
-}) {
-  const a = useA();
-  const editor = useStaffMedia(staff);
-  const [status, setStatus] = useState<"" | "saving" | "saved" | "error">("");
-  const saving = status === "saving";
-  async function save() {
-    if (saving || editor.processing || !editor.dirty) return;
-    setStatus("saving");
-    try {
-      const media = await editor.upload(uid);
-      if (!(await onSave(media))) { setStatus("error"); return; }
-      editor.accept(media);
-      setStatus("saved");
-    } catch { setStatus("error"); }
-  }
-
-  return (
-    <section className="grid min-w-0 basis-full gap-4 border-t border-line pt-4" aria-label={a("Photos for {0}", staff.name)}>
-      <h2 className="font-display text-xl">{a("Photos for {0}", staff.name)}</h2>
-      <StaffPortraitFields editor={editor} name={staff.name} saving={saving} />
-      <h3 className="text-sm font-medium">{a("Work gallery")}</h3>
-      <StaffGalleryFields editor={editor} saving={saving} />
-      <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={() => void save()} disabled={saving || editor.processing || !editor.dirty} className="btn-primary min-h-11">
-          {saving ? a("Saving…") : a("Save photos")}
-        </button>
-        <button type="button" disabled={saving || editor.processing} onClick={onClose} className="btn-ghost min-h-11">
-          {editor.dirty ? a("Discard changes") : a("Close")}
-        </button>
-      </div>
-      {status === "saved" && !editor.dirty && <p role="status" className="text-sm text-accent">{a("Photos saved.")}</p>}
-      {status === "error" && <p role="alert" className="text-sm text-accent">{a("The photos couldn't be saved. Please try again.")}</p>}
-    </section>
-  );
-}
-
-function TeamSocialForm({ staff, onClose, onSave }: {
-  staff: Staff; onClose: () => void; onSave: (links: StaffSocial) => Promise<boolean>;
-}) {
-  const a = useA();
-  const editor = useStaffSocialEditor(staff);
-  const [status, setStatus] = useState<"" | "saving" | "saved" | "error">("");
-  const saving = status === "saving";
-
-  async function save() {
-    if (saving || !editor.dirty) return;
-    const patch = editor.build();
-    if (!patch) return;
-    setStatus("saving");
-    try {
-      if (!(await onSave(patch))) { setStatus("error"); return; }
-      editor.accept(patch);
-      setStatus("saved");
-    } catch { setStatus("error"); }
-  }
-
-  return (
-    <section className="grid min-w-0 basis-full gap-4 border-t border-line pt-4" aria-label={a("Social links for {0}", staff.name)}>
-      <h2 className="font-display text-xl">{a("Social links for {0}", staff.name)}</h2>
-      <StaffSocialFields editor={editor} disabled={saving} />
-      <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={() => void save()} disabled={saving || !editor.dirty} className="btn-primary min-h-11">
-          {saving ? a("Saving…") : a("Save social links")}
-        </button>
-        <button type="button" disabled={saving} onClick={onClose} className="btn-ghost min-h-11">
-          {editor.dirty ? a("Discard changes") : a("Close")}
-        </button>
-      </div>
-      {status === "saved" && !editor.dirty && <p role="status" className="text-sm text-accent">{a("Social links saved.")}</p>}
-      {status === "error" && <p role="alert" className="text-sm text-accent">{a("Couldn't save. Please try again.")}</p>}
-    </section>
   );
 }
 
@@ -584,7 +486,7 @@ function ServicesAdmin() {
           </div>
           <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-[1fr_100px_100px_auto] lg:contents">
           <select className="input col-span-2 !py-2 text-sm sm:col-span-1" defaultValue={s.category} onChange={(e) => patch(s.id, { category: e.target.value })}>
-            {Array.from(new Set(["Μανικιούρ", "Πεντικιούρ", "Extra", s.category])).map((x) => <option key={x}>{x}</option>)}
+            {Array.from(new Set(["Μανικιούρ", "Πεντικιούρ", "Μανικιούρ & πεντικιούρ", "Extra", ...rows.map((r) => r.category)])).map((x) => <option key={x}>{x}</option>)}
           </select>
           <label className="text-xs text-muted">{a("€")}<input type="number" className="input !py-2" defaultValue={s.price} onBlur={(e) => patch(s.id, { price: Number(e.target.value) })} /></label>
           <label className="text-xs text-muted">{a("min")}<input type="number" step={5} className="input !py-2" defaultValue={s.duration} onBlur={(e) => patch(s.id, { duration: Number(e.target.value) })} /></label>

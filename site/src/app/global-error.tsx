@@ -1,10 +1,11 @@
 "use client";
 import { useEffect } from "react";
+import { errorKind } from "@/lib/errorKind";
 import { track } from "@/lib/track";
 
 // Last resort when even the layout fails: a plain page with the salon's phone.
 export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
-  useEffect(() => { track("error", `layout: ${error.message}${error.digest ? ` (${error.digest})` : ""}`); }, [error]);
+  useEffect(() => { track("error", errorKind(error, { crashed: true })); }, [error]);
   return (
     <html lang="el">
       <body style={{ fontFamily: "system-ui, sans-serif", background: "#faf5f3", color: "#60171D", display: "grid", placeItems: "center", minHeight: "100vh", margin: 0, textAlign: "center", padding: 16 }}>

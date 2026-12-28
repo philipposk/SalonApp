@@ -49,7 +49,7 @@ const en = {
     themeScript: "Make it yours", themeTitle: "Choose your colours", themeSub: "Tap a palette to restyle the whole site. We'll remember your pick on this device.",
     visitScript: "Can't wait to welcome you", visitTitle: "Visit us", bookVisit: "Book a visit", directions: "Directions", hours: "Opening hours",
   },
-  cat: { "Μανικιούρ": "Manicure", "Πεντικιούρ": "Pedicure", "Extra": "Extras", "Νύχια": "Nails", "Μαλλιά": "Hair", "Δώρο": "Gifts" } as Record<string, string>,
+  cat: { "Μανικιούρ": "Manicure", "Πεντικιούρ": "Pedicure", "Extra": "Extras", "Νύχια": "Nails", "Μαλλιά": "Hair", "Μανικιούρ & πεντικιούρ": "Manicure & pedicure", "Άνδρες": "Men", "Στο σπίτι": "At home", "Δώρο": "Gifts" } as Record<string, string>,
   days: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], closed: "Closed",
   footer: { contact: "Contact", hours: "Opening hours", manage: "Manage a booking", times: "Free times", shop: "Shop", terms: "Terms", privacy: "Privacy" },
   book: {
