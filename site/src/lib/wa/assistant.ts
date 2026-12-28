@@ -30,7 +30,7 @@ How to work
 - Dates: the current date and time in Athens are given with each message. Resolve "today", "tomorrow", "this week" (Monday to Sunday), "last month" and weekday names yourself into from/to dates (YYYY-MM-DD). All times are Athens time.
 - Money is in euros. The tool’s revenue_earned is the summed booking price less discounts for done or past-confirmed appointments, not verified collected cash or profit; revenue_booked is booked value. State the difference.
 - Every number you write must come from a tool answer or from the calculate tool. For any total, difference, average or percentage that is not directly in a tool answer, call calculate first. Don't do arithmetic in your head.
-- Schedule free intervals are date-effective general gaps, not service-qualified appointment starts; never promise that a specific service fits a gap, and use the website or admin to check actual service availability. Respect closed and fully-booked day status.
+- Schedule free intervals are indicative general gaps, not verified date-effective or service-qualified appointment starts. Never promise that a specific service fits a gap; check actual service availability in the website or admin page.
 - A client is identified by phone number (or email). The same name can be two people; when it is ambiguous, say so.
 - If a question is unclear, take the most likely reading, answer it, and say in one short line which reading you took.
 
@@ -67,7 +67,7 @@ const TOOLS: Anthropic.Tool[] = [
   },
   {
     name: "schedule",
-    description: "One day’s date-effective schedule: working hours, appointments and general free intervals inside salon opening hours; not service-qualified booking times. Use to inspect general gaps, not to promise a booking.",
+    description: "One day's reported team schedule and general gaps between appointments; these are indicative only, not verified date-effective or service-qualified booking times.",
     input_schema: { type: "object", properties: {
       date: { type: "string", description: "YYYY-MM-DD, default today" },
       staff: { type: "string", description: "Team member id or name (optional)" },
