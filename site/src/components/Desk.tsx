@@ -314,7 +314,7 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
     say(a("{0}: checked", r.customer_name)); load();
   }
 
-  async function book(b: { serviceIds: string[]; staffId: string | null; start: Date; name: string; phone: string; notes: string }): Promise<string | undefined> {
+  async function book(b: { serviceIds: string[]; staffId: string | null; start: Date; outside?: boolean; name: string; phone: string; notes: string }): Promise<string | undefined> {
     const chosen = services.filter((s) => b.serviceIds.includes(s.id));
     const dur = chosen.reduce((a, s) => a + s.duration, 0);
     const c = sb();
@@ -328,7 +328,7 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
       demoStore.current.set(dayId, [...list, { id: `demo-new-${st}-${who}`, staff_id: who, starts_at: b.start.toISOString(), ends_at: new Date(en).toISOString(), customer_name: b.name, customer_phone: b.phone || "-", notes: b.notes || null, status: "confirmed", service_names: chosen.map((s) => s.name).join(" + "), price: chosen.reduce((a, s) => a + s.price, 0), flags: [] }]);
     } else {
       // The same booking function the website uses, so the double-booking and opening-hours rules are the same.
-      const { data, error } = await c.rpc("site_book", { p_service_ids: b.serviceIds, p_staff_id: b.staffId, p_starts_at: b.start.toISOString(), p_name: b.name, p_phone: b.phone || "-", p_email: "", p_notes: b.notes });
+      const { data, error } = await c.rpc(b.outside ? "site_admin_book" : "site_book", { p_service_ids: b.serviceIds, p_staff_id: b.staffId, p_starts_at: b.start.toISOString(), p_name: b.name, p_phone: b.phone || "-", p_email: "", p_notes: b.notes });
       if (error) {
         const m = error.message;
         return m.includes("slot_taken") ? a("That time was just taken. Pick another time.") : m.includes("outside_hours") ? a("That is outside working hours. Pick another time.") : m.includes("past") ? a("That time has already passed. Pick a later time.") : a("The booking didn't save. Check the internet and try again.");
@@ -498,7 +498,7 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
       {me?.is_admin && lookup && <ClientLookup onClose={()=>setLookup(false)} onCancel={()=>load()} onJump={when=>{setLookup(false); const k=ymd(new Date(when)); setPicked(keyOf(k)===keyOf(today)?null:k);}} onSelect={client=>{setLookup(false);setPicked(null);setDraft({client});}} onEdit={id=>{setLookup(false);setEditing(id);}}/>}
       {me?.is_admin&&editing&&<EditBooking id={editing} onClose={()=>setEditing(null)} onSaved={date=>{setEditing(null);const [y,m,d]=date.split("-").map(Number);setPicked(keyOf({y,m,d})===keyOf(today)?null:{y,m,d});void load();say(lang==="el"?"Το ραντεβού ενημερώθηκε.":"Appointment updated.");}}/>}
       {draft && <NewBooking draft={draft} day={day} today={today} isToday={isToday} now={now} services={services} staff={listed} settings={settings} busy={busy}
-        onPickDay={(k) => setPicked(keyOf(k) === keyOf(today) ? null : k)} onClose={() => setDraft(null)} onBook={book} onWait={me?.is_admin?w=>{setDraft(null);setWaitlist({draft:w});}:undefined} /> }
+        onPickDay={(k) => setPicked(keyOf(k) === keyOf(today) ? null : k)} onClose={() => setDraft(null)} onBook={book} anyHours={Boolean(me?.is_admin)} onWait={me?.is_admin?w=>{setDraft(null);setWaitlist({draft:w});}:undefined} /> }
       </>}
       {me?.is_admin&&waitlist&&<AdminWaitlist initial={waitlist.draft} day={isoRosterDate} services={services} staff={listed} onClose={()=>setWaitlist(null)} onBooked={date=>{setWaitlist(null);const [y,m,d]=date.split("-").map(Number);setPicked(keyOf({y,m,d})===keyOf(today)?null:{y,m,d});void load();say(lang==="el"?"Το ραντεβού οριστικοποιήθηκε.":"Appointment confirmed.");}}/>}
       {toast && <div role="status" className="pointer-events-none fixed inset-x-0 top-24 z-[95] flex justify-center px-4"><div className="rounded-full bg-ink px-6 py-4 text-lg text-bg shadow-xl">{toast}</div></div>}
@@ -839,11 +839,13 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 // ---------- New booking: everything on one screen, top to bottom ----------
-function NewBooking({ draft, day, today, isToday, now, services, staff, settings, busy, onPickDay, onClose, onBook, onWait }: {
+function NewBooking({ draft, day, today, isToday, now, services, staff, settings, busy, onPickDay, onClose, onBook, onWait, anyHours }: {
   draft: Draft; day: Ymd; today: Ymd; isToday: boolean; now: Date; services: Service[]; staff: Staff[]; settings: SalonSettings; busy: Busy[];
   onPickDay: (k: Ymd) => void; onClose: () => void;
-  onBook: (b: { serviceIds: string[]; staffId: string | null; start: Date; name: string; phone: string; notes: string }) => Promise<string | undefined>;
+  onBook: (b: { serviceIds: string[]; staffId: string | null; start: Date; outside?: boolean; name: string; phone: string; notes: string }) => Promise<string | undefined>;
   onWait?: (draft:WaitlistDraft)=>void;
+  /** Admins may book a chosen technician outside that person's own hours, within the salon's. */
+  anyHours?: boolean;
 }) {
   const a = useA();
   const wide = !useNarrow(1023);
@@ -863,14 +865,28 @@ function NewBooking({ draft, day, today, isToday, now, services, staff, settings
   const slots = useMemo(() => slotsForDay({ day: noon(day), duration, step: settings.slot_step_minutes, salonHours: settings.hours, staff: who === "any" ? able : able.filter((s) => s.id === who), busy, now: new Date(now.getTime() - 30 * 60000) }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [keyOf(day), duration, who, picked.join(), busy, settings, staff, Math.floor(now.getTime() / 60000)]);
-  const slot = slots.find((s) => minOf(s.start) === min) ?? null;
+  const extra = useMemo(() => {
+    if (!anyHours || who === "any") return [];
+    const usual = new Set(slots.map((s) => minOf(s.start)));
+    return slotsForDay({ day: noon(day), duration, step: settings.slot_step_minutes, salonHours: settings.hours, staff: able.filter((s) => s.id === who).map((s) => ({ ...s, hours: settings.hours })), busy, now: new Date(now.getTime() - 30 * 60000) })
+      .filter((s) => !usual.has(minOf(s.start)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slots, anyHours]);
+  const slot = [...slots, ...extra].find((s) => minOf(s.start) === min) ?? null;
+  const outside = !!slot && extra.includes(slot);
+  const whoName = able.find((s) => s.id === who)?.name ?? "";
   const cats = Array.from(new Set(services.map((s) => s.category)));
   const past = noon(day).getTime() < noon(today).getTime();
 
+  const timeGrid = (list: typeof slots) => (
+    <div className="grid grid-cols-4 gap-2 sm:grid-cols-5">
+      {list.map((s) => { const m = minOf(s.start), on = m === min; return <button key={m} aria-pressed={on} onClick={() => setMin(m)} className={`h-14 rounded-2xl border text-lg tabular-nums transition active:scale-[.98] ${on ? "border-accent bg-accent font-semibold text-accent-ink" : "border-line bg-surface"}`}>{clock(m)}</button>; })}
+    </div>
+  );
   async function submit() {
     if (!slot || !name.trim()) return;
     setSending(true); setErr("");
-    const e = await onBook({ serviceIds: picked, staffId: who === "any" ? null : who, start: slot.start, name: name.trim(), phone: phone.trim(), notes: notes.trim() });
+    const e = await onBook({ serviceIds: picked, staffId: who === "any" ? null : who, start: slot.start, outside, name: name.trim(), phone: phone.trim(), notes: notes.trim() });
     setSending(false); if (e) setErr(e);
   }
   const waitLang=useLang();
@@ -920,12 +936,14 @@ function NewBooking({ draft, day, today, isToday, now, services, staff, settings
           <div className="mb-6">
             {!picked.length ? <p className="text-lg text-muted">{min != null ? a("Pick a service first, then {0} is chosen for you if it fits.", clock(min)) : a("Pick a service first.")}</p>
               : past ? <p className="text-lg text-muted">{a("This day has passed. Pick today or a later day at the top.")}</p>
-              : !slots.length ? <p className="text-lg text-muted">{who !== "any" ? a("No free time left on this day with this person. Try “Anyone free” or another day.") : a("No free time left on this day. Try another day.")}</p>
+              : !slots.length && !extra.length ? <p className="text-lg text-muted">{who !== "any" ? a("No free time left on this day with this person. Try “Anyone free” or another day.") : a("No free time left on this day. Try another day.")}</p>
               : <>
                 {min != null && !slot && <p className="mb-2 text-base text-accent">{a("{0} isn't free for this. Pick one of these:", clock(min))}</p>}
-                <div className="grid grid-cols-4 gap-2 sm:grid-cols-5">
-                  {slots.map((s) => { const m = minOf(s.start), on = m === min; return <button key={m} aria-pressed={on} onClick={() => setMin(m)} className={`h-14 rounded-2xl border text-lg tabular-nums transition active:scale-[.98] ${on ? "border-accent bg-accent font-semibold text-accent-ink" : "border-line bg-surface"}`}>{clock(m)}</button>; })}
-                </div>
+                {slots.length > 0 && timeGrid(slots)}
+                {extra.length > 0 && <>
+                  <p className={`mb-2 text-base text-muted ${slots.length ? "mt-4" : ""}`}>{a("Outside {0}'s hours. Only you can book these, clients don't see them online.", whoName)}</p>
+                  {timeGrid(extra)}
+                </>}
               </>}
           </div>
 

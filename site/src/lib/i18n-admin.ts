@@ -400,6 +400,7 @@ const el: Record<string, string> = {
   "Edit page and hours": "Στοιχεία και ωράριο",
   "Edit {0}": "Επεξεργασία: {0}",
   "Remove photo": "Αφαίρεση φωτογραφίας",
+  "Outside {0}'s hours. Only you can book these, clients don't see them online.": "Εκτός ωραρίου ({0}). Κλείνονται μόνο από εδώ, οι πελάτες δεν τις βλέπουν online.",
   "client pays {0}": "είσπραξη {0}",
   "Technical problems on visitors' phones": "Τεχνικά προβλήματα σε κινητά επισκεπτών",
   "The latest 20 times something on the website failed on a visitor's phone. It is for whoever looks after the website; the salon doesn't need to do anything.": "Οι τελευταίες 20 φορές που κάτι στο site δεν λειτούργησε στο κινητό ενός επισκέπτη. Αφορά όποιον φροντίζει το site. Το κατάστημα δεν χρειάζεται να κάνει κάτι.",
