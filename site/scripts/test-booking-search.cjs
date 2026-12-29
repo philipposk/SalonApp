@@ -17,7 +17,7 @@ const all=[
 function client({fail,lookup}={}){
  const calls=[];
  return {calls,
-  rpc:async(name,{p_query})=>{calls.push(p_query);if(fail==="rpc")return {data:null,error:new Error("down")};
+  rpc:async(name,{p_query})=>{if(name==="site_booking_prices")return {data:[],error:null};calls.push(p_query);if(fail==="rpc")return {data:null,error:new Error("down")};
    const phone=/^[0-9+(). -]+$/.test(p_query);
    return {data:lookup??all.filter(r=>r.kind==="booking"&&(phone?s.phoneKey(r.customer_phone).endsWith(s.phoneKey(p_query)):s.nameKey(r.customer_name).includes(s.nameKey(p_query)))),error:null}},
   from:()=>{let rows=all;const b={select:()=>b,order:()=>b,gte:(_,v)=>{rows=rows.filter(r=>Date.parse(r.starts_at)>=Date.parse(v));return b},lt:(_,v)=>{rows=rows.filter(r=>Date.parse(r.starts_at)<Date.parse(v));return b},in:(_,ids)=>{rows=rows.filter(r=>ids.includes(r.id));return b},
@@ -50,4 +50,10 @@ test("a failed request is an error, never an empty result",async()=>{
 test("a full lookup page says there may be more",async()=>{
  A.equal((await s.searchBookings(client({lookup:Array.from({length:40},()=>all[0])}),q({name:"Μαρία"}))).limited,true);
  A.equal((await s.searchBookings(client(),q({name:"Μαρία"}))).limited,false);
+});
+test("amounts come from their own function, and a login that may not see them still gets the booking",async()=>{
+ const b=mod("bookings"),seen=[{id:"a",price:50,discount:5}];
+ A.doesNotMatch(b.BOOKING_COLUMNS,/price|discount|\*/);
+ A.deepEqual(await b.withPrices({rpc:async(n,p)=>(A.equal(n,"site_booking_prices"),A.deepEqual(p.p_ids,["a","b"]),{data:seen})},[{id:"a"},{id:"b"}]),[{id:"a",price:50,discount:5},{id:"b"}]);
+ A.deepEqual(await b.withPrices({rpc:async()=>({data:null,error:new Error("down")})},[{id:"a"}]),[{id:"a"}]);
 });

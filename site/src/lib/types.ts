@@ -30,6 +30,8 @@ export type Staff = {
   email?: string | null;
   is_admin?: boolean;
   login_only?: boolean;
+  sees_money?: boolean; // false: an admin without amounts, orders, club and statistics
+  desk?: boolean; // the salon's shared login: the calendar and all bookings, nothing else
   active?: boolean;
   listed?: boolean;
   sort?: number;

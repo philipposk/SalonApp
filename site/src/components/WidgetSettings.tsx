@@ -20,7 +20,7 @@ const KINDS: [AdminWidget, string, string][] = [
 
 // Admin, only inside the app: connects this phone's home screen widgets. The settings are the device's own,
 // because the salon shares one login (salon.site_widget_* in the database).
-export function WidgetSettings() {
+export function WidgetSettings({ money }: { money: boolean }) {
   const c = sb()!; const a = useA(); const lang = useLang() === "en" ? "en" as const : "el" as const;
   const [devices, setDevices] = useState<Device[] | null>(null);
   const [canAdd, setCanAdd] = useState(false);
@@ -76,7 +76,7 @@ export function WidgetSettings() {
             {canAdd && <button type="button" onClick={() => void addWidget(k)} className="btn-ghost min-h-11">{a("Add")}</button>}
           </li>)}</ul>
           <Switch on={mine.names} disabled={busy} onClick={() => change({ names: !mine.names })} title={a("Clients' first names")} text={a("Shown next to the time of each booking.")} />
-          <Switch on={mine.money} disabled={busy} onClick={() => change({ money: !mine.money })} title={a("Amounts")} text={a("The value of the day's and the week's bookings.")} />
+          {money && <Switch on={mine.money} disabled={busy} onClick={() => change({ money: !mine.money })} title={a("Amounts")} text={a("The value of the day's and the week's bookings.")} />}
           <label className="grid gap-1.5 font-medium">{a("Whose device is this?")}
             <input className="input" maxLength={40} placeholder={a("For example: Emily's phone")} value={name} onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() !== mine.name && change({ name })} />
           </label>

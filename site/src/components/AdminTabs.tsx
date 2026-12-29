@@ -11,6 +11,8 @@ type Section = [string, string, Icon];
 // They must fit on one phone row. Everything else is under "More", until this device uses it often (lib/tabUsage).
 const MAIN: Section[] = [["all", "All bookings", CalendarIcon], ["online", "Online booking", GlobeIcon], ["traffic", "Traffic", EyeIcon], ["reports", "Statistics", ChartIcon]];
 const MORE: Section[] = [["team", "Team", PeopleIcon], ["services", "Services", HandIcon], ["salon", "Salon info", StoreIcon], ["gallery", "Gallery styles", PhotosIcon], ["themes", "Themes and effects", SunIcon], ["members", "Members", CardIcon], ["deals", "Deals", TagIcon], ["club", "Club", StarIcon], ["orders", "Shop orders", BagIcon], ["products", "Products", BottleIcon], ["whatsapp", "WhatsApp", WhatsAppIcon]];
+// An admin who doesn't see money doesn't get these (the database refuses them too).
+export const NEEDS_MONEY = ["reports", "members", "club", "orders"];
 // Personal logins: only their own page and bookings.
 const PERSONAL: Section[] = [["profile", "My profile", PeopleIcon], ["bookings", "My bookings", CalendarIcon]];
 
@@ -32,7 +34,7 @@ export function useNewOrders(enabled: boolean, version?: unknown) {
   return n;
 }
 
-export function AdminTabs({ admin, tab, onPick, counts }: { admin: boolean; tab: string; onPick: (k: string) => void; counts: Record<string, number> }) {
+export function AdminTabs({ admin, money, tab, onPick, counts }: { admin: boolean; money: boolean; tab: string; onPick: (k: string) => void; counts: Record<string, number> }) {
   const a = useA();
   const panel = useId();
   const [open, setOpen] = useState(false);
@@ -42,9 +44,10 @@ export function AdminTabs({ admin, tab, onPick, counts }: { admin: boolean; tab:
     window.addEventListener("keydown", f); return () => window.removeEventListener("keydown", f);
   }, [open]);
   // Worked out once, when the admin opens, so tabs never move while someone is using them.
-  const [topKeys] = useState(() => topTabs(MAIN.map(([k]) => k), MORE.map(([k]) => k), readUsage(), usageDay()));
+  const may = ([k]: Section) => money || !NEEDS_MONEY.includes(k);
+  const [topKeys] = useState(() => topTabs(MAIN.filter(may).map(([k]) => k), MORE.filter(may).map(([k]) => k), readUsage(), usageDay()));
   useEffect(() => { if (admin && tab) noteUsage(tab); }, [admin, tab]);
-  const sections = [...MAIN, ...MORE];
+  const sections = [...MAIN, ...MORE].filter(may);
   const top = admin ? topKeys.map((k) => sections.find(([x]) => x === k)!) : PERSONAL;
   const rest = sections.filter(([k]) => !topKeys.includes(k));
   const hidden = admin ? rest.find(([k]) => k === tab) : undefined;

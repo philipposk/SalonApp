@@ -5,22 +5,22 @@ import { sb } from "@/lib/supabase";
 import { useA } from "@/lib/i18n-admin";
 import { updateSiteSettings } from "@/lib/updateSiteSettings";
 import { WhatsAppChats, type Desk } from "./WhatsAppChats";
+import { LinkPhone, WA_NUMBER } from "./LinkPhone";
+import type { Person } from "./AccessAdmin";
 
 // Admin > WhatsApp. Two switches (the team's assistant, the clients' assistant), the clients' chats,
 // and which phones are linked to the team's assistant. Only admins see this tab.
-const BOT = (process.env.NEXT_PUBLIC_WA_NUMBER || "").replace(/\D/g, "");
+const BOT = WA_NUMBER;
 
 type Linked = { phone: string; staff_id: string; staff_name: string; linked_at: string };
 
 type Missed = { id: number; kind: string; name: string; phone: string; starts_at: string }; // a booking message that didn't arrive
 
-export function WhatsAppAdmin() {
+export function WhatsAppAdmin({ money }: { money: boolean }) {
   const c = sb()!; const a = useA();
   const [rows, setRows] = useState<Linked[] | null>(null);
-  const [code, setCode] = useState("");
-  const [sentFrom, setSentFrom] = useState(""); // the number the code was made for
-  const [busy, setBusy] = useState(false);
-  const [phone, setPhone] = useState("");
+  const [people, setPeople] = useState<Person[]>([]); // who a phone can be linked to; only full admins choose
+  const [whose, setWhose] = useState("");
   const [err, setErr] = useState("");
   const [on, setOn] = useState<{ team: boolean; clients: boolean; bookings: boolean; sms: boolean } | null>(null);
   const [saving, setSaving] = useState(false);
@@ -41,6 +41,9 @@ export function WhatsAppAdmin() {
     const { data } = await c.rpc("site_wa_notify_failed");
     if (data) setMissed(data as Missed[]);
   }, [c]);
+  useEffect(() => {
+    if (money) c.rpc("site_access_list").then(({ data }) => setPeople(((data as { people?: Person[] } | null)?.people ?? []).filter((p) => p.on && (p.level === "full" || p.level === "no_money"))));
+  }, [c, money]);
   useEffect(() => {
     load(); void loadDesk(); void loadMissed();
     c.from("site_settings").select("data").eq("id", 1).single().then(({ data }) => {
@@ -71,16 +74,6 @@ export function WhatsAppAdmin() {
     else { setTestPhone(""); await loadDesk(); }
   };
 
-  const newCode = async () => {
-    if (busy) return;
-    setErr(""); setBusy(true);
-    const asked = phone;
-    const { data, error } = await c.rpc("site_wa_link_code", { p_phone: asked });
-    setBusy(false);
-    if (error?.message?.includes("bad_phone")) { setErr(a("Type your WhatsApp number with the country code, e.g. +30 69…")); return; }
-    if (error || !data) { setErr(a("Couldn't make a code. Are you signed in as an admin?")); return; }
-    setSentFrom(asked); setCode(String(data));
-  };
   const remove = async (phone: string) => {
     if (!confirm(a("Unlink +{0}? It will stop getting answers.", phone))) return;
     const { error } = await c.rpc("site_wa_admin_remove", { p_phone: phone });
@@ -134,21 +127,12 @@ export function WhatsAppAdmin() {
         <p className="text-muted">
           {a("Ask about bookings, the schedule, clients, Emily Club, revenue and the shop from WhatsApp, in Greek or English. It only answers numbers linked here. It reads the data; to cancel a booking, mark a no-show or change stock it asks you to press Yes first.")}
         </p>
-        {!code ? (
-          <div className="grid gap-2">
-            <label className="grid gap-1.5 font-medium">{a("Your WhatsApp number")}
-              <input className="input" inputMode="tel" placeholder="+30 69…" value={phone} onChange={(e) => setPhone(e.target.value)} />
-            </label>
-            <button onClick={newCode} disabled={busy || phone.replace(/\D/g, "").length < 10} className="btn-primary w-fit disabled:opacity-50">{a("Link my phone")}</button>
-          </div>
-        ) : (
-          <div className="grid gap-2 rounded-xl border border-line p-4">
-            <p>{a("Send this code from {0} to {1} within 10 minutes. It works only from that number.", sentFrom, BOT ? `+${BOT}` : a("the salon's WhatsApp number"))}</p>
-            <p className="font-display text-3xl tracking-[0.3em]">{code}</p>
-            {BOT && <a className="btn-primary w-fit" href={`https://wa.me/${BOT}?text=${encodeURIComponent(code)}`} target="_blank" rel="noreferrer">{a("Open WhatsApp")}</a>}
-            <button onClick={() => { setCode(""); load(); }} className="btn-ghost w-fit">{a("Done, refresh the list")}</button>
-          </div>
-        )}
+        {people.length > 0 && <label className="grid gap-1.5 font-medium">{a("Whose phone is it?")}
+          <select className="input" value={whose} onChange={(e) => setWhose(e.target.value)}>
+            <option value="">{a("Choose a person")}</option>
+            {people.map((p) => <option key={p.id} value={p.id}>{p.name}{p.me ? ` (${a("you")})` : ""}</option>)}
+          </select></label>}
+        {(!money || whose) && <LinkPhone key={whose} staffId={whose || undefined} name={people.find((p) => p.id === whose)?.name} onDone={load} />}
       </section>
       <section className="card grid gap-3 p-6">
         <h3 className="font-medium">{a("Linked numbers")}</h3>
@@ -159,7 +143,7 @@ export function WhatsAppAdmin() {
                 <span><span className="font-medium">+{r.phone}</span> <span className="text-muted">· {r.staff_name} · {new Date(r.linked_at).toLocaleDateString()}</span></span>
                 <span className="flex gap-2">
                   {!testers.includes(r.phone) && <button onClick={() => setTester("+" + r.phone, true)} className="btn-ghost min-h-11">{a("Try as a client")}</button>}
-                  <button onClick={() => remove(r.phone)} className="btn-ghost min-h-11">{a("Unlink")}</button>
+                  {money && <button onClick={() => remove(r.phone)} className="btn-ghost min-h-11">{a("Unlink")}</button>}
                 </span>
               </li>
             ))}
