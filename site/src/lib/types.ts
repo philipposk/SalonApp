@@ -73,6 +73,7 @@ export type SalonSettings = {
   legal?: import("./legal").LegalInfo; // Admin > Salon info: company name, tax number... for Terms and Privacy
   home_fx?: import("./homeFx").HomeFx; // admin switch: what floats and falls over the home page
   whatsapp?: { team?: boolean; clients?: boolean }; // Admin > WhatsApp: team's assistant (on unless false), clients' assistant (off unless true; also shows the site's WhatsApp buttons)
+  push?: { all?: boolean }; // notifications on admins' phones: true lets every admin turn them on, else only the owner's login
   simple?: boolean; // admin switch: simple mode (on unless switched off) hides the shop, club, gift cards and hair try-on
 };
 export const hairLivePreviewEnabled = (s?: Pick<SalonSettings, "hair_live_preview">) => s?.hair_live_preview === true;

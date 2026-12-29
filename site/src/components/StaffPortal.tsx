@@ -35,6 +35,7 @@ import { ArrowUpRightIcon, CloseIcon } from "./Icons";
 import { ClubSettingsAdmin, DealsAdmin, MembersAdmin } from "./ClubAdmin";
 import { WhatsAppAdmin } from "./WhatsAppAdmin";
 import { useWaWaiting } from "./WhatsAppChats";
+import { PushSettings } from "./PushSettings";
 import { BookingAdmin } from "./BookingAdmin";
 import { ClosedDayAlert } from "./ClosedDayAlert";
 import { checkFlags } from "@/lib/closedDays";
@@ -138,6 +139,7 @@ function Portal({ session, services, homeGalleries, legacyNailLayout }: { sessio
   const [me, setMe] = useState<Staff | null | undefined>(undefined);
   const [tab, setTab] = useState(() => (typeof location !== "undefined" && location.hash === "#whatsapp" ? "whatsapp" : "")); const [failed, setFailed] = useState(false);
   const waiting = useWaWaiting(Boolean(me?.is_admin), tab);
+  const openPush = useCallback((url: string) => setTab(url.endsWith("#whatsapp") ? "whatsapp" : "all"), []);
   const load = useCallback(async () => {
     setFailed(false);
     const { data, error } = await c.from("site_staff").select("*").ilike("email", session.user.email ?? "").maybeSingle();
@@ -170,6 +172,7 @@ function Portal({ session, services, homeGalleries, legacyNailLayout }: { sessio
         </div>
         {/* Sign out is the last item of the site menu (AdminSignOut in Header). */}
         <a href="/staff/today" className="btn-primary">{a("Open today's schedule")}</a>
+        {me.is_admin && <PushSettings onOpen={openPush} />}
       </div>
       {waiting > 0 && tab !== "whatsapp" && <button type="button" onClick={() => setTab("whatsapp")} className="mt-6 min-h-12 w-full rounded-2xl border-2 border-accent bg-surface px-4 py-3 text-left font-medium text-accent">{waiting === 1 ? a("1 client is waiting for an answer on WhatsApp. Tap to see it.") : a("{0} clients are waiting for an answer on WhatsApp. Tap to see them.", waiting)}</button>}
       <TabBar tabs={tabs} tab={tab} onPick={setTab} />

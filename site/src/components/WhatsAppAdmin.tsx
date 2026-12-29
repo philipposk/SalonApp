@@ -146,7 +146,7 @@ export function WhatsAppAdmin() {
   );
 }
 
-function Switch({ on, disabled, onClick, title, text }: { on: boolean; disabled: boolean; onClick: () => void; title: string; text: string }) {
+export function Switch({ on, disabled, onClick, title, text }: { on: boolean; disabled: boolean; onClick: () => void; title: string; text: string }) {
   return (
     <button type="button" role="switch" aria-checked={on} disabled={disabled} onClick={onClick} className="flex min-h-12 items-center justify-between gap-4 rounded-xl py-2 text-left disabled:opacity-60">
       <span><span className="block text-base font-medium">{title}</span><span className="mt-1 block text-muted">{text}</span></span>

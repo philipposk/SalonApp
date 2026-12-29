@@ -4,6 +4,25 @@ import { useMemo } from "react";
 import { useGreekAddress, useLang } from "@/components/Lang";
 
 const el: Record<string, string> = {
+  // notifications on this device
+  "Notifications": "Ειδοποιήσεις", "Notifications on this device": "Ειδοποιήσεις σε αυτή τη συσκευή",
+  "Only what needs a look: a place that opens up today or on the next working day, a booking that looks odd, or a client waiting on WhatsApp.": "Μόνο ό,τι θέλει προσοχή: κενό που άνοιξε για σήμερα ή την επόμενη εργάσιμη, ραντεβού που φαίνεται παράξενο ή πελάτισσα που περιμένει στο WhatsApp.",
+  "Always on: a place that opens up today or on the next working day, a booking that looks odd, or a client waiting on WhatsApp.": "Πάντα ανοιχτά: κενό που άνοιξε για σήμερα ή την επόμενη εργάσιμη, ραντεβού που φαίνεται παράξενο ή πελάτισσα που περιμένει στο WhatsApp.",
+  "Turn on": "Ενεργοποίηση", "Turn off here": "Απενεργοποίηση εδώ", "Important": "Σημαντικά",
+  "Tap Share, then “Add to Home Screen”.": "Κοινοποίηση και μετά «Προσθήκη στην οθόνη Αφετηρίας».",
+  "Open Emily from the new icon and sign in here again.": "Άνοιγμα του Emily από το νέο εικονίδιο και σύνδεση ξανά εδώ.",
+  "Tap the bell and turn notifications on.": "Πάτημα στο καμπανάκι και ενεργοποίηση.",
+  "Notifications are blocked. Allow them for this site in the phone's settings, then open this page again.": "Οι ειδοποιήσεις είναι μπλοκαρισμένες. Χρειάζεται άδεια για αυτό το site στις ρυθμίσεις του κινητού και μετά νέο άνοιγμα της σελίδας.",
+  "This browser can't show notifications. Open the site in Chrome or Safari.": "Αυτός ο browser δεν δείχνει ειδοποιήσεις. Χρειάζεται Chrome ή Safari.",
+  "Every new online booking": "Κάθε νέο online ραντεβού", "Many together come as one message.": "Τα πολλά μαζί έρχονται σε ένα μήνυμα.",
+  "Every change of time": "Κάθε αλλαγή ώρας", "When a client moves their appointment.": "Όταν μια πελάτισσα αλλάζει το ραντεβού της.",
+  "Every cancellation": "Κάθε ακύρωση", "When a client cancels.": "Όταν μια πελάτισσα ακυρώνει.",
+  "Quiet from": "Ησυχία από", "Quiet to": "Ησυχία έως",
+  "Also quiet on days the salon is closed. What comes in meanwhile arrives together the next working morning.": "Ησυχία και τις μέρες που το σαλόνι είναι κλειστό. Ό,τι έρθει στο μεταξύ φτάνει μαζί το επόμενο εργάσιμο πρωί.",
+  "Whose device is this?": "Ποιανού είναι η συσκευή;", "For example: Emily's phone": "Για παράδειγμα: κινητό της Emily",
+  "Send a test": "Δοκιμή", "On its way. It shows in a few seconds.": "Στάλθηκε. Θα φανεί σε λίγα δευτερόλεπτα.",
+  "Other devices": "Άλλες συσκευές", "No name": "Χωρίς όνομα",
+  "Let every admin turn them on": "Να μπορούν όλοι οι διαχειριστές", "Off: only your login sees the bell.": "Κλειστό: το καμπανάκι φαίνεται μόνο στη δική σου σύνδεση.",
   // sign in
   "Loading…": "Φόρτωση…",
   "That code didn't work. Check it or send a new one.": "Ο κωδικός δεν ισχύει. Ελέγξτε τον ή ζητήστε νέο.",

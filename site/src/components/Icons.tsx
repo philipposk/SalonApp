@@ -6,6 +6,7 @@ export const PhoneIcon = ({ className, size }: P) => (
   <svg {...base(size)} className={className}><path d="M6.6 3.5h-1.2A1.9 1.9 0 0 0 3.5 5.6c.6 8 6.9 14.3 14.9 14.9a1.9 1.9 0 0 0 2.1-1.9v-1.2a1.5 1.5 0 0 0-1.1-1.4l-2.9-.8a1.5 1.5 0 0 0-1.5.4l-1 1a11.6 11.6 0 0 1-5.1-5.1l1-1a1.5 1.5 0 0 0 .4-1.5l-.8-2.9A1.5 1.5 0 0 0 6.6 3.5Z" /></svg>
 );
 export const MenuIcon = ({ className, size }: P) => (<svg {...base(size)} className={className}><path d="M4 8h16M4 16h16" /></svg>);
+export const BellIcon = ({ className, size }: P) => (<svg {...base(size)} className={className}><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15ZM10 20.5h4" /></svg>);
 export const CloseIcon = ({ className, size }: P) => (<svg {...base(size)} className={className}><path d="M6 6l12 12M18 6 6 18" /></svg>);
 export const CheckIcon = ({ className, size }: P) => (<svg {...base(size)} className={className}><path d="m5 12.5 4.2 4.2L19 7" /></svg>);
 export const ArrowLeftIcon = ({ className, size }: P) => (<svg {...base(size)} className={className}><path d="M19 12H5m6-6-6 6 6 6" /></svg>);
