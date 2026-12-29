@@ -82,7 +82,7 @@ export function privacyDoc(s: SalonSettings, lang: Lang): LegalDoc {
       ] },
       { h: "Πόσο καιρό κρατάμε τα δεδομένα", b: [[
         "Ραντεβού και κρατήσεις προϊόντων: όνομα, τηλέφωνο, email και σημειώσεις διαγράφονται 3 χρόνια μετά την ημερομηνία τους. Μένουν μόνο ανώνυμα στοιχεία (υπηρεσία, ημέρα, τιμή).",
-        "Λίστα αναμονής: διαγράφεται 12 μήνες μετά την τελευταία ενημέρωσή της.",
+        "Λίστα αναμονής: όσο χρειάζεται για να σας βρούμε ώρα. Μπορείτε να ζητήσετε να διαγραφείτε όποτε θέλετε.",
         "Email που στάλθηκαν: 90 ημέρες.",
         "Emily Club: όσο έχετε κάρτα. Μπορείτε να τη διαγράψετε όποτε θέλετε από τον λογαριασμό σας.",
         "Στοιχεία πληρωμών και αποδείξεων: όσο ορίζει η φορολογική νομοθεσία (συνήθως 5 χρόνια).",
@@ -150,7 +150,7 @@ export function privacyDoc(s: SalonSettings, lang: Lang): LegalDoc {
       ] },
       { h: "How long we keep data", b: [[
         "Bookings and shop reservations: name, phone, email and notes are removed 3 years after the date. Only anonymous details (service, date, price) remain.",
-        "Waiting list: deleted 12 months after its last update.",
+        "Waiting list: as long as we need it to find you a time. You can ask us to remove you at any time.",
         "Sent emails: 90 days.",
         "Emily Club: as long as you have a card. You can delete it at any time from your account.",
         "Payment and receipt records: as long as tax law requires (usually 5 years).",
