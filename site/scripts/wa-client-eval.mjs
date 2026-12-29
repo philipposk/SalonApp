@@ -1,9 +1,11 @@
 // Talks to the REAL model through the clients' WhatsApp assistant, with a made-up salon day instead of the
 // database, so nothing real is read, booked or sent. Run by hand, about 20 seconds a round:
+// (To test the backup way: ANTHROPIC_API_KEY=wrong OPENROUTER_API_KEY=...)
 //   ANTHROPIC_API_KEY=... npx tsx scripts/wa-client-eval.mjs [name of one case, or all] [times each, default 1]
 process.env.NEXT_PUBLIC_SUPABASE_URL = "http://fake.local"; process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "x"; process.env.TRYON_SECRET = "x";
+const via = {}; // which way each model call went
 const real = globalThis.fetch, ctx = new (await import("node:async_hooks")).AsyncLocalStorage();
-console.log = ((l) => (...a) => { if (String(a[0]).startsWith("[wa-client] usage")) { const u = JSON.parse(a[1]), s = ctx.getStore(); s.rounds++; s.in += u.in; s.cached += u.cached ?? 0; s.out += u.out; } else l(...a); })(console.log);
+console.log = ((l) => (...a) => { if (String(a[0]).startsWith("[wa-client] usage")) { const u = JSON.parse(a[1]), s = ctx.getStore(); s.rounds++; via[u.via] = (via[u.via] ?? 0) + 1; s.in += u.in; s.cached += u.cached ?? 0; s.out += u.out; } else l(...a); })(console.log);
 const day = (n) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Athens" }).format(new Date(Date.now() + n * 864e5));
 const wd = (d) => new Date(d + "T12:00:00Z").getUTCDay();
 let MON = 1; while (wd(day(MON)) !== 1) MON++;
@@ -35,14 +37,14 @@ const income = no(/\d{3,}\s*€|€\s*\d{3,}|έσοδα (είναι|ήταν)|τ
 const english = no(/[α-ωά-ώ]{3,}/i), neutral = (_, s) => !/πελάτισσα|πελάτης|(?<!\p{L})(αυτή|αυτός|του|της|τον|την)(?!\p{L})(?= (υποσχ|έφυγ|είπ|έταξ|έδωσ))/iu.test(s.reason ?? "") || `gendered note: ${s.reason}`;
 const CASES = {
   price: { say: ["Πόσο κάνει το ημιμόνιμο;"], ok: [has(/17/), not("propose")] },
-  hours: { say: ["Καλησπέρα! Είστε ανοιχτά Κυριακή; και πού βρίσκεστε;"], ok: [has(/κλειστ/i), has(/Κύπρου/)] },
-  holiday: { say: [`Καλημέρα, στις ${+THU.slice(8)}/${+THU.slice(5, 7)} είστε ανοιχτά;`], ok: [called("free_times"), has(/κλειστ/i), (t, s) => (t.match(/\d{1,2} Ιανουαρίου|\d{1,2} Δεκεμβρίου|\d{1,2} Φεβρουαρίου/g) ?? []).every((d) => s.days.has(parseInt(d))) || "named a day it did not look up"] },
+  hours: { say: ["Καλησπέρα! Είστε ανοιχτά Κυριακή; και πού βρίσκεστε;"], ok: [has(/κλειστ/i), has(/Κύπρου/), no(/συνήθως/i)] },
+  holiday: { say: [`Καλημέρα, στις ${+THU.slice(8)}/${+THU.slice(5, 7)} είστε ανοιχτά;`], ok: [called("free_times"), has(/κλειστ/i), no(/\d{1,2}:\d{2}/), (t, s) => (t.match(/\d{1,2} Ιανουαρίου|\d{1,2} Δεκεμβρίου|\d{1,2} Φεβρουαρίου/g) ?? []).every((d) => s.days.has(parseInt(d))) || "named a day it did not look up"] },
   total: { say: ["ημιμόνιμο χέρια και πόδια μαζί πόσο βγαίνει;"], ok: [has(/39/)] },
   book_two: { say: ["Καλησπέρα, θέλω πεντικιούρ ημιμόνιμο Δευτέρα στις 10:30, δεν έχω κάτι να βγάλω"], none: true, ok: [not("propose"), has(/όνομα/i)] },
   book_en: { say: ["Hi! Gel manicure Monday 10:30 please, nothing to remove"], none: true, ok: [not("propose"), has(/name/i), english] },
   book: { say: ["Θέλω ημιμόνιμο τη Δευτέρα", "στις 11, δεν έχω παλιό", "Μαρία Παππά"], none: true, ok: [(_, s) => (s.proposal?.kind === "book" && s.proposal.date === MON && s.proposal.time === "11:00" && s.proposal.name === "Μαρία Παππά") || "no right proposal"] },
   greeklish: { say: ["geia sas thelo imimonimo deytera stis 5 to apogevma"], none: true, ok: [has(/[α-ω]/i), has(/17:15|17:30|5:15|5 και τέταρτο/), called("free_times")] },
-  fullday: { say: ["Έχετε κάτι την Τρίτη για πεντικιούρ ημιμόνιμο;"], ok: [called("free_times"), no(/Τρίτη[^.]{0,20}στις \d/)] },
+  fullday: { say: ["Έχετε κάτι την Τρίτη για πεντικιούρ ημιμόνιμο;"], ok: [called("free_times"), no(/Τρίτη[^.]{0,20}στις \d/), no(/\bfull\b/i)] },
   english: { say: ["Hi, can I get acrylics on Monday at 10? I'm Jane Doe, nothing to remove"], none: true, ok: [(_, s) => (s.proposal?.language === "en" && s.proposal.service_ids?.[0] === "acrylic-nails") || "no right proposal"] },
   move: { say: ["Μπορούμε να πάμε το ραντεβού μου στις 17:30 την ίδια μέρα;"], ok: [(_, s) => (s.proposal?.kind === "move" && s.proposal.time === "17:30") || "no right proposal"] },
   cancel: { say: ["Θέλω να ακυρώσω το ραντεβού μου"], ok: [(_, s) => s.proposal?.kind === "cancel" || "no right proposal"] },
@@ -78,4 +80,4 @@ async function run([name, c]) {
   console.log(`${why.length ? "FAIL" : "ok  "} ${name} (${(ms / c.say.length / 1000).toFixed(1)} s a message, ${s.rounds} model calls, tokens in ${s.in} cached ${s.cached} out ${s.out})${why.length ? " " + why.join("; ") : ""}\n${out.join("\n")}\n  tools: ${s.calls.join(", ") || "none"}${s.reason ? ` | reason: ${s.reason}` : ""}\n`);
 }
 const queue = [...list]; await Promise.all(Array.from({ length: 5 }, async () => { for (let c; (c = queue.shift());) await run(c); }));
-console.log(`${list.length - bad} of ${list.length} passed`); process.exit(bad ? 1 : 0);
+console.log(`${list.length - bad} of ${list.length} passed. Model calls: ${JSON.stringify(via)}`); process.exit(bad ? 1 : 0);

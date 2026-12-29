@@ -1,8 +1,9 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { sb } from "@/lib/supabase";
 import { calculate } from "./calc";
+import { modelFor } from "./model";
 import { backingFrom, unbackedNumbers } from "./numbers";
-import type { ClientHistory, Lang, SalonInfo } from "./clientText";
+import { plainEnglish, type ClientHistory, type Lang, type SalonInfo } from "./clientText";
 
 // The salon's WhatsApp assistant for CLIENTS. Kept apart from the admins' one (assistant.ts) on purpose:
 // its only way to the database is the site_wa_client_* functions, which see public salon information,
@@ -23,7 +24,7 @@ const SYSTEM = `You are the AI assistant of Emily Nail Bar, a nail and beauty sa
 
 What you do
 - Answer questions about the salon: services, prices, opening hours, address, team, offers. Use only the SALON INFORMATION below and what the tools return.
-- The hours listed are the usual week. If they ask whether the salon is open on a particular date or a holiday, call free_times from that date to 5 days after it, with any one service: "closed" means closed, "full" means open but fully booked. Suggest another day only if that answer shows it free, for example "Θέλεις να δω τι έχει ελεύθερο την Παρασκευή 8 Ιανουαρίου;"
+- The hours listed hold every week, so a day listed as closed is simply closed: "Την Κυριακή είμαστε κλειστά", with no "usually". If they ask whether the salon is open on a particular date or a holiday, call free_times from that date to 5 days after it, with any one service: "closed" means closed, "full" means open but fully booked. Suggest another day only if that answer shows it free. Free hours depend on the service, so don't list any until they have said which one: "Την Παρασκευή 8 Ιανουαρίου έχουμε ελεύθερες ώρες. Ποια υπηρεσία θέλεις;"
 - Book, move and cancel appointments for the person you are talking with.
 - Pass anything else to the salon's team with pass_to_salon.
 
@@ -50,7 +51,7 @@ Limits
 - If asked, say plainly that you are an AI assistant.
 
 Style
-- Reply in the language of the client's latest message, also when you refuse something: English gets English, even though the salon information is Greek. Greek typed with Latin letters ("thelo rantevou") is Greek: answer in Greek script. In Greek use the friendly singular (εσύ), as the salon's website does, or the plural if the client writes in the plural, and keep to one of the two through the whole message. Speak for the salon as "έχουμε", "είμαστε", and call it "το σαλόνι". Write warm, natural, everyday Greek. Clients may be of any gender, so avoid gendered words for them. Write only in that one language and its own alphabet, apart from names, and read your Greek once for agreement ("κάποια κράτηση", not "κάποιο κράτηση").
+- Reply in the language of the client's latest message, also when you refuse something: English gets English, even though the salon information is Greek. Greek typed with Latin letters ("thelo rantevou") is Greek: answer in Greek script. In Greek use the friendly singular (εσύ), as the salon's website does, or the plural if the client writes in the plural, and keep to one of the two through the whole message. In Greek, speak for the salon as "έχουμε", "είμαστε", call it "το σαλόνι", and say "γεμάτα", never "full". Write warm, natural, everyday Greek. Clients may be of any gender, so avoid gendered words for them. Write only in that one language and its own alphabet, apart from names, and read your Greek once for agreement ("κάποια κράτηση", not "κάποιο κράτηση").
 - Short: 1 to 4 lines. One question at a time. At most one emoji, and usually none. WhatsApp style: *bold* with single asterisks for a key detail, "- " for lists, bare links, no headings or tables.
 - Write times like 14:30 and dates like "Πέμπτη 8 Ιανουαρίου" or "Thursday 8 January".
 - Prices are in euros and are what the salon charges.
@@ -109,6 +110,7 @@ export const soundsDone = (reply: string) => DONE.test(reply);
 const FOREIGN = /[\p{Script=Cyrillic}\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}\p{Script=Devanagari}]/u;
 export const strayAlphabet = (reply: string, client: string) => FOREIGN.test(reply) && !FOREIGN.test(client);
 
+const greekLetters = (s: string) => (s.match(/\p{Script=Greek}/gu)?.length ?? 0) / Math.max(1, s.match(/\p{L}/gu)?.length ?? 0);
 // Clock times in a reply that nothing backs: not opening hours, not looked up now, not already said by us.
 // The client's own "at 11" doesn't count: whether 11:00 is free has to be looked up.
 export const uncheckedTimes = (reply: string, backing: string[]) =>
@@ -153,7 +155,7 @@ async function runTool(phone: string, name: string, input: Json): Promise<{ text
 }
 
 export async function answerClient(o: { phone: string; salon: SalonInfo; history: ClientHistory[]; message: string; waiting: string | null; deadline: number }): Promise<ClientResult> {
-  const client = new Anthropic({ timeout: 40_000, maxRetries: 1 });
+  const ask = modelFor("wa-client", 25_000);
   const wrapUpAt = Date.now() + (o.deadline - Date.now()) * 0.6;
   const salon = `SALON INFORMATION (hours: a list from Sunday to Saturday, null = closed; only_services = the only services that person does, everyone else does all)\n${JSON.stringify(o.salon)}`;
   const messages: Anthropic.Beta.BetaMessageParam[] = [];
@@ -163,6 +165,7 @@ export async function answerClient(o: { phone: string; salon: SalonInfo; history
   }
   while (messages.length && messages[0].role !== "user") messages.shift();
   const context = [`[Now in Athens: ${nowInAthens()}.]`];
+  if (plainEnglish(o.message)) context.push("[This message is in English: answer in English.]");
   if (o.waiting) context.push(`[A question is still waiting for the client's Yes or No button: "${o.waiting.replace(/\s+/g, " ")}". If they want something different, prepare a new one; it replaces the old.]`);
   messages.push({ role: "user", content: [{ type: "text", text: context.join("\n") }, { type: "text", text: o.message }] });
 
@@ -175,7 +178,7 @@ export async function answerClient(o: { phone: string; salon: SalonInfo; history
     const last = round === MAX_ROUNDS || Date.now() > wrapUpAt || toolCalls >= MAX_TOOL_CALLS;
     const left = o.deadline - Date.now();
     if (left < 4_000) throw new Error("answer deadline passed");
-    const res = await client.beta.messages.create({
+    const { res, via } = await ask({
       model: MODEL,
       max_tokens: 3000,
       system: [{ type: "text", text: SYSTEM }, { type: "text", text: salon, cache_control: { type: "ephemeral" } }], // the same for every client, so it is read from cache
@@ -184,11 +187,9 @@ export async function answerClient(o: { phone: string; salon: SalonInfo; history
       cache_control: { type: "ephemeral" },
       messages,
       output_config: { effort: EFFORT },
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-    }, { timeout: Math.min(40_000, left), maxRetries: left > 50_000 ? 1 : 0 });
+    }, left);
     messages.push({ role: "assistant", content: res.content });
-    console.log("[wa-client] usage", JSON.stringify({ round, model: res.model, stop: res.stop_reason, in: res.usage.input_tokens, cached: res.usage.cache_read_input_tokens, out: res.usage.output_tokens }));
+    console.log("[wa-client] usage", JSON.stringify({ round, via, model: res.model, stop: res.stop_reason, in: res.usage.input_tokens, cached: res.usage.cache_read_input_tokens, out: res.usage.output_tokens }));
 
     if (res.stop_reason === "refusal") return { reply: "", passed };
     const uses = res.content.filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === "tool_use");
@@ -215,6 +216,7 @@ export async function answerClient(o: { phone: string; salon: SalonInfo; history
     const bad = unbackedNumbers(reply, backingFrom(seen)), fix: string[] = [];
     if (bad.length) fix.push(`These figures are not in the salon information or any tool answer: ${bad.join(", ")}. Look them up, use calculate, or leave them out.`);
     if (soundsDone(reply)) fix.push("It may sound as if a booking, move or cancellation has just been done. You have changed nothing in this turn. Unless an earlier message in the chat shows it was done, make clear that it is not booked, moved or cancelled yet and what is still needed.");
+    if (plainEnglish(o.message) && greekLetters(reply) > 0.5) fix.push("The client's message is in English. Write it in English.");
     const times = lookedUp ? [] : uncheckedTimes(reply, said);
     if (times.length) fix.push(`You name ${times.join(", ")} without having looked it up. Call free_times first, or leave the time out.`);
     if (strayAlphabet(reply, [o.message, ...o.history.filter((h) => h.role === "user").map((h) => h.body)].join(" "))) fix.push("It has a word in an alphabet the client doesn't use. Write it all in the client's language.");
