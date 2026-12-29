@@ -37,16 +37,19 @@ export function WhatsAppAdmin() {
     const { data } = await c.rpc("site_wa_desk");
     if (data) setDesk(data as Desk); // a bad connection keeps what was shown
   }, [c]);
+  const loadMissed = useCallback(async () => {
+    const { data } = await c.rpc("site_wa_notify_failed");
+    if (data) setMissed(data as Missed[]);
+  }, [c]);
   useEffect(() => {
-    load(); void loadDesk();
-    c.rpc("site_wa_notify_failed").then(({ data }) => setMissed((data as Missed[]) ?? []));
+    load(); void loadDesk(); void loadMissed();
     c.from("site_settings").select("data").eq("id", 1).single().then(({ data }) => {
       const w = (data?.data as { whatsapp?: { team?: boolean; clients?: boolean; bookings?: boolean; sms?: boolean } } | undefined)?.whatsapp;
       if (data) setOn({ team: w?.team !== false, clients: w?.clients === true, bookings: w?.bookings === true, sms: w?.sms === true });
     });
-    const id = setInterval(() => { if (document.visibilityState === "visible") void loadDesk(); }, 20_000);
+    const id = setInterval(() => { if (document.visibilityState === "visible") { void loadDesk(); void loadMissed(); } }, 20_000);
     return () => clearInterval(id);
-  }, [c, load, loadDesk]);
+  }, [c, load, loadDesk, loadMissed]);
 
   const flip = async (who: "team" | "clients" | "bookings" | "sms") => {
     if (!on || saving) return;

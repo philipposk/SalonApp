@@ -44,12 +44,15 @@ export async function POST(req: Request) {
   try { body = JSON.parse(raw); } catch { return NextResponse.json({ ok: true }); }
   const msgs = parseWebhook(body).sort((a, b) => a.at - b.at);
   const reports = parseStatuses(body);
-  if (reports.length) waitUntil((async () => {
-    for (const d of reports) {
+  // Saved before the answer: if that fails, Meta is asked to send the reports again (saving one twice does no harm).
+  if (reports.length && SECRET) {
+    const saved = await Promise.all(reports.map(async (d) => {
       const { error } = (await sb()?.rpc("site_wa_delivery_set", { p_secret: SECRET, p_wa_id: d.id, p_status: d.status, p_error: d.error ?? null })) ?? {};
       if (error) console.error("[wa] delivery", error.message);
-    }
-  })().catch((e) => console.error("[wa] delivery", e)));
+      return !error;
+    }));
+    if (!msgs.length && saved.includes(false)) return NextResponse.json({ error: "try_again" }, { status: 503 });
+  }
   // Meta wants a quick 200, or it sends the same message again. The answer is worked out after, in order.
   // One deadline for the whole batch: waitUntil does not give the function more time.
   const until = Date.now() + RUN_MS;
