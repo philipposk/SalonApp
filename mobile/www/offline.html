@@ -33,8 +33,8 @@
 <script>
   const HOME = "https://emilynailbar.gr/";
   const words = {
-    el: { title: "Δεν υπάρχει σύνδεση", sub: "Για κράτηση ή αλλαγή χρειάζεται internet. Τα ραντεβού σας είναι εδώ.", again: "Δοκιμή ξανά", visits: "Τα ραντεβού μου", call: "Κλήση", map: "Οδηγίες", with: "με" },
-    en: { title: "No connection", sub: "Booking or changing needs the internet. Your appointments are here.", again: "Try again", visits: "My appointments", call: "Call", map: "Directions", with: "with" },
+    el: { title: "Δεν υπάρχει σύνδεση", sub: "Για κράτηση ή αλλαγή χρειάζεται internet.", saved: " Τα ραντεβού σας είναι εδώ.", again: "Δοκιμή ξανά", visits: "Τα ραντεβού μου", call: "Κλήση", map: "Οδηγίες", with: "με" },
+    en: { title: "No connection", sub: "Booking or changing needs the internet.", saved: " Your appointments are here.", again: "Try again", visits: "My appointments", call: "Call", map: "Directions", with: "with" },
   };
   const el = (id) => document.getElementById(id);
   function paint(lang) {
@@ -54,7 +54,7 @@
         const card = document.createElement("div"); card.className = "card";
         const b = document.createElement("b"); b.textContent = v.day + ", " + v.time;
         const p = document.createElement("p"); p.textContent = v.services + (v.staff ? " " + w.with + " " + v.staff : "");
-        card.append(b, p); el("list").append(card); el("visits").hidden = false;
+        card.append(b, p); el("list").append(card); el("visits").hidden = false; el("sub").textContent = w.sub + w.saved;
       }
     } catch {}
   }
