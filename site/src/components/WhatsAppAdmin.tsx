@@ -22,7 +22,7 @@ export function WhatsAppAdmin() {
   const [busy, setBusy] = useState(false);
   const [phone, setPhone] = useState("");
   const [err, setErr] = useState("");
-  const [on, setOn] = useState<{ team: boolean; clients: boolean; bookings: boolean } | null>(null);
+  const [on, setOn] = useState<{ team: boolean; clients: boolean; bookings: boolean; sms: boolean } | null>(null);
   const [saving, setSaving] = useState(false);
   const [desk, setDesk] = useState<Desk | null>(null);
   const [testPhone, setTestPhone] = useState("");
@@ -41,18 +41,19 @@ export function WhatsAppAdmin() {
     load(); void loadDesk();
     c.rpc("site_wa_notify_failed").then(({ data }) => setMissed((data as Missed[]) ?? []));
     c.from("site_settings").select("data").eq("id", 1).single().then(({ data }) => {
-      const w = (data?.data as { whatsapp?: { team?: boolean; clients?: boolean; bookings?: boolean } } | undefined)?.whatsapp;
-      if (data) setOn({ team: w?.team !== false, clients: w?.clients === true, bookings: w?.bookings === true });
+      const w = (data?.data as { whatsapp?: { team?: boolean; clients?: boolean; bookings?: boolean; sms?: boolean } } | undefined)?.whatsapp;
+      if (data) setOn({ team: w?.team !== false, clients: w?.clients === true, bookings: w?.bookings === true, sms: w?.sms === true });
     });
     const id = setInterval(() => { if (document.visibilityState === "visible") void loadDesk(); }, 20_000);
     return () => clearInterval(id);
   }, [c, load, loadDesk]);
 
-  const flip = async (who: "team" | "clients" | "bookings") => {
+  const flip = async (who: "team" | "clients" | "bookings" | "sms") => {
     if (!on || saving) return;
     const next = !on[who];
     if (who === "clients" && !confirm(next ? a("Open the assistant to clients? Anyone who writes to the salon's WhatsApp gets an answer, and the WhatsApp buttons show on the website.") : a("Close it for clients? They will get no answer on WhatsApp, and the buttons on the website are hidden."))) return;
     if (who === "bookings" && next && !confirm(a("Turn on booking messages? Clients who book online without an email get them on WhatsApp. Meta charges about 2 cents for each one."))) return;
+    if (who === "sms" && next && !confirm(a("Turn on SMS? It goes only to clients with no email and no WhatsApp, and costs about 5 cents each from the BudgetSMS credit."))) return;
     setErr(""); setSaving(true);
     try {
       await updateSiteSettings(c, (d) => ({ ...d, whatsapp: { ...((d.whatsapp as object | undefined) ?? {}), [who]: next } }));
@@ -100,6 +101,7 @@ export function WhatsAppAdmin() {
         <Switch on={!!on?.bookings} disabled={!on || saving} onClick={() => flip("bookings")} title={a("Send on WhatsApp too")} text={on?.bookings
           ? a("On: clients who book online get a confirmation, any change and a reminder the day before, with a link to change or cancel. One message each time: by email if they gave one, otherwise on WhatsApp.")
           : a("Off: only clients who gave an email get a confirmation and reminders. Before turning this on, Meta needs a payment card and must approve the texts.")} />
+        <Switch on={!!on?.sms} disabled={!on?.bookings || saving} onClick={() => flip("sms")} title={a("SMS if they have no WhatsApp")} text={a("Only for clients with no email whose phone can't get WhatsApp. About 5 cents each; it needs credit in the BudgetSMS account.")} />
         {missed.length > 0 && <>
           <h3 className="mt-2 font-medium">{a("Didn't get their message. Call them:")}</h3>
           <ul className="grid gap-2">{missed.map((m) => (
