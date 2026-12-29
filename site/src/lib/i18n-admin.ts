@@ -24,8 +24,8 @@ const el: Record<string, string> = {
   "{0} isn't on the team list yet. Ask Emily to add this email under Team, then sign in again.": "Το {0} δεν είναι ακόμα στη λίστα της ομάδας. Ζητήστε από την Emily να το προσθέσει στην Ομάδα και συνδεθείτε ξανά.",
   "Sign out": "Αποσύνδεση",
   "Hi,": "Γεια σου,",
-  "More tabs": "Περισσότερες καρτέλες",
-  "Earlier tabs": "Προηγούμενες καρτέλες",
+  "More sections": "Περισσότερα",
+  "{0} new": "{0} νέα",
   // tabs
   "My profile": "Το προφίλ μου", "My bookings": "Τα ραντεβού μου", "All bookings": "Όλα τα ραντεβού", "Members": "Μέλη", "Deals": "Προσφορές", "Club": "Club",
   "Live hair try-on (experimental)": "Ζωντανή δοκιμή μαλλιών (πειραματική)",

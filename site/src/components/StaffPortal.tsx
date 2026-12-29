@@ -32,6 +32,7 @@ import { HomeGalleryAdmin, type HomeGalleryBases } from "./HomeGalleryAdmin";
 import { GalleryMediaAdmin } from "./GalleryMediaAdmin";
 import type { GalleryLayout } from "@/lib/types";
 import { ArrowUpRightIcon, CloseIcon } from "./Icons";
+import { AdminTabs, tabFromHash, useNewOrders } from "./AdminTabs";
 import { ClubSettingsAdmin, DealsAdmin, MembersAdmin } from "./ClubAdmin";
 import { WhatsAppAdmin } from "./WhatsAppAdmin";
 import { useWaWaiting } from "./WhatsAppChats";
@@ -136,8 +137,15 @@ function Portal({ session, services, homeGalleries, legacyNailLayout }: { sessio
   const lang = useLang();
   const c = sb()!;
   const [me, setMe] = useState<Staff | null | undefined>(undefined);
-  const [tab, setTab] = useState(() => (typeof location !== "undefined" && location.hash === "#whatsapp" ? "whatsapp" : "")); const [failed, setFailed] = useState(false);
+  const [tab, setTab] = useState(tabFromHash); const [failed, setFailed] = useState(false);
   const waiting = useWaWaiting(Boolean(me?.is_admin), tab);
+  const newOrders = useNewOrders(Boolean(me?.is_admin), tab);
+  // The address follows the open tab, so a refresh or a saved link (/admin#traffic) opens the same one.
+  const pick = useCallback((k: string) => { setTab(k); history.replaceState(history.state, "", `#${k}`); }, []);
+  useEffect(() => {
+    const f = () => { const k = tabFromHash(); if (k) setTab(k); };
+    window.addEventListener("hashchange", f); return () => window.removeEventListener("hashchange", f);
+  }, []);
   const load = useCallback(async () => {
     setFailed(false);
     const { data, error } = await c.from("site_staff").select("*").ilike("email", session.user.email ?? "").maybeSingle();
@@ -159,8 +167,6 @@ function Portal({ session, services, homeGalleries, legacyNailLayout }: { sessio
 
   // The team shares one admin login, so an admin account has no page, bookings or work of its own:
   // each technician's page and hours are edited under Team. Personal logins keep their own tabs.
-  const personal = [["profile", "My profile"], ["bookings", "My bookings"]];
-  const tabs = (me.is_admin ? [["all", "All bookings"], ["online", "Online booking"], ["team", "Team"], ["services", "Services"], ["salon", "Salon info"], ["gallery", "Gallery styles"], ["themes", "Themes and effects"], ["traffic", "Traffic"], ["members", "Members"], ["deals", "Deals"], ["club", "Club"], ["orders", "Shop orders"], ["products", "Products"], ["whatsapp", "WhatsApp"]] : personal).map(([k, l]) => [k, k === "whatsapp" && waiting ? `${a(l)} (${waiting})` : a(l)]);
   return (
     <Shell wide>
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -171,8 +177,8 @@ function Portal({ session, services, homeGalleries, legacyNailLayout }: { sessio
         {/* Sign out is the last item of the site menu (AdminSignOut in Header). */}
         <a href="/staff/today" className="btn-primary">{a("Open today's schedule")}</a>
       </div>
-      {waiting > 0 && tab !== "whatsapp" && <button type="button" onClick={() => setTab("whatsapp")} className="mt-6 min-h-12 w-full rounded-2xl border-2 border-accent bg-surface px-4 py-3 text-left font-medium text-accent">{waiting === 1 ? a("1 client is waiting for an answer on WhatsApp. Tap to see it.") : a("{0} clients are waiting for an answer on WhatsApp. Tap to see them.", waiting)}</button>}
-      <TabBar tabs={tabs} tab={tab} onPick={setTab} />
+      {waiting > 0 && tab !== "whatsapp" && <button type="button" onClick={() => pick("whatsapp")} className="mt-6 min-h-12 w-full rounded-2xl border-2 border-accent bg-surface px-4 py-3 text-left font-medium text-accent">{waiting === 1 ? a("1 client is waiting for an answer on WhatsApp. Tap to see it.") : a("{0} clients are waiting for an answer on WhatsApp. Tap to see them.", waiting)}</button>}
+      <AdminTabs admin={Boolean(me.is_admin)} tab={tab} onPick={pick} counts={{ whatsapp: waiting, orders: newOrders }} />
       <div className="mt-8">
         {!me.is_admin && tab === "profile" && <ProfileEditor staff={me} services={services} uid={session.user.id} onSave={async (patch) => {
           const { error } = await c.from("site_staff").update(patch).eq("id", me.id).select("id").single();
@@ -181,7 +187,7 @@ function Portal({ session, services, homeGalleries, legacyNailLayout }: { sessio
         }} />}
         {!me.is_admin && tab === "bookings" && <Bookings key={session.user.id+":own"} filter={me.id} />}
         {me.is_admin && tab === "all" && <><a href="/staff/today#client-search" className="btn-primary mb-6">{lang==="el"?"Αναζήτηση πελάτη":"Find client"}</a><Bookings key={session.user.id+":all"}/></>}
-        {me.is_admin && tab === "online" && <BookingAdmin onOpenBookings={() => setTab("all")} />}
+        {me.is_admin && tab === "online" && <BookingAdmin onOpenBookings={() => pick("all")} />}
         {me.is_admin && tab === "traffic" && <TrafficAdmin />}
         {me.is_admin && tab === "members" && <MembersAdmin isAdmin />}
         {me.is_admin && tab === "deals" && <DealsAdmin />}
@@ -204,36 +210,6 @@ function Portal({ session, services, homeGalleries, legacyNailLayout }: { sessio
 }
 
 // ---------- Profile editor (used by staff, and in demo mode) ----------
-// The tab row scrolls sideways only (no vertical play) when it doesn't fit. Small arrows at the edges show there is more.
-export function TabBar({ tabs, tab, onPick }: { tabs: string[][]; tab: string; onPick: (k: string) => void }) {
-  const a = useA();
-  const ref = useRef<HTMLDivElement>(null);
-  const [more, setMore] = useState({ left: false, right: false });
-  useEffect(() => {
-    const el = ref.current; if (!el) return;
-    const check = () => setMore({ left: el.scrollLeft > 4, right: el.scrollLeft + el.clientWidth < el.scrollWidth - 4 });
-    check();
-    el.addEventListener("scroll", check, { passive: true }); window.addEventListener("resize", check);
-    return () => { el.removeEventListener("scroll", check); window.removeEventListener("resize", check); };
-  }, [tabs.length]);
-  const nudge = (dir: 1 | -1) => ref.current?.scrollBy({ left: dir * Math.max(160, ref.current.clientWidth * 0.6), behavior: "smooth" });
-  const arrow = (dir: 1 | -1) => (
-    <button type="button" onClick={() => nudge(dir)} aria-label={dir > 0 ? a("More tabs") : a("Earlier tabs")}
-      className={`absolute inset-y-0 z-10 flex w-12 items-center text-accent ${dir > 0 ? "right-0 justify-end bg-gradient-to-l" : "left-0 justify-start bg-gradient-to-r"} from-bg from-45% to-transparent`}>
-      <svg width="14" height="14" viewBox="0 0 12 12" aria-hidden><path d={dir > 0 ? "M3.5 1.5 9 6l-5.5 4.5Z" : "M8.5 1.5 3 6l5.5 4.5Z"} fill="currentColor" /></svg>
-    </button>
-  );
-  return (
-    <div className="relative mt-8 border-b border-line">
-      {more.left && arrow(-1)}
-      <div ref={ref} className="-mb-px flex gap-2 overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {tabs.map(([k, l]) => <button key={k} onClick={(e) => { onPick(k); e.currentTarget.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" }); }} className={`whitespace-nowrap border-b-2 px-4 py-3 text-sm ${tab === k ? "border-accent text-ink" : "border-transparent text-muted"}`}>{l}</button>)}
-      </div>
-      {more.right && arrow(1)}
-    </div>
-  );
-}
-
 export function ProfileEditor({ staff, services, uid, onSave }: { staff: Staff; services: Service[]; uid?: string; onSave: (patch: Partial<Staff>) => Promise<string | undefined> }) {
   const a = useA();
   const [d, setD] = useState<Staff>(staff);

@@ -34,3 +34,7 @@ export const MoonIcon = ({ className, size }: P) => (<svg {...base(size)} classN
 export const WhatsAppIcon = ({ className, size }: P) => (
   <svg {...base(size)} className={className}><path d="M3.8 20.2 5 16.1a8.4 8.4 0 1 1 3.1 3Z" /><path d="M9.1 8.2c.3-.3.8-.3 1 .1l.7 1.3c.1.3.1.6-.1.8l-.5.6a5.6 5.6 0 0 0 2.8 2.8l.6-.5c.2-.2.5-.2.8-.1l1.3.7c.4.2.4.7.1 1-.7.8-1.6 1.1-2.6.8a8 8 0 0 1-4.9-4.9c-.3-1 0-1.9.8-2.6Z" /></svg>
 );
+export const CalendarIcon = ({ className, size }: P) => (<svg {...base(size)} className={className}><rect x="4" y="5.5" width="16" height="14.5" rx="2" /><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" /></svg>);
+export const GlobeIcon = ({ className, size }: P) => (<svg {...base(size)} className={className}><circle cx="12" cy="12" r="8.5" /><path d="M3.5 12h17M12 3.5c5 5 5 12 0 17M12 3.5c-5 5-5 12 0 17" /></svg>);
+export const PeopleIcon = ({ className, size }: P) => (<svg {...base(size)} className={className}><circle cx="9" cy="8.5" r="3.2" /><path d="M3 19.5c0-3.6 2.4-5.6 6-5.6s6 2 6 5.6M15.5 5.6a3.2 3.2 0 0 1 0 5.8M17.5 14.4c2.2.6 3.5 2.4 3.5 5.1" /></svg>);
+export const MoreIcon = ({ className, size }: P) => (<svg {...base(size)} className={className}><circle cx="5.5" cy="12" r="1.3" /><circle cx="12" cy="12" r="1.3" /><circle cx="18.5" cy="12" r="1.3" /></svg>);
