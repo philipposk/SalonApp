@@ -118,7 +118,7 @@ function SignIn() {
     <Shell>
       <p className="eyebrow">{a("Team only")}</p>
       <h1 className="mt-3 font-display text-4xl">{a("Sign in")}</h1>
-      <p className="mt-2 text-muted">{a("For the salon team. Write your own email and we'll send you a code. The salon's tablet uses its password.")}</p>
+      <p className="mt-2 text-muted">{a("For the salon team. Write your own email and we'll send you a code.")}</p>
       {mode === "password" ? (
         <form onSubmit={withPassword} className="mt-8 grid gap-3">
           <input className="input" type="email" required autoComplete="username" placeholder={a("you@email.com")} value={email} onChange={(e) => setEmail(e.target.value)} />

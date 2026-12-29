@@ -481,7 +481,7 @@ const el: Record<string, string> = {
   "Cancel {0}, {1}? The client gets an email if they gave one.": "Ακύρωση: {0}, {1}; Αν υπάρχει email, ο πελάτης θα ειδοποιηθεί.",
   // shared login, team editor, closed days, page problems
   "Salon admin": "Διαχείριση",
-  "For the salon team. Write your own email and we'll send you a code. The salon's tablet uses its password.": "Για την ομάδα του καταστήματος. Γράψε το δικό σου email και θα σου στείλουμε κωδικό. Το tablet του καταστήματος μπαίνει με τον κωδικό πρόσβασης.",
+  "For the salon team. Write your own email and we'll send you a code.": "Για την ομάδα του καταστήματος. Γράψε το δικό σου email και θα σου στείλουμε κωδικό.",
   "Details": "Στοιχεία",
   "Specialties": "Ειδικότητες",
   "Weekly hours": "Εβδομαδιαίο ωράριο",
