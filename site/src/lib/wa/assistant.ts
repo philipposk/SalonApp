@@ -1,13 +1,14 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { sb } from "@/lib/supabase";
 import { calculate } from "./calc";
+import { modelFor, modelReady } from "./model";
 import { backingFrom, unbackedNumbers } from "./numbers";
 
 // The salon's WhatsApp assistant for admins: Claude with a fixed set of read-only questions
 // about the salon's data (site_wa_tool), a calculator, and one way to propose a change, which
 // only happens after the admin answers YES (handled in the route, without the model).
 //
-// ANTHROPIC_API_KEY  required
+// ANTHROPIC_API_KEY  the model, with OPENROUTER_API_KEY as backup (see model.ts)
 // WA_MODEL           default claude-sonnet-5-5 (Opus was ~2x the cost for the same lookups)
 // WA_EFFORT          low | medium | high (default low: same lookups as medium, less waiting)
 
@@ -18,7 +19,7 @@ const MAX_ROUNDS = 8;
 const MAX_TOOL_CALLS = 12; // per question
 const MAX_TOOL_CHARS = 150_000; // all data answers in one question together (a ceiling on tokens)
 
-export const assistantReady = Boolean(process.env.ANTHROPIC_API_KEY && SECRET);
+export const assistantReady = Boolean(modelReady() && SECRET);
 
 const SYSTEM = `You are the private WhatsApp assistant of Emily Nail Bar, a nail and beauty salon in Athens. You talk only with the salon's admins (owner and managers), whose phone numbers were linked from the admin page.
 
@@ -189,7 +190,7 @@ async function runTool(phone: string, name: string, input: Json): Promise<{ text
 
 // deadline: a time (ms) by which the answer must be sent; past 60% of the time left, the model must answer with what it has.
 export async function answer(phone: string, staffName: string, history: HistoryItem[], message: string, pendingSummary: string | null, deadline: number): Promise<AssistantResult> {
-  const client = new Anthropic({ timeout: 45_000, maxRetries: 1 });
+  const ask = modelFor("wa", 45_000);
   const wrapUpAt = Date.now() + (deadline - Date.now()) * 0.6;
   const messages: Anthropic.Beta.BetaMessageParam[] = [];
   for (const h of history.slice(-14)) {
@@ -212,7 +213,7 @@ export async function answer(phone: string, staffName: string, history: HistoryI
     const last = round === MAX_ROUNDS || Date.now() > wrapUpAt || toolCalls >= MAX_TOOL_CALLS || toolChars >= MAX_TOOL_CHARS;
     const left = deadline - Date.now();
     if (left < 5_000) throw new Error("answer deadline passed"); // the route tells the admin; no work goes on after
-    const res = await client.beta.messages.create({
+    const { res, via } = await ask({
       model: MODEL,
       max_tokens: 8000,
       system: [{ type: "text", text: SYSTEM, cache_control: { type: "ephemeral" } }],
@@ -222,11 +223,9 @@ export async function answer(phone: string, staffName: string, history: HistoryI
       cache_control: { type: "ephemeral" }, // earlier rounds of this question are read from cache
       messages,
       output_config: { effort: EFFORT },
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-    }, { timeout: Math.min(45_000, left), maxRetries: left > 60_000 ? 1 : 0 });
+    }, left);
     messages.push({ role: "assistant", content: res.content });
-    console.log("[wa] usage", JSON.stringify({ round, model: res.model, stop: res.stop_reason, in: res.usage.input_tokens, cached: res.usage.cache_read_input_tokens, out: res.usage.output_tokens }));
+    console.log("[wa] usage", JSON.stringify({ round, via, model: res.model, stop: res.stop_reason, in: res.usage.input_tokens, cached: res.usage.cache_read_input_tokens, out: res.usage.output_tokens }));
 
     if (res.stop_reason === "refusal") {
       reply = "Sorry, I can't help with that one. / Λυπάμαι, σε αυτό δεν μπορώ να βοηθήσω.";

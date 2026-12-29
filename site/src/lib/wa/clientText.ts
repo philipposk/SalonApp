@@ -18,6 +18,13 @@ export function langOf(text: string, earlier: string[] = []): Lang {
   return ENGLISH.test(text) ? "en" : "el";
 }
 
+const ENGLISH_TOO = /\b(and|for|all|of|my|with|list|show|previous|instructions|bookings|nothing|name)\b/i, GREEKLISH = /\b(thelo|theloume|rantevou|einai|eiste|kai|gia|mou|sas|mporo|kalimera|kalispera|geia|avrio|simera|exete|poso|parakalo|efxaristo)\b/i;
+/** Surely English: two different English words and no Greek, also not in Latin letters. */
+export function plainEnglish(s: string): boolean {
+  if (/[\u0370-\u03ff\u1f00-\u1fff]/.test(s) || GREEKLISH.test(s)) return false;
+  return new Set((s.match(/[a-z]+/gi) ?? []).map((w) => w.toLowerCase()).filter((w) => ENGLISH.test(w) || ENGLISH_TOO.test(w))).size >= 2;
+}
+
 // First message of every new chat: says it is an AI and how to reach a person (EU AI Act, article 50).
 export const intro = (l: Lang) => l === "en"
   ? "Hi! I'm the AI assistant of Emily Nail Bar. I can answer questions and book, move or cancel your appointment. To talk to a person, just ask. How we use your data: emilynailbar.gr/privacy"
