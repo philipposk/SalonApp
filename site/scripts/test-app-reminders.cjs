@@ -47,16 +47,29 @@ test("nothing is scheduled until the person turns reminders on", async () => {
 });
 test("a refused permission leaves reminders off", async () => {
   display = "denied";
-  assert.equal(await r.turnOnReminders([visit("a", "2099-01-12T12:30:00Z")], "el"), false);
+  assert.equal(await r.turnOnReminders([visit("a", "2099-01-12T12:30:00Z")], "el"), "refused");
   assert.equal(r.remindersWanted(), false);
   assert.ok(!calls.some((c) => c[1] === "schedule"));
 });
 test("old reminders are removed before the new ones, so a moved visit is not reminded twice", async () => {
   pending = [{ id: 7 }];
-  assert.equal(await r.turnOnReminders([visit("a", "2099-01-12T12:30:00Z")], "el"), true);
+  assert.equal(await r.turnOnReminders([visit("a", "2099-01-12T12:30:00Z")], "el"), "on");
   const order = calls.map((c) => c[1]);
   assert.ok(order.indexOf("cancel") > -1 && order.indexOf("cancel") < order.indexOf("schedule"));
   assert.deepEqual(calls.find((c) => c[1] === "cancel")[2], { notifications: [{ id: 7 }] });
   assert.equal(calls.find((c) => c[1] === "schedule")[2].notifications.length, 2);
   await r.turnOffReminders(); assert.equal(r.remindersWanted(), false);
+});
+test("turning reminders off wins over a refresh that is still running", async () => {
+  await r.turnOnReminders([], "el"); calls = [];
+  const slow = r.rememberOnPhone([visit("a", "2099-01-12T12:30:00Z")], "el");
+  await Promise.all([slow, r.turnOffReminders()]);
+  const order = calls.map((c) => c[1]);
+  assert.ok(order.lastIndexOf("getPending") > order.indexOf("schedule"));
+  assert.equal(r.remindersWanted(), false);
+});
+test("a shared team phone keeps no appointments and no reminders", async () => {
+  pending = [{ id: 9 }];
+  await r.forgetOnPhone();
+  assert.deepEqual(calls.map((c) => c[1]), ["remove", "getPending", "cancel"]);
 });

@@ -1,7 +1,7 @@
 "use client";
 import { waHref, waLabel } from "@/lib/waLink";
 import { BOOKING_DETAILS_KEY, forgetBookingDetails, isTeamDevice, track } from "@/lib/track";
-import { deviceAction, deviceBookingsEnabled, myLabel } from "@/lib/deviceBookings";
+import { deviceAction, deviceBookingsEnabled, myLabel, visitsChanged } from "@/lib/deviceBookings";
 import { VisitCalendar } from "./VisitCalendar";
 import { AppReminders } from "./AppReminders";
 import { buzzDone, inApp } from "@/lib/app";
@@ -228,6 +228,7 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
       const out=isTeamDevice()?{ok:false,error:"notFound",replacement:undefined}:await deviceAction("move",{id:rid,artist,start:slot.start.toISOString()});
       r=out.ok && out.replacement?{ok:true,...out.replacement}:{ok:false,error:out.error||"generic"};
     } else r=await rescheduleBooking(rid, rtoken, artist,slot.start.toISOString());
+    if (r.ok && rtoken) visitsChanged();
     setSending(false);
     if (!r.ok) { setCalendar(null); setBusyRetry(n=>n+1); setSlot(null); router.refresh(); }
     setResult(r);

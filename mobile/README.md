@@ -14,11 +14,11 @@ appointments, sharing try-on pictures, and light vibration.
 
 ```bash
 cd mobile && npm ci && npx cap sync
-cd android && ./gradlew bundleRelease      # app/build/outputs/bundle/release/app-release.aab
+(cd android && ./gradlew bundleRelease)    # app/build/outputs/bundle/release/app-release.aab
 open ios/App/App.xcodeproj                 # needs Xcode 26 or newer
 ```
 
-GitHub Actions (`.github/workflows/mobile-ci.yml`) builds both on every change and opens the iPhone app in a simulator.
+GitHub Actions (`.github/workflows/mobile-ci.yml`) builds both on every change and opens the iPhone app in a simulator and the Android app in an emulator.
 
 The Android upload key is not in this repository. Put `keystore.properties` (storeFile, storePassword, keyAlias,
 keyPassword) in `mobile/android/` to sign a release.
@@ -30,4 +30,4 @@ Raise `versionCode` and `versionName` in `android/app/build.gradle`, `CURRENT_PR
 
 ## Store pages
 
-Texts, form answers and pictures are in `store/`. `npm run assets` redraws the icons.
+Texts, form answers and pictures are in `store/`. `npm run assets` redraws the icons (needs Playwright on the computer).

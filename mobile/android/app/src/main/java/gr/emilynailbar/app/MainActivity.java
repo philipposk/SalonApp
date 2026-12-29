@@ -14,7 +14,7 @@ public class MainActivity extends BridgeActivity {
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
-                WebView web = getBridge().getWebView();
+                WebView web = getBridge() == null ? null : getBridge().getWebView();
                 if (web != null && web.canGoBack()) web.goBack();
                 else moveTaskToBack(true);
             }

@@ -1,5 +1,5 @@
 "use client";
-import { deviceAction, deviceBookingsEnabled } from "@/lib/deviceBookings";
+import { deviceAction, deviceBookingsEnabled, visitsChanged } from "@/lib/deviceBookings";
 import { isTeamDevice } from "@/lib/track";
 import { SavedBookings } from "./SavedBookings";
 import { BookingHelp } from "./BookingHelp";
@@ -36,7 +36,7 @@ export function ManageBooking({ phone = "", email="", address="", name="" }: { p
     setCancelling(true);
     const r = token ? await cancelBooking(b.id, token) : await deviceAction("cancel",{id:b.id});
     setCancelling(false);
-    if (r.ok) { setB((x) => (x ? { ...x, status: "cancelled" } : x)); setMsg(m.cancelled); }
+    if (r.ok) { if (token) visitsChanged(); setB((x) => (x ? { ...x, status: "cancelled" } : x)); setMsg(m.cancelled); }
     else setMsg((t.errors as Record<string, string>)[r.error ?? ""] ?? m.cantCancel);
   }
   if(deviceBookingsEnabled && !id && !token)return <SavedBookings {...{phone,email,address,name}}/>;

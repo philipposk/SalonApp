@@ -3,8 +3,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { native, sharePicture, tap } from "@/lib/app";
-import { rememberOnPhone } from "@/lib/appReminders";
-import { deviceAction, deviceBookingsEnabled } from "@/lib/deviceBookings";
+import { forgetOnPhone, rememberOnPhone } from "@/lib/appReminders";
+import { VISITS_CHANGED, deviceAction, deviceBookingsEnabled } from "@/lib/deviceBookings";
 import { isTeamDevice } from "@/lib/track";
 import { CalendarIcon, HandIcon, HomeIcon, PinIcon, PlusIcon } from "./Icons";
 import { useLang } from "./Lang";
@@ -20,14 +20,21 @@ export function AppShell() {
   useEffect(() => { if (active.id) void native("SystemBars", "setStyle", { style: active.dark ? "DARK" : "LIGHT" }); }, [active.id, active.dark]);
   useEffect(() => { void native("SplashScreen", "hide"); }, []);
 
-  // Fresh appointments whenever the app is opened or a page changes, for the reminders and the offline screen.
+  // Fresh appointments whenever the app is opened, a page changes, or a booking is made, moved or cancelled, for the reminders and the offline screen.
   useEffect(() => {
-    if (!deviceBookingsEnabled || isTeamDevice()) return;
-    let live = true;
-    const load = async () => { const r = await deviceAction("list"); if (live && r.ok && !r.shared) await rememberOnPhone(r.items ?? [], lang); };
+    if (!deviceBookingsEnabled) return;
+    let turn = 0; // Only the newest answer counts.
+    const load = async () => {
+      const mine = ++turn;
+      if (isTeamDevice()) return forgetOnPhone();
+      const r = await deviceAction("list");
+      if (mine !== turn || !r.ok) return;
+      await (r.shared ? forgetOnPhone() : rememberOnPhone(r.items ?? [], lang));
+    };
     const seen = () => { if (document.visibilityState === "visible") void load(); };
-    void load(); document.addEventListener("visibilitychange", seen);
-    return () => { live = false; document.removeEventListener("visibilitychange", seen); };
+    const changed = () => void load();
+    void load(); document.addEventListener("visibilitychange", seen); window.addEventListener(VISITS_CHANGED, changed);
+    return () => { turn = -1; document.removeEventListener("visibilitychange", seen); window.removeEventListener(VISITS_CHANGED, changed); };
   }, [lang, path]);
 
   useEffect(() => {

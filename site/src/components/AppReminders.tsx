@@ -9,7 +9,7 @@ import { useLang } from "./Lang";
 export function AppReminders() {
   const el = useLang() === "el"; const lang = el ? "el" as const : "en" as const;
   const [show, setShow] = useState(false); const [on, setOn] = useState(false);
-  const [busy, setBusy] = useState(false); const [refused, setRefused] = useState(false);
+  const [busy, setBusy] = useState(false); const [problem, setProblem] = useState<"" | "refused" | "failed">("");
   useEffect(() => {
     if (!inApp()) return;
     setShow(true);
@@ -18,9 +18,9 @@ export function AppReminders() {
   if (!show) return null;
   async function flip() {
     if (busy) return;
-    setBusy(true); setRefused(false);
+    setBusy(true); setProblem("");
     if (on) { await turnOffReminders(); setOn(false); }
-    else { const r = await deviceAction("list"); const ok = await turnOnReminders(r.items ?? [], lang); setOn(ok); setRefused(!ok); }
+    else { const r = await deviceAction("list"); const got = r.ok ? await turnOnReminders(r.items ?? [], lang) : "failed"; setOn(got === "on"); setProblem(got === "on" ? "" : got); }
     setBusy(false);
   }
   return (
@@ -35,7 +35,8 @@ export function AppReminders() {
           <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-surface shadow transition-all ${on ? "left-7" : "left-0.5"}`} />
         </button>
       </div>
-      {refused && <p role="status" className="mt-3 text-sm text-accent">{el ? "Οι ειδοποιήσεις είναι κλειστές. Μπορούν να ανοίξουν από τις ρυθμίσεις του κινητού, στην εφαρμογή Emily." : "Notifications are off. They can be turned on in the phone's settings, under Emily."}</p>}
+      {problem === "failed" && <p role="status" className="mt-3 text-sm text-accent">{el ? "Δεν έγινε. Ελέγξτε τη σύνδεση και δοκιμάστε ξανά." : "That didn't work. Check the connection and try again."}</p>}
+      {problem === "refused" && <p role="status" className="mt-3 text-sm text-accent">{el ? "Οι ειδοποιήσεις είναι κλειστές. Μπορούν να ανοίξουν από τις ρυθμίσεις του κινητού, στην εφαρμογή Emily." : "Notifications are off. They can be turned on in the phone's settings, under Emily."}</p>}
     </div>
   );
 }
