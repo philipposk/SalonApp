@@ -27,12 +27,16 @@ async function bookings() {
   if (!db) return;
   const { data, error } = await db.rpc("site_wa_notify_claim", { p_secret: SECRET });
   if (error) { console.error("[wa-notify] claim", error.message); return; }
-  // Five at a time: 20 slow answers in a row would not fit in the function's minute.
+  // All together (20 at most): slow answers one after the other would not fit in the function's minute.
   const due = (data ?? []) as { id: number; phone: string; msg: BookingMsg }[];
-  for (let i = 0; i < due.length; i += 5) await Promise.all(due.slice(i, i + 5).map(async (d) => {
+  await Promise.all(due.map(async (d) => {
     const r = await sendTemplate(d.phone, ...templateArgs(d.msg));
-    const { error: e } = await db.rpc("site_wa_notify_result", { p_secret: SECRET, p_id: d.id, p_wa_id: "id" in r ? r.id : null, p_error: "error" in r ? r.error : null, p_retry: "retry" in r && r.retry });
-    if (e) console.error("[wa-notify] result", d.id, e.message);
+    // Without its id saved, a message can't be matched with its delivery report: try the save again, never the message.
+    for (let n = 1; n <= 3; n++) {
+      const { error: e } = await db.rpc("site_wa_notify_result", { p_secret: SECRET, p_id: d.id, p_wa_id: "id" in r ? r.id : null, p_error: "error" in r ? r.error : null, p_retry: "retry" in r && r.retry });
+      if (!e) break;
+      console.error("[wa-notify] result", d.id, n, e.message);
+    }
   }));
 }
 
