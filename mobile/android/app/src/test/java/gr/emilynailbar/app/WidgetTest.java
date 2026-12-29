@@ -6,6 +6,7 @@ import android.app.Application;
 import android.app.job.JobInfo;
 import android.app.job.JobScheduler;
 import android.content.Context;
+import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.view.View;
@@ -154,6 +155,15 @@ public class WidgetTest {
         mine.getJSONArray("rows").getJSONObject(1).put("until", 1);
         store.prefs.edit().putString("client", mine.toString()).commit();
         assertTrue(text(view("client", 100, 90)).contains("Κλείσε ραντεβού"));
+    }
+
+    @Test
+    public void clientsDoNotSeeTheAdminWidgets() {
+        android.content.pm.PackageManager pm = context.getPackageManager();
+        Intent update = new Intent(android.appwidget.AppWidgetManager.ACTION_APPWIDGET_UPDATE).setPackage(context.getPackageName());
+        assertEquals(1, pm.queryBroadcastReceivers(update, 0).size());
+        SalonWidget.showAdmin(context);
+        assertEquals(6, pm.queryBroadcastReceivers(update, 0).size());
     }
 
     @Test

@@ -7,6 +7,7 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.os.Bundle;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -24,6 +25,13 @@ public abstract class SalonWidget extends AppWidgetProvider {
     public static class Client extends SalonWidget {}
 
     static final Class<?>[] KINDS = { Today.class, Attention.class, Week.class, Team.class, Visits.class, Client.class };
+
+    /** The five for admins are not in the phone's widget list until an admin connects this phone, so clients never see them. */
+    static void showAdmin(Context context) {
+        for (Class<?> kind : KINDS) {
+            if (kind != Client.class) context.getPackageManager().setComponentEnabledSetting(new ComponentName(context, kind), PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP);
+        }
+    }
 
     static String name(Class<?> kind) {
         return kind.getSimpleName().toLowerCase(java.util.Locale.ROOT);
@@ -75,7 +83,7 @@ public abstract class SalonWidget extends AppWidgetProvider {
             }
         }
         AlarmManager alarms = context.getSystemService(AlarmManager.class);
-        PendingIntent tick = PendingIntent.getBroadcast(context, 0, new Intent(context, Today.class).setAction(TICK), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent tick = PendingIntent.getBroadcast(context, 0, new Intent(context, Client.class).setAction(TICK), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         if (next == Long.MAX_VALUE) alarms.cancel(tick);
         else alarms.set(AlarmManager.RTC, (next + 1) * 1000, tick);
     }

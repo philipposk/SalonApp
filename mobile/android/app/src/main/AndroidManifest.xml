@@ -26,24 +26,24 @@
 
         </activity>
 
-        <!-- Home screen widgets -->
-        <receiver android:name=".SalonWidget$Today" android:exported="false" android:label="@string/widget_today_label">
+        <!-- Home screen widgets. Those for admins are switched on when an admin connects the phone. -->
+        <receiver android:name=".SalonWidget$Today" android:enabled="false" android:exported="false" android:label="@string/widget_today_label">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_today" />
         </receiver>
-        <receiver android:name=".SalonWidget$Attention" android:exported="false" android:label="@string/widget_attention_label">
+        <receiver android:name=".SalonWidget$Attention" android:enabled="false" android:exported="false" android:label="@string/widget_attention_label">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_attention" />
         </receiver>
-        <receiver android:name=".SalonWidget$Week" android:exported="false" android:label="@string/widget_week_label">
+        <receiver android:name=".SalonWidget$Week" android:enabled="false" android:exported="false" android:label="@string/widget_week_label">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_week" />
         </receiver>
-        <receiver android:name=".SalonWidget$Team" android:exported="false" android:label="@string/widget_team_label">
+        <receiver android:name=".SalonWidget$Team" android:enabled="false" android:exported="false" android:label="@string/widget_team_label">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_team" />
         </receiver>
-        <receiver android:name=".SalonWidget$Visits" android:exported="false" android:label="@string/widget_visits_label">
+        <receiver android:name=".SalonWidget$Visits" android:enabled="false" android:exported="false" android:label="@string/widget_visits_label">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_visits" />
         </receiver>

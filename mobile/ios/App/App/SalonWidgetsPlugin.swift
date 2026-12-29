@@ -14,7 +14,12 @@ public class SalonWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func info(_ call: CAPPluginCall) {
         // Older iPhones have no widgets of this kind, so the website offers none.
         guard #available(iOS 17.0, *) else { return call.unavailable("Needs iOS 17") }
-        call.resolve(["id": store.text("id"), "canAdd": false])
+        #if ADMIN_WIDGETS
+        let admin = true
+        #else
+        let admin = false // the website then shows no "Widgets" button on /admin
+        #endif
+        call.resolve(["id": store.text("id"), "canAdd": false, "admin": admin])
     }
 
     @objc func connect(_ call: CAPPluginCall) {

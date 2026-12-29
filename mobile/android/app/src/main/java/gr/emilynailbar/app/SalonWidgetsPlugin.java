@@ -14,7 +14,7 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 public class SalonWidgetsPlugin extends Plugin {
     @PluginMethod
     public void info(PluginCall call) {
-        call.resolve(new JSObject().put("id", new WidgetStore(getContext()).text("id")).put("canAdd", canAdd()));
+        call.resolve(new JSObject().put("id", new WidgetStore(getContext()).text("id")).put("canAdd", canAdd()).put("admin", true));
     }
 
     @PluginMethod
@@ -27,6 +27,7 @@ public class SalonWidgetsPlugin extends Plugin {
             return;
         }
         new WidgetStore(getContext()).connect(id, key, url, call.getString("agent", ""));
+        SalonWidget.showAdmin(getContext());
         refreshNow();
         call.resolve();
     }

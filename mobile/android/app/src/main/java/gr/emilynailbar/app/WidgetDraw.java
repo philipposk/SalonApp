@@ -110,7 +110,7 @@ final class WidgetDraw {
         if (made > 0 && (old || (wide && tall))) {
             v.setTextViewText(R.id.widget_time, new SimpleDateFormat("HH:mm", Locale.ROOT).format(new Date(made * 1000)));
             v.setViewVisibility(R.id.widget_time, View.VISIBLE);
-            if (wide && tall) v.setOnClickPendingIntent(R.id.widget_time, PendingIntent.getBroadcast(context, 1, new Intent(context, SalonWidget.Today.class).setAction(SalonWidget.REFRESH), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+            if (wide && tall) v.setOnClickPendingIntent(R.id.widget_time, PendingIntent.getBroadcast(context, 1, new Intent(context, SalonWidget.Client.class).setAction(SalonWidget.REFRESH), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
         } else v.setViewVisibility(R.id.widget_time, View.GONE);
         v.setOnClickPendingIntent(android.R.id.background, open(context, kind, link));
         return v;

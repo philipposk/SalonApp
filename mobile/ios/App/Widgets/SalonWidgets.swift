@@ -132,13 +132,16 @@ struct ClientWidget: Widget { var body: some WidgetConfiguration { salonWidget(.
 
 @main
 struct SalonWidgetBundle: WidgetBundle {
-    // A client sees their own first.
+    // The five for admins need a staff sign-in, which Apple's reviewer has no way to try, so a store build leaves
+    // them out until there is one with sample data. EMILY_FLAGS=ADMIN_WIDGETS builds them in (TestFlight).
     var body: some Widget {
         ClientWidget()
+        #if ADMIN_WIDGETS
         TodayWidget()
         AttentionWidget()
         WeekWidget()
         TeamWidget()
         VisitsWidget()
+        #endif
     }
 }

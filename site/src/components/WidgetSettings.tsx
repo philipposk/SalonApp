@@ -28,7 +28,7 @@ export function WidgetSettings() {
 
   const load = useCallback(async () => {
     const info = await widgetInfo();
-    if (!info) return; // not the app, or a version without widgets: no button
+    if (!info?.admin) return; // not the app, or a version without the admin widgets: no button
     const { data, error } = await c.rpc("site_widget_state", { p_id: info.id || null });
     if (error) return;
     const list = data as Device[], mine = list.find((d) => d.this);

@@ -6,8 +6,8 @@ import { sb } from "./supabase";
 import type { DeviceVisit } from "./deviceBookings";
 import type { Lang } from "./i18n";
 
-/** `id`: the connected device in the database, empty when not connected. `canAdd`: the phone can place a widget from a button. */
-export type WidgetInfo = { id: string; canAdd: boolean };
+/** `id`: the connected device in the database, empty when not connected. `canAdd`: the phone can place a widget from a button. `admin`: this build has the admin widgets. */
+export type WidgetInfo = { id: string; canAdd: boolean; admin: boolean };
 export const widgetInfo = () => native<WidgetInfo>("SalonWidgets", "info");
 export const refreshWidgets = () => native("SalonWidgets", "refresh");
 export const addWidget = (kind: string) => native("SalonWidgets", "add", { kind });

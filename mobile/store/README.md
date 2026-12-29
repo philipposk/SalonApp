@@ -123,7 +123,7 @@ Google extra questions: encrypted in transit, yes. People can ask for deletion, 
 
 - Apple: register the App Group `group.gr.emilynailbar.app` and the second app id `gr.emilynailbar.app.widgets` (Xcode does both
   when signing automatically).
-- Privacy answers stay the same. The client's widget shows appointments the app already keeps on the phone. The admin widgets
-  ask the salon's server for the salon's own numbers with a key kept on the phone.
-- Add to the note for the reviewer: "Hold the home screen and add the Emily widget 'Το ραντεβού μου' to see the next
-  appointment. The other five widgets are for the salon's staff and need a staff sign-in."
+- Privacy answers stay the same: the client's widget shows appointments the app already keeps on the phone.
+- Google: the staff sign-in switches on five more widgets, so "everything works without signing in" is no longer the whole answer.
+- Apple: a store build has only the client's widget. Name it in the description.
+- Add to the note for the reviewer: "Hold the home screen and add the Emily widget 'Το ραντεβού μου' to see the next appointment."
