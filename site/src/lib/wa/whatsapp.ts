@@ -28,6 +28,7 @@ export type Inbound = {
   kind: "text" | "button" | "other";
   text: string; // the text, or the id of the button pressed
   mediaType?: string;
+  payload?: string; // set on a template's own button
   at: number; // when it was sent, unix seconds
 };
 
@@ -47,7 +48,7 @@ export function parseWebhook(body: unknown): Inbound[] {
         const base = { id: String(m.id), from: String(m.from), name: names.get(m.from), at: Number(m.timestamp) || Math.floor(Date.now() / 1000) };
         if (m.type === "text") out.push({ ...base, kind: "text", text: String(m.text?.body ?? "") });
         else if (m.type === "interactive" && m.interactive?.button_reply) out.push({ ...base, kind: "button", text: String(m.interactive.button_reply.id ?? "") });
-        else if (m.type === "button") out.push({ ...base, kind: "text", text: String(m.button?.text ?? "") });
+        else if (m.type === "button") out.push({ ...base, kind: "text", text: String(m.button?.text ?? ""), ...(m.button?.payload ? { payload: String(m.button.payload) } : {}) });
         else if (["audio", "voice", "image", "video", "document"].includes(m.type)) out.push({ ...base, kind: "other", text: "", mediaType: String(m.type) });
         // reactions, stickers, system notices: nothing to answer
       }

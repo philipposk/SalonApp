@@ -3,6 +3,7 @@ import { waitUntil } from "@vercel/functions";
 import { sb } from "@/lib/supabase";
 import { answer, assistantReady, type HistoryItem } from "@/lib/wa/assistant";
 import { handleClient } from "@/lib/wa/clientChat";
+import { reportPayload, reportText, type Report } from "@/lib/wa/report";
 import { noticeReply, type NoticeReply } from "@/lib/wa/bookingMessages";
 import { markRead, parseStatuses, parseWebhook, sendConfirm, sendText, verifySignature, VERIFY_TOKEN, waReady, type Inbound } from "@/lib/wa/whatsapp";
 
@@ -74,6 +75,17 @@ async function handle(m: Inbound, until: number) {
   const status = inb?.status as string | undefined;
   if (status === "unknown") return replyToNotice(m.from);
   if (status === "dup" || status === "unauthorized" || !status) return; // no reply at all
+  // The button under a brief (only linked phones get them): the whole brief, as saved, without the AI.
+  const wanted = reportPayload(m.payload);
+  if (wanted && (status === "ok" || status === "client")) {
+    const { data: r } = await db.rpc("site_report_read", { p_secret: SECRET, p_phone: m.from, p_kind: wanted.kind, p_day: wanted.day });
+    if (r?.report || status === "ok") {
+      const t = r?.report ? reportText(r.report as Report, r.hide ?? []) : "Δεν βρήκα αυτή την αναφορά. Οι αναφορές είναι στη Διαχείριση: https://emilynailbar.gr/admin#reports";
+      const ok = await sendText(m.from, t);
+      await db.rpc("site_wa_reply", { p_secret: SECRET, p_phone: m.from, p_body: ok ? t : `[not delivered] ${t}` });
+      return;
+    }
+  }
   if (status === "client") return handleClient(m, until);
   if (status === "off") {
     await sendText(m.from, greek(text) || !/[a-z]{3}/i.test(text) ? "Ο βοηθός της ομάδας είναι κλειστός. Ανοίγει από τη Διαχείριση, στην καρτέλα WhatsApp." : "The team's assistant is switched off. Turn it on in the admin, under WhatsApp.");
