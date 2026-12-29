@@ -1,3 +1,5 @@
+import { SITE_URL } from "../site";
+
 // Fixed texts of the clients' WhatsApp assistant: everything it says that the AI doesn't write.
 export type Lang = "el" | "en";
 export type ClientHistory = { role: "user" | "assistant" | "salon"; body: string };
@@ -32,7 +34,7 @@ export const intro = (l: Lang) => l === "en"
 
 export const buttons = (l: Lang) => (l === "en" ? ["Yes", "No", "Reply YES or NO."] : ["Ναι", "Όχι", "Απάντησε ΝΑΙ ή ΟΧΙ."]) as [string, string, string];
 
-export type Outcome = { done?: boolean; ok?: boolean; error?: string; kind?: string; when?: string; services?: string; with?: string };
+export type Outcome = { done?: boolean; ok?: boolean; error?: string; kind?: string; when?: string; services?: string; with?: string; key?: string };
 
 /** What to tell the client after they pressed Yes or No. */
 export function outcomeText(c: Outcome | null, l: Lang, phone = ""): string {
@@ -41,7 +43,7 @@ export function outcomeText(c: Outcome | null, l: Lang, phone = ""): string {
   if (c.done) {
     if (c.kind === "cancel") return el ? `Το ραντεβού σου ακυρώθηκε ✓\n${c.when}\n${c.services}` : `Your appointment is cancelled ✓\n${c.when}\n${c.services}`;
     const head = c.kind === "move" ? (el ? "Το ραντεβού σου άλλαξε ✓" : "Your appointment is moved ✓") : (el ? "Το ραντεβού σου έκλεισε ✓" : "You're booked ✓");
-    return `${head}\n*${c.when}*\n${c.services}\n${el ? "Με:" : "With"} ${c.with}\n\n${el ? "Για αλλαγή ή ακύρωση, γράψε μου εδώ." : "To change or cancel, write to me here."}`;
+    return `${head}\n*${c.when}*\n${c.services}\n${el ? "Με:" : "With"} ${c.with}\n\n${el ? "Για αλλαγή ή ακύρωση, γράψε μου εδώ" : "To change or cancel, write to me here"}${c.key ? `${el ? " ή πάτησε" : " or open"} ${SITE_URL}/m/${c.key}` : "."}`;
   }
   if (c.ok) return el ? "Εντάξει, δεν άλλαξε τίποτα. Θέλεις κάτι άλλο;" : "OK, nothing was changed. Would you like something else?";
   switch (c.error) {
