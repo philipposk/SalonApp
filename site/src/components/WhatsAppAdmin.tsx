@@ -12,6 +12,8 @@ const BOT = (process.env.NEXT_PUBLIC_WA_NUMBER || "").replace(/\D/g, "");
 
 type Linked = { phone: string; staff_id: string; staff_name: string; linked_at: string };
 
+type Missed = { id: number; kind: string; name: string; phone: string; starts_at: string }; // a booking message that didn't arrive
+
 export function WhatsAppAdmin() {
   const c = sb()!; const a = useA();
   const [rows, setRows] = useState<Linked[] | null>(null);
@@ -20,10 +22,11 @@ export function WhatsAppAdmin() {
   const [busy, setBusy] = useState(false);
   const [phone, setPhone] = useState("");
   const [err, setErr] = useState("");
-  const [on, setOn] = useState<{ team: boolean; clients: boolean } | null>(null);
+  const [on, setOn] = useState<{ team: boolean; clients: boolean; bookings: boolean; sms: boolean } | null>(null);
   const [saving, setSaving] = useState(false);
   const [desk, setDesk] = useState<Desk | null>(null);
   const [testPhone, setTestPhone] = useState("");
+  const [missed, setMissed] = useState<Missed[]>([]);
   const load = useCallback(() => {
     c.rpc("site_wa_admin_list").then(({ data, error }) => {
       if (error) { setErr(a("Couldn't load the linked numbers.")); return; } // keep what was shown
@@ -36,18 +39,21 @@ export function WhatsAppAdmin() {
   }, [c]);
   useEffect(() => {
     load(); void loadDesk();
+    c.rpc("site_wa_notify_failed").then(({ data }) => setMissed((data as Missed[]) ?? []));
     c.from("site_settings").select("data").eq("id", 1).single().then(({ data }) => {
-      const w = (data?.data as { whatsapp?: { team?: boolean; clients?: boolean } } | undefined)?.whatsapp;
-      if (data) setOn({ team: w?.team !== false, clients: w?.clients === true });
+      const w = (data?.data as { whatsapp?: { team?: boolean; clients?: boolean; bookings?: boolean; sms?: boolean } } | undefined)?.whatsapp;
+      if (data) setOn({ team: w?.team !== false, clients: w?.clients === true, bookings: w?.bookings === true, sms: w?.sms === true });
     });
     const id = setInterval(() => { if (document.visibilityState === "visible") void loadDesk(); }, 20_000);
     return () => clearInterval(id);
   }, [c, load, loadDesk]);
 
-  const flip = async (who: "team" | "clients") => {
+  const flip = async (who: "team" | "clients" | "bookings" | "sms") => {
     if (!on || saving) return;
     const next = !on[who];
     if (who === "clients" && !confirm(next ? a("Open the assistant to clients? Anyone who writes to the salon's WhatsApp gets an answer, and the WhatsApp buttons show on the website.") : a("Close it for clients? They will get no answer on WhatsApp, and the buttons on the website are hidden."))) return;
+    if (who === "bookings" && next && !confirm(a("Turn on booking messages? Clients who book online without an email get them on WhatsApp. Meta charges about 2 cents for each one."))) return;
+    if (who === "sms" && next && !confirm(a("Turn on SMS? It goes only to clients with no email and no WhatsApp, and costs about 5 cents each from the BudgetSMS credit."))) return;
     setErr(""); setSaving(true);
     try {
       await updateSiteSettings(c, (d) => ({ ...d, whatsapp: { ...((d.whatsapp as object | undefined) ?? {}), [who]: next } }));
@@ -89,6 +95,21 @@ export function WhatsAppAdmin() {
           ? a("On: anyone who writes to the salon's WhatsApp can ask, book, move or cancel their own appointments. They never see anything else.")
           : a("Off: clients get no answer on WhatsApp. Only the test numbers below do.")} />
         {err && <p role="alert" className="text-red-600">{err}</p>}
+      </section>
+      <section className="card grid gap-2 p-6" aria-busy={saving}>
+        <h2 className="font-display text-xl">{a("Booking messages to clients")}</h2>
+        <Switch on={!!on?.bookings} disabled={!on || saving} onClick={() => flip("bookings")} title={a("Send on WhatsApp too")} text={on?.bookings
+          ? a("On: clients who book online get a confirmation, any change and a reminder the day before, with a link to change or cancel. One message each time: by email if they gave one, otherwise on WhatsApp.")
+          : a("Off: only clients who gave an email get a confirmation and reminders. Before turning this on, Meta needs a payment card and must approve the texts.")} />
+        <Switch on={!!on?.sms} disabled={!on?.bookings || saving} onClick={() => flip("sms")} title={a("SMS if they have no WhatsApp")} text={a("Only for clients with no email whose phone can't get WhatsApp. About 5 cents each; it needs credit in the BudgetSMS account.")} />
+        {missed.length > 0 && <>
+          <h3 className="mt-2 font-medium">{a("Didn't get their message. Call them:")}</h3>
+          <ul className="grid gap-2">{missed.map((m) => (
+            <li key={m.id} className="flex items-center justify-between gap-3 rounded-xl border border-line px-4 py-2">
+              <span><span className="font-medium">{m.name}</span> <span className="text-muted">· {new Date(m.starts_at).toLocaleString("el-GR", { timeZone: "Europe/Athens", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })}{m.kind === "cancelled" ? ` · ${a("Cancelled")}` : ""}</span></span>
+              <a className="btn-ghost min-h-11 shrink-0" href={`tel:+${m.phone}`}>{a("Call")}</a>
+            </li>))}</ul>
+        </>}
       </section>
       <WhatsAppChats desk={desk} reload={loadDesk} />
       <section className="card grid gap-3 p-6">
