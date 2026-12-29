@@ -38,8 +38,10 @@ export function privacyDoc(s: SalonSettings, lang: Lang): LegalDoc {
     sections: [
       { h: "Ποιοι είμαστε", b: [`Υπεύθυνος επεξεργασίας: ${W}.`, `Για οτιδήποτε αφορά τα δεδομένα σας επικοινωνήστε μαζί μας: ${C}.`] },
       { h: "Τι δεδομένα συλλέγουμε και γιατί", b: [[
-        "Ραντεβού: όνομα, κινητό, email (προαιρετικό, ή υποχρεωτικό όταν ζητάμε κωδικό επιβεβαίωσης), υπηρεσίες, ημέρα και ώρα, σημειώσεις που γράφετε. Τα χρειαζόμαστε για να κλείσουμε και να εξυπηρετήσουμε το ραντεβού σας (εκτέλεση σύμβασης, άρθρο 6(1)(β) ΓΚΠΔ).",
-        "Email για το ραντεβού: επιβεβαίωση και υπενθυμίσεις (24 ώρες και 2 ώρες πριν) στο email που δίνετε, και ειδοποίηση στο κατάστημα. Είναι μέρος της εξυπηρέτησης του ραντεβού.",
+        "Ραντεβού: όνομα, επώνυμο, κινητό, email (προαιρετικό, ή υποχρεωτικό όταν ζητάμε κωδικό επιβεβαίωσης), υπηρεσίες, ημέρα και ώρα, σημειώσεις που γράφετε. Τα ίδια στοιχεία καταχωρούμε όταν κλείνετε τηλεφωνικά ή στο κατάστημα, μαζί με σύντομες σημειώσεις του προσωπικού για το ραντεβού. Τα χρειαζόμαστε για να κλείσουμε και να εξυπηρετήσουμε το ραντεβού σας (εκτέλεση σύμβασης, άρθρο 6(1)(β) ΓΚΠΔ).",
+        "Λίστα αναμονής: αν ζητήσετε να σας ειδοποιήσουμε για ώρα που θα ελευθερωθεί, κρατάμε όνομα, κινητό, υπηρεσίες, την ώρα που θέλετε και σχετικές σημειώσεις (μέτρα πριν από τη σύμβαση, άρθρο 6(1)(β)).",
+        "Θέματα υγείας (π.χ. αλλεργίες): μην τα γράφετε στις σημειώσεις ή στο WhatsApp. Πείτε τα στην τεχνίτρια στο κατάστημα.",
+        "Email για το ραντεβού: αν δώσετε email, στέλνουμε εκεί επιβεβαίωση, υπενθυμίσεις (24 ώρες και 2 ώρες πριν) και ενημέρωση αν αλλάξει ή ακυρωθεί από εμάς. Είναι μέρος της εξυπηρέτησης του ραντεβού.",
         "Προστασία από ψεύτικες κρατήσεις: ελέγχουμε ότι ο αριθμός κινητού είναι έγκυρος και περιορίζουμε πόσα ανοιχτά ραντεβού μπορεί να έχει ένας αριθμός (έννομο συμφέρον, άρθρο 6(1)(στ)).",
         "Κρατήσεις προϊόντων από το κατάστημα: όνομα, κινητό, email, σημειώσεις και τα προϊόντα που κρατήσατε, για να τα ετοιμάσουμε για παραλαβή. Η πληρωμή γίνεται στο κατάστημα.",
         "Emily Club: email (για σύνδεση με κωδικό), όνομα, κινητό, ημέρα και μήνας γενεθλίων (προαιρετικά), σφραγίδες, υπόλοιπο, Παρέα, κωδικός φίλου που σας σύστησε, ιστορικό κινήσεων της κάρτας. Τα χρειαζόμαστε για να λειτουργεί η κάρτα (εκτέλεση σύμβασης).",
@@ -49,8 +51,8 @@ export function privacyDoc(s: SalonSettings, lang: Lang): LegalDoc {
         "Στη δοκιμή μαλλιών με AI, αν συναινέσετε, η φωτογραφία στέλνεται στον πάροχο που χρησιμοποιούμε (OpenRouter και Black Forest Labs, OpenAI ή Vercel AI Gateway και Google Vertex AI, ανάλογα με την επιλογή που εμφανίζεται πριν από την αποστολή) για τη δημιουργία της προεπισκόπησης. Εμείς δεν την αποθηκεύουμε. Ο πάροχος μπορεί να κρατήσει δεδομένα για έλεγχο κατάχρησης σύμφωνα με την πολιτική του. Για τη δωρεάν δοκιμή και την αποτροπή κατάχρησης, χρησιμοποιούμε ένα απαραίτητο cookie 24 ωρών και ψευδωνυμοποιημένα αναγνωριστικά προγράμματος περιήγησης και δικτύου. Ο μετρητής δεν αποθηκεύει την ίδια τη διεύθυνση IP.",
         "Προστασία από ψεύτικα ραντεβού: όταν κλείνετε online, κρατάμε για έως 2 ημέρες ένα κρυπτογραφημένο αναγνωριστικό της σύνδεσής σας, όχι την ίδια τη διεύθυνση IP. Αν γίνουν ασυνήθιστα πολλά ραντεβού από το ίδιο τηλέφωνο ή την ίδια σύνδεση, ζητάμε επιβεβαίωση με κωδικό στο email (έννομο συμφέρον να αποτρέπουμε την κατάχρηση).",
         "Στατιστικά επισκεψιμότητας: μετράμε επισκέψεις, σελίδες, από πού ήρθατε (π.χ. Google, Instagram, QR), χώρα, τύπο συσκευής και γλώσσα, και καταγράφουμε τεχνικά σφάλματα της σελίδας. Δεν χρησιμοποιούμε cookies γι' αυτό και δεν αποθηκεύουμε τη διεύθυνση IP: το αναγνωριστικό επισκέπτη αλλάζει κάθε μέρα και δεν μπορεί να σας ακολουθήσει από μέρα σε μέρα. Χρησιμοποιούμε επίσης τα ανώνυμα στατιστικά Vercel Web Analytics και Speed Insights, που επίσης λειτουργούν χωρίς cookies (έννομο συμφέρον να βελτιώνουμε τον ιστότοπο).",
-        "Βοηθός WhatsApp για το προσωπικό: οι διαχειριστές του καταστήματος μπορούν να βλέπουν και να αλλάζουν ραντεβού μέσω WhatsApp. Τα μηνύματά τους και τα στοιχεία ραντεβού που χρειάζονται για την απάντηση περνούν από τη Meta (WhatsApp) και την Anthropic (το μοντέλο τεχνητής νοημοσύνης Claude), ή, όταν αυτή δεν απαντά, μέσω της OpenRouter στο ίδιο μοντέλο. ",
-        "Βοηθός WhatsApp για πελάτες: αν γράψετε στο WhatsApp του καταστήματος, απαντά ένα σύστημα τεχνητής νοημοσύνης, και το λέει στο πρώτο μήνυμα. Επεξεργαζόμαστε τον αριθμό και το όνομά σας στο WhatsApp, τα μηνύματά σας και τα ραντεβού που έχουν κλειστεί με αυτόν τον αριθμό, για να απαντήσουμε και να κλείσουμε, να αλλάξουμε ή να ακυρώσουμε το ραντεβού που ζητάτε (εκτέλεση σύμβασης ή μέτρα πριν από αυτήν). Τίποτα δεν αλλάζει χωρίς το δικό σας «Ναι». Τα μηνύματα περνούν από τη Meta (WhatsApp) και την Anthropic (Claude), ή, όταν αυτή δεν απαντά, μέσω της OpenRouter στο ίδιο μοντέλο, και τα βλέπουν οι διαχειριστές του καταστήματος. Μπορείτε να ζητήσετε άνθρωπο όποτε θέλετε, ή να κλείσετε από το site ή τηλεφωνικά.",
+        "Βοηθός WhatsApp για το προσωπικό: οι διαχειριστές του καταστήματος μπορούν να βλέπουν και να αλλάζουν ραντεβού μέσω WhatsApp. Τα μηνύματά τους και τα στοιχεία ραντεβού που χρειάζονται για την απάντηση περνούν από τη Meta (WhatsApp) και την Anthropic (το μοντέλο τεχνητής νοημοσύνης Claude), ή, όταν αυτή δεν απαντά, μέσω της OpenRouter στο ίδιο μοντέλο.",
+        "Βοηθός WhatsApp για πελάτες (όταν είναι ενεργός): αν γράψετε στο WhatsApp του καταστήματος, απαντά ένα σύστημα τεχνητής νοημοσύνης, και το λέει στο πρώτο μήνυμα. Επεξεργαζόμαστε τον αριθμό και το όνομά σας στο WhatsApp, τα μηνύματά σας και τα ραντεβού που έχουν κλειστεί με αυτόν τον αριθμό, για να απαντήσουμε και να κλείσουμε, να αλλάξουμε ή να ακυρώσουμε το ραντεβού που ζητάτε (εκτέλεση σύμβασης ή μέτρα πριν από αυτήν). Τίποτα δεν αλλάζει χωρίς το δικό σας «Ναι». Τα μηνύματα περνούν από τη Meta (WhatsApp) και την Anthropic (Claude), ή, όταν αυτή δεν απαντά, μέσω της OpenRouter στο ίδιο μοντέλο, και τα βλέπουν οι διαχειριστές του καταστήματος. Μπορείτε να ζητήσετε άνθρωπο όποτε θέλετε, ή να κλείσετε από το site ή τηλεφωνικά.",
       ]] },
       { h: "Ποιοι επεξεργάζονται δεδομένα για λογαριασμό μας", b: [
         "Χρησιμοποιούμε αξιόπιστους παρόχους που επεξεργάζονται δεδομένα μόνο με τις οδηγίες μας και με σύμβαση επεξεργασίας:",
@@ -71,6 +73,7 @@ export function privacyDoc(s: SalonSettings, lang: Lang): LegalDoc {
           "lang (cookie): η γλώσσα που επιλέξατε, για 1 χρόνο.",
           "emily-hair-visitor (cookie): μετρά τη δωρεάν δοκιμή μαλλιών και αποτρέπει κατάχρηση, για 24 ώρες.",
           "Σύνδεση στο Emily Club ή στη σελίδα της ομάδας (τοπική αποθήκευση): για να παραμένετε συνδεδεμένοι.",
+          "Συσκευή ομάδας (cookie και τοπική αποθήκευση, 1 χρόνος για το cookie): μόνο σε συσκευές του προσωπικού, για να μην αποθηκεύονται εκεί στοιχεία πελατών και να μη μετρούν στα στατιστικά.",
           "Τα στοιχεία σας από το τελευταίο ραντεβού (τοπική αποθήκευση): για να συμπληρώνεται η φόρμα την επόμενη φορά. Μένουν μόνο στη συσκευή σας.",
           "Το καλάθι του καταστήματος και το θέμα εμφάνισης (τοπική αποθήκευση).",
           "Από πού ήρθατε (αποθήκευση καρτέλας): σβήνεται όταν κλείσετε την καρτέλα.",
@@ -79,6 +82,7 @@ export function privacyDoc(s: SalonSettings, lang: Lang): LegalDoc {
       ] },
       { h: "Πόσο καιρό κρατάμε τα δεδομένα", b: [[
         "Ραντεβού και κρατήσεις προϊόντων: όνομα, τηλέφωνο, email και σημειώσεις διαγράφονται 3 χρόνια μετά την ημερομηνία τους. Μένουν μόνο ανώνυμα στοιχεία (υπηρεσία, ημέρα, τιμή).",
+        "Λίστα αναμονής: διαγράφεται 12 μήνες μετά την τελευταία ενημέρωσή της.",
         "Email που στάλθηκαν: 90 ημέρες.",
         "Emily Club: όσο έχετε κάρτα. Μπορείτε να τη διαγράψετε όποτε θέλετε από τον λογαριασμό σας.",
         "Στοιχεία πληρωμών και αποδείξεων: όσο ορίζει η φορολογική νομοθεσία (συνήθως 5 χρόνια).",
@@ -91,7 +95,7 @@ export function privacyDoc(s: SalonSettings, lang: Lang): LegalDoc {
         "Έχετε δικαίωμα πρόσβασης, διόρθωσης, διαγραφής, περιορισμού της επεξεργασίας, φορητότητας και εναντίωσης, καθώς και δικαίωμα να ανακαλέσετε τη συγκατάθεσή σας όποτε θέλετε, χωρίς να επηρεάζεται ό,τι έγινε πριν. Για να τα ασκήσετε επικοινωνήστε μαζί μας (" + C + "). Απαντάμε μέσα σε έναν μήνα.",
         "Αν θεωρείτε ότι δεν σεβαστήκαμε τα δεδομένα σας, μπορείτε να υποβάλετε καταγγελία στην " + DPA_EL + ".",
       ] },
-      { h: "Ασφάλεια", b: ["Η σύνδεση με τον ιστότοπο είναι κρυπτογραφημένη (HTTPS). Η πρόσβαση στα ραντεβού και στα στοιχεία πελατών επιτρέπεται μόνο στο προσωπικό του καταστήματος με προσωπικό λογαριασμό, και τα στοιχεία διαχείρισης μόνο στους διαχειριστές. Η βάση δεδομένων κρατά καθημερινά αντίγραφα ασφαλείας."] },
+      { h: "Ασφάλεια", b: ["Η σύνδεση με τον ιστότοπο είναι κρυπτογραφημένη (HTTPS). Η πρόσβαση στα ραντεβού και στα στοιχεία πελατών επιτρέπεται μόνο στο προσωπικό του καταστήματος, με σύνδεση σε λογαριασμό του καταστήματος. Η βάση δεδομένων κρατά καθημερινά αντίγραφα ασφαλείας."] },
       { h: "Παιδιά", b: ["Ο ιστότοπος απευθύνεται σε ενήλικες. Για ανήλικους κάτω των 15 ετών το ραντεβού το κλείνει ο γονέας ή κηδεμόνας."] },
       { h: "Αλλαγές", b: ["Αν αλλάξει κάτι σημαντικό σε αυτή την πολιτική, θα το ενημερώσουμε εδώ με νέα ημερομηνία."] },
     ],
@@ -102,8 +106,10 @@ export function privacyDoc(s: SalonSettings, lang: Lang): LegalDoc {
     sections: [
       { h: "Who we are", b: [`Data controller: ${W}.`, `For anything about your data, contact us: ${C}.`] },
       { h: "What we collect and why", b: [[
-        "Bookings: name, mobile number, email (optional, or required when we ask for a confirmation code), services, date and time, and any notes you write. We need these to book and look after your appointment (performance of a contract, GDPR Art. 6(1)(b)).",
-        "Booking emails: a confirmation and reminders (24 hours and 2 hours before) to the email you give, and an alert to the salon. They are part of handling your appointment.",
+        "Bookings: first name, surname, mobile number, email (optional, or required when we ask for a confirmation code), services, date and time, and any notes you write. We record the same details when you book by phone or at the salon, with short staff notes about the appointment. We need these to book and look after your appointment (performance of a contract, GDPR Art. 6(1)(b)).",
+        "Waiting list: if you ask us to tell you when a time opens up, we keep your name, mobile, services, the time you want and related notes (steps before a contract, Art. 6(1)(b)).",
+        "Health matters (for example allergies): please don't write them in the notes or on WhatsApp. Tell your technician at the salon.",
+        "Booking emails: if you give an email, we send a confirmation, reminders (24 hours and 2 hours before) and a notice if we change or cancel the appointment. They are part of handling your appointment.",
         "Protection against fake bookings: we check that the mobile number is real and limit how many open bookings one number can hold (legitimate interest, Art. 6(1)(f)).",
         "Shop reservations: name, mobile, email, notes and the products you reserve, so we can have them ready for pickup. You pay at the salon.",
         "Emily Club: email (to sign in with a code), name, mobile, birthday day and month (optional), stamps, balance, group, the friend's code that referred you, and your card history. We need these to run your card (performance of a contract).",
@@ -114,7 +120,7 @@ export function privacyDoc(s: SalonSettings, lang: Lang): LegalDoc {
         "Protection from fake bookings: when you book online we keep a scrambled id of your internet connection for up to 2 days, not the IP address itself. If unusually many bookings come from one phone number or connection, we ask for a code sent by email (legitimate interest in preventing abuse).",
         "Website statistics: we count visits, pages, where visitors came from (for example Google, Instagram, a QR code), country, device type and language, and we log technical page errors. This uses no cookies and does not store your IP address: the visitor id changes every day and can't follow you from one day to the next. We also use Vercel Web Analytics and Speed Insights, which are anonymous and cookie-free too (legitimate interest in improving the site).",
         "WhatsApp assistant for staff: salon admins can view and change bookings over WhatsApp. Their messages, and the booking details needed to answer, pass through Meta (WhatsApp) and Anthropic (the Claude AI model) or, when it does not respond, through OpenRouter to the same model.",
-        "WhatsApp assistant for clients: if you write to the salon on WhatsApp, an AI system answers, and says so in its first message. We process your WhatsApp number and name, your messages, and the bookings made with that number, to answer you and to book, move or cancel the appointment you ask for (performance of a contract, or steps before one). Nothing changes without your own “Yes”. Messages pass through Meta (WhatsApp) and Anthropic (Claude) or, when it does not respond, through OpenRouter to the same model, and the salon's admins can read them. You can ask for a person at any time, or book on the website or by phone instead.",
+        "WhatsApp assistant for clients (when switched on): if you write to the salon on WhatsApp, an AI system answers, and says so in its first message. We process your WhatsApp number and name, your messages, and the bookings made with that number, to answer you and to book, move or cancel the appointment you ask for (performance of a contract, or steps before one). Nothing changes without your own “Yes”. Messages pass through Meta (WhatsApp) and Anthropic (Claude) or, when it does not respond, through OpenRouter to the same model, and the salon's admins can read them. You can ask for a person at any time, or book on the website or by phone instead.",
       ]] },
       { h: "Who processes data for us", b: [
         "We use trusted providers who process data only on our instructions, under a data processing agreement:",
@@ -135,6 +141,7 @@ export function privacyDoc(s: SalonSettings, lang: Lang): LegalDoc {
           "lang (cookie): the language you chose, for 1 year.",
           "emily-hair-visitor (cookie): counts the free hair preview and prevents abuse, for 24 hours.",
           "Sign-in to Emily Club or the team page (local storage): keeps you signed in.",
+          "Team device (cookie and local storage, 1 year for the cookie): only on staff devices, so client details are not saved there and staff visits are not counted.",
           "Your details from your last booking (local storage): fills in the form next time. They stay on your device only.",
           "Your shop bag and display theme (local storage).",
           "Where your visit came from (tab storage): cleared when you close the tab.",
@@ -143,6 +150,7 @@ export function privacyDoc(s: SalonSettings, lang: Lang): LegalDoc {
       ] },
       { h: "How long we keep data", b: [[
         "Bookings and shop reservations: name, phone, email and notes are removed 3 years after the date. Only anonymous details (service, date, price) remain.",
+        "Waiting list: deleted 12 months after its last update.",
         "Sent emails: 90 days.",
         "Emily Club: as long as you have a card. You can delete it at any time from your account.",
         "Payment and receipt records: as long as tax law requires (usually 5 years).",
@@ -155,7 +163,7 @@ export function privacyDoc(s: SalonSettings, lang: Lang): LegalDoc {
         "You have the right to access, correct, delete, restrict, port and object to the processing of your data, and to withdraw consent at any time without affecting what happened before. To use them, contact us (" + C + "). We reply within one month.",
         "If you think we have not respected your data, you can complain to the " + DPA_EN + ".",
       ] },
-      { h: "Security", b: ["The connection to this site is encrypted (HTTPS). Bookings and client details are only open to salon staff with a personal account, and admin data only to admins. The database is backed up daily."] },
+      { h: "Security", b: ["The connection to this site is encrypted (HTTPS). Bookings and client details are only open to salon staff, signed in to a salon account. The database is backed up daily."] },
       { h: "Children", b: ["This site is meant for adults. For children under 15, a parent or guardian makes the booking."] },
       { h: "Changes", b: ["If anything important changes in this policy, we will update it here with a new date."] },
     ],
@@ -170,9 +178,9 @@ export function termsDoc(s: SalonSettings, lang: Lang): LegalDoc {
     sections: [
       { h: "Ποιοι είμαστε", b: [`${W}. Επικοινωνία: ${C}.`] },
       { h: "Ραντεβού", b: [[
-        "Η κράτηση ραντεβού μέσω του ιστότοπου είναι δωρεάν. Λαμβάνετε επιβεβαίωση στην οθόνη και, αν δώσετε email, και με email.",
+        "Η κράτηση ραντεβού μέσω του ιστότοπου είναι δωρεάν. Χρειάζονται όνομα, επώνυμο και κινητό. Λαμβάνετε επιβεβαίωση στην οθόνη και, αν δώσετε email, και με email. Αν δεν δώσετε email, δεν στέλνουμε υπενθύμιση.",
         "Οι τιμές και οι διάρκειες είναι ενδεικτικές. Η τελική τιμή μπορεί να διαφέρει ανάλογα με τη δουλειά που θα χρειαστεί (π.χ. αφαίρεση, επιδιόρθωση, σχέδια), και θα σας ενημερώσουμε πριν ξεκινήσουμε.",
-        "Μπορείτε να αλλάξετε ή να ακυρώσετε δωρεάν το ραντεβού σας έως 24 ώρες πριν, από τον σύνδεσμο της επιβεβαίωσης ή τηλεφωνικά.",
+        "Μπορείτε να αλλάξετε ή να ακυρώσετε δωρεάν το ραντεβού σας έως 24 ώρες πριν, από τη σελίδα «Τα ραντεβού μου» στη συσκευή που κλείσατε, από τον σύνδεσμο της επιβεβαίωσης ή τηλεφωνικά.",
         "Αν αργήσετε πάνω από 15 λεπτά, μπορεί να χρειαστεί να συντομεύσουμε την υπηρεσία ή να ορίσουμε νέα ώρα, ώστε να μην καθυστερήσουν οι επόμενοι πελάτες.",
         "Αν κάποιος αριθμός κάνει επανειλημμένα ακυρώσεις της τελευταίας στιγμής ή δεν εμφανίζεται, μπορούμε να ζητάμε να κλείνει ραντεβού τηλεφωνικά.",
         "Ενημερώστε μας για αλλεργίες, ερεθισμούς, μυκητιάσεις ή άλλα θέματα υγείας νυχιών και δέρματος. Μπορούμε να αρνηθούμε ή να αλλάξουμε μια υπηρεσία αν δεν είναι ασφαλής για εσάς.",
@@ -203,6 +211,8 @@ export function termsDoc(s: SalonSettings, lang: Lang): LegalDoc {
         `Για οποιοδήποτε παράπονο μιλήστε πρώτα μαζί μας (${C}) και θα προσπαθήσουμε να το λύσουμε. Μπορείτε επίσης να απευθυνθείτε στον Συνήγορο του Καταναλωτή (www.synigoroskatanaloti.gr) ή σε άλλο φορέα εναλλακτικής επίλυσης διαφορών.`,
         "Ισχύει το ελληνικό δίκαιο. Αρμόδια είναι τα δικαστήρια της Αθήνας, με την επιφύλαξη των δικαιωμάτων που σας δίνει ο νόμος ως καταναλωτή.",
       ] },
+      { h: "Βοηθός WhatsApp", b: ["Όταν είναι ενεργός, στο WhatsApp του καταστήματος απαντά σύστημα τεχνητής νοημοσύνης που μπορεί να κάνει λάθη. Ένα ραντεβού κλείνει, αλλάζει ή ακυρώνεται μόνο αφού απαντήσετε «Ναι» στην περίληψη που σας στέλνει. Μπορείτε να ζητήσετε άνθρωπο όποτε θέλετε."] },
+      { h: "Αλλαγές στους όρους", b: ["Αν αλλάξουν οι όροι, θα τους βρείτε εδώ με νέα ημερομηνία. Για ένα ραντεβού ή μια αγορά ισχύουν οι όροι της ημέρας που έγινε."] },
       { h: "Δεδομένα", b: ["Το πώς χειριζόμαστε τα προσωπικά σας δεδομένα περιγράφεται στην Πολιτική απορρήτου."] },
     ],
   };
@@ -212,9 +222,9 @@ export function termsDoc(s: SalonSettings, lang: Lang): LegalDoc {
     sections: [
       { h: "Who we are", b: [`${W}. Contact: ${C}.`] },
       { h: "Bookings", b: [[
-        "Booking online is free. You get a confirmation on screen and, if you give an email, by email too.",
+        "Booking online is free. We need your first name, surname and mobile number. You get a confirmation on screen and, if you give an email, by email too. Without an email, we don't send a reminder.",
         "Prices and durations are a guide. The final price can differ with the work needed (for example removal, repairs or nail art), and we will tell you before we start.",
-        "You can change or cancel your booking free of charge up to 24 hours before, from the link in your confirmation or by phone.",
+        "You can change or cancel your booking free of charge up to 24 hours before, from “My appointments” on the device you booked with, from the link in your confirmation or by phone.",
         "If you are more than 15 minutes late, we may need to shorten the service or find a new time, so the next clients aren't kept waiting.",
         "If a number keeps cancelling at the last minute or not showing up, we may ask that it books by phone instead.",
         "Please tell us about allergies, irritation, fungal infections or other nail and skin health issues. We may refuse or change a service if it isn't safe for you.",
@@ -245,6 +255,8 @@ export function termsDoc(s: SalonSettings, lang: Lang): LegalDoc {
         `For any complaint, please talk to us first (${C}) and we will try to sort it out. You can also contact the Greek Consumer Ombudsman (www.synigoroskatanaloti.gr) or another alternative dispute resolution body.`,
         "Greek law applies. The courts of Athens have jurisdiction, without affecting the rights the law gives you as a consumer.",
       ] },
+      { h: "WhatsApp assistant", b: ["When it is switched on, an AI system answers on the salon's WhatsApp, and it can make mistakes. An appointment is booked, moved or cancelled only after you answer “Yes” to the summary it sends. You can ask for a person at any time."] },
+      { h: "Changes to these terms", b: ["If these terms change, you will find them here with a new date. A booking or purchase follows the terms of the day it was made."] },
       { h: "Your data", b: ["How we handle your personal data is described in the Privacy policy."] },
     ],
   };
