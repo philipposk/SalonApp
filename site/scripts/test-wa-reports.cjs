@@ -95,3 +95,9 @@ test("a press on the brief's button reaches the webhook with its payload", () =>
   const [m] = W.parseWebhook({ object: "whatsapp_business_account", entry: [{ changes: [{ value: { metadata: { phone_number_id: "9" }, messages: [{ id: "x", from: "1", type: "button", button: { text: "Λεπτομέρειες", payload: "report:morning:2027-01-04" } }] } }] }] });
   assert.equal(m.kind, "text"); assert.equal(m.payload, "report:morning:2027-01-04");
 });
+test("bookings without a phone are one line, not a warning each", () => {
+  const r = { ...morning, data: { ...morning.data, checks: [{ k: "no_phone", at: "2027-01-04 10:00", n: 15 }], confirm: 0, waitlist: 0, chats: 0 } };
+  const t = R.reportText(r);
+  assert.match(t, /15 ραντεβού χωρίς τηλέφωνο/); assert.doesNotMatch(t, /undefined/);
+  assert.equal(R.reportTemplate(r).params[2], "15 ραντεβού χωρίς τηλέφωνο");
+});

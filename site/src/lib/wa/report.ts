@@ -40,6 +40,7 @@ export function title(r: Pick<Report, "kind" | "day">): string {
 function checkLines(list: Check[], withDay: boolean, max = 6): string[] {
   const by = new Map<string, { c: Check; why: string[] }>();
   for (const c of list) {
+    if (c.k === "no_phone") continue; // one line of its own, see toCheck
     const k = c.k === "same_phone" ? `p${c.at}${c.name}` : `${c.at}|${c.name}|${c.staff}`;
     const why = c.k === "same_phone" ? `${c.n} ραντεβού από το ίδιο τηλέφωνο` : c.k === "picks" ? c.note ?? "" : c.k === "hours" ? `εκτός ωραρίου (${c.staff})` : c.k === "staff_off" ? `${c.staff}: ${WHY.staff_off}` : WHY[c.k] ?? "";
     if (!why) continue;
@@ -51,8 +52,10 @@ function checkLines(list: Check[], withDay: boolean, max = 6): string[] {
 
 const confirmText = (n: number) => (n === 1 ? "1 ραντεβού από νέο τηλέφωνο, θέλει επιβεβαίωση" : `${n} ραντεβού από νέα τηλέφωνα, θέλουν επιβεβαίωση`);
 function toCheck(d: Data, withDay: boolean): string[] {
+  const none = d.checks?.find((c) => c.k === "no_phone")?.n;
   return [
     ...checkLines(d.checks ?? [], withDay),
+    ...(none ? [`${none} ραντεβού χωρίς τηλέφωνο`] : []),
     ...(d.confirm ? [confirmText(d.confirm)] : []),
     ...(d.waitlist ? [`${d.waitlist} στη λίστα αναμονής για σήμερα`] : []),
     ...(d.chats ? [many(d.chats, "πελάτισσα περιμένει απάντηση στο WhatsApp", "πελάτισσες περιμένουν απάντηση στο WhatsApp")] : []),
@@ -148,8 +151,8 @@ export function reportText(r: Report, hide: string[] = [], first = false): strin
 export function reportTemplate(r: Report, hide: string[] = []): { params: string[]; payload: string } {
   const n = r.kind === "weekly" ? r.data.next : r.data.nums;
   const money = !hide.includes("money"), d: Data = r.kind === "evening" ? { confirm: r.data.next?.confirm, chats: r.data.chats } : r.data;
-  const count = new Set((d.checks ?? []).map((c) => `${c.at}|${c.name}`)).size + (r.kind === "evening" ? r.data.next?.checks ?? 0 : 0);
-  const checks = [count && `${count} ραντεβού`, ...toCheck({ ...d, checks: [] }, false)].filter(Boolean).join(", ");
+  const count = new Set((d.checks ?? []).filter((c) => c.k !== "no_phone").map((c) => `${c.at}|${c.name}`)).size + (r.kind === "evening" ? r.data.next?.checks ?? 0 : 0);
+  const checks = [count && `${count} ραντεβού`, ...toCheck({ ...d, checks: d.checks?.filter((c) => c.k === "no_phone") }, false)].filter(Boolean).join(", ");
   const numbers = !n?.n ? "κανένα" : [String(n.n), r.kind === "morning" && n.first && `πρώτο ${n.first}, τελευταίο ${n.last}`, money && `αξία ${eur(n.value)}`,
     r.kind === "evening" && n.unmarked && `${n.unmarked} χωρίς σημείωση`].filter(Boolean).join(", ");
   return { params: [title(r), numbers, hide.includes("checks") ? "δες την αναφορά" : checks || "τίποτα"], payload: `report:${r.kind}:${r.day}` };
