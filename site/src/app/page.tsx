@@ -10,6 +10,8 @@ import { LegacyHomeLinks } from "@/components/LegacyHomeLinks";
 import { fxFromQuery } from "@/lib/homeFx";
 import { getLang } from "@/lib/lang";
 import { visitorDict } from "@/lib/i18n";
+import { WhatsAppIcon } from "@/components/Icons";
+import { waHref, waLabel } from "@/lib/waLink";
 import { SITE_URL } from "@/lib/site";
 export const metadata = { alternates: { canonical: SITE_URL } };
 
@@ -54,6 +56,7 @@ export default async function Home({ searchParams }: { searchParams?: { effects?
   const top = galleries[presentation.top];
   const bottom = galleries[presentation.top === "hair" ? "nails" : "hair"];
   const between = presentation.layout === "sandwich";
+  const wa = waHref(settings, lang);
   return (
     <div className="salon-home-marble" data-home-layout={galleryCount ? presentation.layout : "empty"} data-home-galleries={galleryCount}>
       <LegacyHomeLinks />
@@ -62,6 +65,7 @@ export default async function Home({ searchParams }: { searchParams?: { effects?
       <section data-hero className="salon-landing" aria-labelledby="salon-home-title">
         <div className="salon-landing__center">
           <Link href="/book" className="btn-primary salon-landing__book">{home.book}</Link>
+          {wa && <a href={wa} target="_blank" rel="noreferrer" className="mt-2 inline-flex min-h-11 items-center gap-2 px-4 text-sm font-medium text-ink underline-offset-4 hover:underline"><WhatsAppIcon size={18} />{waLabel(lang)}</a>}
           {showPreviewNails && <div className="absolute inset-x-0 bottom-6 mx-auto max-w-36"><HeroNails /></div>}
         </div>
       </section>

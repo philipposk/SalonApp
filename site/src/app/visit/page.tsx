@@ -1,5 +1,7 @@
 import { HoursTable } from "@/components/HoursTable";
 import { getSettings } from "@/lib/data";
+import { WhatsAppIcon } from "@/components/Icons";
+import { waHref } from "@/lib/waLink";
 import { dicts } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
 
@@ -15,6 +17,7 @@ export default async function VisitPage() {
   // can hand it to the Google Maps app (with a web fallback).
   const directions = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${s.name}, ${s.address}`)}`;
   const tel = s.phone ? `tel:${s.phone.replace(/[^0-9+]/g, "")}` : null;
+  const wa = waHref(s, lang);
   return (
     <section className="salon-about">
       <div className="container-x">
@@ -31,6 +34,7 @@ export default async function VisitPage() {
                 {home.directions}<span className="sr-only"> (Google Maps)</span>
               </a>
               {tel && <a href={tel} className="btn-ghost">{s.phone}</a>}
+              {wa && <a href={wa} target="_blank" rel="noreferrer" className="btn-ghost"><WhatsAppIcon size={18} />WhatsApp</a>}
             </div>
             {s.email && <a href={`mailto:${s.email}`} className="mt-4 inline-block text-sm text-muted hover:text-ink">{s.email}</a>}
             <div className="mt-6 flex flex-wrap gap-4 text-sm">

@@ -1,4 +1,5 @@
 "use client";
+import { waHref, waLabel } from "@/lib/waLink";
 import { BOOKING_DETAILS_KEY, forgetBookingDetails, isTeamDevice, track } from "@/lib/track";
 import { deviceAction, deviceBookingsEnabled, myLabel } from "@/lib/deviceBookings";
 import { VisitCalendar } from "./VisitCalendar";
@@ -13,7 +14,7 @@ import { isSimple } from "@/lib/types";
 import { Avatar } from "./Avatar";
 import { StaffProfilePreview } from "./StaffProfilePreview";
 import { staffTitle } from "@/lib/staff-title";
-import { ArrowLeftIcon, CheckIcon } from "./Icons";
+import { ArrowLeftIcon, WhatsAppIcon, CheckIcon } from "./Icons";
 import { useLang, useT } from "./Lang";
 import { locale, pick } from "@/lib/i18n";
 import { clubCfg, dealFor, getDeals, type Deal } from "@/lib/club";
@@ -212,6 +213,7 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
     { label: b.evening, list: shown.filter((s) => tzParts(s.start).h >= 17) },
   ].filter((g) => g.list.length);
   const phone = settings.phone?.trim();
+  const wa = waHref(settings, lang);
 
   const toggle = (id: string) => { setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id])); setSlot(null); };
 
@@ -486,6 +488,7 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
         </div>
       </aside>
       <button onClick={() => (moving ? router.back() : step > 0 ? setStep((step - 1) as Step) : router.push("/"))} className="justify-self-start text-sm text-muted hover:text-ink lg:col-span-2 lg:justify-self-start inline-flex items-center gap-1.5"><ArrowLeftIcon size={15} />{b.back}</button>
+      {wa && !moving && <a href={wa} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-2 justify-self-start text-sm text-accent underline-offset-4 hover:underline lg:col-span-2"><WhatsAppIcon size={18} />{waLabel(lang)}</a>}
       <div className="sticky bottom-0 z-30 -mx-4 border-t border-line bg-bg/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:-mx-6 sm:px-6 lg:hidden">
         <div className="mx-auto flex max-w-6xl items-center gap-4">
           <div className="min-w-0 flex-1 text-sm">

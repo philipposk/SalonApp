@@ -2,10 +2,12 @@ import { NextResponse } from "next/server";
 import { waitUntil } from "@vercel/functions";
 import { sb } from "@/lib/supabase";
 import { answer, assistantReady, type HistoryItem } from "@/lib/wa/assistant";
+import { handleClient } from "@/lib/wa/clientChat";
 import { markRead, parseWebhook, sendConfirm, sendText, verifySignature, VERIFY_TOKEN, waReady, type Inbound } from "@/lib/wa/whatsapp";
 
-// WhatsApp webhook for the admins' assistant (Meta WhatsApp Cloud API).
-// Only numbers linked in Admin > WhatsApp get an answer; everyone else gets silence.
+// WhatsApp webhook (Meta WhatsApp Cloud API), for two separate assistants on one number.
+// Numbers linked in Admin > WhatsApp get the admins' assistant, below. Everyone else gets the clients'
+// one (lib/wa/clientChat), which has no admin tools, or silence while it is switched off.
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -56,7 +58,12 @@ async function handle(m: Inbound, until: number) {
   const { data: inb, error } = await db.rpc("site_wa_inbound", { p_secret: SECRET, p_phone: m.from, p_wa_id: m.id, p_body: m.kind === "other" ? `[${m.mediaType}]` : text });
   if (error) { console.error("[wa] inbound", error.message); return; }
   const status = inb?.status as string | undefined;
-  if (status === "dup" || status === "unknown" || status === "unauthorized" || !status) return; // strangers get no reply at all
+  if (status === "dup" || status === "unknown" || status === "unauthorized" || !status) return; // no reply at all
+  if (status === "client") return handleClient(m, until);
+  if (status === "off") {
+    await sendText(m.from, greek(text) || !/[a-z]{3}/i.test(text) ? "Ο βοηθός της ομάδας είναι κλειστός. Ανοίγει από τη Διαχείριση, στην καρτέλα WhatsApp." : "The team's assistant is switched off. Turn it on in the admin, under WhatsApp.");
+    return;
+  }
 
   // Answer in the admin's language: this message, or (for a button or a yes/no) the last thing they wrote.
   const history = (inb.history ?? []) as HistoryItem[];

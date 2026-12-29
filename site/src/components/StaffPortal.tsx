@@ -32,6 +32,7 @@ import type { GalleryLayout } from "@/lib/types";
 import { ArrowUpRightIcon, CloseIcon } from "./Icons";
 import { ClubSettingsAdmin, DealsAdmin, MembersAdmin } from "./ClubAdmin";
 import { WhatsAppAdmin } from "./WhatsAppAdmin";
+import { useWaWaiting } from "./WhatsAppChats";
 import { BookingAdmin } from "./BookingAdmin";
 import { ClosedDayAlert } from "./ClosedDayAlert";
 import { checkFlags } from "@/lib/closedDays";
@@ -133,12 +134,13 @@ function Portal({ session, services, homeGalleries, legacyNailLayout }: { sessio
   const lang = useLang();
   const c = sb()!;
   const [me, setMe] = useState<Staff | null | undefined>(undefined);
-  const [tab, setTab] = useState(""); const [failed, setFailed] = useState(false);
+  const [tab, setTab] = useState(() => (typeof location !== "undefined" && location.hash === "#whatsapp" ? "whatsapp" : "")); const [failed, setFailed] = useState(false);
+  const waiting = useWaWaiting(Boolean(me?.is_admin), tab);
   const load = useCallback(async () => {
     setFailed(false);
     const { data, error } = await c.from("site_staff").select("*").ilike("email", session.user.email ?? "").maybeSingle();
     if (error) { setFailed(true); return; } // a bad connection is not "you are not on the team"
-    if (data) { markTeamDevice(); setTab((t) => t || (data.is_admin ? "all" : "profile")); }
+    if (data) { markTeamDevice(); setTab((t) => (data.is_admin ? t || "all" : "profile")); }
     setMe((data as Staff) ?? null);
   }, [c, session.user.email]);
   useEffect(() => { load(); }, [load]);
@@ -156,7 +158,7 @@ function Portal({ session, services, homeGalleries, legacyNailLayout }: { sessio
   // The team shares one admin login, so an admin account has no page, bookings or work of its own:
   // each technician's page and hours are edited under Team. Personal logins keep their own tabs.
   const personal = [["profile", "My profile"], ["bookings", "My bookings"]];
-  const tabs = (me.is_admin ? [["all", "All bookings"], ["online", "Online booking"], ["team", "Team"], ["services", "Services"], ["salon", "Salon info"], ["gallery", "Gallery styles"], ["themes", "Themes and effects"], ["traffic", "Traffic"], ["members", "Members"], ["deals", "Deals"], ["club", "Club"], ["orders", "Shop orders"], ["products", "Products"], ["whatsapp", "WhatsApp"]] : personal).map(([k, l]) => [k, a(l)]);
+  const tabs = (me.is_admin ? [["all", "All bookings"], ["online", "Online booking"], ["team", "Team"], ["services", "Services"], ["salon", "Salon info"], ["gallery", "Gallery styles"], ["themes", "Themes and effects"], ["traffic", "Traffic"], ["members", "Members"], ["deals", "Deals"], ["club", "Club"], ["orders", "Shop orders"], ["products", "Products"], ["whatsapp", "WhatsApp"]] : personal).map(([k, l]) => [k, k === "whatsapp" && waiting ? `${a(l)} (${waiting})` : a(l)]);
   return (
     <Shell wide>
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -169,6 +171,7 @@ function Portal({ session, services, homeGalleries, legacyNailLayout }: { sessio
           <button onClick={() => c.auth.signOut({ scope: "local" })} className="btn-ghost">{a("Sign out")}</button>
         </div>
       </div>
+      {waiting > 0 && tab !== "whatsapp" && <button type="button" onClick={() => setTab("whatsapp")} className="mt-6 min-h-12 w-full rounded-2xl border-2 border-accent bg-surface px-4 py-3 text-left font-medium text-accent">{waiting === 1 ? a("1 client is waiting for an answer on WhatsApp. Tap to see it.") : a("{0} clients are waiting for an answer on WhatsApp. Tap to see them.", waiting)}</button>}
       <TabBar tabs={tabs} tab={tab} onPick={setTab} />
       <div className="mt-8">
         {!me.is_admin && tab === "profile" && <ProfileEditor staff={me} services={services} uid={session.user.id} onSave={async (patch) => {

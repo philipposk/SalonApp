@@ -31,3 +31,6 @@ export const PlusIcon = ({ className, size }: P) => (<svg {...base(size)} classN
 export const MinusIcon = ({ className, size }: P) => (<svg {...base(size)} className={className}><path d="M5 12h14" /></svg>);
 export const SunIcon = ({ className, size }: P) => (<svg {...base(size)} className={className}><circle cx="12" cy="12" r="3.8" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4" /></svg>);
 export const MoonIcon = ({ className, size }: P) => (<svg {...base(size)} className={className}><path d="M19.5 14.2A7.8 7.8 0 0 1 9.8 4.5a7.8 7.8 0 1 0 9.7 9.7Z" /></svg>);
+export const WhatsAppIcon = ({ className, size }: P) => (
+  <svg {...base(size)} className={className}><path d="M3.8 20.2 5 16.1a8.4 8.4 0 1 1 3.1 3Z" /><path d="M9.1 8.2c.3-.3.8-.3 1 .1l.7 1.3c.1.3.1.6-.1.8l-.5.6a5.6 5.6 0 0 0 2.8 2.8l.6-.5c.2-.2.5-.2.8-.1l1.3.7c.4.2.4.7.1 1-.7.8-1.6 1.1-2.6.8a8 8 0 0 1-4.9-4.9c-.3-1 0-1.9.8-2.6Z" /></svg>
+);
