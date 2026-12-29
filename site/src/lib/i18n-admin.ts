@@ -21,6 +21,9 @@ const el: Record<string, string> = {
   "Also quiet on days the salon is closed. What comes in meanwhile arrives together the next working morning.": "Ησυχία και τις μέρες που το σαλόνι είναι κλειστό. Ό,τι έρθει στο μεταξύ φτάνει μαζί το επόμενο εργάσιμο πρωί.",
   "Whose device is this?": "Ποιανού είναι η συσκευή;", "For example: Emily's phone": "Για παράδειγμα: κινητό της Emily",
   "Send a test": "Δοκιμή", "On its way. It shows in a few seconds.": "Στάλθηκε. Θα φανεί σε λίγα δευτερόλεπτα.",
+  "Was it useful?": "Ήταν χρήσιμο;", "Useful": "Χρήσιμο", "Not useful": "Όχι χρήσιμο", "Not sent": "Δεν στάλθηκε",
+  "Latest": "Τελευταίες", "Show more": "Περισσότερες", "It learns from your answers. A free place, a booking about to start and a client who is waiting always come.": "Μαθαίνει από τις απαντήσεις. Κενό που άνοιξε, ραντεβού που ξεκινά σύντομα και πελάτισσα που περιμένει έρχονται πάντα.",
+  "No longer sent on its own, because it was rarely useful: {0}": "Δεν στέλνεται πια μόνο του, γιατί σπάνια ήταν χρήσιμο: {0}", "Send again": "Να στέλνεται ξανά",
   "Other devices": "Άλλες συσκευές", "No name": "Χωρίς όνομα",
   "Let every admin turn them on": "Να μπορούν όλοι οι διαχειριστές", "Off: only your login sees the bell.": "Κλειστό: το καμπανάκι φαίνεται μόνο στη δική σου σύνδεση.",
   // sign in

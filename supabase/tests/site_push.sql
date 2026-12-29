@@ -89,7 +89,7 @@ do $$ declare j jsonb; begin
   assert j #> '{0,events,0,reasons}' = '["same_day"]', j::text;
   perform pg_temp.book(17 + 24, 'Maria Pappa', '6911223311');
   j := pg_temp.claim();
-  assert j #> '{0,events,0,reasons}' = '["many"]', j::text;
+  assert j #> '{0,events,0,reasons}' = '["many", "repeat"]', j::text;
 end $$;
 
 -- every new booking: grouped, at most one message in 15 minutes

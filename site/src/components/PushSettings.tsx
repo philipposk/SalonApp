@@ -4,6 +4,7 @@ import { sb } from "@/lib/supabase";
 import { useA } from "@/lib/i18n-admin";
 import { updateSiteSettings } from "@/lib/updateSiteSettings";
 import { currentPush, pushKeys, pushSupport, subscribePush, type PushSupport } from "@/lib/push/device";
+import { PushRecent } from "./PushRecent";
 import { BellIcon } from "./Icons";
 import { Switch } from "./WhatsAppAdmin";
 
@@ -18,7 +19,9 @@ export function PushSettings({ onOpen }: { onOpen: (url: string) => void }) {
   const [sub, setSub] = useState<PushSubscription | null>(null);
   const [support, setSupport] = useState<PushSupport>("none");
   const [key, setKey] = useState("");
-  const [open, setOpen] = useState(false);
+  // A tapped notification opens /admin?bell=1.
+  const [open, setOpen] = useState(() => typeof location !== "undefined" && new URLSearchParams(location.search).has("bell"));
+  const [fresh, setFresh] = useState(0);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
   const [name, setName] = useState("");
@@ -37,7 +40,7 @@ export function PushSettings({ onOpen }: { onOpen: (url: string) => void }) {
   }, [open, key]);
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
-    const f = (e: MessageEvent) => { if (typeof e.data?.push === "string") onOpen(e.data.push); };
+    const f = (e: MessageEvent) => { const url = e.data?.push; if (typeof url !== "string") return; if (url.includes("bell=")) { setOpen(true); setFresh((n) => n + 1); window.scrollTo({ top: 0 }); } else onOpen(url); };
     navigator.serviceWorker.addEventListener("message", f);
     return () => navigator.serviceWorker.removeEventListener("message", f);
   }, [onOpen]);
@@ -92,6 +95,7 @@ export function PushSettings({ onOpen }: { onOpen: (url: string) => void }) {
           {support === "blocked" && <p>{a("Notifications are blocked. Allow them for this site in the phone's settings, then open this page again.")}</p>}
           {support === "none" && <p>{a("This browser can't show notifications. Open the site in Chrome or Safari.")}</p>}
         </> : <>
+          {sub && <PushRecent key={fresh} endpoint={sub.endpoint} />}
           <div><p className="font-medium">{a("Important")}</p><p className="mt-1 text-muted">{a("Always on: a place that opens up today or on the next working day, a booking that looks odd, or a client waiting on WhatsApp.")}</p></div>
           <Switch on={mine.every_new} disabled={busy} onClick={() => change({ every_new: !mine.every_new })} title={a("Every new online booking")} text={a("Many together come as one message.")} />
           <Switch on={mine.every_move} disabled={busy} onClick={() => change({ every_move: !mine.every_move })} title={a("Every change of time")} text={a("When a client moves their appointment.")} />

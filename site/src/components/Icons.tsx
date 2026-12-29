@@ -7,6 +7,7 @@ export const PhoneIcon = ({ className, size }: P) => (
 );
 export const MenuIcon = ({ className, size }: P) => (<svg {...base(size)} className={className}><path d="M4 8h16M4 16h16" /></svg>);
 export const BellIcon = ({ className, size }: P) => (<svg {...base(size)} className={className}><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15ZM10 20.5h4" /></svg>);
+export const ThumbIcon = ({ className, size, down }: P & { down?: boolean }) => (<svg {...base(size)} className={className} transform={down ? "rotate(180)" : undefined}><path d="M7.5 10.5v9H5A1.5 1.5 0 0 1 3.5 18v-6A1.5 1.5 0 0 1 5 10.5Zm0 0 3.4-6.6a2 2 0 0 1 2.6 2.4l-.9 3.2h5.3a2 2 0 0 1 2 2.4l-1.1 6a2 2 0 0 1-2 1.6H7.5" /></svg>);
 export const CloseIcon = ({ className, size }: P) => (<svg {...base(size)} className={className}><path d="M6 6l12 12M18 6 6 18" /></svg>);
 export const CheckIcon = ({ className, size }: P) => (<svg {...base(size)} className={className}><path d="m5 12.5 4.2 4.2L19 7" /></svg>);
 export const ArrowLeftIcon = ({ className, size }: P) => (<svg {...base(size)} className={className}><path d="M19 12H5m6-6-6 6 6 6" /></svg>);
