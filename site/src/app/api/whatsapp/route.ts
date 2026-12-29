@@ -9,6 +9,7 @@ import { markRead, parseWebhook, sendConfirm, sendText, verifySignature, VERIFY_
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
+export const preferredRegion = "fra1"; // next to the database (eu-central-1): one answer makes about six trips to it
 
 const SECRET = process.env.TRYON_SECRET || "";
 const DAILY_CAP = Number(process.env.WA_DAILY_CAP) || 150; // questions per admin per day
