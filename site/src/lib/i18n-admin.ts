@@ -595,7 +595,6 @@ const elSingular: Record<string, string> = {
   "after closing": "μετά το κλείσιμο",
   "weekly": "εβδομαδιαία",
   "{0} past bookings are not marked as done or no-show.": "{0} ραντεβού που πέρασαν δεν έχουν σημειωθεί «έγινε» ή «δεν ήρθε».",
-  "Statistics": "Στατιστικά",
 };
 
 // In English the theme side reads plainly.
