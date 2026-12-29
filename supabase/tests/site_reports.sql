@@ -41,6 +41,8 @@ select pg_temp.bk('ann', 5, '10:00', '10:30', 'Trio', '6901245760');
 -- moved online: the old row is cancelled and a newer one made
 select pg_temp.bk('ann', 3, '15:00', '15:30', 'Mover', '6901245770', 'cancelled');
 select pg_temp.bk('ann', 4, '15:00', '15:30', 'Mover', '6901245770', 'confirmed', '{}', 20, 'booking', '2026-02-01');
+-- 0000000000 means no phone was taken: one line, not three warnings each
+select pg_temp.bk('ann', 4, x::text || ':00', x::text || ':30', 'NoPhone' || x, '0000000000', 'confirmed', '{same_day}') from generate_series(17, 19) x;
 alter table site_bookings enable trigger user;
 insert into salon_private.dot_staff_date_hours (staff_id, day, hours) select 'ann', mon + 7, 'null' from t;
 
@@ -61,6 +63,8 @@ begin
   assert j -> 'checks' @> '[{"k":"closed","name":"OnClosed"}]' and jsonb_array_length(j -> 'checks') = 1, 'closed day: ' || (j -> 'checks')::text;
   assert salon_private.site_report_data('morning', m + 2) -> 'checks' @> '[{"k":"phone"}]', 'bad phone';
   assert (salon_private.site_report_nums(m + 2, m + 2) ->> 'cancelled')::int = 1 and (salon_private.site_report_nums(m + 3, m + 3) ->> 'cancelled')::int = 0, 'a move is not a cancellation';
+  j := salon_private.site_report_data('morning', m + 4) -> 'checks';
+  assert (select count(*) from jsonb_array_elements(j) x where x ->> 'k' in ('phone', 'picks', 'same_phone') and coalesce(x ->> 'name', '') like 'NoPhone%') = 0 and j @> '[{"k":"no_phone","n":3}]', 'no phone: ' || j::text;
   -- the evening looks at the next day that is open or has bookings
   assert salon_private.site_report_data('evening', m + 5) #>> '{next,day}' = (m + 7)::text, 'skips Sunday';
   -- the week
