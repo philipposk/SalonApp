@@ -23,7 +23,7 @@ show() { # name, seconds
   sleep "$2"
   limit 120 xcrun simctl io "$UDID" screenshot "build/pictures/$1.png"
   # Still running? A crash would have ended it.
-  limit 60 xcrun simctl spawn "$UDID" launchctl list | grep -q gr.emilynailbar.app || { echo "The app closed by itself ($1)"; exit 1; }
+  limit 60 xcrun simctl spawn "$UDID" launchctl list | grep gr.emilynailbar.app >/dev/null || { echo "The app closed by itself ($1)"; exit 1; }
 }
 build
 show live 30
