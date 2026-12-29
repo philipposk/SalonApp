@@ -74,6 +74,7 @@ jobs:
           plutil -p build/App.xcarchive/Products/Applications/App.app/Info.plist
           ls build/App.xcarchive/Products/Applications/App.app
       - name: Open it in the simulator
+        timeout-minutes: 20
         run: bash scripts/ios-simulator-check.sh
       - uses: actions/upload-artifact@v4
         if: always()
