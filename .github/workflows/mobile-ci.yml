@@ -95,8 +95,10 @@ jobs:
       - { name: Build for the simulator, run: bash scripts/ios-simulator-check.sh build, timeout-minutes: 15 }
       - { name: Start the simulator, run: bash scripts/ios-simulator-check.sh boot, timeout-minutes: 12 }
       - { name: Open the app without internet, run: bash scripts/ios-simulator-check.sh offline, timeout-minutes: 8 }
+      - { name: Open the live app without 3D, run: bash scripts/ios-simulator-check.sh still, timeout-minutes: 8 }
       - uses: actions/upload-artifact@v4
-        with: { name: "ios-offline-${{ matrix.os }}", path: mobile/build/pictures }
+        if: always()
+        with: { name: "ios-first-${{ matrix.os }}", path: mobile/build/pictures }
       - { name: Open the live app, run: bash scripts/ios-simulator-check.sh live, timeout-minutes: 8 }
       - uses: actions/upload-artifact@v4
         if: always()

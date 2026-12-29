@@ -4,6 +4,7 @@
 #   build    build the app for the simulator
 #   boot     start the simulator
 #   offline  the app pointed at an address that doesn't exist: the offline screen must appear
+#   still    the live site without its moving 3D background, which the simulator has to draw without a graphics chip
 #   live     the app as it ships
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -42,6 +43,11 @@ case "${1:-}" in
     sed -i '' 's#https://emilynailbar.gr/#https://nowhere.emilynailbar.invalid/#' build/offline/App.app/public/offline.html
     grep -q nowhere build/offline/App.app/capacitor.config.json && grep -q nowhere build/offline/App.app/public/offline.html
     show offline 15 build/offline/App.app ;;
+  still)
+    rm -rf build/still && mkdir build/still && cp -R "$APP" build/still/
+    sed -i '' 's#https://emilynailbar.gr"#https://emilynailbar.gr/?fx=off"#' build/still/App.app/capacitor.config.json
+    grep -q 'fx=off' build/still/App.app/capacitor.config.json
+    show still 30 build/still/App.app ;;
   live) show live 30 "$APP" ;;
-  *) echo "Use: $0 build|boot|offline|live"; exit 2 ;;
+  *) echo "Use: $0 build|boot|offline|still|live"; exit 2 ;;
 esac
