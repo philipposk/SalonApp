@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { hasBackend, sb } from "@/lib/supabase";
 import { updateSiteSettings } from "@/lib/updateSiteSettings";
-import { dayKey, fmtDay, fmtTime, validHours } from "@/lib/slots";
+import { dayKey, fmtDate, fmtDay, fmtTime, validHours } from "@/lib/slots";
 import dynamic from "next/dynamic";
 import { nailArts, nailCharms, nailLengths, nailShapes } from "@/lib/tryon";
 import { isSimple, tryOnCfg, type Product, type SalonSettings, type Service, type Staff, type TryOnCfg, type WeekHours } from "@/lib/types";
@@ -21,6 +21,8 @@ import { Avatar } from "./Avatar";
 import { BookingNote } from "./BookingNote";
 import { BookingFollowup, FollowupFilters, FollowupLoad, useBookingFollowups } from "./BookingFollowups";
 import { matchesFollowup, type FollowupFilter } from "@/lib/bookingFollowups";
+import { BookingSearchForm } from "./BookingSearchForm";
+import { searchBookings, type BookingSearch } from "@/lib/bookingSearch";
 import { StaffGalleryFields, StaffPortraitFields, useStaffMedia } from "./StaffMediaEditor";
 import { StaffSocialFields, useStaffSocialEditor } from "./StaffSocialEditor";
 import { HairCatalogAdmin } from "./HairCatalogAdmin";
@@ -32,7 +34,10 @@ import type { GalleryLayout } from "@/lib/types";
 import { ArrowUpRightIcon, CloseIcon } from "./Icons";
 import { ClubSettingsAdmin, DealsAdmin, MembersAdmin } from "./ClubAdmin";
 import { WhatsAppAdmin } from "./WhatsAppAdmin";
+import { useWaWaiting } from "./WhatsAppChats";
 import { BookingAdmin } from "./BookingAdmin";
+import { ClosedDayAlert } from "./ClosedDayAlert";
+import { checkFlags } from "@/lib/closedDays";
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const Loading = () => { const a = useA(); return <p className="text-muted">{a("Loading…")}</p>; };
@@ -131,12 +136,13 @@ function Portal({ session, services, homeGalleries, legacyNailLayout }: { sessio
   const lang = useLang();
   const c = sb()!;
   const [me, setMe] = useState<Staff | null | undefined>(undefined);
-  const [tab, setTab] = useState(""); const [failed, setFailed] = useState(false);
+  const [tab, setTab] = useState(() => (typeof location !== "undefined" && location.hash === "#whatsapp" ? "whatsapp" : "")); const [failed, setFailed] = useState(false);
+  const waiting = useWaWaiting(Boolean(me?.is_admin), tab);
   const load = useCallback(async () => {
     setFailed(false);
     const { data, error } = await c.from("site_staff").select("*").ilike("email", session.user.email ?? "").maybeSingle();
     if (error) { setFailed(true); return; } // a bad connection is not "you are not on the team"
-    if (data) { markTeamDevice(); setTab((t) => t || (data.is_admin ? "all" : "profile")); }
+    if (data) { markTeamDevice(); setTab((t) => (data.is_admin ? t || "all" : "profile")); }
     setMe((data as Staff) ?? null);
   }, [c, session.user.email]);
   useEffect(() => { load(); }, [load]);
@@ -154,7 +160,7 @@ function Portal({ session, services, homeGalleries, legacyNailLayout }: { sessio
   // The team shares one admin login, so an admin account has no page, bookings or work of its own:
   // each technician's page and hours are edited under Team. Personal logins keep their own tabs.
   const personal = [["profile", "My profile"], ["bookings", "My bookings"]];
-  const tabs = (me.is_admin ? [["all", "All bookings"], ["online", "Online booking"], ["team", "Team"], ["services", "Services"], ["salon", "Salon info"], ["gallery", "Gallery styles"], ["themes", "Themes and effects"], ["traffic", "Traffic"], ["members", "Members"], ["deals", "Deals"], ["club", "Club"], ["orders", "Shop orders"], ["products", "Products"], ["whatsapp", "WhatsApp"]] : personal).map(([k, l]) => [k, a(l)]);
+  const tabs = (me.is_admin ? [["all", "All bookings"], ["online", "Online booking"], ["team", "Team"], ["services", "Services"], ["salon", "Salon info"], ["gallery", "Gallery styles"], ["themes", "Themes and effects"], ["traffic", "Traffic"], ["members", "Members"], ["deals", "Deals"], ["club", "Club"], ["orders", "Shop orders"], ["products", "Products"], ["whatsapp", "WhatsApp"]] : personal).map(([k, l]) => [k, k === "whatsapp" && waiting ? `${a(l)} (${waiting})` : a(l)]);
   return (
     <Shell wide>
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -167,6 +173,7 @@ function Portal({ session, services, homeGalleries, legacyNailLayout }: { sessio
           <button onClick={() => c.auth.signOut({ scope: "local" })} className="btn-ghost">{a("Sign out")}</button>
         </div>
       </div>
+      {waiting > 0 && tab !== "whatsapp" && <button type="button" onClick={() => setTab("whatsapp")} className="mt-6 min-h-12 w-full rounded-2xl border-2 border-accent bg-surface px-4 py-3 text-left font-medium text-accent">{waiting === 1 ? a("1 client is waiting for an answer on WhatsApp. Tap to see it.") : a("{0} clients are waiting for an answer on WhatsApp. Tap to see them.", waiting)}</button>}
       <TabBar tabs={tabs} tab={tab} onPick={setTab} />
       <div className="mt-8">
         {!me.is_admin && tab === "profile" && <ProfileEditor staff={me} services={services} uid={session.user.id} onSave={async (patch) => {
@@ -343,11 +350,36 @@ function Bookings({ filter }: { filter?: string }) {
   const [followFilter,setFollowFilter]=useState<FollowupFilter>("all");
   const followup=useBookingFollowups((rows??[]).filter(r=>r.status==="confirmed").map(r=>r.id),filter??"admin");
 
-  const load = useCallback(async () => {
+  // The search whose results are on screen (admin list only); null is the normal upcoming list.
+  const [search, setSearch] = useState<BookingSearch | null>(null);
+  const [limited, setLimited] = useState(false); const [searching, setSearching] = useState(false);
+  const shown = useRef<BookingSearch | null>(null); const request = useRef(0);
+
+  const load = useCallback(async (next: BookingSearch | null = shown.current) => {
+    const own = ++request.current; // only the newest request may change the list
+    if (next) {
+      setSearching(true);
+      try {
+        const [found, { data: st }] = await Promise.all([searchBookings<BookingRow>(c, next), c.from("site_staff_public").select("id,name")]);
+        if (own !== request.current) return;
+        shown.current = next; setSearch(next); setLimited(found.limited); setRows(found.rows);
+        if (st) setStaff(Object.fromEntries(st.map((s: { id: string; name: string }) => [s.id, s.name])));
+      } catch {
+        if (own !== request.current) return;
+        setErr(a("The search didn't finish. Please try again."));
+        // A new search that failed must not leave the previous results under the new words.
+        if (next !== shown.current) { shown.current = next; setSearch(next); setLimited(false); setRows([]); }
+      }
+      finally { if (own === request.current) setSearching(false); }
+      return;
+    }
+    setSearching(false);
     let q = c.from("site_bookings").select("*").gte("starts_at", new Date(Date.now() - 86400000).toISOString()).order("starts_at").limit(300);
     if (filter) q = q.eq("staff_id", filter);
     const [{ data, error }, { data: st }] = await Promise.all([q, c.from("site_staff_public").select("id,name")]);
+    if (own !== request.current) return;
     if (error) { setErr(a("Couldn't load. Check the internet and try again.")); return; }
+    shown.current = null; setSearch(null); setLimited(false);
     setRows(((data as (BookingRow & { kind?: string })[]) ?? []).filter((r) => r.kind !== "block")); // time off shows on the desk view, not here
     setStaff(Object.fromEntries((st ?? []).map((s: { id: string; name: string }) => [s.id, s.name])));
   }, [c, filter, a]);
@@ -363,19 +395,25 @@ function Bookings({ filter }: { filter?: string }) {
   // New clients from the website: the salon calls once, then clears the mark.
   async function calledOk(r: BookingRow) { await c.from("site_bookings").update({ flags: (r.flags ?? []).filter((f) => f !== "new_client") }).eq("id", r.id).then(({ error }) => setErr(error ? a("Couldn't save. Please try again.") : "")); load(); }
   if (!rows) return err ? <div><p className="text-muted">{err}</p><button onClick={() => { setErr(""); load(); }} className="btn-ghost mt-3">{a("Try again")}</button></div> : <Loading />;
-  if (!rows.length) return <p className="text-muted">{a("No upcoming bookings.")}</p>;
+  if (filter && !rows.length) return <p className="text-muted">{a("No upcoming bookings.")}</p>;
   const visibleRows=followFilter==="all"?rows:followup.data?rows.filter(r=>matchesFollowup(followup.data?.[r.id],followFilter)):[];
   const byDay = visibleRows.reduce<Record<string, BookingRow[]>>((m, r) => { const k = dayKey(new Date(r.starts_at)); (m[k] ||= []).push(r); return m; }, {});
   return (
     <div className="grid gap-8">
       {!filter&&editing&&<EditBooking id={editing} onClose={()=>setEditing(null)} onSaved={()=>{setEditing(null);void load();}}/>}
       {err && <p role="alert" className="fixed inset-x-4 bottom-4 z-50 mx-auto max-w-md rounded-xl bg-accent p-4 text-center text-sm text-accent-ink shadow-lg">{err}</p>}
+      {!filter && <div className="grid gap-3">
+        <BookingSearchForm busy={searching} active={!!search} onSearch={(s) => { setErr(""); void load(s); }} onClear={() => { setErr(""); void load(null); }} />
+        <p role="status" className="text-sm text-muted">{search && !searching && !err ? <>{rows.length ? a("Found: {0}", rows.length) : a("No bookings match this search.")}{limited && ` ${a("There may be more. Add a date or phone to narrow it down.")}`}</> : ""}</p>
+      </div>}
+      {!filter && <ClosedDayAlert staff={staff} version={rows} onEdit={setEditing} />}
+      {!search && !rows.length && <p className="text-muted">{a("No upcoming bookings.")}</p>}
       <FollowupFilters value={followFilter} onChange={setFollowFilter}/>
       {(followup.data===undefined||followup.data===null)&&<FollowupLoad failed={followup.data===null} reload={followup.reload}/>}
-      {followup.data&&!visibleRows.length&&<p className="text-muted">{lang==="el"?"Δεν βρέθηκαν ραντεβού με αυτή την εκκρεμότητα.":"No appointments match this follow-up."}</p>}
+      {followup.data&&!!rows.length&&!visibleRows.length&&<p className="text-muted">{lang==="el"?"Δεν βρέθηκαν ραντεβού με αυτή την εκκρεμότητα.":"No appointments match this follow-up."}</p>}
       {Object.entries(byDay).map(([k, list]) => (
         <div key={k}>
-          <div className="mb-3 font-display text-xl">{fmtDay(new Date(list[0].starts_at), locale(lang))}</div>
+          <div className="mb-3 font-display text-xl">{search ? fmtDate(new Date(list[0].starts_at), { weekday: "long", day: "numeric", month: "long", year: "numeric" }, locale(lang)) : fmtDay(new Date(list[0].starts_at), locale(lang))}</div>
           <div className="grid gap-2">
             {list.map((r) => (
               <div key={r.id} className={`card flex flex-wrap items-center gap-x-4 gap-y-2 p-4 ${r.status !== "confirmed" ? "opacity-50" : ""}`}>
@@ -387,7 +425,7 @@ function Bookings({ filter }: { filter?: string }) {
                   <div className="text-sm text-muted"><a href={`tel:${r.customer_phone}`} className="hover:text-ink">{r.customer_phone}</a>{!filter && `, ${a("with")} ${staff[r.staff_id] ?? "?"}`}</div>
                   {!!r.notes?.trim() && <BookingNote text={r.notes} />}
                   {r.status==="confirmed"&&followup.data&&<BookingFollowup id={r.id} value={followup.data[r.id]} clientNote={r.notes} onSaved={followup.update} onReload={followup.reload}/>}
-                  {!!r.flags?.length && r.status === "confirmed" && <div className="mt-1 flex flex-wrap items-center gap-2">{r.flags.map((f) => <span key={f} className="chip !border-accent !text-accent">{a("Check")}: {a(FLAG[f] ?? f)}</span>)}{r.flags.includes("new_client") && <button onClick={() => calledOk(r)} className="text-sm text-accent underline underline-offset-4">{a("Called, OK")}</button>}</div>}
+                  {!!checkFlags(r.flags).length && r.status === "confirmed" && <div className="mt-1 flex flex-wrap items-center gap-2">{checkFlags(r.flags).map((f) => <span key={f} className="chip !border-accent !text-accent">{a("Check")}: {a(FLAG[f] ?? f)}</span>)}{r.flags?.includes("new_client") && <button onClick={() => calledOk(r)} className="text-sm text-accent underline underline-offset-4">{a("Called, OK")}</button>}</div>}
                   {(r.member_id || !!Number(r.discount)) && <div className="mt-1 flex flex-wrap gap-2">{r.member_id && <span className="chip">{a("Club member")}</span>}{!!Number(r.discount) && <span className="chip !border-accent !text-accent">{a("Deal: {0} off, pays {1}", eur(Number(r.discount)), eur(Number(r.price) - Number(r.discount)))}</span>}</div>}
                 </div>
                 {r.status === "confirmed" && <div className="flex basis-full flex-wrap items-center gap-x-5 gap-y-2 sm:order-2 sm:basis-auto sm:gap-x-4">

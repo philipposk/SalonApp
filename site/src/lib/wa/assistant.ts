@@ -1,24 +1,25 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { sb } from "@/lib/supabase";
 import { calculate } from "./calc";
+import { modelFor, modelReady } from "./model";
 import { backingFrom, unbackedNumbers } from "./numbers";
 
 // The salon's WhatsApp assistant for admins: Claude with a fixed set of read-only questions
 // about the salon's data (site_wa_tool), a calculator, and one way to propose a change, which
 // only happens after the admin answers YES (handled in the route, without the model).
 //
-// ANTHROPIC_API_KEY  required
+// ANTHROPIC_API_KEY  the model, with OPENROUTER_API_KEY as backup (see model.ts)
 // WA_MODEL           default claude-sonnet-5-5 (Opus was ~2x the cost for the same lookups)
-// WA_EFFORT          low | medium | high (default medium)
+// WA_EFFORT          low | medium | high (default low: same lookups as medium, less waiting)
 
 const MODEL = process.env.WA_MODEL || "claude-sonnet-5-5";
-const EFFORT = (["low", "medium", "high", "xhigh", "max"].includes(process.env.WA_EFFORT || "") ? process.env.WA_EFFORT : "medium") as "low" | "medium" | "high" | "xhigh" | "max";
+const EFFORT = (["low", "medium", "high", "xhigh", "max"].includes(process.env.WA_EFFORT || "") ? process.env.WA_EFFORT : "low") as "low" | "medium" | "high" | "xhigh" | "max";
 const SECRET = process.env.TRYON_SECRET || "";
 const MAX_ROUNDS = 8;
 const MAX_TOOL_CALLS = 12; // per question
 const MAX_TOOL_CHARS = 150_000; // all data answers in one question together (a ceiling on tokens)
 
-export const assistantReady = Boolean(process.env.ANTHROPIC_API_KEY && SECRET);
+export const assistantReady = Boolean(modelReady() && SECRET);
 
 const SYSTEM = `You are the private WhatsApp assistant of Emily Nail Bar, a nail and beauty salon in Athens. You talk only with the salon's admins (owner and managers), whose phone numbers were linked from the admin page.
 
@@ -26,9 +27,12 @@ Your job: answer their questions about the business from the salon's own data, q
 
 How to work
 - Always look things up with the tools before answering. Never answer about the salon's data from memory or by guessing. If the tools can't answer it, say so plainly and say where in the admin page (https://emilynailbar.gr/admin) they can find it.
-- Use as many tool calls as you need, several at once when they don't depend on each other. For "compared with last month" or "trend" questions, fetch both periods.
+- The admin is waiting on their phone, so take the shortest route: make the lookups the question needs, all in the same step when they don't depend on each other, and no extra ones "to be sure". For "compared with last month" or "trend" questions, fetch both periods.
+- For "how many" or "how much" use stats, not bookings. For a range broken down by day, person or service that also needs the total, call stats twice in the same step: once grouped and once with group_by none, so there is nothing to add up.
+- For a team member's bookings pass staff; query is only for clients. The schedule tool lists only the people who work that day, so someone missing from it is off that day.
+- Your earlier answers in this chat came from lookups made at the time. Don't look them up again, correct them or comment on them unless the admin asks.
 - Dates: the current date and time in Athens are given with each message. Resolve "today", "tomorrow", "this week" (Monday to Sunday), "last month" and weekday names yourself into from/to dates (YYYY-MM-DD). All times are Athens time.
-- Money is in euros. The tool’s revenue_earned is the summed booking price less discounts for done or past-confirmed appointments, not verified collected cash or profit; revenue_booked is booked value. State the difference.
+- Money is in euros. The tool’s revenue_earned is the summed booking price less discounts for done or past-confirmed appointments, not verified collected cash or profit; revenue_booked is the value of upcoming appointments. Never call either one money collected; in Greek say "αξία ραντεβού" (with "που έγιναν" or "που έρχονται" when it matters).
 - Every number you write must come from a tool answer or from the calculate tool. For any total, difference, average or percentage that is not directly in a tool answer, call calculate first. Don't do arithmetic in your head.
 - Schedule free intervals are indicative general gaps, not verified date-effective or service-qualified appointment starts. Never promise that a specific service fits a gap; check actual service availability in the website or admin page.
 - A client is identified by phone number (or email). The same name can be two people; when it is ambiguous, say so.
@@ -43,10 +47,13 @@ Safety
 - Never send data to anyone else or suggest messaging clients from here.
 
 Replies
-- WhatsApp style: short, plain, warm, no preamble. Answer first, then the few details that matter. Use *bold* for key figures, "- " for lists, one item per line. No tables, no headings, no markdown links (write bare URLs).
-- Write times like 14:30 and dates like "Thu 4 Dec".
-- Answer in the language the admin wrote in (Greek or English).
-- Keep it under about 1200 characters unless they asked for a full list.`;
+- Answer exactly what was asked, in the first line, then stop. Most answers are 1 to 3 short lines. "How many bookings on Monday?" gets the number, and the cancelled ones only if there are any: no revenue, no split per person, no list.
+- When they ask which bookings there are, give one line each: time, client, service, team member. With more than 12, give the number and the bookings per team member with first and last time, and offer the full list. If they ask for the full list, give all of it.
+- Add something they didn't ask for only when it changes what they should do, in one line. No explanations of how you looked it up, how you read the date, or what a figure excludes, unless the answer would mislead without it.
+- Plain words a salon owner uses. Never show names from the data or tools (such as revenue_booked, closed_ok, confirmed, flags, ids) or talk about "the system's fields"; say what they mean, or leave them out.
+- WhatsApp style: *bold* with single asterisks for the key figure, "- " for lists, one item per line. No tables, no headings, no markdown links (write bare URLs).
+- Write times like 14:30 and dates like "Thu 4 Dec", or "Πέμ 4 Δεκ" in Greek.
+- Answer in the language the admin wrote in. Greek typed with Latin letters ("posa rantevou") is Greek: answer in Greek script.`;
 
 const dateProps = {
   from: { type: "string", description: "First day, YYYY-MM-DD (Athens). Default today." },
@@ -167,6 +174,15 @@ async function runTool(phone: string, name: string, input: Json): Promise<{ text
     console.error("[wa] tool", name, error.message);
     return { text: JSON.stringify({ error: "the lookup failed; try other dates or fewer filters" }) };
   }
+  // Nobody by that name works that day: say whether they are off or the name is wrong, so no second guess is needed.
+  if (name === "schedule" && args.staff && Array.isArray(data?.team) && !data.team.length) {
+    const { data: cat } = await db.rpc("site_wa_tool", { p_secret: SECRET, p_phone: phone, p_name: "catalog", p_args: {} });
+    const team = (Array.isArray(cat?.team) ? cat.team : []) as { id?: string; name?: string }[];
+    const want = String(args.staff).toLowerCase();
+    const who = team.find((s) => s.id === args.staff || s.name?.toLowerCase().startsWith(want));
+    if (who) return { text: JSON.stringify({ off_that_day: true, team_member: who }) };
+    if (team.length) return { text: JSON.stringify({ error: "no team member by that name", team: team.map((s) => s.name) }) };
+  }
   let text = JSON.stringify(data);
   if (text.length > 60_000) text = text.slice(0, 60_000) + '..." (cut: too long, narrow the dates or use a limit)';
   return { text };
@@ -174,7 +190,7 @@ async function runTool(phone: string, name: string, input: Json): Promise<{ text
 
 // deadline: a time (ms) by which the answer must be sent; past 60% of the time left, the model must answer with what it has.
 export async function answer(phone: string, staffName: string, history: HistoryItem[], message: string, pendingSummary: string | null, deadline: number): Promise<AssistantResult> {
-  const client = new Anthropic({ timeout: 45_000, maxRetries: 1 });
+  const ask = modelFor("wa", 45_000);
   const wrapUpAt = Date.now() + (deadline - Date.now()) * 0.6;
   const messages: Anthropic.Beta.BetaMessageParam[] = [];
   for (const h of history.slice(-14)) {
@@ -197,7 +213,7 @@ export async function answer(phone: string, staffName: string, history: HistoryI
     const last = round === MAX_ROUNDS || Date.now() > wrapUpAt || toolCalls >= MAX_TOOL_CALLS || toolChars >= MAX_TOOL_CHARS;
     const left = deadline - Date.now();
     if (left < 5_000) throw new Error("answer deadline passed"); // the route tells the admin; no work goes on after
-    const res = await client.beta.messages.create({
+    const { res, via } = await ask({
       model: MODEL,
       max_tokens: 8000,
       system: [{ type: "text", text: SYSTEM, cache_control: { type: "ephemeral" } }],
@@ -207,11 +223,9 @@ export async function answer(phone: string, staffName: string, history: HistoryI
       cache_control: { type: "ephemeral" }, // earlier rounds of this question are read from cache
       messages,
       output_config: { effort: EFFORT },
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-    }, { timeout: Math.min(45_000, left), maxRetries: left > 60_000 ? 1 : 0 });
+    }, left);
     messages.push({ role: "assistant", content: res.content });
-    console.log("[wa] usage", JSON.stringify({ round, model: res.model, stop: res.stop_reason, in: res.usage.input_tokens, cached: res.usage.cache_read_input_tokens, out: res.usage.output_tokens }));
+    console.log("[wa] usage", JSON.stringify({ round, via, model: res.model, stop: res.stop_reason, in: res.usage.input_tokens, cached: res.usage.cache_read_input_tokens, out: res.usage.output_tokens }));
 
     if (res.stop_reason === "refusal") {
       reply = "Sorry, I can't help with that one. / Λυπάμαι, σε αυτό δεν μπορώ να βοηθήσω.";
@@ -237,7 +251,8 @@ export async function answer(phone: string, staffName: string, history: HistoryI
     }
     if (res.stop_reason === "pause_turn") continue;
 
-    reply = res.content.filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text").map((b) => b.text).join("\n").trim();
+    reply = res.content.filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text").map((b) => b.text).join("\n").trim()
+      .replace(/\*\*(.+?)\*\*/g, "*$1*"); // WhatsApp bold is one asterisk
 
     // The number check: once, send the reply back if it has figures that nothing in this turn backs.
     const bad = unbackedNumbers(reply, backingFrom(seen));

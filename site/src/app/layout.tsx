@@ -8,6 +8,7 @@ import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { MobileBar } from "@/components/MobileBar";
 import { getSettings } from "@/lib/data";
+import { waHref } from "@/lib/waLink";
 import { isSimple } from "@/lib/types";
 import { getLang } from "@/lib/lang";
 import { visitorDict } from "@/lib/i18n";
@@ -83,7 +84,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <Header name={settings.name} phone={settings.phone} club={settings.club?.enabled !== false && !isSimple(settings)} simple={isSimple(settings)} />
           <main>{children}</main>
           <Footer settings={settings} simple={isSimple(settings)} />
-          <MobileBar phone={settings.phone} />
+          <MobileBar phone={settings.phone} wa={waHref(settings, lang)} />
           <ThemeFab />
         </ThemeProvider>
         </LangProvider>
