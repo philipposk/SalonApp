@@ -11,8 +11,11 @@ show() { # name, seconds
   adb exec-out screencap -p > "build/pictures/$1.png"
   adb shell pidof $APP || { echo "The app closed by itself ($1)"; adb logcat -d -t 200 AndroidRuntime:E '*:S'; exit 1; }
 }
-show live 30
-adb logcat -d | grep -iE "Capacitor.*(Error|Unable)" | tail -20 || true
+show live-early 30
+show live 60
+adb logcat -d | grep -iE "Capacitor/Console|chromium.*(ERR|error)" | tail -40 || true
+adb shell dumpsys package com.google.android.webview | grep -m1 versionName || true
+adb shell ping -c 2 fmrnqepyyjucnfbrqawl.supabase.co || true
 adb shell am force-stop $APP
 adb shell cmd connectivity airplane-mode enable
 sleep 3
