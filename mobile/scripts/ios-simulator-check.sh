@@ -40,7 +40,8 @@ case "${1:-}" in
     # The offline page goes back to the real site as soon as it answers, so it gets the same address.
     sed -i '' 's#https://emilynailbar.gr"#https://nowhere.emilynailbar.invalid"#' build/offline/App.app/capacitor.config.json
     sed -i '' 's#https://emilynailbar.gr/#https://nowhere.emilynailbar.invalid/#' build/offline/App.app/public/offline.html
-    grep -q nowhere build/offline/App.app/capacitor.config.json && grep -q nowhere build/offline/App.app/public/offline.html
+    grep -q nowhere build/offline/App.app/capacitor.config.json
+    grep -q nowhere build/offline/App.app/public/offline.html
     show offline 15 build/offline/App.app ;;
   live) show live 30 "$APP" ;;
   *) echo "Use: $0 build|boot|offline|live"; exit 2 ;;
