@@ -64,13 +64,14 @@ export async function handleClient(m: Inbound, until: number) {
     await hello();
     try {
       const r = await answerClient({ phone: m.from, salon: st.salon, history: st.history ?? [], message: m.text.slice(0, 2000), waiting: st.pending, deadline });
+      // First, so that a question about a booking stays the last thing said: a typed yes counts only straight after it.
+      if (r.link) { const l = linkText(r.link, lang, phone); await send(l.text, l.log); if (!r.reply && !r.proposal) return; }
       if (r.proposal) {
         const [yes, no, fallback] = buttons(r.proposal.lang);
         if (await sendConfirm(m.from, r.proposal.id, r.proposal.summary, yes, no, fallback)) await db.rpc("site_wa_client_shown", { ...who, p_id: r.proposal.id });
         else await db.rpc("site_wa_client_handoff", { ...who, p_reason: "failed" });
         return;
       }
-      if (r.link) { const l = linkText(r.link, lang, phone); await send(l.text, l.log); return; }
       if (!r.reply) throw new Error("no reply");
       await send(r.reply);
     } catch (e) {
