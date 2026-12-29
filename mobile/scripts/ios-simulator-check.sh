@@ -1,0 +1,29 @@
+#!/bin/bash
+# Builds the app for the iPhone simulator, opens it, and takes pictures with and without the website reachable.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+mkdir -p build/pictures
+UDID=$(xcrun simctl list devices available -j | python3 -c "
+import json,sys
+d=json.load(sys.stdin)['devices']
+print([x['udid'] for k in sorted(d) for x in d[k] if x['name']=='iPhone 17 Pro Max'][-1])")
+xcrun simctl boot "$UDID"
+build() {
+  xcodebuild build -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination "id=$UDID" \
+    -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:|BUILD" | tail -20
+}
+show() { # name, seconds
+  xcrun simctl install "$UDID" build/dd/Build/Products/Debug-iphonesimulator/App.app
+  xcrun simctl launch "$UDID" gr.emilynailbar.app
+  sleep "$2"
+  xcrun simctl io "$UDID" screenshot "build/pictures/$1.png"
+  # Still running? A crash would have ended it.
+  xcrun simctl spawn "$UDID" launchctl list | grep -q gr.emilynailbar.app || { echo "The app closed by itself ($1)"; exit 1; }
+}
+build
+show live 30
+xcrun simctl terminate "$UDID" gr.emilynailbar.app
+# The same app pointed at an address that doesn't exist: the offline screen must appear.
+sed -i '' 's#https://emilynailbar.gr"#https://nowhere.emilynailbar.invalid"#' ios/App/App/capacitor.config.json
+build
+show offline 15

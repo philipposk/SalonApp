@@ -34,3 +34,6 @@ export const MoonIcon = ({ className, size }: P) => (<svg {...base(size)} classN
 export const WhatsAppIcon = ({ className, size }: P) => (
   <svg {...base(size)} className={className}><path d="M3.8 20.2 5 16.1a8.4 8.4 0 1 1 3.1 3Z" /><path d="M9.1 8.2c.3-.3.8-.3 1 .1l.7 1.3c.1.3.1.6-.1.8l-.5.6a5.6 5.6 0 0 0 2.8 2.8l.6-.5c.2-.2.5-.2.8-.1l1.3.7c.4.2.4.7.1 1-.7.8-1.6 1.1-2.6.8a8 8 0 0 1-4.9-4.9c-.3-1 0-1.9.8-2.6Z" /></svg>
 );
+export const HomeIcon = ({ className, size }: P) => (<svg {...base(size)} className={className}><path d="M4 11l8-7 8 7" /><path d="M6 9.5V20h12V9.5" /></svg>);
+export const CalendarIcon = ({ className, size }: P) => (<svg {...base(size)} className={className}><rect x="4" y="5.5" width="16" height="14.5" rx="2.5" /><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" /></svg>);
+export const PinIcon = ({ className, size }: P) => (<svg {...base(size)} className={className}><path d="M19 10c0 5-7 10.5-7 10.5S5 15 5 10a7 7 0 1 1 14 0Z" /><circle cx="12" cy="10" r="2.4" /></svg>);

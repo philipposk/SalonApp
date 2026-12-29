@@ -77,6 +77,15 @@ export function privacyDoc(s: SalonSettings, lang: Lang): LegalDoc {
         ],
         "Μπορείτε να τα σβήσετε όποτε θέλετε από τις ρυθμίσεις του browser σας.",
       ] },
+      { h: "Η εφαρμογή για iPhone και Android", b: [
+        "Η εφαρμογή Emily Nail Bar δείχνει τις ίδιες σελίδες κράτησης και ισχύει γι' αυτήν ό,τι γράφει αυτή η πολιτική. Επιπλέον:",
+        [
+          "Υπενθυμίσεις: αν τις ανοίξετε, το ίδιο το κινητό σας δείχνει ειδοποίηση μία μέρα και 2 ώρες πριν από το ραντεβού. Δεν στέλνεται τίποτα σε εμάς και μπορείτε να τις κλείσετε όποτε θέλετε.",
+          "Αντίγραφο των επερχόμενων ραντεβού μένει στο κινητό σας, για να το βλέπετε χωρίς internet. Σβήνεται όταν διαγράψετε την εφαρμογή.",
+          "Κάμερα: μόνο για τη δοκιμή νυχιών. Η εικόνα δεν φεύγει από το κινητό σας. Η δοκιμή μαλλιών με AI δεν υπάρχει στην εφαρμογή.",
+          "Ημερολόγιο: ανοίγει η οθόνη νέου συμβάντος με το ραντεβού συμπληρωμένο. Δεν διαβάζουμε το ημερολόγιό σας.",
+        ],
+      ] },
       { h: "Πόσο καιρό κρατάμε τα δεδομένα", b: [[
         "Ραντεβού και κρατήσεις προϊόντων: όνομα, τηλέφωνο, email και σημειώσεις διαγράφονται 3 χρόνια μετά την ημερομηνία τους. Μένουν μόνο ανώνυμα στοιχεία (υπηρεσία, ημέρα, τιμή).",
         "Email που στάλθηκαν: 90 ημέρες.",
@@ -140,6 +149,15 @@ export function privacyDoc(s: SalonSettings, lang: Lang): LegalDoc {
           "Where your visit came from (tab storage): cleared when you close the tab.",
         ],
         "You can clear these at any time in your browser settings.",
+      ] },
+      { h: "The iPhone and Android app", b: [
+        "The Emily Nail Bar app shows the same booking pages, and everything in this policy applies to it. In addition:",
+        [
+          "Reminders: if you turn them on, your own phone shows a notification one day and 2 hours before your appointment. Nothing is sent to us, and you can turn them off at any time.",
+          "A copy of your upcoming appointments stays on your phone so you can see it without internet. It is deleted when you delete the app.",
+          "Camera: only for the nail try-on. The picture does not leave your phone. The AI hair preview is not part of the app.",
+          "Calendar: the new-event screen opens with your appointment filled in. We do not read your calendar.",
+        ],
       ] },
       { h: "How long we keep data", b: [[
         "Bookings and shop reservations: name, phone, email and notes are removed 3 years after the date. Only anonymous details (service, date, price) remain.",

@@ -8,6 +8,8 @@ import {locale} from "@/lib/i18n";
 import {useLang} from "./Lang";
 import {BookingHelp} from "./BookingHelp";
 import {VisitCalendar} from "./VisitCalendar";
+import {AppReminders} from "./AppReminders";
+import {inApp} from "@/lib/app";
 export function SavedBookings({phone,email,address,name}:{phone:string;email:string;address:string;name:string}){
  const lang=useLang(),el=lang==="el";
  const [shared,setShared]=useState(false);
@@ -27,10 +29,11 @@ export function SavedBookings({phone,email,address,name}:{phone:string;email:str
  {list===null?<p className="mt-4" role="status">{el?"Φόρτωση…":"Loading…"}</p>:
  issue?<div role="status" className="mt-4">{el?"Δεν μπορέσαμε να φορτώσουμε τα ραντεβού.":"Could not load your appointments."} <button className="underline" onClick={()=>setRetry(x=>x+1)}>{el?"Δοκιμάστε ξανά":"Try again"}</button></div>:
  shared?<p className="mt-4">{el?"Αυτή η συσκευή χρησιμοποιείται από την ομάδα. Για την ασφάλεια των πελατών, δεν κρατά προσωπικά ραντεβού ακόμη και μετά την αποσύνδεση. Χρησιμοποιήστε το προσωπικό σας κινητό για να αποθηκεύσετε κρατήσεις.":"This device is used by the salon team. To protect clients, it does not save personal appointments even after sign-out. Use your personal phone to save bookings."}</p>:
- list.length===0?<p className="mt-4">{el?"Δεν βρέθηκε επερχόμενο ραντεβού σε αυτόν τον browser.":"No upcoming appointments were found in this browser."}</p>:
+ list.length===0?<p className="mt-4">{el?`Δεν βρέθηκε επερχόμενο ραντεβού ${inApp()?"στην εφαρμογή":"σε αυτόν τον browser"}.`:`No upcoming appointments were found in this ${inApp()?"app":"browser"}.`}</p>:
  <><ul>{list.map(b=><li key={b.id} className="card mt-4 p-5"><p className="font-medium">{b.services}</p><p>{fmtDay(new Date(b.starts_at),locale(lang))} · {fmtTime(new Date(b.starts_at))} · {b.staff_name}</p>
  <Link href={"/book/manage?id="+b.id} className="mt-3 inline-block underline">{el?"Διαχείριση ραντεβού":"Manage appointment"}</Link>
  <VisitCalendar id={b.id} title={name+" · "+b.services} starts={b.starts_at} ends={b.ends_at} address={address}/></li>)}</ul>
  <button onClick={forget} className="mt-4 text-sm underline">{el?"Διαγραφή από αυτή τη συσκευή":"Forget on this device"}</button></>}
+ {list!==null&&!issue&&!shared&&<AppReminders/>}
  <BookingHelp phone={phone} email={email}/></main>;
 }

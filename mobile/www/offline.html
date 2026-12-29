@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Emily Nail Bar</title>
+<style>
+  :root { --bg:#f8f2ed; --card:#fffaf7; --ink:#2b1519; --muted:#7a6264; --line:#ead9d2; --accent:#60171d; --on:#fff; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#160b0d; --card:#231316; --ink:#f6ebe7; --muted:#bda6a5; --line:#3c2428; --accent:#e3aeb0; --on:#2b1519; } }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; background:var(--bg); color:var(--ink); font:16px/1.5 -apple-system,system-ui,Roboto,sans-serif; padding:calc(env(safe-area-inset-top) + 28px) 20px calc(env(safe-area-inset-bottom) + 28px); }
+  main { max-width:460px; margin:0 auto; }
+  h1 { font-size:24px; font-weight:400; margin:0 0 6px; }
+  h2 { font-size:16px; font-weight:600; margin:32px 0 10px; }
+  p { color:var(--muted); margin:0; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:16px 18px; margin-top:10px; }
+  .card b { display:block; font-weight:600; }
+  .row { display:flex; gap:10px; margin-top:20px; }
+  a, button { flex:1; font:inherit; font-weight:500; text-align:center; text-decoration:none; border-radius:999px; padding:13px 16px; border:1px solid var(--line); background:transparent; color:var(--ink); }
+  button.main { background:var(--accent); border-color:var(--accent); color:var(--on); width:100%; margin-top:20px; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title"></h1>
+  <p id="sub"></p>
+  <button class="main" id="again" type="button"></button>
+  <section id="visits" hidden><h2 id="visitsTitle"></h2><div id="list"></div></section>
+  <h2>Emily Nail Bar</h2>
+  <p>Λεωφόρος Κύπρου 6, 162 32 Βύρωνας, Αθήνα<br>+30 21 3099 0353</p>
+  <div class="row"><a id="call" href="tel:+302130990353"></a><a id="map" href="https://maps.google.com/?q=Emily+Nail+Bar,+Λεωφόρος+Κύπρου+6,+Βύρωνας"></a></div>
+</main>
+<script>
+  const HOME = "https://emilynailbar.gr/";
+  const words = {
+    el: { title: "Δεν υπάρχει σύνδεση", sub: "Για κράτηση ή αλλαγή χρειάζεται internet. Τα ραντεβού σας είναι εδώ.", again: "Δοκιμή ξανά", visits: "Τα ραντεβού μου", call: "Κλήση", map: "Οδηγίες", with: "με" },
+    en: { title: "No connection", sub: "Booking or changing needs the internet. Your appointments are here.", again: "Try again", visits: "My appointments", call: "Call", map: "Directions", with: "with" },
+  };
+  const el = (id) => document.getElementById(id);
+  function paint(lang) {
+    const w = words[lang] || words.el; document.documentElement.lang = lang;
+    el("title").textContent = w.title; el("sub").textContent = w.sub; el("again").textContent = w.again;
+    el("visitsTitle").textContent = w.visits; el("call").textContent = w.call; el("map").textContent = w.map; return w;
+  }
+  paint("el");
+  // The app keeps a copy of the coming appointments on the phone (site/src/lib/appReminders.ts).
+  async function visits() {
+    try {
+      const got = await window.Capacitor.nativePromise("Preferences", "get", { key: "visits" });
+      const saved = JSON.parse(got.value || "null"); if (!saved) return;
+      const w = paint(saved.lang);
+      for (const v of saved.items || []) {
+        if (new Date(v.starts_at) < new Date()) continue;
+        const card = document.createElement("div"); card.className = "card";
+        const b = document.createElement("b"); b.textContent = v.day + ", " + v.time;
+        const p = document.createElement("p"); p.textContent = v.services + (v.staff ? " " + w.with + " " + v.staff : "");
+        card.append(b, p); el("list").append(card); el("visits").hidden = false;
+      }
+    } catch {}
+  }
+  // Goes back to the salon only once it really answers, and by itself at most every 20 seconds.
+  async function back(asked) {
+    const last = Number(sessionStorage.getItem("tried") || 0);
+    if (!asked && Date.now() - last < 20000) return;
+    try {
+      await fetch(HOME + "icon.png?" + Date.now(), { mode: "no-cors", cache: "no-store" });
+      sessionStorage.setItem("tried", String(Date.now()));
+      location.replace(HOME);
+    } catch {}
+  }
+  el("again").onclick = () => back(true);
+  addEventListener("online", () => back(false));
+  setInterval(() => back(false), 8000);
+  visits(); back(false);
+  if (window.Capacitor && window.Capacitor.nativePromise) window.Capacitor.nativePromise("SplashScreen", "hide", {}).catch(() => {});
+</script>
+</body>
+</html>
