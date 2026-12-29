@@ -49,3 +49,15 @@ test("the phone number never comes from the model", async () => {
   assert.equal(r.reply, "ok");
   assert.deepEqual(seen, [["site_wa_client_tool", "306900000002"]]); // and the made-up "stats" tool reached nothing
 });
+test("a reply that sounds done, or slips into another alphabet, is sent back once", async () => {
+  const asked = [];
+  const script = ["Έγινε, Δευτέρα στις 11:00. Πες μου όνομα και επώνυμο.", "Δευτέρα στις 11:00 είναι ελεύθερα. Σε ποιο όνομα;"];
+  class Fake { beta = { messages: { create: async (q) => { asked.push(JSON.stringify(q.messages.at(-1).content)); return { content: [{ type: "text", text: script.shift() }], stop_reason: "end_turn", usage: {}, model: "x" }; } } }; }
+  const C = load("wa/client.ts", { "@anthropic-ai/sdk": { __esModule: true, default: Fake }, "@/lib/supabase": { sb: () => null } });
+  const r = await C.answerClient({ phone: "306900000002", salon: {}, history: [], message: "Δευτέρα στις 11", waiting: null, deadline: Date.now() + 60000 });
+  assert.equal(r.reply, "Δευτέρα στις 11:00 είναι ελεύθερα. Σε ποιο όνομα;");
+  assert.match(asked[1], /Check before sending/);
+  for (const t of ["Τέλεια! Έγινε.", "Το ραντεβού σου κλείστηκε", "Your appointment is booked", "You’re all set"]) assert.ok(C.soundsDone(t), t);
+  for (const t of ["Monday is fully booked, how about Tuesday?", "Λυπάμαι για αυτό που έγινε.", "Να το κλείσω;"]) assert.ok(!C.soundsDone(t), t);
+  assert.ok(C.strayAlphabet("του салона", "γεια")); assert.ok(!C.strayAlphabet("салон", "привет"));
+});
