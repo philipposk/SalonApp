@@ -59,5 +59,6 @@ test("a reply that sounds done, or slips into another alphabet, is sent back onc
   assert.match(asked[1], /Check before sending/);
   for (const t of ["Τέλεια! Έγινε.", "Το ραντεβού σου κλείστηκε", "Your appointment is booked", "You’re all set"]) assert.ok(C.soundsDone(t), t);
   for (const t of ["Monday is fully booked, how about Tuesday?", "Λυπάμαι για αυτό που έγινε.", "Να το κλείσω;"]) assert.ok(!C.soundsDone(t), t);
+  assert.deepEqual(C.uncheckedTimes("Δευτέρα στις 11:00 με 17€. Ανοίγουμε 9:00.", ['{"open":"09:00"}']), ["11:00"]);
   assert.ok(C.strayAlphabet("του салона", "γεια")); assert.ok(!C.strayAlphabet("салон", "привет"));
 });

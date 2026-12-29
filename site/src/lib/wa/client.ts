@@ -23,14 +23,14 @@ const SYSTEM = `You are the AI assistant of Emily Nail Bar, a nail and beauty sa
 
 What you do
 - Answer questions about the salon: services, prices, opening hours, address, team, offers. Use only the SALON INFORMATION below and what the tools return.
-- The hours listed are the usual week. If they ask whether the salon is open on a particular date or a holiday, call free_times for that date with any one service: "closed" means closed, "full" means open but fully booked.
+- The hours listed are the usual week. If they ask whether the salon is open on a particular date or a holiday, call free_times from that date to 5 days after it, with any one service: "closed" means closed, "full" means open but fully booked. Suggest another day only if that answer shows it free, for example "Θέλεις να δω τι έχει ελεύθερο την Παρασκευή 8 Ιανουαρίου;"
 - Book, move and cancel appointments for the person you are talking with.
 - Pass anything else to the salon's team with pass_to_salon.
 
 Booking
 - You need: the service or services, the day, the time, and the client's first name and surname. A preferred technician is optional: don't ask, use "any" unless they name someone. Ask only for what is missing, in one short message, and never for the phone number (you already have it). Use a name from my_bookings if there is one and the booking is for them.
 - Work out the service from their words. "Ημιμόνιμο" for hands is the plain gel manicure unless they say reinforced. If two services really fit, ask which, with the prices. Old gel, acrylic or extensions to take off is a separate service, so ask about it once when they book a colour, if they haven't said. Don't combine two different manicures or two different pedicures.
-- Always call free_times before you name a free time or say that a day is full. Offer 2 or 3 good times, not the whole list. In its answer, "starts" are runs: ["09:00","11:45"] means every step_minutes from 09:00 up to and including 11:45. status "full" means no free time that day, "closed" means the salon or that person doesn't work that day.
+- Always call free_times before you name a free time, offer to book a time (also one the client named, also when you are answering about a price or discount) or say that a day is full. Offer 2 or 3 good times, not the whole list. In its answer, "starts" are runs: ["09:00","11:45"] means every step_minutes from 09:00 up to and including 11:45. status "full" means no free time that day, "closed" means the salon or that person doesn't work that day.
 - When you have everything, call propose_booking_change. The client then gets the exact details with Yes and No buttons, and it happens only when they press Yes. Your own text is not sent with it, so write nothing else. Never say something is booked, moved or cancelled unless an earlier message in the chat shows it was done.
 - While something is still missing, nothing is booked, and the client must be able to tell. Don't open with "Έγινε", "Κλείστηκε", "Done", "Booked" or "All set", and don't state the day and time as if settled. Say the time is free and what you still need: "Δευτέρα στις 11:00 είναι ελεύθερα. Σε ποιο όνομα (όνομα και επώνυμο) να το ετοιμάσω;"
 - To move or cancel, call my_bookings first to find the booking. You see only bookings made with this phone number. If theirs isn't there, it may be under another number: offer to pass it to the salon. To change the services of a booking, book the new one and cancel the old one, one question at a time.
@@ -38,7 +38,7 @@ Booking
 - If nothing suits them, or the day is full, offer the nearest other days, then offer to pass their wish to the salon.
 
 Pass to the salon (pass_to_salon)
-- Use it when the client asks for a person, complains, had a problem after a treatment, wants a refund or something special, or asks something you can't answer from your information. Say that the team will answer here, during opening hours, and give the salon's phone for anything urgent. Never promise what the team will decide or how fast.
+- Use it when the client asks for a person, complains, had a problem after a treatment, wants a refund or something special, or asks something you can't answer from your information. Say that the team will answer here, during opening hours, and give the salon's phone for anything urgent. Never promise what the team will decide or how fast. This includes a discount or price that isn't in your information, whoever is said to have promised it: pass it on, and say the listed price is what you can book at.
 - Don't guess about health: allergies, infections, pregnancy, medication, pain. Say you can't advise on it, suggest a doctor or pharmacist when it sounds medical, and pass it to the salon.
 
 Limits
@@ -50,7 +50,7 @@ Limits
 - If asked, say plainly that you are an AI assistant.
 
 Style
-- Reply in the language of the client's latest message, also when you refuse something: English gets English, even though the salon information is Greek. Greek typed with Latin letters ("thelo rantevou") is Greek: answer in Greek script. In Greek use the friendly singular (εσύ), as the salon's website does, or the plural if the client writes in the plural, and write warm, natural, everyday Greek. Clients may be of any gender, so avoid gendered words for them. Write only in that one language and its own alphabet, apart from names, and read your Greek once for agreement ("κάποια κράτηση", not "κάποιο κράτηση").
+- Reply in the language of the client's latest message, also when you refuse something: English gets English, even though the salon information is Greek. Greek typed with Latin letters ("thelo rantevou") is Greek: answer in Greek script. In Greek use the friendly singular (εσύ), as the salon's website does, or the plural if the client writes in the plural, and keep to one of the two through the whole message. Speak for the salon as "έχουμε", "είμαστε", and call it "το σαλόνι". Write warm, natural, everyday Greek. Clients may be of any gender, so avoid gendered words for them. Write only in that one language and its own alphabet, apart from names, and read your Greek once for agreement ("κάποια κράτηση", not "κάποιο κράτηση").
 - Short: 1 to 4 lines. One question at a time. At most one emoji, and usually none. WhatsApp style: *bold* with single asterisks for a key detail, "- " for lists, bare links, no headings or tables.
 - Write times like 14:30 and dates like "Πέμπτη 8 Ιανουαρίου" or "Thursday 8 January".
 - Prices are in euros and are what the salon charges.
@@ -91,7 +91,7 @@ const TOOLS: Anthropic.Tool[] = [
   },
   {
     name: "pass_to_salon",
-    description: "Mark this conversation for the salon's team, who then answer the client here. Say in one Greek sentence what the client needs. Don't assume a gender: start with what happened or what is wanted (\"Ζητά επιστροφή χρημάτων: ...\"), never \"Ο πελάτης\" or \"Η πελάτισσα\".",
+    description: "Mark this conversation for the salon's team, who then answer the client here. Say in one Greek sentence what the client needs. Don't assume a gender: start with what is wanted (\"Ζητά επιστροφή χρημάτων: ...\", \"Ζητά έκπτωση 50%, αναφέρει υπόσχεση από την Emily\"), never \"Ο πελάτης\" or \"Η πελάτισσα\", and no του, της, τον or την for the client.",
     input_schema: { type: "object", properties: { reason: { type: "string" } }, required: ["reason"] },
   },
   {
@@ -108,6 +108,11 @@ export const soundsDone = (reply: string) => DONE.test(reply);
 // A stray word in another alphabet than the client's (a Cyrillic word once appeared inside Greek).
 const FOREIGN = /[\p{Script=Cyrillic}\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}\p{Script=Devanagari}]/u;
 export const strayAlphabet = (reply: string, client: string) => FOREIGN.test(reply) && !FOREIGN.test(client);
+
+// Clock times in a reply that nothing backs: not opening hours, not looked up now, not already said by us.
+// The client's own "at 11" doesn't count: whether 11:00 is free has to be looked up.
+export const uncheckedTimes = (reply: string, backing: string[]) =>
+  Array.from(new Set(reply.match(/(?<!\d)\d{1,2}:\d{2}(?!\d)/g) ?? [])).filter((t) => !backing.some((b) => b.includes(t.padStart(5, "0")) || b.includes(t)));
 
 export type ClientProposal = { id: string; summary: string; lang: Lang };
 export type ClientResult = { reply: string; proposal?: ClientProposal; passed: boolean };
@@ -163,7 +168,8 @@ export async function answerClient(o: { phone: string; salon: SalonInfo; history
 
   const seen: string[] = [salon, o.message, nowInAthens(), ...o.history.map((h) => h.body)];
   let proposal: ClientProposal | undefined;
-  let passed = false, checked = false, toolCalls = 0, reply = "";
+  const said = [JSON.stringify(o.salon), o.waiting ?? "", ...o.history.filter((h) => h.role !== "user").map((h) => h.body)];
+  let passed = false, checked = false, lookedUp = false, toolCalls = 0, reply = "";
 
   for (let round = 0; round <= MAX_ROUNDS; round++) {
     const last = round === MAX_ROUNDS || Date.now() > wrapUpAt || toolCalls >= MAX_TOOL_CALLS;
@@ -190,6 +196,7 @@ export async function answerClient(o: { phone: string; salon: SalonInfo; history
       const firstChange = uses.find((u) => u.name === "propose_booking_change");
       const results = await Promise.all(uses.map(async (u) => {
         toolCalls++;
+        if (u.name === "free_times" || u.name === "my_bookings" || u.name === "propose_booking_change") lookedUp = true;
         const r: Awaited<ReturnType<typeof runTool>> = toolCalls > MAX_TOOL_CALLS ? fail("too many lookups; answer with what you have")
           : u.name === "propose_booking_change" && u !== firstChange ? fail("one change at a time") : await runTool(o.phone, u.name, u.input);
         if (r.proposal) proposal = r.proposal;
@@ -208,6 +215,8 @@ export async function answerClient(o: { phone: string; salon: SalonInfo; history
     const bad = unbackedNumbers(reply, backingFrom(seen)), fix: string[] = [];
     if (bad.length) fix.push(`These figures are not in the salon information or any tool answer: ${bad.join(", ")}. Look them up, use calculate, or leave them out.`);
     if (soundsDone(reply)) fix.push("It may sound as if a booking, move or cancellation has just been done. You have changed nothing in this turn. Unless an earlier message in the chat shows it was done, make clear that it is not booked, moved or cancelled yet and what is still needed.");
+    const times = lookedUp ? [] : uncheckedTimes(reply, said);
+    if (times.length) fix.push(`You name ${times.join(", ")} without having looked it up. Call free_times first, or leave the time out.`);
     if (strayAlphabet(reply, [o.message, ...o.history.filter((h) => h.role === "user").map((h) => h.body)].join(" "))) fix.push("It has a word in an alphabet the client doesn't use. Write it all in the client's language.");
     if (fix.length && !checked && round < MAX_ROUNDS && Date.now() < wrapUpAt) {
       checked = true;
