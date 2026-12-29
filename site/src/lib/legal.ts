@@ -40,7 +40,7 @@ export function privacyDoc(s: SalonSettings, lang: Lang): LegalDoc {
       { h: "Τι δεδομένα συλλέγουμε και γιατί", b: [[
         "Ραντεβού: όνομα, επώνυμο, κινητό, email (προαιρετικό, ή υποχρεωτικό όταν ζητάμε κωδικό επιβεβαίωσης), υπηρεσίες, ημέρα και ώρα, σημειώσεις που γράφετε. Τα ίδια στοιχεία καταχωρούμε όταν κλείνετε τηλεφωνικά ή στο κατάστημα, μαζί με σύντομες σημειώσεις του προσωπικού για το ραντεβού. Τα χρειαζόμαστε για να κλείσουμε και να εξυπηρετήσουμε το ραντεβού σας (εκτέλεση σύμβασης, άρθρο 6(1)(β) ΓΚΠΔ).",
         "Λίστα αναμονής: αν ζητήσετε να σας ειδοποιήσουμε για ώρα που θα ελευθερωθεί, κρατάμε όνομα, κινητό, υπηρεσίες, την ώρα που θέλετε και σχετικές σημειώσεις (μέτρα πριν από τη σύμβαση, άρθρο 6(1)(β)).",
-        "Θέματα υγείας (π.χ. αλλεργίες): μην τα γράφετε στις σημειώσεις ή στο WhatsApp. Πείτε τα στην τεχνίτρια στο κατάστημα.",
+        "Θέματα υγείας (π.χ. αλλεργίες): γράψτε τα στις σημειώσεις μόνο αν το θέλετε, ή πείτε τα στην τεχνίτρια στο κατάστημα. Τα χρησιμοποιούμε μόνο για να είναι ασφαλής η υπηρεσία για εσάς (ρητή συγκατάθεση, άρθρο 9(2)(α)) και τα σβήνουμε αν μας το ζητήσετε.",
         "Email για το ραντεβού: αν δώσετε email, στέλνουμε εκεί επιβεβαίωση, υπενθυμίσεις (24 ώρες και 2 ώρες πριν) και ενημέρωση αν αλλάξει ή ακυρωθεί από εμάς. Είναι μέρος της εξυπηρέτησης του ραντεβού.",
         "Προστασία από ψεύτικες κρατήσεις: ελέγχουμε ότι ο αριθμός κινητού είναι έγκυρος και περιορίζουμε πόσα ανοιχτά ραντεβού μπορεί να έχει ένας αριθμός (έννομο συμφέρον, άρθρο 6(1)(στ)).",
         "Κρατήσεις προϊόντων από το κατάστημα: όνομα, κινητό, email, σημειώσεις και τα προϊόντα που κρατήσατε, για να τα ετοιμάσουμε για παραλαβή. Η πληρωμή γίνεται στο κατάστημα.",
@@ -108,7 +108,7 @@ export function privacyDoc(s: SalonSettings, lang: Lang): LegalDoc {
       { h: "What we collect and why", b: [[
         "Bookings: first name, surname, mobile number, email (optional, or required when we ask for a confirmation code), services, date and time, and any notes you write. We record the same details when you book by phone or at the salon, with short staff notes about the appointment. We need these to book and look after your appointment (performance of a contract, GDPR Art. 6(1)(b)).",
         "Waiting list: if you ask us to tell you when a time opens up, we keep your name, mobile, services, the time you want and related notes (steps before a contract, Art. 6(1)(b)).",
-        "Health matters (for example allergies): please don't write them in the notes or on WhatsApp. Tell your technician at the salon.",
+        "Health matters (for example allergies): write them in the notes only if you want to, or tell your technician at the salon. We use them only to keep the service safe for you (explicit consent, Art. 9(2)(a)) and delete them if you ask.",
         "Booking emails: if you give an email, we send a confirmation, reminders (24 hours and 2 hours before) and a notice if we change or cancel the appointment. They are part of handling your appointment.",
         "Protection against fake bookings: we check that the mobile number is real and limit how many open bookings one number can hold (legitimate interest, Art. 6(1)(f)).",
         "Shop reservations: name, mobile, email, notes and the products you reserve, so we can have them ready for pickup. You pay at the salon.",
