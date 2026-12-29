@@ -99,7 +99,7 @@ begin
   if b.starts_at < now() + interval '3 hours' then r := r || 'soon'::text; end if;
   -- "new_client" is not one: most online bookings carry it, and the briefs count them.
   r := r || array(select f from unnest(b.flags) f where f not in ('new_client', 'closed_ok'));
-  if length(d) >= 8 then
+  if length(d) >= 8 and d !~ '^0+$' then -- the salon writes zeros when there is no phone
     if exists (select 1 from salon.site_bookings o where o.status = 'no_show' and o.starts_at > now() - interval '1 year' and salon_private.site_wa_digits(o.customer_phone) = d) then r := r || 'no_show'::text; end if;
     if p_kind = 'new' and (select count(*) from salon.site_bookings o where o.kind = 'booking' and o.status = 'confirmed' and o.starts_at > now() and salon_private.site_wa_digits(o.customer_phone) = d) >= 3 then r := r || 'many'::text; end if;
   end if;
