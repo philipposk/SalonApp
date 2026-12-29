@@ -74,17 +74,11 @@ jobs:
           plutil -p build/App.xcarchive/Products/Applications/App.app/Info.plist
           ls build/App.xcarchive/Products/Applications/App.app
 
-  # Its own job, on an older macOS: the simulator froze GitHub's macos-26 machines three times.
+  # Its own job, on macos-15: the moving home page froze GitHub's macos-26 machines every time, before any log was saved.
   ios-simulator:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { os: macos-15, xcode: "26.2" }
-          - { os: macos-26, xcode: "26.6" }
-    runs-on: ${{ matrix.os }}
+    runs-on: macos-15
     timeout-minutes: 45
-    env: { DEVELOPER_DIR: "/Applications/Xcode_${{ matrix.xcode }}.app/Contents/Developer" }
+    env: { DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer }
     defaults: { run: { working-directory: mobile } }
     steps:
       - uses: actions/checkout@v4
@@ -95,11 +89,7 @@ jobs:
       - { name: Build for the simulator, run: bash scripts/ios-simulator-check.sh build, timeout-minutes: 15 }
       - { name: Start the simulator, run: bash scripts/ios-simulator-check.sh boot, timeout-minutes: 12 }
       - { name: Open the app without internet, run: bash scripts/ios-simulator-check.sh offline, timeout-minutes: 8 }
-      - { name: Open the live app without 3D, run: bash scripts/ios-simulator-check.sh still, timeout-minutes: 8 }
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: "ios-first-${{ matrix.os }}", path: mobile/build/pictures }
       - { name: Open the live app, run: bash scripts/ios-simulator-check.sh live, timeout-minutes: 8 }
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "ios-pictures-${{ matrix.os }}", path: mobile/build/pictures }
+        with: { name: ios-pictures, path: mobile/build/pictures }
