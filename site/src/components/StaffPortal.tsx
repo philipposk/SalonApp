@@ -37,6 +37,7 @@ import { AdminTabs, tabFromHash, useNewOrders } from "./AdminTabs";
 import { ClubSettingsAdmin, DealsAdmin, MembersAdmin } from "./ClubAdmin";
 import { WhatsAppAdmin } from "./WhatsAppAdmin";
 import { useWaWaiting } from "./WhatsAppChats";
+import { PushSettings } from "./PushSettings";
 import { BookingAdmin } from "./BookingAdmin";
 import { ClosedDayAlert } from "./ClosedDayAlert";
 import { checkFlags } from "@/lib/closedDays";
@@ -147,6 +148,7 @@ function Portal({ session, services, homeGalleries, legacyNailLayout }: { sessio
     const f = () => { const k = tabFromHash(); if (k) setTab(k); };
     window.addEventListener("hashchange", f); return () => window.removeEventListener("hashchange", f);
   }, []);
+  const openPush = useCallback((url: string) => pick(url.endsWith("#whatsapp") ? "whatsapp" : "all"), [pick]);
   const load = useCallback(async () => {
     setFailed(false);
     const { data, error } = await c.from("site_staff").select("*").ilike("email", session.user.email ?? "").maybeSingle();
@@ -177,6 +179,7 @@ function Portal({ session, services, homeGalleries, legacyNailLayout }: { sessio
         </div>
         {/* Sign out is the last item of the site menu (AdminSignOut in Header). */}
         <a href="/staff/today" className="btn-primary">{a("Open today's schedule")}</a>
+        {me.is_admin && <PushSettings onOpen={openPush} />}
       </div>
       {waiting > 0 && tab !== "whatsapp" && <button type="button" onClick={() => pick("whatsapp")} className="mt-6 min-h-12 w-full rounded-2xl border-2 border-accent bg-surface px-4 py-3 text-left font-medium text-accent">{waiting === 1 ? a("1 client is waiting for an answer on WhatsApp. Tap to see it.") : a("{0} clients are waiting for an answer on WhatsApp. Tap to see them.", waiting)}</button>}
       <AdminTabs admin={Boolean(me.is_admin)} tab={tab} onPick={pick} counts={{ whatsapp: waiting, orders: newOrders }} />
