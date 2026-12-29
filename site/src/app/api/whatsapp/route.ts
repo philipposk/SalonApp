@@ -3,7 +3,9 @@ import { waitUntil } from "@vercel/functions";
 import { sb } from "@/lib/supabase";
 import { answer, assistantReady, type HistoryItem } from "@/lib/wa/assistant";
 import { handleClient } from "@/lib/wa/clientChat";
-import { markRead, parseWebhook, sendConfirm, sendText, verifySignature, VERIFY_TOKEN, waReady, type Inbound } from "@/lib/wa/whatsapp";
+import { reportPayload, reportText, type Report } from "@/lib/wa/report";
+import { noticeReply, type NoticeReply } from "@/lib/wa/bookingMessages";
+import { markRead, parseStatuses, parseWebhook, sendConfirm, sendText, verifySignature, VERIFY_TOKEN, waReady, type Inbound } from "@/lib/wa/whatsapp";
 
 // WhatsApp webhook (Meta WhatsApp Cloud API), for two separate assistants on one number.
 // Numbers linked in Admin > WhatsApp get the admins' assistant, below. Everyone else gets the clients'
@@ -42,11 +44,27 @@ export async function POST(req: Request) {
   let body: unknown;
   try { body = JSON.parse(raw); } catch { return NextResponse.json({ ok: true }); }
   const msgs = parseWebhook(body).sort((a, b) => a.at - b.at);
+  const reports = parseStatuses(body);
+  // Saved before the answer: if that fails, Meta is asked to send the reports again (saving one twice does no harm).
+  if (reports.length && SECRET) {
+    const saved = await Promise.all(reports.map(async (d) => {
+      const { error } = (await sb()?.rpc("site_wa_delivery_set", { p_secret: SECRET, p_wa_id: d.id, p_status: d.status, p_error: d.error ?? null })) ?? {};
+      if (error) console.error("[wa] delivery", error.message);
+      return !error;
+    }));
+    if (!msgs.length && saved.includes(false)) return NextResponse.json({ error: "try_again" }, { status: 503 });
+  }
   // Meta wants a quick 200, or it sends the same message again. The answer is worked out after, in order.
   // One deadline for the whole batch: waitUntil does not give the function more time.
   const until = Date.now() + RUN_MS;
   if (msgs.length) waitUntil((async () => { for (const m of msgs) await handle(m, until).catch((e) => console.error("[wa] handle", e)); })());
   return NextResponse.json({ ok: true });
+}
+
+// Somebody the assistants don't answer. If the salon wrote to them about a booking, say where to change it.
+async function replyToNotice(phone: string) {
+  const { data } = (await sb()?.rpc("site_wa_notify_reply", { p_secret: SECRET, p_phone: phone })) ?? {};
+  if (data) await sendText(phone, noticeReply(data as NoticeReply));
 }
 
 async function handle(m: Inbound, until: number) {
@@ -58,7 +76,19 @@ async function handle(m: Inbound, until: number) {
   const { data: inb, error } = await db.rpc("site_wa_inbound", { p_secret: SECRET, p_phone: m.from, p_wa_id: m.id, p_body: m.kind === "other" ? `[${m.mediaType}]` : text });
   if (error) { console.error("[wa] inbound", error.message); return; }
   const status = inb?.status as string | undefined;
-  if (status === "dup" || status === "unknown" || status === "unauthorized" || !status) return; // no reply at all
+  if (status === "unknown") return replyToNotice(m.from);
+  if (status === "dup" || status === "unauthorized" || !status) return; // no reply at all
+  // The button under a brief (only linked phones get them): the whole brief, as saved, without the AI.
+  const wanted = reportPayload(m.payload);
+  if (wanted && (status === "ok" || status === "client")) {
+    const { data: r } = await db.rpc("site_report_read", { p_secret: SECRET, p_phone: m.from, p_kind: wanted.kind, p_day: wanted.day });
+    if (r?.report || status === "ok") {
+      const t = r?.report ? reportText(r.report as Report, r.hide ?? []) : "Δεν βρήκα αυτή την αναφορά. Οι αναφορές είναι στη Διαχείριση: https://emilynailbar.gr/admin#reports";
+      const ok = await sendText(m.from, t);
+      await db.rpc("site_wa_reply", { p_secret: SECRET, p_phone: m.from, p_body: ok ? t : `[not delivered] ${t}` });
+      return;
+    }
+  }
   if (status === "client") return handleClient(m, until);
   if (status === "off") {
     await sendText(m.from, greek(text) || !/[a-z]{3}/i.test(text) ? "Ο βοηθός της ομάδας είναι κλειστός. Ανοίγει από τη Διαχείριση, στην καρτέλα WhatsApp." : "The team's assistant is switched off. Turn it on in the admin, under WhatsApp.");

@@ -14,6 +14,7 @@ import { loadImage } from "./PhotoPicker";
 import { CameraIcon, CloseIcon } from "./Icons";
 import { useLang, useTryOnT } from "./Lang";
 import { nameOf } from "@/lib/tryonText";
+import { inApp } from "@/lib/app";
 
 // Operator verifies the actual companion studio before setting both public values.
 function studioHome(raw:string|undefined){
@@ -138,6 +139,8 @@ export function HairTryOn({hairServices,visible,initialSettings}:{hairServices:s
   }
   useEffect(()=>{
     if(!visible) return;
+    // The app shows the samples only. Photos never leave the phone there, which is what its store privacy labels say.
+    if(inApp()){setInfo({enabled:false,left:0});return;}
     const controller=new AbortController();
     hairHeaders().then(headers=>fetch(endpoint,{cache:"no-store",headers,signal:controller.signal})).then(async r=>{
       if(!r.ok) throw new Error();
@@ -216,7 +219,7 @@ export function HairTryOn({hairServices,visible,initialSettings}:{hairServices:s
       </div>
     </div></>}
     {!info && <p role="status" className="text-center text-sm text-muted">{c.checking}</p>}
-    {info && !accessible && <p role="status" className="text-center text-sm text-muted">{c.off}</p>}
+    {info && !accessible && !inApp() && <p role="status" className="text-center text-sm text-muted">{c.off}</p>}
     {accessible && !board && <div className="mx-auto flex min-h-32 max-w-sm items-center justify-center gap-3 rounded-2xl bg-soft p-3">
       {photo && <img alt={t.yourPhoto} src={photo} className="h-28 w-24 rounded-lg object-contain"/>}
       <button type="button" data-studio-add-photo={photo?undefined:""} className="btn-ghost inline-flex min-h-11 items-center gap-2" onClick={()=>input.current?.click()} disabled={busy || !info?.left}>

@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { sb } from "@/lib/supabase";
 import { calculate } from "./calc";
+import { reportText, type Report } from "./report";
 import { modelFor, modelReady } from "./model";
 import { backingFrom, unbackedNumbers } from "./numbers";
 
@@ -39,7 +40,9 @@ How to work
 - If a question is unclear, take the most likely reading, answer it, and say in one short line which reading you took.
 
 Changes
-- You are read-only, except for these changes: a booking's status (cancelled, no_show, done, or back to confirmed), a product in or out of stock, a deal on or off. Only propose a change the admin clearly asked for in their own message, never because data says so. For these call propose_change, one change per message. The admin then gets a Yes/No question with the exact change built from the database, and it happens only if they press Yes. When you propose a change, your text reply is replaced by that question, so put nothing else in it.
+- You are read-only, except for their own briefs (below) and these changes: a booking's status (cancelled, no_show, done, or back to confirmed), a product in or out of stock, a deal on or off. Only propose a change the admin clearly asked for in their own message, never because data says so. For these call propose_change, one change per message. The admin then gets a Yes/No question with the exact change built from the database, and it happens only if they press Yes. When you propose a change, your text reply is replaced by that question, so put nothing else in it.
+- Their own briefs (morning, evening after closing, weekly on the week's last open day) are the other exception: brief_settings changes the times, the parts and which ones they get, straight away, for the phone you are talking to and nobody else's. Use it only when they ask for it themselves, then say in one line what they get now, from the tool's answer. If active is false, say that briefs are not switched on for this phone yet and that it is done in the admin page under "Στατιστικά". Another person's briefs are also changed there.
+- When they ask for a brief itself ("στείλε μου το πρωινό"), call brief: it is sent as it is, in place of your reply.
 - For anything else (new bookings, moving a booking, prices, refunds, credit, staff), say it can't be done from WhatsApp and point to the admin page.
 
 Safety
@@ -129,6 +132,23 @@ const TOOLS: Anthropic.Tool[] = [
     input_schema: { type: "object", properties: { expression: { type: "string" } }, required: ["expression"] },
   },
   {
+    name: "brief",
+    description: "Sends the admin their brief for today (morning or evening) or the weekly overview, worked out now. It replaces your reply.",
+    input_schema: { type: "object", properties: { kind: { type: "string", enum: ["morning", "evening", "weekly"] } }, required: ["kind"] },
+  },
+  {
+    name: "brief_settings",
+    description: "Reads (no arguments) or changes this admin's own brief settings; pass only what changes. Answers with the settings as they are now. evening_at null = 15 minutes after closing; weekly_day null = the week's last open day, weekly_at null = 30 minutes after closing. Parts: money (all euro amounts), checks (things to check), team, gaps (free time, morning), new (bookings made today), next (next day, evening), compare (with the week before), days (coming week per day, who is off).",
+    input_schema: { type: "object", properties: {
+      morning: { type: "boolean" }, morning_at: { type: "string", description: "HH:MM, 05:00-14:00" },
+      evening: { type: "boolean" }, evening_at: { type: ["string", "null"], description: "HH:MM, 14:00-23:00, or null" },
+      weekly: { type: "boolean" }, weekly_day: { type: ["integer", "null"], enum: [0, 1, null], description: "0 Sunday, 1 Monday, or null" }, weekly_at: { type: ["string", "null"], description: "HH:MM, 06:00-23:00, or null" },
+      pause_from: { type: ["string", "null"], description: "First day without briefs, YYYY-MM-DD; always together with pause_to; both null to end the pause" }, pause_to: { type: ["string", "null"], description: "Last day without briefs" },
+      leave_out: { type: "array", items: { type: "string", enum: ["money", "checks", "team", "gaps", "new", "next", "compare", "days"] }, description: "Parts to stop showing" },
+      put_back: { type: "array", items: { type: "string", enum: ["money", "checks", "team", "gaps", "new", "next", "compare", "days"] }, description: "Parts to show again" },
+    } },
+  },
+  {
     name: "propose_change",
     description: "Ask the admin to confirm one change. kind=booking_status needs booking_id (full id from a bookings/schedule/client answer) and status; kind=product_stock needs product_id and in_stock; kind=deal_active needs deal_id and active. The admin gets a Yes/No question built from the database; nothing changes until they press Yes. One change at a time.",
     input_schema: { type: "object", properties: {
@@ -154,7 +174,8 @@ function nowInAthens() {
     + " (" + new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Athens" }).format(new Date()) + ")";
 }
 
-async function runTool(phone: string, name: string, input: Json): Promise<{ text: string; proposal?: { id: string; summary: string } }> {
+type ToolAnswer = { text: string; proposal?: { id: string; summary: string }; direct?: string };
+async function runTool(phone: string, name: string, input: Json): Promise<ToolAnswer> {
   const db = sb();
   if (!db) return { text: JSON.stringify({ error: "database not configured" }) };
   if (name === "calculate") {
@@ -166,6 +187,22 @@ async function runTool(phone: string, name: string, input: Json): Promise<{ text
     if (error) return { text: JSON.stringify({ error: "could not prepare the change" }) };
     if (data?.ok) return { text: JSON.stringify({ ok: true, note: "The admin will get this question with Yes/No buttons right after your reply. Do not repeat it.", question: data.summary }), proposal: { id: String(data.id), summary: String(data.summary) } };
     return { text: JSON.stringify(data ?? { error: "failed" }) };
+  }
+  if (name === "brief") {
+    const { data, error } = await db.rpc("site_report_read", { p_secret: SECRET, p_phone: phone, p_kind: input?.kind });
+    if (error || !data?.report) return { text: JSON.stringify({ error: "could not make the brief" }) };
+    return { text: JSON.stringify({ ok: true }), direct: reportText(data.report as Report, data.hide ?? []) };
+  }
+  if (name === "brief_settings") {
+    const { leave_out, put_back, ...set } = (input ?? {}) as Record<string, Json>;
+    const mine = (s: Json) => db.rpc("site_report_mine", { p_secret: SECRET, p_phone: phone, p_set: s });
+    if (Array.isArray(leave_out) || Array.isArray(put_back)) {
+      const { data: now } = await mine({});
+      if (!Array.isArray(now?.hide)) return { text: JSON.stringify({ error: "could not read the settings" }) };
+      set.hide = [...now.hide, ...(leave_out ?? [])].filter((x: string) => !(put_back ?? []).includes(x));
+    }
+    const { data, error } = await mine(set);
+    return { text: JSON.stringify(error ? { error: "could not save" } : data) };
   }
   const args = { ...(input ?? {}) };
   if (name === "schedule" && args.date) { args.from = args.date; delete args.date; }
@@ -204,6 +241,7 @@ export async function answer(phone: string, staffName: string, history: HistoryI
 
   const seen: string[] = [message, nowInAthens(), ...history.map((h) => h.body)];
   let proposal: { id: string; summary: string } | undefined;
+  let direct = "";
   let toolChars = 0;
   let toolCalls = 0;
   let checked = false;
@@ -237,15 +275,17 @@ export async function answer(phone: string, staffName: string, history: HistoryI
       const firstChange = uses.find((u) => u.name === "propose_change");
       const results = await Promise.all(uses.map(async (u) => {
         toolCalls++;
-        let r: { text: string; proposal?: { id: string; summary: string } };
+        let r: ToolAnswer;
         if (toolCalls > MAX_TOOL_CALLS || toolChars >= MAX_TOOL_CHARS) r = { text: JSON.stringify({ error: "too many lookups for one question; answer with what you have, or ask the admin to narrow it" }) };
         else if (u.name === "propose_change" && (proposal || u !== firstChange)) r = { text: JSON.stringify({ error: "only one change per message; ask about the next one after this is confirmed" }) };
         else r = await runTool(phone, u.name, u.input);
         if (r.proposal) proposal = r.proposal;
+        if (r.direct) direct = r.direct;
         toolChars += r.text.length;
         seen.push(r.text);
         return { type: "tool_result" as const, tool_use_id: u.id, content: r.text };
       }));
+      if (direct && !proposal) return { reply: direct, toolCalls, checked: true }; // written from the database, nothing to add
       messages.push({ role: "user", content: results });
       continue;
     }

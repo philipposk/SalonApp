@@ -1,4 +1,5 @@
 "use client";
+import { inApp, sharePicture } from "@/lib/app";
 import Link from "next/link";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { artColours, nailArts, nailCharms, nailDesigns, nailLengths, nailShapes, type NailArt, type NailCharm, type NailDesign, type NailLength, type NailLook, type NailShape } from "@/lib/tryon";
@@ -303,6 +304,7 @@ export function NailTryOn({ cfg, visible = true }: { cfg: ReturnType<typeof tryO
     if (!blob) return;
     const name = `emily-nails-${design.id}.png`;
     const file = new File([blob], name, { type: "image/png" });
+    if (inApp()) { const url = URL.createObjectURL(blob); await sharePicture(url, name).catch(() => {}); URL.revokeObjectURL(url); return; }
     if (share && navigator.canShare?.({ files: [file] })) {
       try { await navigator.share({ files: [file], title: t.shareTitle(dn) }); return; } catch { return; }
     }

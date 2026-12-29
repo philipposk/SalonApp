@@ -24,6 +24,8 @@ const KNOWN: [RegExp, string][] = [
 function sourceOf(utm: string, ref: string) {
   const u = utm.trim().toLowerCase();
   if (u) {
+    if (u === "app-ios") return "iPhone app";
+    if (u === "app-android") return "Android app";
     if (/^(ig|insta)/.test(u)) return "Instagram";
     if (/^(fb|facebook)/.test(u)) return "Facebook";
     if (/^(qr|poster|card|flyer)/.test(u)) return "QR / poster";

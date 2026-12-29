@@ -34,3 +34,16 @@ export const MoonIcon = ({ className, size }: P) => (<svg {...base(size)} classN
 export const WhatsAppIcon = ({ className, size }: P) => (
   <svg {...base(size)} className={className}><path d="M3.8 20.2 5 16.1a8.4 8.4 0 1 1 3.1 3Z" /><path d="M9.1 8.2c.3-.3.8-.3 1 .1l.7 1.3c.1.3.1.6-.1.8l-.5.6a5.6 5.6 0 0 0 2.8 2.8l.6-.5c.2-.2.5-.2.8-.1l1.3.7c.4.2.4.7.1 1-.7.8-1.6 1.1-2.6.8a8 8 0 0 1-4.9-4.9c-.3-1 0-1.9.8-2.6Z" /></svg>
 );
+export const CalendarIcon = ({ className, size }: P) => (<svg {...base(size)} className={className}><rect x="4" y="5.5" width="16" height="14.5" rx="2" /><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" /></svg>);
+export const GlobeIcon = ({ className, size }: P) => (<svg {...base(size)} className={className}><circle cx="12" cy="12" r="8.5" /><path d="M3.5 12h17M12 3.5c5 5 5 12 0 17M12 3.5c-5 5-5 12 0 17" /></svg>);
+export const PeopleIcon = ({ className, size }: P) => (<svg {...base(size)} className={className}><circle cx="9" cy="8.5" r="3.2" /><path d="M3 19.5c0-3.6 2.4-5.6 6-5.6s6 2 6 5.6M15.5 5.6a3.2 3.2 0 0 1 0 5.8M17.5 14.4c2.2.6 3.5 2.4 3.5 5.1" /></svg>);
+export const MoreIcon = ({ className, size }: P) => (<svg {...base(size)} className={className}><circle cx="5.5" cy="12" r="1.3" /><circle cx="12" cy="12" r="1.3" /><circle cx="18.5" cy="12" r="1.3" /></svg>);
+export const EyeIcon = ({ className, size }: P) => (<svg {...base(size)} className={className}><path d="M2.8 12S6 5.8 12 5.8 21.2 12 21.2 12 18 18.2 12 18.2 2.8 12 2.8 12Z" /><circle cx="12" cy="12" r="2.8" /></svg>);
+export const ChartIcon = ({ className, size }: P) => (<svg {...base(size)} className={className}><path d="M4 20h16M7 16.5v-4M12 16.5v-9M17 16.5v-6.5" /></svg>);
+export const StoreIcon = ({ className, size }: P) => (<svg {...base(size)} className={className}><path d="M5 11v8.5h14V11M3.5 9.2 5.2 4.5h13.6l1.7 4.7a2.8 2.8 0 0 1-5.6.3 2.9 2.9 0 0 1-5.8 0 2.8 2.8 0 0 1-5.6-.3ZM10 19.5v-5h4v5" /></svg>);
+export const CardIcon = ({ className, size }: P) => (<svg {...base(size)} className={className}><rect x="3.5" y="5.5" width="17" height="13" rx="2" /><circle cx="8.7" cy="10.6" r="1.7" /><path d="M6 15.5c.3-1.4 1.3-2.1 2.7-2.1s2.4.7 2.7 2.1M14 10.5h4M14 13.8h3" /></svg>);
+export const TagIcon = ({ className, size }: P) => (<svg {...base(size)} className={className}><path d="M12.6 4H20v7.4l-8.3 8.3a1.5 1.5 0 0 1-2.1 0l-5.3-5.3a1.5 1.5 0 0 1 0-2.1Z" /><circle cx="16" cy="8" r="1.2" /></svg>);
+export const StarIcon = ({ className, size }: P) => (<svg {...base(size)} className={className}><path d="m12 4 2.4 5 5.5.7-4 3.8 1 5.5-4.9-2.7L7.1 19l1-5.5-4-3.8 5.5-.7Z" /></svg>);
+export const BottleIcon = ({ className, size }: P) => (<svg {...base(size)} className={className}><path d="M10 10.5V4h4v6.5M8 10.5h8a1.5 1.5 0 0 1 1.5 1.5v6.5A1.5 1.5 0 0 1 16 20H8a1.5 1.5 0 0 1-1.5-1.5V12A1.5 1.5 0 0 1 8 10.5Z" /></svg>);
+export const HomeIcon = ({ className, size }: P) => (<svg {...base(size)} className={className}><path d="M4 11l8-7 8 7" /><path d="M6 9.5V20h12V9.5" /></svg>);
+export const PinIcon = ({ className, size }: P) => (<svg {...base(size)} className={className}><path d="M19 10c0 5-7 10.5-7 10.5S5 15 5 10a7 7 0 1 1 14 0Z" /><circle cx="12" cy="10" r="2.4" /></svg>);
