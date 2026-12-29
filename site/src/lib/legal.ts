@@ -87,7 +87,7 @@ export function privacyDoc(s: SalonSettings, lang: Lang): LegalDoc {
         "Η εφαρμογή Emily Nail Bar δείχνει τις ίδιες σελίδες κράτησης και ισχύει γι' αυτήν ό,τι γράφει αυτή η πολιτική. Επιπλέον:",
         [
           "Υπενθυμίσεις: αν τις ανοίξετε, το ίδιο το κινητό σας δείχνει ειδοποίηση μία μέρα και 2 ώρες πριν από το ραντεβού. Δεν στέλνεται τίποτα σε εμάς και μπορείτε να τις κλείσετε όποτε θέλετε.",
-          "Αντίγραφο των επερχόμενων ραντεβού μένει στο κινητό σας, για να το βλέπετε χωρίς internet. Σβήνεται όταν διαγράψετε την εφαρμογή.",
+          "Αντίγραφο των επερχόμενων ραντεβού μένει στο κινητό σας, για να το βλέπετε χωρίς internet. Αν βάλετε το widget μας στην αρχική οθόνη, δείχνει το επόμενο ραντεβού από αυτό το αντίγραφο και το βλέπει όποιος βλέπει την οθόνη. Σβήνεται όταν διαγράψετε την εφαρμογή.",
           "Κάμερα: μόνο για τη δοκιμή νυχιών. Η εικόνα δεν φεύγει από το κινητό σας. Η δοκιμή μαλλιών με AI δεν υπάρχει στην εφαρμογή.",
           "Ημερολόγιο: ανοίγει η οθόνη νέου συμβάντος με το ραντεβού συμπληρωμένο. Δεν διαβάζουμε το ημερολόγιό σας.",
         ],
@@ -167,7 +167,7 @@ export function privacyDoc(s: SalonSettings, lang: Lang): LegalDoc {
         "The Emily Nail Bar app shows the same booking pages, and everything in this policy applies to it. In addition:",
         [
           "Reminders: if you turn them on, your own phone shows a notification one day and 2 hours before your appointment. Nothing is sent to us, and you can turn them off at any time.",
-          "A copy of your upcoming appointments stays on your phone so you can see it without internet. It is deleted when you delete the app.",
+          "A copy of your upcoming appointments stays on your phone so you can see it without internet. If you put our widget on your home screen, it shows the next appointment from that copy, and anyone who can see the screen can read it. It is deleted when you delete the app.",
           "Camera: only for the nail try-on. The picture does not leave your phone. The AI hair preview is not part of the app.",
           "Calendar: the new-event screen opens with your appointment filled in. We do not read your calendar.",
         ],

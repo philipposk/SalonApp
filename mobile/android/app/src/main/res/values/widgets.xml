@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_today">Σήμερα</string>
+    <string name="widget_attention">Θέλουν προσοχή</string>
+    <string name="widget_week">7 μέρες</string>
+    <string name="widget_team">Ομάδα</string>
+    <string name="widget_visits">Το site</string>
+    <string name="widget_client">Το ραντεβού μου</string>
+    <string name="widget_today_label">Διαχείριση: Σήμερα</string>
+    <string name="widget_attention_label">Διαχείριση: Θέλουν προσοχή</string>
+    <string name="widget_week_label">Διαχείριση: 7 μέρες</string>
+    <string name="widget_team_label">Διαχείριση: Ομάδα</string>
+    <string name="widget_visits_label">Διαχείριση: Το site</string>
+    <string name="widget_today_about">Τα ραντεβού της ημέρας και τα επόμενα. Για την ομάδα του καταστήματος.</string>
+    <string name="widget_attention_about">Ό,τι περιμένει κάποιον: WhatsApp, έλεγχοι, παραγγελίες. Για την ομάδα του καταστήματος.</string>
+    <string name="widget_week_about">Πόσο γεμάτη είναι κάθε μέρα. Για την ομάδα του καταστήματος.</string>
+    <string name="widget_team_about">Ποιος δουλεύει και πού υπάρχει κενό. Για την ομάδα του καταστήματος.</string>
+    <string name="widget_visits_about">Επισκέπτες στο site και νέα ραντεβού. Για την ομάδα του καταστήματος.</string>
+    <string name="widget_client_about">Το επόμενο ραντεβού σου στο Emily Nail Bar.</string>
+    <string name="widget_connect">Διαχείριση, κουμπί «Widgets»: ενεργοποίηση εδώ.</string>
+    <string name="widget_waiting">Περιμένει σύνδεση…</string>
+    <string name="widget_book">Κλείσε ραντεβού</string>
+    <string name="widget_more">και άλλα %1$d</string>
+    <string name="widget_refresh">Ανανέωση</string>
+    <color name="widget_background">#FFFBF8</color>
+    <color name="widget_ink">#2E1A1D</color>
+    <color name="widget_muted">#75595D</color>
+    <color name="widget_accent">#60171D</color>
+</resources>

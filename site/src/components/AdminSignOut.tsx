@@ -2,12 +2,13 @@
 import { useEffect, useState } from "react";
 import { sb } from "@/lib/supabase";
 import { currentPush } from "@/lib/push/device";
+import { disconnectWidgets } from "@/lib/widgetsDevice";
 import { useA } from "@/lib/i18n-admin";
 
-// A phone that signed out must not keep getting clients' names. Signing out never waits long for it.
+// A phone that signed out must not keep getting clients' names, nor show the salon's numbers on its home screen. Signing out never waits long for it.
 async function stopPush() {
-  const work = (async () => { const s = await currentPush(); if (s) await s.unsubscribe(); })().catch(() => {});
-  await Promise.race([work, new Promise((r) => setTimeout(r, 3000))]);
+  const push = (async () => { const s = await currentPush(); if (s) await s.unsubscribe(); })().catch(() => {});
+  await Promise.race([Promise.all([push, disconnectWidgets().catch(() => {})]), new Promise((r) => setTimeout(r, 3000))]);
 }
 
 // Last item of the site menu on /admin, shown only while someone is signed in.

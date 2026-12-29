@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_today">Today</string>
+    <string name="widget_attention">To look at</string>
+    <string name="widget_week">7 days</string>
+    <string name="widget_team">Team</string>
+    <string name="widget_visits">Website</string>
+    <string name="widget_client">My appointment</string>
+    <string name="widget_today_label">Admin: Today</string>
+    <string name="widget_attention_label">Admin: To look at</string>
+    <string name="widget_week_label">Admin: 7 days</string>
+    <string name="widget_team_label">Admin: Team</string>
+    <string name="widget_visits_label">Admin: Website</string>
+    <string name="widget_today_about">The day\'s bookings and the next ones. For the salon team.</string>
+    <string name="widget_attention_about">What waits for someone: WhatsApp, checks, orders. For the salon team.</string>
+    <string name="widget_week_about">How full each day is. For the salon team.</string>
+    <string name="widget_team_about">Who works and who has a gap. For the salon team.</string>
+    <string name="widget_visits_about">Website visitors and new bookings. For the salon team.</string>
+    <string name="widget_client_about">Your next appointment at Emily Nail Bar.</string>
+    <string name="widget_connect">Turn it on in the admin, button “Widgets”.</string>
+    <string name="widget_waiting">Waiting for internet…</string>
+    <string name="widget_book">Book a visit</string>
+    <string name="widget_more">and %1$d more</string>
+    <string name="widget_refresh">Refresh</string>
+</resources>
