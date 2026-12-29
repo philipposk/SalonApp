@@ -86,13 +86,5 @@ do $$ begin
   update salon.site_staff set access = false where id = 't-full';
   assert (salon_private.site_wa_staff('306900000077')).id is null, 'and off on WhatsApp';
 end $$;
--- the tablet itself can't change that login
-set local session authorization supabase_auth_admin;
-do $$ begin
-  begin update auth.users set encrypted_password = 'x' where email = 't-desk@example.com'; raise exception 'must fail'; exception when others then assert sqlerrm = 'managed_by_the_salon', sqlerrm; end;
-  update auth.users set encrypted_password = 'x' where email = 't-full@example.com';
-  update auth.users set last_sign_in_at = now() where email = 't-desk@example.com';
-end $$;
-reset session authorization;
 \echo PASS site_access
 rollback;

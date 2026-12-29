@@ -13,4 +13,3 @@ create schema vault;create table vault.decrypted_secrets(name text,decrypted_sec
 create schema cron;create function cron.schedule(text,text,text) returns bigint language sql as $$select 1::bigint$$;
 alter table auth.users add column email text,add column email_confirmed_at timestamptz,add column encrypted_password text,add column updated_at timestamptz,add column last_sign_in_at timestamptz,add column deleted_at timestamptz;
 create table auth.sessions(id uuid primary key,user_id uuid references auth.users,created_at timestamptz default now());
-do $$begin if not exists(select 1 from pg_roles where rolname='supabase_auth_admin') then create role supabase_auth_admin login bypassrls; end if; end$$; grant usage on schema auth to supabase_auth_admin; grant select,update on auth.users to supabase_auth_admin;

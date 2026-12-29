@@ -197,18 +197,6 @@ begin
   return jsonb_build_object('ok', true, 'signed_out', v_n);
 end $$;
 
--- Whoever holds the salon's tablet can't change that login's password or email and lock the others out.
-create or replace function salon_private.site_desk_login_lock() returns trigger
-language plpgsql security definer set search_path = pg_catalog as $$
-begin
-  if exists (select 1 from salon.site_staff s where s.desk and s.active and lower(s.email) = lower(old.email)) then raise exception 'managed_by_the_salon'; end if;
-  return new;
-end $$;
-drop trigger if exists salon_desk_login_lock on auth.users;
-create trigger salon_desk_login_lock before update on auth.users for each row
-  when (session_user = 'supabase_auth_admin' and (old.encrypted_password is distinct from new.encrypted_password or old.email is distinct from new.email))
-  execute function salon_private.site_desk_login_lock();
-
 -- Give a linked WhatsApp phone to the right person, and make a link code for someone else's phone.
 create or replace function salon.site_access_phone(p_phone text, p_staff text) returns jsonb
 language plpgsql security definer set search_path = pg_catalog as $$
@@ -238,6 +226,6 @@ begin
 end $$;
 
 revoke all on function salon.site_access_list(), salon.site_access_save(text, jsonb), salon.site_access_password(text, text, boolean), salon.site_access_phone(text, text), salon.site_wa_link_code(text, text),
-  salon_private.site_level(salon.site_staff), salon_private.site_desk_login_lock() from public, anon, authenticated;
+  salon_private.site_level(salon.site_staff) from public, anon, authenticated;
 grant execute on function salon.site_access_list(), salon.site_access_save(text, jsonb), salon.site_access_password(text, text, boolean), salon.site_access_phone(text, text), salon.site_wa_link_code(text, text) to authenticated;
 notify pgrst, 'reload schema';
