@@ -20,7 +20,7 @@ export function AppReminders() {
     if (busy) return;
     setBusy(true); setProblem("");
     if (on) { await turnOffReminders(); setOn(false); }
-    else { const r = await deviceAction("list"); const got = r.ok ? await turnOnReminders(r.items ?? [], lang) : "failed"; setOn(got === "on"); setProblem(got === "on" ? "" : got); }
+    else { const r = await deviceAction("list"); const got = r.ok && !r.shared ? await turnOnReminders(r.items ?? [], lang) : "failed"; setOn(got === "on"); setProblem(got === "on" ? "" : got); }
     setBusy(false);
   }
   return (
