@@ -1,0 +1,120 @@
+# Store pages: everything to paste
+
+Pictures (made by `scripts/make-store-pictures.mjs`, kept out of git): `app-store/el`, `app-store/en` (1320 × 2868), `play/el`, `play/en` (1080 × 1920), `play/icon-512.png`,
+`play/feature-1024x500.png`. The App Store icon is inside the app itself.
+
+## Same on both stores
+
+| | |
+| --- | --- |
+| App id | `gr.emilynailbar.app` |
+| Price | Free, no in-app purchases, no ads |
+| Main language | Greek, plus English (UK) |
+| Countries | Greece and Cyprus to start |
+| Website | https://emilynailbar.gr |
+| Support page | https://emilynailbar.gr/visit |
+| Privacy policy | https://emilynailbar.gr/privacy |
+| Contact email | emily@6x7.gr |
+
+## App Store
+
+| | Greek | English |
+| --- | --- | --- |
+| Name (30) | Emily Nail Bar | Emily Nail Bar |
+| Subtitle (30) | Ραντεβού για νύχια και μαλλιά | Nail & hair appointments |
+| Keywords (100) | νύχια,μανικιούρ,πεντικιούρ,ημιμόνιμο,nail art,κομμωτήριο,Βύρωνας,Αθήνα,ραντεβού,ομορφιά | nails,manicure,pedicure,gel,nail art,hair,salon,Athens,Byron,booking,beauty,try on |
+| Promotional text (170) | Κλείστε ραντεβού σε ένα λεπτό και δοκιμάστε χρώματα πάνω στα δικά σας νύχια, με την κάμερα. | Book in a minute and try colours on your own nails with the camera. |
+
+Category: Lifestyle. Copyright: 2027 Emily Nail Bar. Version 1.0.0.
+
+## Google Play
+
+Short description (80)
+
+- Greek: Ραντεβού για νύχια και μαλλιά, με υπενθυμίσεις και δοκιμή χρωμάτων.
+- English: Nail and hair appointments, with reminders and a live colour try-on.
+
+Category: Beauty.
+
+## Description, Greek
+
+Το Emily Nail Bar στον Βύρωνα, στο κινητό σας.
+
+Κλείστε ραντεβού σε ένα λεπτό: διαλέγετε υπηρεσία, τεχνίτρια και ώρα, και βλέπετε την τιμή πριν κλείσετε. Δεν χρειάζεται λογαριασμός.
+
+ΤΑ ΡΑΝΤΕΒΟΥ ΣΑΣ
+• Όλα τα επόμενα ραντεβού σε μία οθόνη, ακόμη και χωρίς internet
+• Υπενθύμιση μία μέρα και 2 ώρες πριν, αν τη θέλετε
+• Αλλαγή ή ακύρωση με λίγα πατήματα
+• Προσθήκη στο ημερολόγιο του κινητού
+
+ΔΟΚΙΜΗ ΧΡΩΜΑΤΩΝ
+• Δείτε χρώματα, σχήματα και nail art πάνω στα δικά σας νύχια, ζωντανά με την κάμερα ή σε φωτογραφία
+• Η εικόνα μένει στο κινητό σας
+• Κλείστε ραντεβού με το σχέδιο που σας άρεσε
+
+ΤΟ ΚΑΤΑΣΤΗΜΑ
+• Τιμοκατάλογος, ωράριο, οδηγίες και τηλέφωνο
+• Δουλειές και η ομάδα μας
+
+Λεωφόρος Κύπρου 6, 162 32 Βύρωνας, Αθήνα
+Τηλέφωνο: +30 21 3099 0353
+
+## Description, English
+
+Emily Nail Bar in Vyronas, Athens, on your phone.
+
+Book in a minute: choose a service, a technician and a time, and see the price before you confirm. No account needed.
+
+YOUR APPOINTMENTS
+• All your coming appointments on one screen, even without internet
+• A reminder one day and 2 hours before, if you want it
+• Move or cancel in a few taps
+• Add to your phone's calendar
+
+COLOUR TRY-ON
+• See colours, shapes and nail art on your own nails, live with the camera or on a photo
+• The picture stays on your phone
+• Book with the design you liked
+
+THE SALON
+• Prices, opening hours, directions and phone
+• Our work and our team
+
+6 Kyprou Avenue, 162 32 Vyronas, Athens
+Phone: +30 21 3099 0353
+
+## Privacy answers
+
+Tracking: no. Ads: no. Data sold or shared for advertising: no.
+
+| Data | Apple: linked to the person? | Why | Google Play |
+| --- | --- | --- | --- |
+| Name, phone | Yes | App functionality (booking) | Collected, required |
+| Email | Yes | App functionality (booking emails) | Collected, optional |
+| Booking notes | Yes, "Other user content" | App functionality | Collected, optional |
+| Country, worked out from the connection | No, "Coarse location" | Analytics | Approximate location, collected |
+| Pages opened | No, "Product interaction" | Analytics | App interactions, collected |
+| Page errors and speed | No, "Performance" and "Other diagnostic data" | Analytics | Diagnostics, collected |
+
+Not collected: camera pictures (they stay on the phone), calendar, contacts, precise location, payment details.
+Google extra questions: encrypted in transit, yes. People can ask for deletion, yes, by email. Accounts can't be created in the app.
+
+## Other form answers
+
+- Age: Apple 4+ (answer No or None to everything). Google content rating: utility, No to everything. Google target age: 18 and over.
+- Apple encryption: only standard HTTPS (already declared in the app).
+- Apple content rights: the salon owns or has permission for its content.
+- EU trader status: yes, on both stores.
+- Google app access: everything works without signing in. Not a news, health, finance or government app.
+
+## Note for the Apple reviewer
+
+> Emily Nail Bar is a real nail and hair salon in Athens, Greece, and this is its own app. No account is needed.
+>
+> To test: Book tab, choose any service, "Anyone available", a day and a time. Bookings are real, so please use the name
+> "App Review" and cancel afterwards from the Visits tab (Manage appointment, Cancel). Then try the reminders switch in the
+> Visits tab, "Add to calendar", and the live colour try-on in the Try on tab (needs a hand in front of the camera).
+> With the phone offline, the app shows the saved appointments, the address and the phone number.
+>
+> Services are paid at the salon, so there are no in-app purchases.

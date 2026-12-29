@@ -1,0 +1,25 @@
+{
+  "name": "emily-nail-bar-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "iPhone and Android app for Emily Nail Bar",
+  "scripts": {
+    "sync": "cap sync",
+    "assets": "node scripts/make-icons.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.7.2",
+    "@capacitor/browser": "^8.0.6",
+    "@capacitor/core": "^8.7.2",
+    "@capacitor/filesystem": "^8.1.7",
+    "@capacitor/haptics": "^8.0.3",
+    "@capacitor/ios": "^8.7.2",
+    "@capacitor/local-notifications": "^8.3.2",
+    "@capacitor/preferences": "^8.0.2",
+    "@capacitor/share": "^8.0.4",
+    "@capacitor/splash-screen": "^8.0.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.7.2"
+  }
+}

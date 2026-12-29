@@ -1,8 +1,10 @@
 "use client";
 import { waHref, waLabel } from "@/lib/waLink";
 import { BOOKING_DETAILS_KEY, forgetBookingDetails, isTeamDevice, track } from "@/lib/track";
-import { deviceAction, deviceBookingsEnabled, myLabel } from "@/lib/deviceBookings";
+import { deviceAction, deviceBookingsEnabled, myLabel, visitsChanged } from "@/lib/deviceBookings";
 import { VisitCalendar } from "./VisitCalendar";
+import { AppReminders } from "./AppReminders";
+import { buzzDone, inApp } from "@/lib/app";
 import { LegalNote } from "./LegalNote";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -226,6 +228,7 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
       const out=isTeamDevice()?{ok:false,error:"notFound",replacement:undefined}:await deviceAction("move",{id:rid,artist,start:slot.start.toISOString()});
       r=out.ok && out.replacement?{ok:true,...out.replacement}:{ok:false,error:out.error||"generic"};
     } else r=await rescheduleBooking(rid, rtoken, artist,slot.start.toISOString());
+    if (r.ok && rtoken) visitsChanged();
     setSending(false);
     if (!r.ok) { setCalendar(null); setBusyRetry(n=>n+1); setSlot(null); router.refresh(); }
     setResult(r);
@@ -457,6 +460,7 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
               <Field label={b.name}><input required name={fieldName("name",1)} autoComplete={teamDevice ? "off" : "name"} placeholder={b.name} className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
               <Field label={b.mobile}><input required name={fieldName("phone",2)} type="tel" autoComplete={teamDevice ? "off" : "tel"} inputMode="tel" placeholder={b.mobile} pattern="[+0-9 \(\)\-]{10,20}" title={t.errors.bad_phone} className="input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></Field>
               <Field label={b.email}><input name={fieldName("email",3)} type="email" required={needCode} autoComplete={teamDevice ? "off" : "email"} placeholder={needCode ? b.email.replace(/ \(.*\)$/, "") : b.email} className="input" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></Field>
+              {settings.whatsapp?.bookings === true && settings.mail?.client !== false && !teamDevice && !needCode && <p className="-mt-2 text-sm text-muted">{lang === "el" ? "Επιβεβαίωση και υπενθύμιση έρχονται με email ή, χωρίς email, στο WhatsApp στο κινητό σου." : "Your confirmation and reminder come by email or, without one, by WhatsApp to your mobile."}</p>}
               {fixEmail && <button type="button" onClick={() => setForm({ ...form, email: fixEmail })} className="-mt-2 justify-self-start text-sm text-accent underline underline-offset-4">{b.didYouMean(fixEmail)}</button>}
               {needCode && codeFor && codeFor === form.email.trim().toLowerCase() && (
                 <div className="grid gap-3 rounded-2xl bg-soft p-4">
@@ -489,7 +493,7 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
       </aside>
       <button onClick={() => (moving ? router.back() : step > 0 ? setStep((step - 1) as Step) : router.push("/"))} className="justify-self-start text-sm text-muted hover:text-ink lg:col-span-2 lg:justify-self-start inline-flex items-center gap-1.5"><ArrowLeftIcon size={15} />{b.back}</button>
       {wa && !moving && <a href={wa} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-2 justify-self-start text-sm text-accent underline-offset-4 hover:underline lg:col-span-2"><WhatsAppIcon size={18} />{waLabel(lang)}</a>}
-      <div className="sticky bottom-0 z-30 -mx-4 border-t border-line bg-bg/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:-mx-6 sm:px-6 lg:hidden">
+      <div className="app-above-tabs sticky bottom-0 z-30 -mx-4 border-t border-line bg-bg/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:-mx-6 sm:px-6 lg:hidden">
         <div className="mx-auto flex max-w-6xl items-center gap-4">
           <div className="min-w-0 flex-1 text-sm">
             <div className="truncate font-medium">{chosen.length ? chosen.map(nm).join(" + ") : b.choose}</div>
@@ -561,6 +565,7 @@ function Confirmed({ r, services, settings, moved, joinHint }: { r: Extract<Book
    }
    return()=>{active=false;};
   },[r.id,r.token,r.demo]);
+  useEffect(buzzDone, []);
   const title = b.calTitle(services.map((s) => pick(lang, s.name, s.name_en)).join(" + "), settings.name);
   const manage = r.token ? `/book/manage?id=${r.id}&token=${r.token}` : null;
 
@@ -581,10 +586,11 @@ function Confirmed({ r, services, settings, moved, joinHint }: { r: Extract<Book
         <a className="btn-primary" href={ics}>{b.addApple}</a>
         <a className="btn-ghost" href={gcal} target="_blank" rel="noreferrer">{b.addGoogle}</a>
       </div>}
+      {deviceBookingsEnabled && saved && <AppReminders />}
       {joinHint && !moved && <p className="mt-8 text-sm"><Link className="text-accent underline" href="/account">{joinHint}</Link></p>}
       {deviceBookingsEnabled ?
        !r.demo && !isTeamDevice() && <div className="mt-6"><Link className="text-accent underline" href={saved?"/book/manage":manage||"/book/manage"}>{saved?myLabel(lang):b.manage}</Link>
-        {saved && <p className="mt-2 text-sm text-muted">{lang==="el"?"Το ραντεβού σας αποθηκεύτηκε σε αυτόν τον browser.":"Your appointment is saved in this browser."}</p>}</div>
+        {saved && <p className="mt-2 text-sm text-muted">{lang==="el"?`Το ραντεβού σας αποθηκεύτηκε ${inApp()?"στην εφαρμογή":"σε αυτόν τον browser"}.`:`Your appointment is saved in this ${inApp()?"app":"browser"}.`}</p>}</div>
        : manage && <p className="mt-8 text-sm text-muted">{b.needCancel} <Link className="text-accent underline" href={manage}>{b.manage}</Link> {b.saveLink}</p>}
       <Link href="/" className="mt-10 inline-flex items-center gap-1.5 text-sm text-muted hover:text-ink"><ArrowLeftIcon size={15} />{b.home}</Link>
     </div>

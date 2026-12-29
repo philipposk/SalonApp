@@ -28,10 +28,11 @@ export type Inbound = {
   kind: "text" | "button" | "other";
   text: string; // the text, or the id of the button pressed
   mediaType?: string;
+  payload?: string; // set on a template's own button
   at: number; // when it was sent, unix seconds
 };
 
-// Pulls the messages out of a webhook body. Status updates (sent/delivered/read) are ignored.
+// Pulls the messages out of a webhook body. Delivery reports: parseStatuses, below.
 export function parseWebhook(body: unknown): Inbound[] {
   const out: Inbound[] = [];
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -47,13 +48,62 @@ export function parseWebhook(body: unknown): Inbound[] {
         const base = { id: String(m.id), from: String(m.from), name: names.get(m.from), at: Number(m.timestamp) || Math.floor(Date.now() / 1000) };
         if (m.type === "text") out.push({ ...base, kind: "text", text: String(m.text?.body ?? "") });
         else if (m.type === "interactive" && m.interactive?.button_reply) out.push({ ...base, kind: "button", text: String(m.interactive.button_reply.id ?? "") });
-        else if (m.type === "button") out.push({ ...base, kind: "text", text: String(m.button?.text ?? "") });
+        else if (m.type === "button") out.push({ ...base, kind: "text", text: String(m.button?.text ?? ""), ...(m.button?.payload ? { payload: String(m.button.payload) } : {}) });
         else if (["audio", "voice", "image", "video", "document"].includes(m.type)) out.push({ ...base, kind: "other", text: "", mediaType: String(m.type) });
         // reactions, stickers, system notices: nothing to answer
       }
     }
   }
   return out;
+}
+
+export type Delivery = { id: string; status: "sent" | "delivered" | "read" | "failed"; error?: string };
+// Meta's delivery reports for messages this number sent. A failed one says why, e.g. "131026 Message undeliverable".
+export function parseStatuses(body: unknown): Delivery[] {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const b = body as any, out: Delivery[] = [];
+  if (b?.object !== "whatsapp_business_account") return out;
+  for (const entry of b.entry ?? []) for (const change of entry.changes ?? []) {
+    const v = change.value ?? {};
+    if (v.metadata?.phone_number_id !== PHONE_ID) continue;
+    for (const s of v.statuses ?? []) {
+      if (!s?.id || !["sent", "delivered", "read", "failed"].includes(s.status)) continue;
+      const e = s.errors?.[0];
+      out.push({ id: String(s.id), status: s.status, ...(s.status === "failed" ? { error: `${e?.code ?? "?"} ${e?.title ?? e?.message ?? "failed"}` } : {}) });
+    }
+  }
+  return out;
+}
+
+export type TemplateButton = { type: "url"; suffix: string } | { type: "quick_reply"; payload: string };
+export type Sent = { id: string } | { error: string; retry: boolean };
+// Passing faults at Meta: rate limits, "try again later", service down.
+const PASSING = new Set([1, 2, 4, 80007, 130429, 131000, 131016, 131056, 131057]);
+/** A message the salon starts itself. Needs a template approved by Meta (scripts/wa-templates.mjs) and a payment
+ *  method on the WhatsApp account. An id means Meta took it; whether it arrived comes later (parseStatuses).
+ *  `buttons` are the template's buttons that take a value, by their position in the template. */
+export async function sendTemplate(to: string, name: string, language: string, params: string[], buttons: TemplateButton[] = []): Promise<Sent> {
+  if (!waReady) return { error: "off", retry: true };
+  // Meta refuses empty values, line breaks and long runs of spaces.
+  const clean = (s: string) => s.replace(/\s+/g, " ").trim() || "-";
+  const components: unknown[] = params.length ? [{ type: "body", parameters: params.map((p) => ({ type: "text", text: clean(p) })) }] : [];
+  buttons.forEach((b, i) => components.push({ type: "button", sub_type: b.type, index: String(i), parameters: [b.type === "url" ? { type: "text", text: b.suffix } : { type: "payload", payload: b.payload }] }));
+  let r: Response;
+  try {
+    r = await fetch(`${GRAPH}/${PHONE_ID}/messages`, {
+      method: "POST", headers: { authorization: `Bearer ${TOKEN}`, "content-type": "application/json" }, cache: "no-store", signal: AbortSignal.timeout(15_000),
+      body: JSON.stringify({ messaging_product: "whatsapp", to, type: "template", template: { name, language: { code: language }, components } }),
+    });
+  } catch (e) {
+    return { error: `no answer: ${e}`, retry: false }; // it may have been sent: better none than two
+  }
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const j: any = await r.json().catch(() => ({}));
+  const id = j?.messages?.[0]?.id;
+  if (r.ok && id) return { id: String(id) };
+  const code = Number(j?.error?.code) || 0;
+  console.error("[whatsapp] template refused", name, r.status, code, String(j?.error?.message ?? "").slice(0, 300));
+  return { error: `${code || r.status} ${j?.error?.message ?? "refused"}`, retry: !r.ok && (PASSING.has(code) || (!code && r.status >= 500)) };
 }
 
 async function post(payload: Record<string, unknown>) {

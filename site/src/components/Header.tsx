@@ -74,7 +74,7 @@ export function Header({ name, phone, club, simple }: { name: string; phone?: st
           </button>
         </div>
       </div>
-      <div hidden={!open} className="absolute inset-x-0 top-full h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain border-t border-line bg-bg">
+      <div hidden={!open} className="absolute inset-x-0 top-full h-[calc(100dvh-4rem-env(safe-area-inset-top))] overflow-y-auto overscroll-contain border-t border-line bg-bg">
       <nav id="primary-mobile-navigation" className="container-x flex flex-col gap-1 pb-[max(env(safe-area-inset-bottom),24px)] pt-2">
           {links.map((l) => path === "/about" && l.href === "/about#gallery" ? (
             <a key={l.href} href={l.href} onClick={() => setOpen(false)} className="rounded-lg px-2 py-3 text-base hover:bg-soft">{l.label}</a>
