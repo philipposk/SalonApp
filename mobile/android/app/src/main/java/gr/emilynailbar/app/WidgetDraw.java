@@ -93,13 +93,15 @@ final class WidgetDraw {
             v.setTextViewText(R.id.widget_foot, foot);
             v.setViewVisibility(R.id.widget_foot, foot.isEmpty() ? View.GONE : View.VISIBLE);
             boolean withBars = bars != null && bars.length() > 0;
-            if (withBars) bars(context, v, bars, tall ? 44 : 36);
             v.setViewVisibility(R.id.widget_bars, withBars ? View.VISIBLE : View.GONE);
             int room = tall ? (height - 28 - 58 - (withBars ? 84 : 0) - (foot.isEmpty() ? 0 : 20) - (hero ? 22 : 0)) / 25 : withBars ? 0 : hero ? 1 : 3;
+            // Rows under bars only when all of them fit; otherwise the bars take the space.
+            if (withBars && rows.size() > room) room = 0;
+            if (withBars) bars(context, v, bars, !tall ? 36 : room > 0 ? 44 : Math.max(44, Math.min(150, height - 28 - 58 - 46 - (foot.isEmpty() ? 0 : 20))));
             v.removeAllViews(R.id.widget_rows);
             // A last line saying how many more there are takes the place of a row.
             int shown = rows.size() <= room ? rows.size() : Math.max(0, tall ? room - 1 : room);
-            for (int i = 0; i < shown; i++) v.addView(R.id.widget_rows, row(context, rows.get(i).optString("a"), rows.get(i).optString("b"), rows.get(i).optString("c")));
+            for (int i = 0; i < shown; i++) v.addView(R.id.widget_rows, row(context, rows.get(i).optString("a"), rows.get(i).optString("b"), tall ? rows.get(i).optString("c") : "")); // no room beside the headline
             if (tall && shown < rows.size() && room > 0) v.addView(R.id.widget_rows, row(context, "", context.getString(R.string.widget_more, rows.size() - shown), ""));
         }
         long made = data == null ? 0 : data.optLong("made");

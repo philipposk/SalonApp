@@ -86,14 +86,15 @@ struct CardView: View {
 
     private var large: some View {
         let room = shown.bars.isEmpty ? (shown.hero ? 8 : 9) : 6
-        let list = shown.rows.count <= room ? shown.rows : Array(shown.rows.prefix(room - 1))
+        // Rows under bars only when all of them fit; otherwise the bars take the space.
+        let list = shown.rows.count <= room ? shown.rows : shown.bars.isEmpty ? Array(shown.rows.prefix(room - 1)) : []
         return VStack(alignment: .leading, spacing: 8) {
             HStack { title; Spacer(minLength: 4); time(always: true) }
             HStack(alignment: .firstTextBaseline, spacing: 8) { big; Text(shown.unit).font(.system(size: 16)).lineLimit(1).minimumScaleFactor(0.75) }
             if shown.hero || shown.rows.isEmpty { Text(shown.line).font(.system(size: 14)).foregroundStyle(color(.muted)).lineLimit(2) }
-            if !shown.bars.isEmpty { bars(height: 56) }
+            if !shown.bars.isEmpty { bars(height: list.isEmpty ? 170 : 56) }
             ForEach(Array(list.enumerated()), id: \.offset) { row($0.element) }
-            if list.count < shown.rows.count { muted(String(format: more, shown.rows.count - list.count)) }
+            if list.count < shown.rows.count && shown.bars.isEmpty { muted(String(format: more, shown.rows.count - list.count)) }
             Spacer(minLength: 0)
             if !shown.foot.isEmpty { Text(shown.foot).font(.system(size: 14, weight: .medium)).lineLimit(1) }
         }

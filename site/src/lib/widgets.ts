@@ -1,7 +1,7 @@
 // The words on the home screen widgets of the app. Every widget is one "card" of the same shape, and the
 // phone only draws it, so what a widget says can change here without a new app version.
 // Shown small it is the big number and the first row; larger sizes add rows and bars.
-import { fmtDay, fmtTime } from "./slots";
+import { fmtDate, fmtTime } from "./slots";
 import type { Lang } from "./i18n";
 import type { DeviceVisit } from "./deviceBookings";
 
@@ -35,11 +35,11 @@ export function adminCards(d: WidgetData): Cards {
   const isToday = d.day === d.today, tomorrow = utc(d.day).getTime() - utc(d.today).getTime() === 864e5;
   const when = isToday ? t("Σήμερα", "Today") : tomorrow ? t("Αύριο", "Tomorrow") : dated(d.day, l);
   const todo = ([
-    [d.chats, t("περιμένουν στο WhatsApp", "waiting on WhatsApp"), "whatsapp"],
+    [d.chats, t("στο WhatsApp", "on WhatsApp"), "whatsapp"],
     [d.check, t("ραντεβού για έλεγχο", "bookings to check"), "all"],
-    [d.confirm, t("νέα τηλέφωνα για επιβεβαίωση", "new phones to confirm"), "all"],
+    [d.confirm, t("για επιβεβαίωση", "to confirm"), "all"],
     [d.waitlist, t("στη λίστα αναμονής", "on the waiting list"), "all"],
-    [d.orders, t("νέες παραγγελίες", "new shop orders"), "orders"],
+    [d.orders, t(d.orders === 1 ? "παραγγελία" : "παραγγελίες", d.orders === 1 ? "shop order" : "shop orders"), "orders"],
   ] as [number, string, string][]).filter(([n]) => n > 0);
   const sum = todo.reduce((a, [n]) => a + n, 0);
   const working = d.team.filter((p) => p.free.length || p.n);
@@ -58,7 +58,7 @@ export function adminCards(d: WidgetData): Cards {
         foot: d.value === undefined ? undefined : `${t("Αξία", "Value")} ${eur(d.value)}`, link: "/staff/today",
       },
       attention: {
-        title: t("Θέλουν προσοχή", "To look at"), big: String(sum), unit: t("εκκρεμότητες", sum === 1 ? "thing" : "things"), line: t("Όλα εντάξει", "All good"),
+        title: t("Θέλουν προσοχή", "To look at"), big: String(sum), unit: t(sum === 1 ? "εκκρεμότητα" : "εκκρεμότητες", sum === 1 ? "thing" : "things"), line: t("Όλα εντάξει", "All good"),
         rows: todo.map(([n, b]) => ({ a: String(n), b })), link: `/admin#${todo[0]?.[2] ?? "all"}`,
       },
       week: {
@@ -75,7 +75,7 @@ export function adminCards(d: WidgetData): Cards {
         })), link: "/staff/today",
       },
       visits: {
-        title: t("Το site σήμερα", "Website today"), big: String(visits), unit: t("επισκέπτες", visits === 1 ? "visitor" : "visitors"),
+        title: t("Το site σήμερα", "Website today"), big: String(visits), unit: t(visits === 1 ? "επισκέπτης" : "επισκέπτες", visits === 1 ? "visitor" : "visitors"),
         rows: [
           { a: String(d.new), b: t("νέα ραντεβού σήμερα", "new bookings today") },
           { a: String(d.new7), b: t("νέα ραντεβού σε 7 μέρες", "new bookings in 7 days") },
@@ -95,7 +95,7 @@ export function clientCard(visits: DeviceVisit[], lang: Lang, now = Date.now()):
     title: el ? "Το ραντεβού μου" : "My appointment", line: el ? "Κλείσε ραντεβού" : "Book a visit",
     rows: ahead.slice(0, 6).map((v) => {
       const at = new Date(v.starts_at);
-      return { a: fmtTime(at), b: fmtDay(at, el ? "el-GR" : "en-GB"), c: [v.services, v.staff_name].filter(Boolean).join(" · "), until: Math.floor(+at / 1000) };
+      return { a: fmtTime(at), b: fmtDate(at, { weekday: "long", day: "numeric", month: "short" }, el ? "el-GR" : "en-GB"), c: [v.services, v.staff_name].filter(Boolean).join(" · "), until: Math.floor(+at / 1000) };
     }),
     link: "/book/manage",
   };
