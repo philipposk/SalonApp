@@ -23,10 +23,10 @@ export const modelReady = () => Boolean(process.env.ANTHROPIC_API_KEY || backupK
 // claude-sonnet-5-5 → anthropic/claude-sonnet-5.5
 export const backupModel = (model: string) => process.env.WA_BACKUP_MODEL || `anthropic/${model.replace(/-(\d+)-(\d+)$/, "-$1.$2")}`;
 
-// Thinking belongs to the account and provider that wrote it, so the other one gets the turn without it.
-export function withoutThinking(messages: Params["messages"]): Params["messages"] {
+// Thinking belongs to the account and provider that wrote it, so the other one gets that turn without it, on every call.
+function withoutThinking(messages: Params["messages"], keep: (content: object) => boolean): Params["messages"] {
   return messages.flatMap((m) => {
-    if (m.role !== "assistant" || typeof m.content === "string") return [m];
+    if (m.role !== "assistant" || typeof m.content === "string" || keep(m.content)) return [m];
     const content = m.content.filter((b) => !["thinking", "redacted_thinking", "fallback"].includes(b.type));
     return content.length ? [{ ...m, content }] : [];
   });
@@ -45,20 +45,23 @@ function viaOpenRouter(p: Params, timeout: number): Promise<Res> {
 
 const why = (e: unknown) => (e instanceof Anthropic.APIError ? `${e.status ?? "no answer"} ${e.message}` : String((e as Error)?.message ?? e)).slice(0, 200);
 
-/** Calls for one answer. Once an answer has moved to the backup it stays there. */
+/** Calls for one answer. Once an answer has moved to the backup it stays there. Callers put `res.content` itself,
+ *  not a copy, into the messages: that is how it is known who wrote which turn. */
 export function modelFor(tag: string, capMs: number) {
   let via: Via | null = null;
+  const wroteBy = new WeakMap<object, Via>();
   return async (p: Params, left: number): Promise<{ res: Res; via: Via }> => {
     const started = Date.now(), remaining = () => left - (Date.now() - started);
     const backup = Boolean(backupKey()), direct = Boolean(process.env.ANTHROPIC_API_KEY);
     const run = async (to: Via): Promise<{ res: Res; via: Via }> => {
-      const messages = via && via !== to ? withoutThinking(p.messages) : p.messages;
+      const messages = withoutThinking(p.messages, (content) => wroteBy.get(content) === to);
       const res = to === "claude"
         ? await viaClaude({ ...p, messages }, Math.max(4_000, Math.min(capMs, backup ? remaining() - RESERVE_MS : remaining())), !backup && left > capMs + 10_000 ? 1 : 0)
         : await viaOpenRouter({ ...p, messages }, Math.max(4_000, Math.min(capMs * 2, remaining())));
       // a 200 with no message in it is a failure too
       if (!Array.isArray(res?.content) || !res.stop_reason) throw new Error("empty answer");
       via = to;
+      wroteBy.set(res.content, to);
       return { res, via: to };
     };
     if (!backup) return run("claude");

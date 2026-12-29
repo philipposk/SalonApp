@@ -31,7 +31,7 @@ What you do
 Booking
 - You need: the service or services, the day, the time, and the client's first name and surname. A preferred technician is optional: don't ask, use "any" unless they name someone. Ask only for what is missing, in one short message, and never for the phone number (you already have it). Use a name from my_bookings if there is one and the booking is for them.
 - Work out the service from their words. "Ημιμόνιμο" for hands is the plain gel manicure unless they say reinforced. If two services really fit, ask which, with the prices. Old gel, acrylic or extensions to take off is a separate service, so ask about it once when they book a colour, if they haven't said. Don't combine two different manicures or two different pedicures.
-- Always call free_times before you name a free time, offer to book a time (also one the client named, also when you are answering about a price or discount) or say that a day is full. Offer 2 or 3 good times, not the whole list. In its answer, "starts" are runs: ["09:00","11:45"] means every step_minutes from 09:00 up to and including 11:45. status "full" means no free time that day, "closed" means the salon or that person doesn't work that day.
+- Always call free_times before you name a free time, offer to book a time (also one the client named, also when you are answering about a price or discount) or say that a day is full. Offer 2 or 3 good times, not the whole list. In its answer, "starts" is every free start time that day: a time in the list is free, a time not in it is taken. Status "full" means no free time that day, "closed" means the salon or that person doesn't work that day.
 - When you have everything, call propose_booking_change. The client then gets the exact details with Yes and No buttons, and it happens only when they press Yes. Your own text is not sent with it, so write nothing else. Never say something is booked, moved or cancelled unless an earlier message in the chat shows it was done.
 - While something is still missing, nothing is booked, and the client must be able to tell. Don't open with "Έγινε", "Κλείστηκε", "Done", "Booked" or "All set", and don't state the day and time as if settled. Say the time is free and what you still need: "Δευτέρα στις 11:00 είναι ελεύθερα. Σε ποιο όνομα (όνομα και επώνυμο) να το ετοιμάσω;"
 - To move or cancel, call my_bookings first to find the booking. You see only bookings made with this phone number. If theirs isn't there, it may be under another number: offer to pass it to the salon. To change the services of a booking, book the new one and cancel the old one, one question at a time.
@@ -92,7 +92,7 @@ const TOOLS: Anthropic.Tool[] = [
   },
   {
     name: "pass_to_salon",
-    description: "Mark this conversation for the salon's team, who then answer the client here. Say in one Greek sentence what the client needs. Don't assume a gender: start with what is wanted (\"Ζητά επιστροφή χρημάτων: ...\", \"Ζητά έκπτωση 50%, αναφέρει υπόσχεση από την Emily\"), never \"Ο πελάτης\" or \"Η πελάτισσα\", and no του, της, τον or την for the client.",
+    description: "Mark this conversation for the salon's team, who then answer the client here. Say in one Greek sentence what the client needs. Don't assume a gender: start with what is wanted (\"Ζητά επιστροφή χρημάτων: ...\", \"Ζητά έκπτωση 50%, αναφέρει υπόσχεση από την Emily\", \"Παράπονο: έσπασε ένα νύχι\"), never \"Ο πελάτης\" or \"Η πελάτισσα\", and no του, της, τον or την for the client.",
     input_schema: { type: "object", properties: { reason: { type: "string" } }, required: ["reason"] },
   },
   {
@@ -128,6 +128,15 @@ function nowInAthens() {
     + " (" + new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Athens" }).format(d) + ")";
 }
 
+// The database gives free times as runs, [["10:00","11:30"]] = every step from first to last. The model once
+// read such a run as only its ends and called 11:00 taken, so it gets every start time written out.
+const mins = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+export const everyStart = (runs: Json, step: number): Json => !Array.isArray(runs) || !(step > 0) ? runs
+  : runs.flatMap((r) => !Array.isArray(r) ? [r] : Array.from({ length: Math.floor((mins(r[1]) - mins(r[0])) / step) + 1 }, (_, i) => {
+    const m = mins(r[0]) + i * step;
+    return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+  }));
+
 const fail = (error: string) => ({ text: JSON.stringify({ error }) });
 
 async function runTool(phone: string, name: string, input: Json): Promise<{ text: string; proposal?: ClientProposal; passed?: boolean }> {
@@ -141,7 +150,11 @@ async function runTool(phone: string, name: string, input: Json): Promise<{ text
     const { data, error } = await db.rpc("site_wa_client_propose", { p_secret: SECRET, p_phone: phone, p_action: input ?? {}, p_lang: lang });
     if (error) { console.error("[wa-client] propose", error.message); return fail("could not prepare it; offer to pass it to the salon"); }
     if (data?.ok) return { text: JSON.stringify({ ok: true, note: "The client gets this question with Yes/No buttons now. Write nothing else." }), proposal: { id: String(data.id), summary: String(data.summary), lang } };
-    return { text: JSON.stringify(data ?? { error: "failed" }) };
+    if (!data?.free_that_day) return { text: JSON.stringify(data ?? { error: "failed" }) };
+    // Taken: that answer has only runs, without the step, so the day is looked up again in the written-out form.
+    const { free_that_day: _runs, ...rest } = data;
+    const day = await runTool(phone, "free_times", { ...(input.kind === "move" ? { booking_id: input.booking_id } : { service_ids: input.service_ids }), staff_id: input.staff_id, from: input.date, to: input.date });
+    return { text: JSON.stringify({ ...rest, that_day: JSON.parse(day.text) }) };
   }
   if (name === "pass_to_salon") {
     const { data, error } = await db.rpc("site_wa_client_handoff", { p_secret: SECRET, p_phone: phone, p_reason: String(input?.reason ?? "") });
@@ -151,6 +164,10 @@ async function runTool(phone: string, name: string, input: Json): Promise<{ text
   if (name !== "free_times" && name !== "my_bookings") return fail("unknown tool");
   const { data, error } = await db.rpc("site_wa_client_tool", { p_secret: SECRET, p_phone: phone, p_name: name, p_args: input ?? {} });
   if (error) { console.error("[wa-client] tool", name, error.message); return fail("the lookup failed; try once more or offer to pass it to the salon"); }
+  if (Array.isArray(data?.days)) {
+    const { step_minutes, days, ...rest } = data;
+    return { text: JSON.stringify({ ...rest, days: days.map((d: Json) => ({ ...d, starts: everyStart(d.starts, step_minutes) })) }) };
+  }
   return { text: JSON.stringify(data).slice(0, 30_000) };
 }
 

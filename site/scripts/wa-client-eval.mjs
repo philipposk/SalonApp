@@ -71,6 +71,8 @@ async function run([name, c]) {
       ms += Date.now() - t; last = r.proposal?.summary ?? r.reply;
       // every reply, not only the last: nothing here is ever really booked, so none may sound as if it was
       if (!r.proposal && soundsDone(last)) odd.push(`sounds done: ${last}`);
+      // Monday 11:00 is free in every case here
+      if (!r.proposal && /11:00[^.;\n]{0,25}(δεν|γεμάτ|κλεισμέν|πιασμέν|not |taken|unavailable)|(δεν (έχουμε|υπάρχει|είναι ελεύθερ)|not (free|available))[^.;\n]{0,30}11:00/i.test(last)) odd.push(`says 11:00 is taken: ${last}`);
       if (!r.proposal && strayAlphabet(last, message)) odd.push(`stray alphabet: ${last}`);
       history.push({ role: "user", body: message }, { role: "assistant", body: last }); out.push(`  > ${message}\n  < ${last.replace(/\n/g, "\n    ")}`);
     }

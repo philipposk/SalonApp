@@ -63,6 +63,19 @@ test("a reply that sounds done, or slips into another alphabet, is sent back onc
   assert.ok(C.strayAlphabet("του салона", "γεια")); assert.ok(!C.strayAlphabet("салон", "привет"));
 });
 
+test("free times reach the model written out, also after a taken time", async () => {
+  const sent = [], script = [["free_times", { service_ids: ["a"] }], ["propose_booking_change", { kind: "book", language: "el", service_ids: ["a"], date: "2027-01-04", time: "12:00" }]];
+  const f = fakeAI({ ANTHROPIC_API_KEY: "a" }, () => { const s = script.shift(); return s ? msg({ type: "tool_use", id: "1", name: s[0], input: s[1] }) : msg({ type: "text", text: "ok" }); });
+  const rpc = async (n, a) => { sent.push([n, a.p_args]); return { data: n === "site_wa_client_propose" ? { error: "not free at that time", free_that_day: [["10:00", "11:30"]] } : { step_minutes: 15, days: [{ date: "2027-01-04", status: "free", starts: [["10:00", "11:30"], ["17:15", "17:15"]] }] } }; };
+  const C = load("wa/client.ts", { ...f.mocks, "@/lib/supabase": { sb: () => ({ rpc }) } }, f.env);
+  await C.answerClient({ phone: "3", salon: {}, history: [], message: "x", waiting: null, deadline: Date.now() + 60000 });
+  const all = ["10:00", "10:15", "10:30", "10:45", "11:00", "11:15", "11:30", "17:15"], results = f.calls.at(-1).q.messages.filter((m) => m.content[0]?.type === "tool_result").map((m) => JSON.parse(m.content[0].content));
+  assert.deepEqual(results[0].days[0].starts, all);
+  assert.equal(results[1].error, "not free at that time"); assert.deepEqual(results[1].that_day.days[0].starts, all); assert.equal(results[1].free_that_day, undefined);
+  assert.equal(sent[2][1].from, "2027-01-04");
+  assert.deepEqual(C.everyStart([], 15), []);
+});
+
 // The backup: a stand-in for the SDK that fails or answers per provider and records every call.
 function fakeAI(env, act) {
   const calls = [];
@@ -126,3 +139,10 @@ test("an English message answered in Greek is sent back once; Greek in Latin let
     assert.equal(f.calls.length, n, message);
   }
 });
+test("after a switch, no later call carries the other provider's thinking, and each keeps its own", () => quiet(async () => {
+  const f = fakeAI(both, (to, n, E) => { if (to === "claude" && n > 1) throw new E(529); return msg({ type: "thinking", thinking: to, signature: to }, { type: "tool_use", id: String(n), name: "x", input: {} }); });
+  const ask = load("wa/model.ts", f.mocks, f.env).modelFor("t", 25000), messages = [{ role: "user", content: "hi" }];
+  for (let i = 0; i < 4; i++) { const { res } = await ask({ model: "m", messages }, 60000); messages.push({ role: "assistant", content: res.content }, { role: "user", content: "go on" }); }
+  const thinking = (c) => c.q.messages.flatMap((m) => Array.isArray(m.content) ? m.content : []).filter((b) => b.type === "thinking").map((b) => b.thinking);
+  assert.deepEqual(f.calls.map((c) => [c.to, ...thinking(c)]), [["claude"], ["claude", "claude"], ["openrouter"], ["openrouter", "openrouter"], ["openrouter", "openrouter", "openrouter"]]);
+}));
