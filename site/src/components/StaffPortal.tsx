@@ -168,10 +168,8 @@ function Portal({ session, services, homeGalleries, legacyNailLayout }: { sessio
           {!me.is_admin && <Avatar name={me.name} src={me.photo_url} size={56} />}
           {me.is_admin ? <div className="font-display text-3xl">{a("Salon admin")}</div> : <div><div className="text-sm text-muted">{a("Hi,")}</div><div className="font-display text-3xl">{me.name}</div></div>}
         </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <a href="/staff/today" className="btn-primary">{a("Open today's schedule")}</a>
-          <button onClick={() => c.auth.signOut({ scope: "local" })} className="btn-ghost">{a("Sign out")}</button>
-        </div>
+        {/* Sign out is the last item of the site menu (AdminSignOut in Header). */}
+        <a href="/staff/today" className="btn-primary">{a("Open today's schedule")}</a>
       </div>
       {waiting > 0 && tab !== "whatsapp" && <button type="button" onClick={() => setTab("whatsapp")} className="mt-6 min-h-12 w-full rounded-2xl border-2 border-accent bg-surface px-4 py-3 text-left font-medium text-accent">{waiting === 1 ? a("1 client is waiting for an answer on WhatsApp. Tap to see it.") : a("{0} clients are waiting for an answer on WhatsApp. Tap to see them.", waiting)}</button>}
       <TabBar tabs={tabs} tab={tab} onPick={setTab} />
@@ -206,7 +204,7 @@ function Portal({ session, services, homeGalleries, legacyNailLayout }: { sessio
 }
 
 // ---------- Profile editor (used by staff, and in demo mode) ----------
-// The tab row scrolls sideways when it doesn't fit. Small arrows at the edges show there is more.
+// The tab row scrolls sideways only (no vertical play) when it doesn't fit. Small arrows at the edges show there is more.
 export function TabBar({ tabs, tab, onPick }: { tabs: string[][]; tab: string; onPick: (k: string) => void }) {
   const a = useA();
   const ref = useRef<HTMLDivElement>(null);
@@ -228,8 +226,8 @@ export function TabBar({ tabs, tab, onPick }: { tabs: string[][]; tab: string; o
   return (
     <div className="relative mt-8 border-b border-line">
       {more.left && arrow(-1)}
-      <div ref={ref} className="flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {tabs.map(([k, l]) => <button key={k} onClick={(e) => { onPick(k); e.currentTarget.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" }); }} className={`-mb-px whitespace-nowrap border-b-2 px-4 py-3 text-sm ${tab === k ? "border-accent text-ink" : "border-transparent text-muted"}`}>{l}</button>)}
+      <div ref={ref} className="-mb-px flex gap-2 overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {tabs.map(([k, l]) => <button key={k} onClick={(e) => { onPick(k); e.currentTarget.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" }); }} className={`whitespace-nowrap border-b-2 px-4 py-3 text-sm ${tab === k ? "border-accent text-ink" : "border-transparent text-muted"}`}>{l}</button>)}
       </div>
       {more.right && arrow(1)}
     </div>
