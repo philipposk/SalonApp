@@ -60,6 +60,29 @@ export function outcomeText(c: Outcome | null, l: Lang, phone = ""): string {
   }
 }
 
+/** The message the website's "find my appointments" button writes, and its shortest forms. Answered with a link, without the AI. */
+const LINK = /^(?:(?:γεια(?: σας)?|καλησπέρα(?: σας)?|καλημέρα(?: σας)?|hi|hello)[\s,!.]+)?(?:(?:θέλω|θα ήθελα) να δω τα ραντεβού μου|τα ραντεβού μου|(?:i['’]d like|i want) to see my (?:appointments|bookings)|my (?:appointments|bookings))[\s.!;?]*$/iu;
+export const asksForLink = (s: string) => LINK.test(s.trim().normalize("NFC"));
+
+export type FindLink = { key?: string; error?: string };
+/** With its link for the client, and without it for the chat log, which the salon's admins read. */
+export function linkText(r: FindLink | null, l: Lang, phone = ""): { text: string; log: string } {
+  const el = l === "el", same = (t: string) => ({ text: t, log: t });
+  if (r?.key && /^[0-9a-f]{32}$/.test(r.key)) {
+    const t = (u: string) => el
+      ? `Εδώ θα δεις τα ραντεβού που έχουν κλειστεί με αυτόν τον αριθμό:\n${u}\n\nΟ σύνδεσμος είναι μόνο για σένα, ανοίγει μία φορά και λήγει σε 15 λεπτά. Μην τον προωθήσεις.`
+      : `Here are the appointments made with this number:\n${u}\n\nThe link is only for you, opens once and expires in 15 minutes. Please don't forward it.`;
+    return { text: t(`${SITE_URL}/book/manage#k=${r.key}`), log: t(el ? "[προσωπικός σύνδεσμος]" : "[private link]") };
+  }
+  if (r?.error === "none") return same(el
+    ? `Δεν βρήκα ραντεβού με αυτόν τον αριθμό. Αν έδωσες άλλο κινητό, γράψε μας από εκείνο. Αν έδωσες email, βρες τα εδώ: ${SITE_URL}/book/manage`
+    : `I found no appointments with this number. If you gave another mobile, write to us from that one. If you gave an email, find them here: ${SITE_URL}/book/manage`);
+  if (r?.error === "too_many") return same(el
+    ? `Σου έχω στείλει ήδη αρκετούς συνδέσμους. Δοκίμασε ξανά αργότερα, ή ρώτα με εδώ για τα ραντεβού σου.`
+    : `I've already sent you several links. Please try again later, or ask me here about your appointments.`);
+  return same(say.failed(l, phone));
+}
+
 export const say = {
   media: (l: Lang) => l === "en" ? "I can only read text messages, not photos or voice messages. Could you write it to me?" : "Διαβάζω μόνο γραπτά μηνύματα, όχι φωτογραφίες ή ηχητικά. Μπορείς να μου το γράψεις;",
   capped: (l: Lang, phone = "") => l === "en" ? `I can't answer more messages today. The salon's team will see your message${phone ? `, or you can call ${phone}` : ""}.` : `Δεν μπορώ να απαντήσω σε άλλα μηνύματα σήμερα. Η ομάδα μας θα δει το μήνυμά σου${phone ? `, ή μπορείς να καλέσεις στο ${phone}` : ""}.`,

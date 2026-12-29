@@ -146,3 +146,34 @@ test("after a switch, no later call carries the other provider's thinking, and e
   const thinking = (c) => c.q.messages.flatMap((m) => Array.isArray(m.content) ? m.content : []).filter((b) => b.type === "thinking").map((b) => b.thinking);
   assert.deepEqual(f.calls.map((c) => [c.to, ...thinking(c)]), [["claude"], ["claude", "claude"], ["openrouter"], ["openrouter", "openrouter"], ["openrouter", "openrouter", "openrouter"]]);
 }));
+test("asking for the link is answered without the AI, and the key stays out of the log", async () => {
+  const { FIND_TEXT } = load("waLink.ts");
+  for (const s of [FIND_TEXT.el, FIND_TEXT.en, "Γεια σας, τα ραντεβού μου", "My appointments", "I’d like to see my bookings."]) assert.ok(T.asksForLink(s), s);
+  for (const s of ["Θέλω να δω τα ραντεβού μου και να ακυρώσω ένα", "τα ραντεβού μου της Δευτέρας", "my appointment is late", "τα ραντεβού της Άννας"]) assert.ok(!T.asksForLink(s), s);
+  const key = "0123456789abcdef0123456789abcdef";
+  for (const l of ["el", "en"]) { const r = T.linkText({ key }, l); assert.match(r.text, new RegExp(`/book/manage#k=${key}`)); assert.doesNotMatch(r.log, /k=|0123/); }
+  for (const error of ["none", "too_many", "off", undefined]) assert.doesNotMatch(T.linkText({ error }, "en").text, /#k=/);
+});
+test("the assistant's link tool never shows the key to the model", async () => {
+  const key = "0123456789abcdef0123456789abcdef", rpc = [];
+  const f = fakeAI({ ANTHROPIC_API_KEY: "a" }, () => msg({ type: "tool_use", id: "1", name: "send_bookings_link", input: { phone: "306900000099", more_to_answer: false } }));
+  const C = load("wa/client.ts", { ...f.mocks, "@/lib/supabase": { sb: () => ({ rpc: async (n, a) => { rpc.push([n, a.p_phone]); return { data: { key } }; } }) } }, f.env);
+  const r = await C.answerClient({ phone: "306900000002", salon: {}, history: [], message: "στείλε μου λινκ", waiting: null, deadline: Date.now() + 60000 });
+  assert.equal(r.link.key, key); assert.equal(r.reply, ""); assert.equal(f.calls.length, 1);
+  assert.deepEqual(rpc, [["site_wa_client_link", "306900000002"]]);
+});
+test("a link and another question: both are answered, the key still hidden", async () => {
+  const key = "0123456789abcdef0123456789abcdef";
+  const f = fakeAI({ ANTHROPIC_API_KEY: "a" }, (_, n) => n === 1 ? msg({ type: "tool_use", id: "1", name: "send_bookings_link", input: { more_to_answer: true } }) : msg({ type: "text", text: "Κάνει 17€." }));
+  const C = load("wa/client.ts", { ...f.mocks, "@/lib/supabase": { sb: () => ({ rpc: async () => ({ data: { key } }) }) } }, f.env);
+  const r = await C.answerClient({ phone: "3", salon: { price: 17 }, history: [], message: "λινκ, και πόσο κάνει;", waiting: null, deadline: Date.now() + 60000 });
+  assert.equal(r.link.key, key); assert.equal(r.reply, "Κάνει 17€."); assert.equal(f.calls.length, 2);
+  assert.ok(!JSON.stringify(f.calls).includes(key));
+});
+test("a day nobody looked up is caught", () => {
+  const { uncheckedDays: u } = load("wa/client.ts", { "@anthropic-ai/sdk": { __esModule: true, default: class {} }, "@/lib/supabase": { sb: () => null } });
+  const seen = ['{"date":"2027-01-05"}', "Σε ποια ώρα στις 8 Ιανουαρίου;"];
+  assert.deepEqual(u("Την Τρίτη 5 Ιανουαρίου είμαστε γεμάτα. Την Πέμπτη 7 Ιανουαρίου;", seen), ["7 Ιανουαρίου"]);
+  assert.deepEqual(u("Friday 8 January at 10:00, 2 services, 17 euros", seen), []);
+  assert.deepEqual(u("Monday 11th May", seen), ["11 May"]);
+});
