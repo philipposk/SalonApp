@@ -3,13 +3,13 @@ import { useEffect, useId, useState } from "react";
 import { sb } from "@/lib/supabase";
 import { useA } from "@/lib/i18n-admin";
 import { noteUsage, readUsage, topTabs, usageDay } from "@/lib/tabUsage";
-import { BagIcon, BottleIcon, CalendarIcon, CardIcon, EyeIcon, GlobeIcon, HandIcon, MoreIcon, PeopleIcon, PhotosIcon, StarIcon, StoreIcon, SunIcon, TagIcon, WhatsAppIcon } from "./Icons";
+import { BagIcon, BottleIcon, CalendarIcon, CardIcon, ChartIcon, EyeIcon, GlobeIcon, HandIcon, MoreIcon, PeopleIcon, PhotosIcon, StarIcon, StoreIcon, SunIcon, TagIcon, WhatsAppIcon } from "./Icons";
 
 type Icon = typeof MoreIcon;
 type Section = [string, string, Icon];
-// The owner chose these for the top row (Dec 29); the statistics section joins them, before "More", when it is built.
+// The owner chose these for the top row (Dec 29).
 // They must fit on one phone row. Everything else is under "More", until this device uses it often (lib/tabUsage).
-const MAIN: Section[] = [["all", "All bookings", CalendarIcon], ["online", "Online booking", GlobeIcon], ["traffic", "Traffic", EyeIcon]];
+const MAIN: Section[] = [["all", "All bookings", CalendarIcon], ["online", "Online booking", GlobeIcon], ["traffic", "Traffic", EyeIcon], ["reports", "Statistics", ChartIcon]];
 const MORE: Section[] = [["team", "Team", PeopleIcon], ["services", "Services", HandIcon], ["salon", "Salon info", StoreIcon], ["gallery", "Gallery styles", PhotosIcon], ["themes", "Themes and effects", SunIcon], ["members", "Members", CardIcon], ["deals", "Deals", TagIcon], ["club", "Club", StarIcon], ["orders", "Shop orders", BagIcon], ["products", "Products", BottleIcon], ["whatsapp", "WhatsApp", WhatsAppIcon]];
 // Personal logins: only their own page and bookings.
 const PERSONAL: Section[] = [["profile", "My profile", PeopleIcon], ["bookings", "My bookings", CalendarIcon]];

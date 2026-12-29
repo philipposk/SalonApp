@@ -2,6 +2,7 @@
 /* eslint-disable @next/next/no-img-element */
 import EditBooking from "./EditBooking";
 import { TrafficAdmin } from "./TrafficAdmin";
+import { ReportsAdmin } from "./ReportsAdmin";
 import { markTeamDevice } from "@/lib/track";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
@@ -189,6 +190,7 @@ function Portal({ session, services, homeGalleries, legacyNailLayout }: { sessio
         {me.is_admin && tab === "all" && <><a href="/staff/today#client-search" className="btn-primary mb-6">{lang==="el"?"Αναζήτηση πελάτη":"Find client"}</a><Bookings key={session.user.id+":all"}/></>}
         {me.is_admin && tab === "online" && <BookingAdmin onOpenBookings={() => pick("all")} />}
         {me.is_admin && tab === "traffic" && <TrafficAdmin />}
+        {me.is_admin && tab === "reports" && <ReportsAdmin />}
         {me.is_admin && tab === "members" && <MembersAdmin isAdmin />}
         {me.is_admin && tab === "deals" && <DealsAdmin />}
         {me.is_admin && tab === "club" && <ClubSettingsAdmin />}
