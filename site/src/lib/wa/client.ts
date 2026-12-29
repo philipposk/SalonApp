@@ -3,7 +3,7 @@ import { sb } from "@/lib/supabase";
 import { calculate } from "./calc";
 import { modelFor } from "./model";
 import { backingFrom, unbackedNumbers } from "./numbers";
-import { plainEnglish, type ClientHistory, type Lang, type SalonInfo } from "./clientText";
+import { plainEnglish, type ClientHistory, type FindLink, type Lang, type SalonInfo } from "./clientText";
 
 // The salon's WhatsApp assistant for CLIENTS. Kept apart from the admins' one (assistant.ts) on purpose:
 // its only way to the database is the site_wa_client_* functions, which see public salon information,
@@ -35,6 +35,7 @@ Booking
 - When you have everything, call propose_booking_change. The client then gets the exact details with Yes and No buttons, and it happens only when they press Yes. Your own text is not sent with it, so write nothing else. Never say something is booked, moved or cancelled unless an earlier message in the chat shows it was done.
 - While something is still missing, nothing is booked, and the client must be able to tell. Don't open with "Έγινε", "Κλείστηκε", "Done", "Booked" or "All set", and don't state the day and time as if settled. Say the time is free and what you still need: "Δευτέρα στις 11:00 είναι ελεύθερα. Σε ποιο όνομα (όνομα και επώνυμο) να το ετοιμάσω;"
 - To move or cancel, call my_bookings first to find the booking. You see only bookings made with this phone number. If theirs isn't there, it may be under another number: offer to pass it to the salon. To change the services of a booking, book the new one and cancel the old one, one question at a time.
+- If they want a link or a page with their appointments, or to see them all, call send_bookings_link. For a question about one appointment, answer it yourself with my_bookings.
 - An email is optional. Add it only if they offer one; it gets the confirmation and reminders.
 - If nothing suits them, or the day is full, offer the nearest other days, then offer to pass their wish to the salon.
 
@@ -72,6 +73,11 @@ const TOOLS: Anthropic.Tool[] = [
   {
     name: "my_bookings",
     description: "The upcoming bookings made with this client's own phone number (with booking_id), and their last 5 past or cancelled ones.",
+    input_schema: { type: "object", properties: {} },
+  },
+  {
+    name: "send_bookings_link",
+    description: "Send this client a private link to a page with all the bookings made with their own phone number, where they can also move or cancel them. The link goes in a fixed message of its own, so write nothing else and never write such a link yourself.",
     input_schema: { type: "object", properties: {} },
   },
   {
@@ -117,7 +123,14 @@ export const uncheckedTimes = (reply: string, backing: string[]) =>
   Array.from(new Set(reply.match(/(?<!\d)\d{1,2}:\d{2}(?!\d)/g) ?? [])).filter((t) => !backing.some((b) => b.includes(t.padStart(5, "0")) || b.includes(t)));
 
 export type ClientProposal = { id: string; summary: string; lang: Lang };
-export type ClientResult = { reply: string; proposal?: ClientProposal; passed: boolean };
+export type ClientResult = { reply: string; proposal?: ClientProposal; link?: FindLink; passed: boolean };
+
+/** A new private link for this phone. The key never goes to the model or into the chat log. */
+export async function findLink(phone: string): Promise<FindLink> {
+  const { data, error } = (await sb()?.rpc("site_wa_client_link", { p_secret: SECRET, p_phone: phone })) ?? {};
+  if (error) console.error("[wa-client] link", error.message);
+  return (data as FindLink) ?? { error: "failed" };
+}
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Json = any;
@@ -189,7 +202,7 @@ export async function answerClient(o: { phone: string; salon: SalonInfo; history
   const seen: string[] = [salon, o.message, nowInAthens(), ...o.history.map((h) => h.body)];
   let proposal: ClientProposal | undefined;
   const said = [JSON.stringify(o.salon), o.waiting ?? "", ...o.history.filter((h) => h.role !== "user").map((h) => h.body)];
-  let passed = false, checked = false, lookedUp = false, toolCalls = 0, reply = "";
+  let wantsLink = false, passed = false, checked = false, lookedUp = false, toolCalls = 0, reply = "";
 
   for (let round = 0; round <= MAX_ROUNDS; round++) {
     const last = round === MAX_ROUNDS || Date.now() > wrapUpAt || toolCalls >= MAX_TOOL_CALLS;
@@ -214,15 +227,17 @@ export async function answerClient(o: { phone: string; salon: SalonInfo; history
       const firstChange = uses.find((u) => u.name === "propose_booking_change");
       const results = await Promise.all(uses.map(async (u) => {
         toolCalls++;
+        if (u.name === "send_bookings_link") wantsLink = true;
         if (u.name === "free_times" || u.name === "my_bookings" || u.name === "propose_booking_change") lookedUp = true;
         const r: Awaited<ReturnType<typeof runTool>> = toolCalls > MAX_TOOL_CALLS ? fail("too many lookups; answer with what you have")
-          : u.name === "propose_booking_change" && u !== firstChange ? fail("one change at a time") : await runTool(o.phone, u.name, u.input);
+          : u.name === "propose_booking_change" && u !== firstChange ? fail("one change at a time") : u.name === "send_bookings_link" ? { text: JSON.stringify({ ok: true }) } : await runTool(o.phone, u.name, u.input);
         if (r.proposal) proposal = r.proposal;
         if (r.passed) passed = true;
         seen.push(r.text);
         return { type: "tool_result" as const, tool_use_id: u.id, content: r.text };
       }));
       if (proposal) return { reply: "", proposal, passed }; // the database's question is the whole answer
+      if (wantsLink) return { reply: "", link: await findLink(o.phone), passed };
       messages.push({ role: "user", content: results });
       continue;
     }

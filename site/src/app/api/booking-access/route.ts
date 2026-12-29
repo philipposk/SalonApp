@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
 import { sb } from "@/lib/supabase";
 import { cancelBooking, rescheduleBooking } from "@/lib/data";
 import { teamMarker, type DeviceVisit } from "@/lib/deviceBookings";
@@ -7,6 +8,7 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 const prefix="__Host-emily-visit-";
 const uuid=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i, secret=/^[0-9a-f]{32}$/;
+const linkKey=/^[0-9a-f]{32}$/, mail=/^[^@\s<>"]+@[^@\s<>"]+\.[a-z]{2,}$/i;
 const max=12;
 const opts={secure:true,httpOnly:true,sameSite:"strict" as const,path:"/"};
 const reply=(body:unknown,status=200)=>NextResponse.json(body,{status,headers:{
@@ -25,6 +27,27 @@ function give(r:NextResponse,id:string,token:string,until:string){
  const age=Math.ceil((Date.parse(until)-Date.now())/1000);
  if(!Number.isFinite(age)||age<=0)return;
  r.cookies.set(prefix+id,token,{...opts,maxAge:Math.min(age,100*86400)});
+}
+// Is this the code that was emailed to this address? Asked with a client of its own: the shared one would
+// keep the visitor's sign-in and use it for everybody. The sign-in itself is not needed, so it ends here.
+async function codeOk(email:string,token:string){
+ const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;if(!url||!key)throw Error();
+ const own=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+ const {data,error}=await own.auth.verifyOtp({email,token,type:"email"});
+ if(error){if((error.status??500)>=500||error.status===0)throw Error();return false;}
+ if(data.session)await own.auth.signOut({scope:"local"}).catch(()=>{});
+ return data.user?.email?.toLowerCase()===email;
+}
+type Row=DeviceVisit&{manage_token:string};
+type Found={upcoming:Row[];past:{starts_at:string;staff_name:string;services:string}[]};
+/** The device gets the same key per appointment as when booking on it. The keys stay in HTTP-only cookies. */
+function found(f:Found,saved:{name:string}[]){
+ const items=f.upcoming.filter(v=>uuid.test(v.id)&&secret.test(v.manage_token)).slice(0,max);
+ const r=reply({ok:true,past:f.past,items:items.map(v=>({id:v.id,starts_at:v.starts_at,ends_at:v.ends_at,status:v.status,staff_id:v.staff_id,staff_name:v.staff_name,services:v.services,service_ids:v.service_ids}))});
+ const others=saved.filter(c=>!items.some(v=>prefix+v.id===c.name));
+ others.slice(0,Math.max(0,others.length+items.length-max)).forEach(c=>expire(r,c.name));
+ items.forEach(v=>give(r,v.id,v.manage_token,v.starts_at));
+ return r;
 }
 function expire(r:NextResponse,k:string){r.cookies.set(k,"",{...opts,maxAge:0});}
 export async function POST(req:NextRequest){
@@ -46,6 +69,24 @@ export async function POST(req:NextRequest){
    const results=await Promise.all(saved.map(c=>visit(c.name.slice(prefix.length),c.value)));
    const items=results.filter((v):v is DeviceVisit=>!!v).sort((a,b)=>Date.parse(a.starts_at)-Date.parse(b.starts_at));
    const r=reply({ok:true,items});results.forEach((v,i)=>{if(!v)expire(r,saved[i].name);});return r;
+  }
+  const p_secret=process.env.TRYON_SECRET||"";
+  if(b.action==="open"){
+   if(typeof b.key!=="string"||!linkKey.test(b.key))return reply({ok:false,error:"expired"},404);
+   const c=sb();if(!c||!p_secret)return failed();
+   const {data,error}=await c.rpc("site_find_open",{p_secret,p_key:b.key});if(error)return failed();
+   return data?found(data as Found,saved):reply({ok:false,error:"expired"},404);
+  }
+  if(b.action==="code"){
+   const email=typeof b.email==="string"?b.email.trim().toLowerCase():"";
+   if(!mail.test(email)||email.length>200||typeof b.code!=="string"||!/^\d{6,10}$/.test(b.code))return reply({ok:false,error:"bad_code"},400);
+   const c=sb();if(!c||!p_secret)return failed();
+   const p_ip=req.headers.get("x-real-ip")||req.headers.get("x-forwarded-for")?.split(",")[0].trim()||"";
+   const may=await c.rpc("site_find_try",{p_secret,p_email:email,p_ip});if(may.error)return failed();
+   if(may.data!==true)return reply({ok:false,error:"too_many"},429);
+   if(!(await codeOk(email,b.code)))return reply({ok:false,error:"bad_code"},403);
+   const {data,error}=await c.rpc("site_find_email",{p_secret,p_email:email});
+   return error||!data?failed():found(data as Found,saved);
   }
   if(typeof b.id!=="string"||!uuid.test(b.id))return missing();
   const id=b.id;
