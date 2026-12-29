@@ -128,6 +128,16 @@ do $$ begin
   update site_mail set send_after = now() - interval '7 hours' where to_phone = '306911223314' and kind = 'confirm';
   perform salon_private.site_mail_flush();
   assert (select error = 'expired' from site_mail where to_phone = '306911223314' and kind = 'confirm'), 'expired';
+  perform set_config('request.jwt.claims', '{"role":"authenticated","email":"own@x.gr"}', true);
+  assert site_wa_notify_failed()::text like '%Retry Me%', 'expired: on the call list';
+  perform set_config('request.jwt.claims', '{"role":"anon"}', true);
+  -- no answer from WhatsApp: it may have arrived, so no email on top; a clear refusal does go to email
+  update site_mail set channel = 'whatsapp', switched = 1, sent_at = now(), request_id = null, attempts = 1, status = 400, error = 'no answer: timeout' where to_email = 'both@x.gr' and kind = 'confirm';
+  perform salon_private.site_mail_flush();
+  assert (select channel = 'whatsapp' and switched = 1 from site_mail where to_email = 'both@x.gr' and kind = 'confirm'), 'no answer: not sent twice';
+  update site_mail set error = '131026 Undeliverable' where to_email = 'both@x.gr' and kind = 'confirm';
+  perform salon_private.site_mail_flush();
+  assert (select channel = 'email' and switched = 2 from site_mail where to_email = 'both@x.gr' and kind = 'confirm'), 'refused: email';
   update site_settings set data = data || '{"whatsapp":{"bookings":false}}';
   update site_mail set send_after = now() where to_phone = '306911223314' and kind = 'r24';
   assert (select count(*) from site_wa_notify_claim('s3cret')) = 0, 'off means off';
