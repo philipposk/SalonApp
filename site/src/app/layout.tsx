@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import { Inter, Great_Vibes } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/ThemeProvider";
@@ -18,6 +19,8 @@ import { cleanHomeFx } from "@/lib/homeFx";
 import { Backdrop, fxBootScript } from "@/components/immersive/Backdrop";
 import { Motion } from "@/components/immersive/Motion";
 import { Track } from "@/components/Track";
+import { AppShell } from "@/components/AppShell";
+import { isAppUA } from "@/lib/app";
 import type { SalonSettings } from "@/lib/types";
 
 // Google reads this to show the salon (hours, phone, address) in search and on Maps.
@@ -57,7 +60,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export async function generateViewport(): Promise<Viewport> {
   const s = await getSettings(); const su = themeSetup(s.themes, s.default_theme);
-  return { width: "device-width", initialScale: 1, themeColor: [
+  // The app draws up to the edges of the screen, behind the clock and the home bar.
+  return { width: "device-width", initialScale: 1, ...(isAppUA(headers().get("user-agent")) ? { viewportFit: "cover" as const } : {}), themeColor: [
     { media: "(prefers-color-scheme: light)", color: rgbToHex(su.light.vars.bg) },
     { media: "(prefers-color-scheme: dark)", color: rgbToHex(su.dark.vars.bg) },
   ] };
@@ -65,11 +69,12 @@ export async function generateViewport(): Promise<Viewport> {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const settings = await getSettings(); const lang = getLang();
+  const app = isAppUA(headers().get("user-agent"));
   // The salon's chosen themes become one small stylesheet; nothing about the editor ships to visitors.
   const su = themeSetup(settings.themes, settings.default_theme);
   const offer = themeOffer(su);
   return (
-    <html lang={lang} className={`${sans.variable} ${script.variable}`} data-marble={cleanHomeFx(settings.home_fx).marble_intensity} suppressHydrationWarning>
+    <html lang={lang} className={`${sans.variable} ${script.variable}`} data-app={app ? "" : undefined} data-marble={cleanHomeFx(settings.home_fx).marble_intensity} suppressHydrationWarning>
       <head>
         <style id="theme-sheet" dangerouslySetInnerHTML={{ __html: themeSheet(su) }} />
         <script dangerouslySetInnerHTML={{ __html: themeBootScript(su) }} />
@@ -83,8 +88,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <ThemeProvider {...offer}>
           <Header name={settings.name} phone={settings.phone} club={settings.club?.enabled !== false && !isSimple(settings)} simple={isSimple(settings)} />
           <main>{children}</main>
-          <Footer settings={settings} simple={isSimple(settings)} />
-          <MobileBar phone={settings.phone} wa={waHref(settings, lang)} />
+          {app ? <AppShell /> : <>
+            <Footer settings={settings} simple={isSimple(settings)} />
+            <MobileBar phone={settings.phone} wa={waHref(settings, lang)} />
+          </>}
           <ThemeFab />
         </ThemeProvider>
         </LangProvider>

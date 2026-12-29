@@ -3,6 +3,7 @@
 import {deviceAction,deviceBookingsEnabled,teamMarker} from "./deviceBookings";
 import { publicAnalyticsPath } from "./analytics-path";
 import { cleanErrorKind } from "./errorKind";
+import { appPlatform, inApp } from "./app";
 
 export type TrackEvent = "view" | "book" | "order" | "club" | "gift" | "tryon" | "error";
 
@@ -18,7 +19,7 @@ function source(): Src {
   const q = new URLSearchParams(location.search);
   let ref = "";
   try { const r = document.referrer ? new URL(document.referrer) : null; if (r && r.host !== location.host) ref = r.host; } catch {}
-  const s: Src = { ref, utm: q.get("utm_source") || q.get("src") || q.get("ref") || "", campaign: q.get("utm_campaign") || "" };
+  const s: Src = { ref, utm: inApp() ? `app-${appPlatform()}` : q.get("utm_source") || q.get("src") || q.get("ref") || "", campaign: q.get("utm_campaign") || "" };
   try { sessionStorage.setItem(KEY, JSON.stringify(s)); } catch {}
   return s;
 }

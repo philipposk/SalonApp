@@ -1,0 +1,18 @@
+{
+  "sourceLanguage" : "el",
+  "strings" : {
+    "CFBundleDisplayName" : { "localizations" : {
+      "el" : { "stringUnit" : { "state" : "translated", "value" : "Emily Nail Bar" } },
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Emily Nail Bar" } } } },
+    "NSCameraUsageDescription" : { "localizations" : {
+      "el" : { "stringUnit" : { "state" : "translated", "value" : "Η κάμερα δείχνει χρώματα και σχέδια πάνω στα νύχια σας. Η εικόνα μένει στο κινητό σας." } },
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "The camera shows colours and designs on your own nails. The picture stays on your phone." } } } },
+    "NSPhotoLibraryAddUsageDescription" : { "localizations" : {
+      "el" : { "stringUnit" : { "state" : "translated", "value" : "Για να αποθηκεύσετε στις Φωτογραφίες μια εικόνα από τη δοκιμή." } },
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "To save a try-on picture to your Photos." } } } },
+    "NSCalendarsUsageDescription" : { "localizations" : {
+      "el" : { "stringUnit" : { "state" : "translated", "value" : "Για να προσθέσετε το ραντεβού σας στο ημερολόγιό σας." } },
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "To add your appointment to your calendar." } } } }
+  },
+  "version" : "1.0"
+}

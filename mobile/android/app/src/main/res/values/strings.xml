@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Emily Nail Bar</string>
+    <string name="title_activity_main">Emily Nail Bar</string>
+    <string name="package_name">gr.emilynailbar.app</string>
+    <string name="custom_url_scheme">gr.emilynailbar.app</string>
+</resources>

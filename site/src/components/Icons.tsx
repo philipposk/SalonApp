@@ -45,3 +45,5 @@ export const CardIcon = ({ className, size }: P) => (<svg {...base(size)} classN
 export const TagIcon = ({ className, size }: P) => (<svg {...base(size)} className={className}><path d="M12.6 4H20v7.4l-8.3 8.3a1.5 1.5 0 0 1-2.1 0l-5.3-5.3a1.5 1.5 0 0 1 0-2.1Z" /><circle cx="16" cy="8" r="1.2" /></svg>);
 export const StarIcon = ({ className, size }: P) => (<svg {...base(size)} className={className}><path d="m12 4 2.4 5 5.5.7-4 3.8 1 5.5-4.9-2.7L7.1 19l1-5.5-4-3.8 5.5-.7Z" /></svg>);
 export const BottleIcon = ({ className, size }: P) => (<svg {...base(size)} className={className}><path d="M10 10.5V4h4v6.5M8 10.5h8a1.5 1.5 0 0 1 1.5 1.5v6.5A1.5 1.5 0 0 1 16 20H8a1.5 1.5 0 0 1-1.5-1.5V12A1.5 1.5 0 0 1 8 10.5Z" /></svg>);
+export const HomeIcon = ({ className, size }: P) => (<svg {...base(size)} className={className}><path d="M4 11l8-7 8 7" /><path d="M6 9.5V20h12V9.5" /></svg>);
+export const PinIcon = ({ className, size }: P) => (<svg {...base(size)} className={className}><path d="M19 10c0 5-7 10.5-7 10.5S5 15 5 10a7 7 0 1 1 14 0Z" /><circle cx="12" cy="10" r="2.4" /></svg>);
