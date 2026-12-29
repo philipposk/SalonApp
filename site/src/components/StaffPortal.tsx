@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { hasBackend, sb } from "@/lib/supabase";
 import { updateSiteSettings } from "@/lib/updateSiteSettings";
-import { dayKey, fmtDay, fmtTime, validHours } from "@/lib/slots";
+import { dayKey, fmtDate, fmtDay, fmtTime, validHours } from "@/lib/slots";
 import dynamic from "next/dynamic";
 import { nailArts, nailCharms, nailLengths, nailShapes } from "@/lib/tryon";
 import { isSimple, tryOnCfg, type Product, type SalonSettings, type Service, type Staff, type TryOnCfg, type WeekHours } from "@/lib/types";
@@ -21,6 +21,8 @@ import { Avatar } from "./Avatar";
 import { BookingNote } from "./BookingNote";
 import { BookingFollowup, FollowupFilters, FollowupLoad, useBookingFollowups } from "./BookingFollowups";
 import { matchesFollowup, type FollowupFilter } from "@/lib/bookingFollowups";
+import { BookingSearchForm } from "./BookingSearchForm";
+import { searchBookings, type BookingSearch } from "@/lib/bookingSearch";
 import { StaffGalleryFields, StaffPortraitFields, useStaffMedia } from "./StaffMediaEditor";
 import { StaffSocialFields, useStaffSocialEditor } from "./StaffSocialEditor";
 import { HairCatalogAdmin } from "./HairCatalogAdmin";
@@ -166,10 +168,8 @@ function Portal({ session, services, homeGalleries, legacyNailLayout }: { sessio
           {!me.is_admin && <Avatar name={me.name} src={me.photo_url} size={56} />}
           {me.is_admin ? <div className="font-display text-3xl">{a("Salon admin")}</div> : <div><div className="text-sm text-muted">{a("Hi,")}</div><div className="font-display text-3xl">{me.name}</div></div>}
         </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <a href="/staff/today" className="btn-primary">{a("Open today's schedule")}</a>
-          <button onClick={() => c.auth.signOut({ scope: "local" })} className="btn-ghost">{a("Sign out")}</button>
-        </div>
+        {/* Sign out is the last item of the site menu (AdminSignOut in Header). */}
+        <a href="/staff/today" className="btn-primary">{a("Open today's schedule")}</a>
       </div>
       {waiting > 0 && tab !== "whatsapp" && <button type="button" onClick={() => setTab("whatsapp")} className="mt-6 min-h-12 w-full rounded-2xl border-2 border-accent bg-surface px-4 py-3 text-left font-medium text-accent">{waiting === 1 ? a("1 client is waiting for an answer on WhatsApp. Tap to see it.") : a("{0} clients are waiting for an answer on WhatsApp. Tap to see them.", waiting)}</button>}
       <TabBar tabs={tabs} tab={tab} onPick={setTab} />
@@ -204,7 +204,7 @@ function Portal({ session, services, homeGalleries, legacyNailLayout }: { sessio
 }
 
 // ---------- Profile editor (used by staff, and in demo mode) ----------
-// The tab row scrolls sideways when it doesn't fit. Small arrows at the edges show there is more.
+// The tab row scrolls sideways only (no vertical play) when it doesn't fit. Small arrows at the edges show there is more.
 export function TabBar({ tabs, tab, onPick }: { tabs: string[][]; tab: string; onPick: (k: string) => void }) {
   const a = useA();
   const ref = useRef<HTMLDivElement>(null);
@@ -226,8 +226,8 @@ export function TabBar({ tabs, tab, onPick }: { tabs: string[][]; tab: string; o
   return (
     <div className="relative mt-8 border-b border-line">
       {more.left && arrow(-1)}
-      <div ref={ref} className="flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {tabs.map(([k, l]) => <button key={k} onClick={(e) => { onPick(k); e.currentTarget.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" }); }} className={`-mb-px whitespace-nowrap border-b-2 px-4 py-3 text-sm ${tab === k ? "border-accent text-ink" : "border-transparent text-muted"}`}>{l}</button>)}
+      <div ref={ref} className="-mb-px flex gap-2 overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {tabs.map(([k, l]) => <button key={k} onClick={(e) => { onPick(k); e.currentTarget.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" }); }} className={`whitespace-nowrap border-b-2 px-4 py-3 text-sm ${tab === k ? "border-accent text-ink" : "border-transparent text-muted"}`}>{l}</button>)}
       </div>
       {more.right && arrow(1)}
     </div>
@@ -348,11 +348,36 @@ function Bookings({ filter }: { filter?: string }) {
   const [followFilter,setFollowFilter]=useState<FollowupFilter>("all");
   const followup=useBookingFollowups((rows??[]).filter(r=>r.status==="confirmed").map(r=>r.id),filter??"admin");
 
-  const load = useCallback(async () => {
+  // The search whose results are on screen (admin list only); null is the normal upcoming list.
+  const [search, setSearch] = useState<BookingSearch | null>(null);
+  const [limited, setLimited] = useState(false); const [searching, setSearching] = useState(false);
+  const shown = useRef<BookingSearch | null>(null); const request = useRef(0);
+
+  const load = useCallback(async (next: BookingSearch | null = shown.current) => {
+    const own = ++request.current; // only the newest request may change the list
+    if (next) {
+      setSearching(true);
+      try {
+        const [found, { data: st }] = await Promise.all([searchBookings<BookingRow>(c, next), c.from("site_staff_public").select("id,name")]);
+        if (own !== request.current) return;
+        shown.current = next; setSearch(next); setLimited(found.limited); setRows(found.rows);
+        if (st) setStaff(Object.fromEntries(st.map((s: { id: string; name: string }) => [s.id, s.name])));
+      } catch {
+        if (own !== request.current) return;
+        setErr(a("The search didn't finish. Please try again."));
+        // A new search that failed must not leave the previous results under the new words.
+        if (next !== shown.current) { shown.current = next; setSearch(next); setLimited(false); setRows([]); }
+      }
+      finally { if (own === request.current) setSearching(false); }
+      return;
+    }
+    setSearching(false);
     let q = c.from("site_bookings").select("*").gte("starts_at", new Date(Date.now() - 86400000).toISOString()).order("starts_at").limit(300);
     if (filter) q = q.eq("staff_id", filter);
     const [{ data, error }, { data: st }] = await Promise.all([q, c.from("site_staff_public").select("id,name")]);
+    if (own !== request.current) return;
     if (error) { setErr(a("Couldn't load. Check the internet and try again.")); return; }
+    shown.current = null; setSearch(null); setLimited(false);
     setRows(((data as (BookingRow & { kind?: string })[]) ?? []).filter((r) => r.kind !== "block")); // time off shows on the desk view, not here
     setStaff(Object.fromEntries((st ?? []).map((s: { id: string; name: string }) => [s.id, s.name])));
   }, [c, filter, a]);
@@ -368,20 +393,25 @@ function Bookings({ filter }: { filter?: string }) {
   // New clients from the website: the salon calls once, then clears the mark.
   async function calledOk(r: BookingRow) { await c.from("site_bookings").update({ flags: (r.flags ?? []).filter((f) => f !== "new_client") }).eq("id", r.id).then(({ error }) => setErr(error ? a("Couldn't save. Please try again.") : "")); load(); }
   if (!rows) return err ? <div><p className="text-muted">{err}</p><button onClick={() => { setErr(""); load(); }} className="btn-ghost mt-3">{a("Try again")}</button></div> : <Loading />;
-  if (!rows.length) return <p className="text-muted">{a("No upcoming bookings.")}</p>;
+  if (filter && !rows.length) return <p className="text-muted">{a("No upcoming bookings.")}</p>;
   const visibleRows=followFilter==="all"?rows:followup.data?rows.filter(r=>matchesFollowup(followup.data?.[r.id],followFilter)):[];
   const byDay = visibleRows.reduce<Record<string, BookingRow[]>>((m, r) => { const k = dayKey(new Date(r.starts_at)); (m[k] ||= []).push(r); return m; }, {});
   return (
     <div className="grid gap-8">
       {!filter&&editing&&<EditBooking id={editing} onClose={()=>setEditing(null)} onSaved={()=>{setEditing(null);void load();}}/>}
       {err && <p role="alert" className="fixed inset-x-4 bottom-4 z-50 mx-auto max-w-md rounded-xl bg-accent p-4 text-center text-sm text-accent-ink shadow-lg">{err}</p>}
+      {!filter && <div className="grid gap-3">
+        <BookingSearchForm busy={searching} active={!!search} onSearch={(s) => { setErr(""); void load(s); }} onClear={() => { setErr(""); void load(null); }} />
+        <p role="status" className="text-sm text-muted">{search && !searching && !err ? <>{rows.length ? a("Found: {0}", rows.length) : a("No bookings match this search.")}{limited && ` ${a("There may be more. Add a date or phone to narrow it down.")}`}</> : ""}</p>
+      </div>}
       {!filter && <ClosedDayAlert staff={staff} version={rows} onEdit={setEditing} />}
+      {!search && !rows.length && <p className="text-muted">{a("No upcoming bookings.")}</p>}
       <FollowupFilters value={followFilter} onChange={setFollowFilter}/>
       {(followup.data===undefined||followup.data===null)&&<FollowupLoad failed={followup.data===null} reload={followup.reload}/>}
-      {followup.data&&!visibleRows.length&&<p className="text-muted">{lang==="el"?"Δεν βρέθηκαν ραντεβού με αυτή την εκκρεμότητα.":"No appointments match this follow-up."}</p>}
+      {followup.data&&!!rows.length&&!visibleRows.length&&<p className="text-muted">{lang==="el"?"Δεν βρέθηκαν ραντεβού με αυτή την εκκρεμότητα.":"No appointments match this follow-up."}</p>}
       {Object.entries(byDay).map(([k, list]) => (
         <div key={k}>
-          <div className="mb-3 font-display text-xl">{fmtDay(new Date(list[0].starts_at), locale(lang))}</div>
+          <div className="mb-3 font-display text-xl">{search ? fmtDate(new Date(list[0].starts_at), { weekday: "long", day: "numeric", month: "long", year: "numeric" }, locale(lang)) : fmtDay(new Date(list[0].starts_at), locale(lang))}</div>
           <div className="grid gap-2">
             {list.map((r) => (
               <div key={r.id} className={`card flex flex-wrap items-center gap-x-4 gap-y-2 p-4 ${r.status !== "confirmed" ? "opacity-50" : ""}`}>

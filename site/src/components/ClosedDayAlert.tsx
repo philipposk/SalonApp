@@ -28,7 +28,7 @@ export function useClosedDayBookings(enabled: boolean, version: unknown) {
   return { list, reload: load };
 }
 
-// Top of All bookings: stays until the booking is moved or cancelled, the day is opened, or someone says it stands.
+// All bookings, right under the search (the list can be long): stays until the booking is moved or cancelled, the day is opened, or someone says it stands.
 export function ClosedDayAlert({ staff, version, onEdit }: { staff: Record<string, string>; version: unknown; onEdit: (id: string) => void }) {
   const a = useA();
   const loc = locale(useLang());

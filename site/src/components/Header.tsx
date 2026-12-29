@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
+import { useEffect, useRef, useState } from "react";
 import { CloseIcon, MenuIcon, PhoneIcon } from "./Icons";
 import { ThemeMenu } from "./ThemeMenu";
 import { BagButton } from "./AddToBag";
@@ -9,6 +10,8 @@ import { LangSwitch, useLang, useT } from "./Lang";
 import { deviceBookingsEnabled,myLabel } from "@/lib/deviceBookings";
 import { AccountLink } from "./Club";
 
+// Fetched only on /admin, so visitors never download it.
+const AdminSignOut = dynamic(() => import("./AdminSignOut").then((m) => m.AdminSignOut), { ssr: false });
 
 export function Header({ name, phone, club, simple }: { name: string; phone?: string; club?: boolean; simple?: boolean }) {
   const [scrolled, setScrolled] = useState(false);
@@ -30,12 +33,23 @@ export function Header({ name, phone, club, simple }: { name: string; phone?: st
     return () => window.removeEventListener("scroll", f);
   }, []);
   useEffect(() => setOpen(false), [path]);
+  // The open menu covers the whole screen: the page behind neither scrolls nor takes focus.
+  const header = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const root = document.documentElement; const before = root.style.overflow;
+    const behind = Array.from(header.current?.parentElement?.children ?? []).filter((el): el is HTMLElement => el instanceof HTMLElement && el !== header.current && !el.inert);
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    root.style.overflow = "hidden"; behind.forEach((el) => { el.inert = true; });
+    window.addEventListener("keydown", onKey);
+    return () => { root.style.overflow = before; behind.forEach((el) => { el.inert = false; }); window.removeEventListener("keydown", onKey); };
+  }, [open]);
   const isHome = path === "/";
   const onBook = path?.startsWith("/book");
   const onShop = path?.startsWith("/shop");
   const tel = phone ? `tel:${phone.replace(/[^0-9+]/g, "")}` : "";
   return (
-    <header className={`sticky top-0 z-30 transition ${scrolled ? "border-b border-line bg-bg/85 backdrop-blur" : "bg-transparent"}`}>
+    <header ref={header} className={`sticky top-0 ${open ? "z-[60] bg-bg" : `z-30 transition ${scrolled ? "border-b border-line bg-bg/85 backdrop-blur" : "bg-transparent"}`}`}>
       <div className="container-x flex h-16 items-center justify-between">
         <Link href="/" aria-label={name} className="flex flex-col items-center leading-none text-accent">
           <span className="font-script text-[2.1rem] leading-[.8]">{name.split(" ")[0]}</span>
@@ -60,7 +74,8 @@ export function Header({ name, phone, club, simple }: { name: string; phone?: st
           </button>
         </div>
       </div>
-      <nav id="primary-mobile-navigation" hidden={!open} className={`container-x flex-col gap-1 border-t border-line bg-bg pb-4 pt-2 ${open ? "flex" : "hidden"}`}>
+      <div hidden={!open} className="absolute inset-x-0 top-full h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain border-t border-line bg-bg">
+      <nav id="primary-mobile-navigation" className="container-x flex flex-col gap-1 pb-[max(env(safe-area-inset-bottom),24px)] pt-2">
           {links.map((l) => path === "/about" && l.href === "/about#gallery" ? (
             <a key={l.href} href={l.href} onClick={() => setOpen(false)} className="rounded-lg px-2 py-3 text-base hover:bg-soft">{l.label}</a>
           ) : (
@@ -69,7 +84,9 @@ export function Header({ name, phone, club, simple }: { name: string; phone?: st
           {!isHome && !onBook && <Link href="/book" onClick={() => setOpen(false)} className="rounded-lg px-2 py-3 text-base hover:bg-soft">{t.nav.book}</Link>}
           {club && <AccountLink className="rounded-lg px-2 py-3 text-base hover:bg-soft" />}
           <LangSwitch full />
+          {open && path?.startsWith("/admin") && <AdminSignOut onDone={() => setOpen(false)} />}
       </nav>
+      </div>
     </header>
   );
 }
