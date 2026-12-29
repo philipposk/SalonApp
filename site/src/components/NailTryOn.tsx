@@ -491,7 +491,11 @@ export function NailTryOn({ cfg, visible = true }: { cfg: ReturnType<typeof tryO
                   className={`grid h-14 w-12 place-items-center rounded-lg border transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${look.art === a.id ? "border-accent bg-surface ring-2 ring-accent/20" : "border-transparent hover:border-line"}`}>
                   <ArtSwatch art={a.id} ink={look.artColour} darkInk={colour === "black" || colour === "red"} />
                 </button>)
-                : charms.map((c) => <button key={c.id} onClick={() => setCharm(c.id)} aria-pressed={look.charm === c.id} data-id={c.id} className={`${chip} ${look.charm === c.id ? chipOn : chipOff}`}>{nm("charm", c)}</button>)}
+                : charms.map((c) => <button key={c.id} type="button" onClick={() => setCharm(c.id)} aria-pressed={look.charm === c.id}
+                  aria-label={nm("charm",c)} title={nm("charm",c)} data-id={c.id}
+                  className={`grid h-14 w-12 place-items-center rounded-lg border transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${look.charm===c.id?"border-accent bg-surface ring-2 ring-accent/20":"border-transparent hover:border-line"}`}>
+                  <CharmSwatch charm={c.id}/>
+                </button>)}
             </div>
             {tab === "art" && look.art !== "none" && (
               <div>
@@ -527,6 +531,27 @@ export function NailTryOn({ cfg, visible = true }: { cfg: ReturnType<typeof tryO
       </div>
     </div>
   );
+}
+
+/** Lightweight relief references; actual highlights come from the hand image. */
+function CharmSwatch({charm}:{charm:NailCharm}){
+ const shine=useId();
+ const shell="M14 35C12 28 3 19 5 13C6 8 10 5 14 5C18 5 22 8 23 13C25 19 16 28 14 35Z";
+ const petal=charm==="lilac-flower"?"#B6A1DA":"#E68FA9";
+ const shade=charm==="lilac-flower"?"#77618E":"#935870";
+ return <svg width="30" height="46" viewBox="0 0 28 44" aria-hidden="true" focusable="false">
+  <defs><radialGradient id={shine} cx=".3" cy=".24" r=".75"><stop stopColor="#FFF"/><stop offset="1" stopColor="#9E83A0"/></radialGradient></defs>
+  <rect x="3" y="2" width="22" height="40" rx="9" fill="#EEE5E4" stroke="#E8DADB"/>
+  {charm==="none" && <path d="M8 27l12-10" stroke="#8E7C80"/>}
+  {charm==="gems" && <g fill={`url(#${shine})`} stroke="#7D7893" strokeWidth=".7"><path d="M14 13l6 7-6 7-6-7zM7 25l3 3-3 3-3-3zM21 25l3 3-3 3-3-3z"/></g>}
+  {charm==="pearls" && <g fill={`url(#${shine})`} stroke="#9E8596" strokeWidth=".5"><circle cx="14" cy="14" r="3.1"/><circle cx="14" cy="23" r="3.1"/><circle cx="14" cy="32" r="3.1"/></g>}
+  {charm==="drops" && <g fill={`url(#${shine})`} fillOpacity=".53" stroke="#AD8E9B" strokeWidth=".45"><circle cx="10" cy="13" r="2"/><circle cx="18" cy="21" r="3.5"/><circle cx="10" cy="28" r="2.7"/></g>}
+  {charm==="bows" && <g stroke="#975970" strokeWidth=".6" strokeLinejoin="round"><path fill="#E397AC" d="M14 21C9 14 5 15 5 19C5 23 9 23 14 21C19 14 23 15 23 19C23 23 19 23 14 21Z"/><path fill="#CA7D99" d="M13 21l-5 9 5-2 2-7 5 8-5-2-2-6Z"/><circle fill="#F2B1C2" cx="14" cy="21" r="2.1"/></g>}
+  {(charm==="raised-flower"||charm==="lilac-flower")&&<g><g fill={petal} stroke={shade} strokeWidth=".5">
+   {[0,72,144,216,288].map(deg=><ellipse key={deg} cx="14" cy="16.5" rx="3" ry="5.4" transform={`rotate(${deg} 14 21)`}/>)}
+  </g><circle cx="14" cy="21" r="2.7" fill="#E9CA8F" stroke="#A28054" strokeWidth=".5"/></g>}
+  {charm==="shell" && <g><path d={shell} fill="#E9D1C0" stroke="#AE9694" strokeWidth=".65"/><path d="M14 33Q12 21 7 15M14 33Q12 19 11 10M14 34V8M14 33Q16 19 17 10M14 33Q16 21 21 15" fill="none" stroke="#FCF4EA" strokeWidth="1.15" strokeLinecap="round"/></g>}
+ </svg>;
 }
 
 /** The nail engine uses WebGL; these lightweight SVGs mirror its motif choices. */
