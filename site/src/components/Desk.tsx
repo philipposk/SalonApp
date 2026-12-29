@@ -18,6 +18,7 @@ import {AdminWaitlist,type WaitlistDraft} from "./AdminWaitlist";
 import { useA } from "@/lib/i18n-admin";
 import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, CloseIcon, PhoneIcon, PlusIcon } from "./Icons";
 import { useClosedDayBookings } from "./ClosedDayAlert";
+import { useWaWaiting } from "./WhatsAppChats";
 import { CLOSED_OK, checkFlags } from "@/lib/closedDays";
 import { isClosedDay } from "@/lib/bookingWindow";
 
@@ -290,6 +291,7 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
     return () => { gone = true; document.removeEventListener("visibilitychange", ask); lock?.release().catch(() => {}); };
   }, []);
 
+  const waiting = useWaWaiting(Boolean(me?.is_admin));
   const { list: closedList } = useClosedDayBookings(Boolean(me?.is_admin), `${dayId} ${rows?.map((r) => `${r.id}${r.status}${r.starts_at}`).join()}`);
 
   async function setStatus(r: Row, status: string) {
@@ -459,6 +461,7 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
 
       {me?.is_admin && <div className="shrink-0 border-b border-line bg-surface px-2 py-1 flex flex-wrap gap-1"><button className="btn-ghost min-h-11 flex-1 md:flex-none" onClick={()=>setLookup(true)}>{lang==="el"?"Αναζήτηση πελάτη":"Find client"}</button><button className="btn-ghost min-h-11 flex-1 md:flex-none" onClick={()=>setWaitlist({})}>{lang==="el"?"Αιτήματα σε αναμονή":"Pending requests"}</button></div>}
       {demo && <Bar>{a("Demo: these are sample bookings. Nothing you tap here is saved.")}</Bar>}
+      {waiting > 0 && <Bar strong><a href="/admin#whatsapp" className="underline underline-offset-4">{waiting === 1 ? a("1 client is waiting for an answer on WhatsApp. Tap to see it.") : a("{0} clients are waiting for an answer on WhatsApp. Tap to see them.", waiting)}</a></Bar>}
       {closedList.length > 0 && <Bar strong><a href="/admin" className="underline underline-offset-4">{closedList.length === 1 ? a("1 booking on a closed day needs attention. Tap to see it.") : a("{0} bookings on closed days need attention. Tap to see them.", closedList.length)}</a></Bar>}
       {offline && <Bar strong>{a("No connection. Showing what was loaded last; it updates by itself when the internet is back.")}</Bar>}
       {!demo && me && !me.is_admin && <Bar>{a("Signed in as {0}: you see your own clients. Other people's times show as “Booked”. Sign in as an admin on this tablet to see everyone.", me.name)}</Bar>}

@@ -4,7 +4,7 @@
 import type { SalonSettings } from "./types";
 import type { Lang } from "./i18n";
 
-export const LEGAL_UPDATED = "2026-12-03";
+export const LEGAL_UPDATED = "2026-12-29";
 
 export type LegalInfo = { company?: string; afm?: string; doy?: string; gemi?: string; email?: string };
 type Block = string | string[]; // a paragraph, or a bullet list
@@ -49,7 +49,8 @@ export function privacyDoc(s: SalonSettings, lang: Lang): LegalDoc {
         "Στη δοκιμή μαλλιών με AI, αν συναινέσετε, η φωτογραφία στέλνεται στον πάροχο που χρησιμοποιούμε (OpenRouter και Black Forest Labs, OpenAI ή Vercel AI Gateway και Google Vertex AI, ανάλογα με την επιλογή που εμφανίζεται πριν από την αποστολή) για τη δημιουργία της προεπισκόπησης. Εμείς δεν την αποθηκεύουμε. Ο πάροχος μπορεί να κρατήσει δεδομένα για έλεγχο κατάχρησης σύμφωνα με την πολιτική του. Για τη δωρεάν δοκιμή και την αποτροπή κατάχρησης, χρησιμοποιούμε ένα απαραίτητο cookie 24 ωρών και ψευδωνυμοποιημένα αναγνωριστικά προγράμματος περιήγησης και δικτύου. Ο μετρητής δεν αποθηκεύει την ίδια τη διεύθυνση IP.",
         "Προστασία από ψεύτικα ραντεβού: όταν κλείνετε online, κρατάμε για έως 2 ημέρες ένα κρυπτογραφημένο αναγνωριστικό της σύνδεσής σας, όχι την ίδια τη διεύθυνση IP. Αν γίνουν ασυνήθιστα πολλά ραντεβού από το ίδιο τηλέφωνο ή την ίδια σύνδεση, ζητάμε επιβεβαίωση με κωδικό στο email (έννομο συμφέρον να αποτρέπουμε την κατάχρηση).",
         "Στατιστικά επισκεψιμότητας: μετράμε επισκέψεις, σελίδες, από πού ήρθατε (π.χ. Google, Instagram, QR), χώρα, τύπο συσκευής και γλώσσα, και καταγράφουμε τεχνικά σφάλματα της σελίδας. Δεν χρησιμοποιούμε cookies γι' αυτό και δεν αποθηκεύουμε τη διεύθυνση IP: το αναγνωριστικό επισκέπτη αλλάζει κάθε μέρα και δεν μπορεί να σας ακολουθήσει από μέρα σε μέρα. Χρησιμοποιούμε επίσης τα ανώνυμα στατιστικά Vercel Web Analytics και Speed Insights, που επίσης λειτουργούν χωρίς cookies (έννομο συμφέρον να βελτιώνουμε τον ιστότοπο).",
-        "Βοηθός WhatsApp για το προσωπικό: οι διαχειριστές του καταστήματος μπορούν να βλέπουν και να αλλάζουν ραντεβού μέσω WhatsApp. Τα μηνύματά τους και τα στοιχεία ραντεβού που χρειάζονται για την απάντηση περνούν από τη Meta (WhatsApp) και την Anthropic (το μοντέλο τεχνητής νοημοσύνης Claude). Δεν στέλνουμε μηνύματα WhatsApp σε πελάτες από αυτό το σύστημα.",
+        "Βοηθός WhatsApp για το προσωπικό: οι διαχειριστές του καταστήματος μπορούν να βλέπουν και να αλλάζουν ραντεβού μέσω WhatsApp. Τα μηνύματά τους και τα στοιχεία ραντεβού που χρειάζονται για την απάντηση περνούν από τη Meta (WhatsApp) και την Anthropic (το μοντέλο τεχνητής νοημοσύνης Claude). ",
+        "Βοηθός WhatsApp για πελάτες: αν γράψετε στο WhatsApp του καταστήματος, απαντά ένα σύστημα τεχνητής νοημοσύνης, και το λέει στο πρώτο μήνυμα. Επεξεργαζόμαστε τον αριθμό και το όνομά σας στο WhatsApp, τα μηνύματά σας και τα ραντεβού που έχουν κλειστεί με αυτόν τον αριθμό, για να απαντήσουμε και να κλείσουμε, να αλλάξουμε ή να ακυρώσουμε το ραντεβού που ζητάτε (εκτέλεση σύμβασης ή μέτρα πριν από αυτήν). Τίποτα δεν αλλάζει χωρίς το δικό σας «Ναι». Τα μηνύματα περνούν από τη Meta (WhatsApp) και την Anthropic (Claude), και τα βλέπουν οι διαχειριστές του καταστήματος. Μπορείτε να ζητήσετε άνθρωπο όποτε θέλετε, ή να κλείσετε από το site ή τηλεφωνικά.",
       ]] },
       { h: "Ποιοι επεξεργάζονται δεδομένα για λογαριασμό μας", b: [
         "Χρησιμοποιούμε αξιόπιστους παρόχους που επεξεργάζονται δεδομένα μόνο με τις οδηγίες μας και με σύμβαση επεξεργασίας:",
@@ -59,7 +60,7 @@ export function privacyDoc(s: SalonSettings, lang: Lang): LegalDoc {
           "Resend (αποστολή email).",
           "Stripe (ηλεκτρονικές πληρωμές, όταν είναι ενεργές).",
           "OpenRouter και Black Forest Labs, OpenAI ή Vercel AI Gateway και Google Vertex AI (μόνο για προεπισκόπηση κουρέματος, ανάλογα με τον πάροχο που εμφανίζεται πριν από τη συγκατάθεσή σας).",
-          "Meta / WhatsApp και Anthropic (μόνο για τον βοηθό του προσωπικού).",
+          "Meta / WhatsApp και Anthropic (για τον βοηθό WhatsApp του προσωπικού και των πελατών).",
         ],
         "Κάποιοι από αυτούς τους παρόχους βρίσκονται στις ΗΠΑ. Οι διαβιβάσεις γίνονται με βάση το Πλαίσιο Προστασίας Δεδομένων ΕΕ-ΗΠΑ ή τις Τυποποιημένες Συμβατικές Ρήτρες της Ευρωπαϊκής Επιτροπής. Δεν πουλάμε και δεν δίνουμε τα δεδομένα σας σε κανέναν για διαφήμιση.",
       ] },
@@ -112,7 +113,8 @@ export function privacyDoc(s: SalonSettings, lang: Lang): LegalDoc {
         "If you opt into the AI hair preview, your photo is sent to our configured provider (OpenRouter and Black Forest Labs, OpenAI, or Vercel AI Gateway and Google Vertex AI, depending on the option shown before upload) to generate the preview. We do not store it. The provider may retain data for abuse monitoring under its own policy. For the free preview and abuse prevention, we use an essential 24-hour cookie and pseudonymous browser and network identifiers. The quota counter does not store the raw IP address.",
         "Protection from fake bookings: when you book online we keep a scrambled id of your internet connection for up to 2 days, not the IP address itself. If unusually many bookings come from one phone number or connection, we ask for a code sent by email (legitimate interest in preventing abuse).",
         "Website statistics: we count visits, pages, where visitors came from (for example Google, Instagram, a QR code), country, device type and language, and we log technical page errors. This uses no cookies and does not store your IP address: the visitor id changes every day and can't follow you from one day to the next. We also use Vercel Web Analytics and Speed Insights, which are anonymous and cookie-free too (legitimate interest in improving the site).",
-        "WhatsApp assistant for staff: salon admins can view and change bookings over WhatsApp. Their messages, and the booking details needed to answer, pass through Meta (WhatsApp) and Anthropic (the Claude AI model). This system does not send WhatsApp messages to clients.",
+        "WhatsApp assistant for staff: salon admins can view and change bookings over WhatsApp. Their messages, and the booking details needed to answer, pass through Meta (WhatsApp) and Anthropic (the Claude AI model).",
+        "WhatsApp assistant for clients: if you write to the salon on WhatsApp, an AI system answers, and says so in its first message. We process your WhatsApp number and name, your messages, and the bookings made with that number, to answer you and to book, move or cancel the appointment you ask for (performance of a contract, or steps before one). Nothing changes without your own “Yes”. Messages pass through Meta (WhatsApp) and Anthropic (Claude), and the salon's admins can read them. You can ask for a person at any time, or book on the website or by phone instead.",
       ]] },
       { h: "Who processes data for us", b: [
         "We use trusted providers who process data only on our instructions, under a data processing agreement:",
@@ -122,7 +124,7 @@ export function privacyDoc(s: SalonSettings, lang: Lang): LegalDoc {
           "Resend (sending emails).",
           "Stripe (online payments, when switched on).",
           "OpenRouter and Black Forest Labs, OpenAI, or Vercel AI Gateway and Google Vertex AI (only for haircut previews, depending on the provider shown before you give consent).",
-          "Meta / WhatsApp and Anthropic (staff assistant only).",
+          "Meta / WhatsApp and Anthropic (the WhatsApp assistant for staff and clients).",
         ],
         "Some of these providers are in the USA. Transfers rely on the EU-US Data Privacy Framework or the European Commission's Standard Contractual Clauses. We never sell your data or share it for advertising.",
       ] },
