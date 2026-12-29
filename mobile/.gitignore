@@ -4,3 +4,7 @@ node_modules/
 keystore.properties
 .DS_Store
 build/
+.kotlin/
+store/app-store/
+store/play/el/
+store/play/en/

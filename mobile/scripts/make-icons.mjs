@@ -35,4 +35,6 @@ for (const [d, k] of Object.entries({ mdpi: 1, hdpi: 1.5, xhdpi: 2, xxhdpi: 3, x
 }
 await draw(`${res}/drawable-nodpi/splash_letter.png`, 512, 512, { bg: false, letter: 0.9 });
 await draw("store/play/icon-512.png", 512, 512);
+const words = '<div style="position:absolute;left:46%;top:50%;transform:translateY(-50%);color:#60171d;font-family:Inter,sans-serif;font-weight:300"><div style="font-size:52px;letter-spacing:.02em">Emily Nail Bar</div><div style="font-size:25px;margin-top:12px;color:#7a4a4e">Νύχια και μαλλιά στον Βύρωνα</div></div><style>@import url("https://fonts.googleapis.com/css2?family=Inter:wght@300&display=swap");.e{left:26%!important}</style>';
+await draw("store/play/feature-1024x500.png", 1024, 500, { extra: words });
 await page.context().browser().close();
