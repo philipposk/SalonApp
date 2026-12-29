@@ -25,7 +25,10 @@ show live 30
 xcrun simctl terminate "$UDID" gr.emilynailbar.app
 # The same app pointed at an address that doesn't exist: the offline screen must appear.
 cp ios/App/App/capacitor.config.json build/config.keep
-trap 'mv build/config.keep ios/App/App/capacitor.config.json' EXIT
+cp ios/App/App/public/offline.html build/offline.keep
+trap 'mv build/config.keep ios/App/App/capacitor.config.json; mv build/offline.keep ios/App/App/public/offline.html' EXIT
 sed -i '' 's#https://emilynailbar.gr"#https://nowhere.emilynailbar.invalid"#' ios/App/App/capacitor.config.json
+# The offline page itself goes back to the real site as soon as it answers, so it gets the same address.
+sed -i '' 's#https://emilynailbar.gr/#https://nowhere.emilynailbar.invalid/#' ios/App/App/public/offline.html
 build
 show offline 15
