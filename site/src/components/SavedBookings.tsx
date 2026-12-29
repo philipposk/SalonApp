@@ -9,6 +9,7 @@ import {useLang} from "./Lang";
 import {BookingHelp} from "./BookingHelp";
 import {VisitCalendar} from "./VisitCalendar";
 import {AppReminders} from "./AppReminders";
+import {ClientWidget} from "./ClientWidget";
 import {inApp} from "@/lib/app";
 export function SavedBookings({phone,email,address,name}:{phone:string;email:string;address:string;name:string}){
  const lang=useLang(),el=lang==="el";
@@ -34,6 +35,6 @@ export function SavedBookings({phone,email,address,name}:{phone:string;email:str
  <Link href={"/book/manage?id="+b.id} className="mt-3 inline-block underline">{el?"Διαχείριση ραντεβού":"Manage appointment"}</Link>
  <VisitCalendar id={b.id} title={name+" · "+b.services} starts={b.starts_at} ends={b.ends_at} address={address}/></li>)}</ul>
  <button onClick={forget} className="mt-4 text-sm underline">{el?"Διαγραφή από αυτή τη συσκευή":"Forget on this device"}</button></>}
- {list!==null&&!issue&&!shared&&<AppReminders/>}
+ {list!==null&&!issue&&!shared&&<><AppReminders/><ClientWidget/></>}
  <BookingHelp phone={phone} email={email}/></main>;
 }
