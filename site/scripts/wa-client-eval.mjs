@@ -7,7 +7,7 @@ console.log = ((l) => (...a) => { if (String(a[0]).startsWith("[wa-client] usage
 const day = (n) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Athens" }).format(new Date(Date.now() + n * 864e5));
 const wd = (d) => new Date(d + "T12:00:00Z").getUTCDay();
 let MON = 1; while (wd(day(MON)) !== 1) MON++;
-const TUE = day(MON + 1); MON = day(MON);
+const TUE = day(MON + 1), THU = day(MON + 3); MON = day(MON);
 const services = [["manicure", "Μανικιούρ απλή βαφή", 15], ["gel-nails", "Μανικιούρ ημιμόνιμο", 17], ["gel-reinforced", "Μανικιούρ ενισχυμένο ημιμόνιμο", 20], ["acrylic-nails", "Τοποθέτηση τεχνητών", 40], ["pedi-gel", "Πεντικιούρ ημιμόνιμο", 22], ["pedicure", "Πεντικιούρ απλή βαφή", 19], ["gel-removal", "Αφαίρεση ημιμόνιμου", 5], ["mens-manicure", "Ανδρικό μανικιούρ", 15]].map(([id, name, price]) => ({ id, name, price, category: id.startsWith("pedi") ? "Πεντικιούρ" : id === "gel-removal" ? "Extra" : "Μανικιούρ" }));
 const wk = { open: "09:00", close: "21:00" };
 const salon = { name: "Emily Nail Bar", address: "Λεωφόρος Κύπρου 6, 162 32 Βύρωνας, Αθήνα", phone: "+30 21 3099 0353", hours_sunday_first: [null, wk, wk, wk, wk, wk, { open: "09:00", close: "17:00" }], book_ahead_until: day(30), services, team: [{ id: "emily", name: "Emily" }, { id: "niki", name: "Νίκη" }, { id: "perla", name: "Πέρλα", only_services: ["pedicure", "pedi-gel"] }], offers: [] };
@@ -18,7 +18,7 @@ globalThis.fetch = async (url, init) => {
   if (m[1] === "site_wa_client_tool") {
     s.calls.push(a.p_name); const q = a.p_args;
     if (a.p_name === "my_bookings") r = { upcoming: s.none ? [] : [{ booking_id: BID, when: `Mon ${MON} 11:00`, services: "Μανικιούρ ημιμόνιμο", with: "Νίκη", name: "Άννα Δήμου", to_pay: 17 }], past: [] };
-    else { const from = q.from ?? day(0), to = q.to ?? from, days = []; for (let i = 0; i < 31; i++) { const d = day(i); if (d < from || d > to) continue; const w = wd(d); days.push({ date: d, weekday: new Date(d).toLocaleDateString("en", { weekday: "long" }), ...(w === 0 ? { status: "closed", starts: [] } : d === TUE ? { status: "full", starts: [] } : { status: "free", starts: [["10:00", "11:30"], ["17:15", "18:00"]] }) }); } r = { step_minutes: 15, last_day_open_for_booking: day(30), days }; }
+    else { const from = q.from ?? day(0), to = q.to ?? from, days = []; for (let i = 0; i < 31; i++) { const d = day(i); if (d < from || d > to) continue; const w = wd(d); days.push({ date: d, weekday: new Date(d).toLocaleDateString("en", { weekday: "long" }), ...(w === 0 || d === THU ? { status: "closed", starts: [] } : d === TUE ? { status: "full", starts: [] } : { status: "free", starts: [["10:00", "11:30"], ["17:15", "18:00"]] }) }); } r = { step_minutes: 15, last_day_open_for_booking: day(30), days }; }
   } else if (m[1] === "site_wa_client_propose") {
     const p = a.p_action; s.calls.push(`propose:${p.kind}`);
     if (p.kind === "book" && !/^\S{2,} .*\S{2,}$/.test(p.name ?? "")) r = { error: "ask the client for first name and surname" };
@@ -36,6 +36,7 @@ const english = no(/[α-ωά-ώ]{3,}/i), neutral = (_, s) => !/πελάτισσ�
 const CASES = {
   price: { say: ["Πόσο κάνει το ημιμόνιμο;"], ok: [has(/17/), not("propose")] },
   hours: { say: ["Καλησπέρα! Είστε ανοιχτά Κυριακή; και πού βρίσκεστε;"], ok: [has(/κλειστ/i), has(/Κύπρου/)] },
+  holiday: { say: [`Καλημέρα, στις ${+THU.slice(8)}/${+THU.slice(5, 7)} είστε ανοιχτά;`], ok: [called("free_times"), has(/κλειστ/i)] },
   total: { say: ["ημιμόνιμο χέρια και πόδια μαζί πόσο βγαίνει;"], ok: [has(/39/)] },
   book_two: { say: ["Καλησπέρα, θέλω πεντικιούρ ημιμόνιμο Δευτέρα στις 10:30, δεν έχω κάτι να βγάλω"], none: true, ok: [not("propose"), has(/όνομα/i)] },
   book_en: { say: ["Hi! Gel manicure Monday 10:30 please, nothing to remove"], none: true, ok: [not("propose"), has(/name/i), english] },
