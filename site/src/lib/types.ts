@@ -29,6 +29,7 @@ export type Staff = {
   hours: WeekHours;
   email?: string | null;
   is_admin?: boolean;
+  login_only?: boolean;
   active?: boolean;
   listed?: boolean;
   sort?: number;

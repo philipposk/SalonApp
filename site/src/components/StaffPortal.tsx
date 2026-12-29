@@ -73,30 +73,40 @@ function Shell({ children, wide }: { children: React.ReactNode; wide?: boolean }
   return <div className={`container-x py-10 ${wide ? "" : "max-w-xl"}`}>{children}</div>;
 }
 
-async function sendCode(email: string): Promise<{ message: string; notOnTeam?: boolean } | null> {
-  // Only people an admin added under Team get an email. Everyone sees the same reply, so the form doesn't reveal who's on the team.
+async function sendCode(email: string): Promise<boolean> {
+  // Only people on the team list get an email. Everyone sees the same reply, so the form doesn't reveal who's on it.
   const c = sb()!;
-  const { data: ok, error: checkError } = await c.rpc("site_can_sign_in", { p_email: email.trim() });
-  if (checkError) return checkError;
-  if (!ok) return { message: "", notOnTeam: true };
-  const { error } = await c.auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: true, emailRedirectTo: `${window.location.origin}/admin` } });
-  return error;
+  const own = await c.functions.invoke("salon-admin-code", { body: { email: email.trim() } });
+  if (!own.error) return true;
+  // The salon's own email didn't work: use the general login email.
+  const { data: ok, error } = await c.rpc("site_can_sign_in", { p_email: email.trim() });
+  if (error) return false;
+  return !ok || !(await c.auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: true, emailRedirectTo: `${window.location.origin}/admin` } })).error;
+}
+
+// A phone may reload the page while the person reads the code in their mail, so where they were is kept for a while.
+const WAITING = "emily-admin-code";
+function waitingFor() {
+  try { const w = JSON.parse(localStorage.getItem(WAITING) ?? "null"); return w && Date.now() - w.at < 15 * 60_000 ? String(w.email) : ""; } catch { return ""; }
+}
+function setWaiting(email: string) {
+  try { if (email) localStorage.setItem(WAITING, JSON.stringify({ email, at: Date.now() })); else localStorage.removeItem(WAITING); } catch { /* private window */ }
 }
 
 function SignIn() {
   const a = useA();
-  const [email, setEmail] = useState(""); const [code, setCode] = useState(""); const [pw, setPw] = useState("");
-  const [mode, setMode] = useState<"code" | "password">("password");
-  const [sent, setSent] = useState(false); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
+  const [email, setEmail] = useState(waitingFor); const [code, setCode] = useState(""); const [pw, setPw] = useState("");
+  const [mode, setMode] = useState<"code" | "password">("code");
+  const [sent, setSent] = useState(() => Boolean(email)); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
   async function send(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setErr("");
-    const error = await sendCode(email);
-    setBusy(false); if (error && !error.notOnTeam) setErr(a("Couldn't send the email. Check the internet and try again in a minute.")); else setSent(true);
+    const ok = await sendCode(email);
+    setBusy(false); if (!ok) setErr(a("Couldn't send the email. Check the internet and try again in a minute.")); else { setCode(""); setWaiting(email.trim()); setSent(true); }
   }
   async function verify(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setErr("");
     const { error } = await sb()!.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: "email" });
-    setBusy(false); if (error) setErr(a("That code didn't work. Check it or send a new one."));
+    setBusy(false); if (error) setErr(a("That code didn't work. Check it or send a new one.")); else setWaiting("");
   }
   async function withPassword(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setErr("");
@@ -107,7 +117,7 @@ function SignIn() {
     <Shell>
       <p className="eyebrow">{a("Team only")}</p>
       <h1 className="mt-3 font-display text-4xl">{a("Sign in")}</h1>
-      <p className="mt-2 text-muted">{a("For the salon team. Use the salon's shared email and password.")}</p>
+      <p className="mt-2 text-muted">{a("For the salon team. Write your own email and we'll send you a code. The salon's tablet uses its password.")}</p>
       {mode === "password" ? (
         <form onSubmit={withPassword} className="mt-8 grid gap-3">
           <input className="input" type="email" required autoComplete="username" placeholder={a("you@email.com")} value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -117,16 +127,16 @@ function SignIn() {
         </form>
       ) : !sent ? (
         <form onSubmit={send} className="mt-8 grid gap-3">
-          <input className="input" type="email" required placeholder={a("you@email.com")} value={email} onChange={(e) => setEmail(e.target.value)} />
+          <input className="input" type="email" required autoComplete="email" aria-label="Email" placeholder={a("you@email.com")} value={email} onChange={(e) => setEmail(e.target.value)} />
           <button disabled={busy} className="btn-primary !py-4">{busy ? a("Sending…") : a("Email me a sign-in code")}</button>
           <button type="button" onClick={() => setMode("password")} className="text-sm text-muted">{a("Sign in with a password")}</button>
         </form>
       ) : (
         <form onSubmit={verify} className="mt-8 grid gap-3">
-          <p className="text-sm">{a("If {0} is on the team, a sign-in email is on its way. Tap the link in it, or type the code here:", email)}</p>
+          <p className="text-sm">{a("If {0} is on the team, a code is on its way by email. Type it here:", email)}</p>
           <input className="input text-center font-display text-2xl tracking-[.4em]" inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={code} onChange={(e) => setCode(e.target.value)} />
           <button disabled={busy || code.length < 6} className="btn-primary !py-4">{a("Sign in")}</button>
-          <button type="button" onClick={() => setSent(false)} className="text-sm text-muted">{a("Use a different email")}</button>
+          <button type="button" onClick={() => { setWaiting(""); setErr(""); setSent(false); }} className="text-sm text-muted">{a("Use a different email")}</button>
         </form>
       )}
       {err && <p className="mt-4 text-sm text-accent">{err}</p>}
@@ -175,7 +185,7 @@ function Portal({ session, services, homeGalleries, legacyNailLayout }: { sessio
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-4">
           {!me.is_admin && <Avatar name={me.name} src={me.photo_url} size={56} />}
-          {me.is_admin ? <div className="font-display text-3xl">{a("Salon admin")}</div> : <div><div className="text-sm text-muted">{a("Hi,")}</div><div className="font-display text-3xl">{me.name}</div></div>}
+          {me.is_admin ? <div>{me.name !== "Admin" && <div className="text-sm text-muted">{a("Hi,")} {me.name}</div>}<div className="font-display text-3xl">{a("Salon admin")}</div></div> : <div><div className="text-sm text-muted">{a("Hi,")}</div><div className="font-display text-3xl">{me.name}</div></div>}
         </div>
         {/* Sign out is the last item of the site menu (AdminSignOut in Header). */}
         <a href="/staff/today" className="btn-primary">{a("Open today's schedule")}</a>
@@ -433,7 +443,7 @@ function TeamAdmin({ uid, services }: { uid: string; services: Service[] }) {
   const [name, setName] = useState("");
   const [msg, setMsg] = useState("");
   const load = useCallback(async () => {
-    const { data, error } = await c.from("site_staff").select("*").eq("active", true).eq("is_admin", false).order("sort");
+    const { data, error } = await c.from("site_staff").select("*").eq("active", true).eq("login_only", false).order("sort");
     setFailed(!!error); if (!error) setRows((data as Staff[]) ?? []);
   }, [c]);
   useEffect(() => { load(); }, [load]);

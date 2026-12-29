@@ -40,7 +40,7 @@ const el: Record<string, string> = {
   "Sending…": "Αποστολή…",
   "Email me a sign-in code": "Στείλτε μου κωδικό σύνδεσης",
   "Sign in with a password": "Σύνδεση με κωδικό πρόσβασης",
-  "If {0} is on the team, a sign-in email is on its way. Tap the link in it, or type the code here:": "Αν το {0} ανήκει στην ομάδα, έρχεται ένα email σύνδεσης. Πατήστε τον σύνδεσμο ή γράψτε εδώ τον κωδικό:",
+  "If {0} is on the team, a code is on its way by email. Type it here:": "Αν το {0} ανήκει στην ομάδα, έρχεται κωδικός με email. Γράψε τον εδώ:",
   "Use a different email": "Χρήση άλλου email",
   "Almost there": "Σχεδόν έτοιμο",
   "{0} isn't on the team list yet. Ask Emily to add this email under Team, then sign in again.": "Το {0} δεν είναι ακόμα στη λίστα της ομάδας. Ζητήστε από την Emily να το προσθέσει στην Ομάδα και συνδεθείτε ξανά.",
@@ -462,7 +462,7 @@ const el: Record<string, string> = {
   "Cancel {0}, {1}? The client gets an email if they gave one.": "Ακύρωση: {0}, {1}; Αν υπάρχει email, ο πελάτης θα ειδοποιηθεί.",
   // shared login, team editor, closed days, page problems
   "Salon admin": "Διαχείριση",
-  "For the salon team. Use the salon's shared email and password.": "Για την ομάδα του καταστήματος, με το κοινό email και κωδικό.",
+  "For the salon team. Write your own email and we'll send you a code. The salon's tablet uses its password.": "Για την ομάδα του καταστήματος. Γράψε το δικό σου email και θα σου στείλουμε κωδικό. Το tablet του καταστήματος μπαίνει με τον κωδικό πρόσβασης.",
   "Details": "Στοιχεία",
   "Specialties": "Ειδικότητες",
   "Weekly hours": "Εβδομαδιαίο ωράριο",
@@ -507,7 +507,7 @@ const el: Record<string, string> = {
 // Reviewed short-form wording; use the same setting throughout the UI.
 const elSingular: Record<string, string> = {
   "That code didn't work. Check it or send a new one.": "Ο κωδικός δεν ισχύει. Έλεγξέ τον ή ζήτησε νέο.",
-  "If {0} is on the team, a sign-in email is on its way. Tap the link in it, or type the code here:": "Αν το {0} ανήκει στην ομάδα, θα έρθει email σύνδεσης. Πάτησε τον σύνδεσμο ή γράψε εδώ τον κωδικό:",
+  "If {0} is on the team, a code is on its way by email. Type it here:": "Αν το {0} ανήκει στην ομάδα, έρχεται κωδικός με email. Γράψε τον εδώ:",
   "{0} isn't on the team list yet. Ask Emily to add this email under Team, then sign in again.": "Το {0} δεν είναι ακόμα στην Ομάδα. Ζήτησε από την Emily να το προσθέσει και συνδέσου ξανά.",
   "Email me a sign-in code": "Στείλε μου κωδικό σύνδεσης",
   "+ add (press Enter)": "+ προσθήκη (Enter)",
