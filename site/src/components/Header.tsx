@@ -9,6 +9,7 @@ import { BagButton } from "./AddToBag";
 import { LangSwitch, useLang, useT } from "./Lang";
 import { deviceBookingsEnabled,myLabel } from "@/lib/deviceBookings";
 import { AccountLink } from "./Club";
+import { inApp } from "@/lib/app";
 
 // Fetched only on /admin, so visitors never download it.
 const AdminSignOut = dynamic(() => import("./AdminSignOut").then((m) => m.AdminSignOut), { ssr: false });
@@ -84,6 +85,8 @@ export function Header({ name, phone, club, simple }: { name: string; phone?: st
           {!isHome && !onBook && <Link href="/book" onClick={() => setOpen(false)} className="rounded-lg px-2 py-3 text-base hover:bg-soft">{t.nav.book}</Link>}
           {club && <AccountLink className="rounded-lg px-2 py-3 text-base hover:bg-soft" />}
           <LangSwitch full />
+          {/* The app has no address bar, so the team needs a way to the admin and its widgets. */}
+          {open && inApp() && !path?.startsWith("/admin") && <Link href="/admin" onClick={() => setOpen(false)} className="rounded-lg px-2 py-3 text-sm text-muted hover:bg-soft">{lang === "el" ? "Είσοδος ομάδας" : "Staff sign-in"}</Link>}
           {open && path?.startsWith("/admin") && <AdminSignOut onDone={() => setOpen(false)} />}
       </nav>
       </div>

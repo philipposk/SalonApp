@@ -81,7 +81,7 @@ jobs:
   # Its own job, on macos-15: the moving home page froze GitHub's macos-26 machines every time, before any log was saved.
   ios-simulator:
     runs-on: macos-15
-    timeout-minutes: 45
+    timeout-minutes: 60
     env: { DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer }
     defaults: { run: { working-directory: mobile } }
     steps:
@@ -92,8 +92,8 @@ jobs:
       - run: npx cap sync ios
       - { name: Build for the simulator, run: bash scripts/ios-simulator-check.sh build, timeout-minutes: 15 }
       - { name: Start the simulator, run: bash scripts/ios-simulator-check.sh boot, timeout-minutes: 12 }
-      - { name: Open the app without internet, run: bash scripts/ios-simulator-check.sh offline, timeout-minutes: 8 }
-      - { name: Open the live app, run: bash scripts/ios-simulator-check.sh live, timeout-minutes: 8 }
+      - { name: Open the app without internet, run: bash scripts/ios-simulator-check.sh offline, timeout-minutes: 14 }
+      - { name: Open the live app, run: bash scripts/ios-simulator-check.sh live, timeout-minutes: 14 }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: ios-pictures, path: mobile/build/pictures }

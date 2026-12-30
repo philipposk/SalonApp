@@ -16,7 +16,7 @@ Five for admins (Today, To look at, 7 days, Team, Website) and one for clients (
 
 - The website writes the words (`site/src/lib/widgets.ts`, `/api/widget`); the phones only draw a "card". A new text needs no
   new app version, a new kind of widget does.
-- An admin connects the phone with the "Widgets" button on /admin in the app (`WidgetSettings.tsx`). It gets a key that only
+- An admin opens the app's menu, "Staff sign-in", and connects the phone with the "Widgets" button on /admin (`WidgetSettings.tsx`). It gets a key that only
   reads these numbers (`salon.site_widget_*` in the database). The client's widget needs no key.
 - Android: `WidgetDraw`, `SalonWidget`, `WidgetJob`, `SalonWidgetsPlugin`. iPhone (iOS 17 or newer): `ios/App/Widgets`,
   sharing data with the app through the App Group `group.gr.emilynailbar.app`.

@@ -47,6 +47,7 @@ Category: Beauty.
 • Υπενθύμιση μία μέρα και 2 ώρες πριν, αν τη θέλετε
 • Αλλαγή ή ακύρωση με λίγα πατήματα
 • Προσθήκη στο ημερολόγιο του κινητού
+• Widget για την αρχική οθόνη με το επόμενο ραντεβού σας
 
 ΔΟΚΙΜΗ ΧΡΩΜΑΤΩΝ
 • Δείτε χρώματα, σχήματα και nail art πάνω στα δικά σας νύχια, ζωντανά με την κάμερα ή σε φωτογραφία
@@ -71,6 +72,7 @@ YOUR APPOINTMENTS
 • A reminder one day and 2 hours before, if you want it
 • Move or cancel in a few taps
 • Add to your phone's calendar
+• A home screen widget with your next appointment
 
 COLOUR TRY-ON
 • See colours, shapes and nail art on your own nails, live with the camera or on a photo
@@ -106,24 +108,38 @@ Google extra questions: encrypted in transit, yes. People can ask for deletion, 
 - Apple encryption: only standard HTTPS (already declared in the app).
 - Apple content rights: the salon owns or has permission for its content.
 - EU trader status: yes, on both stores.
-- Google app access: everything works without signing in. Not a news, health, finance or government app.
+- Google app access: "All or some functionality is restricted", with the review login below and the text "Note for Google". Not a news, health, finance or government app.
 
 ## Note for the Apple reviewer
 
-> Emily Nail Bar is a real nail and hair salon in Athens, Greece, and this is its own app. No account is needed.
+> Emily Nail Bar is a real nail and hair salon in Athens, Greece, and this is its own app. Customers need no account.
 >
 > To test: Book tab, choose any service, "Anyone available", a day and a time. Bookings are real, so please use the name
 > "App Review" and cancel afterwards from the Visits tab (Manage appointment, Cancel). Then try the reminders switch in the
 > Visits tab, "Add to calendar", and the live colour try-on in the Try on tab (needs a hand in front of the camera).
+> Widget (iOS 17 or newer): hold the home screen, Edit, Add Widget, Emily. "Το ραντεβού μου" (My appointment) shows the next booking.
 > With the phone offline, the app shows the saved appointments, the address and the phone number.
+>
+> Menu, "Staff sign-in", is for the salon's own team, to see and manage appointments. Customers can't create an account there.
+> Tap "Sign in with a password" to use the review login.
+> The review login opens the page of a team member who has no customers. The owner's screens show real customers' names and
+> phone numbers, so we can't open them for a review. We can send pictures or a video of them if you need to see them.
 >
 > Services are paid at the salon, so there are no in-app purchases.
 
-## From the version with home screen widgets
+## Note for Google (app access)
 
+> Everything for customers works without signing in. Menu, "Staff sign-in", is for the salon's own team only.
+> Tap "Sign in with a password" to use the review login.
+> The review login opens the page of a team member who has no customers. An owner's login also has the salon's appointments and
+> statistics, and five more home screen widgets with them (Today, To look at, 7 days, Team, Website). Those show real customers'
+> data, so we can't open them for a review. We can send pictures or a video if you need to see them.
+
+## Before submitting
+
+- Review login: make a team member for the reviewer at the lowest access level (own page only), with a password, hidden from the
+  site and from booking. Sign in with it in the app once and check that no customer appears. Turn it off when the review is over.
+- Try every widget once on a real phone, the owner's ones with an admin signed in.
 - Apple: register the App Group `group.gr.emilynailbar.app` and the second app id `gr.emilynailbar.app.widgets` (Xcode does both
-  when signing automatically).
-- Privacy answers stay the same: the client's widget shows appointments the app already keeps on the phone.
-- Google: the staff sign-in switches on five more widgets, so "everything works without signing in" is no longer the whole answer.
-- Apple: a store build has only the client's widget. Name it in the description.
-- Add to the note for the reviewer: "Hold the home screen and add the Emily widget 'Το ραντεβού μου' to see the next appointment."
+  when signing automatically). A store build has only the customer's widget, see "Widgets" in `../README.md`.
+- Privacy answers don't change with the widgets: the customer's widget shows appointments the app already keeps on the phone.
