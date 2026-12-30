@@ -7,10 +7,12 @@ import {fmtDay,fmtTime} from "@/lib/slots";
 import {locale} from "@/lib/i18n";
 import {useLang} from "./Lang";
 import {BookingHelp} from "./BookingHelp";
+import {FindBookings} from "./FindBookings";
 import {VisitCalendar} from "./VisitCalendar";
 import {AppReminders} from "./AppReminders";
+import {ClientWidget} from "./ClientWidget";
 import {inApp} from "@/lib/app";
-export function SavedBookings({phone,email,address,name}:{phone:string;email:string;address:string;name:string}){
+export function SavedBookings({phone,email,address,name,wa}:{phone:string;email:string;address:string;name:string;wa:string|null}){
  const lang=useLang(),el=lang==="el";
  const [shared,setShared]=useState(false);
  const [list,setList]=useState<DeviceVisit[]|null>(null),[issue,setIssue]=useState(false),[retry,setRetry]=useState(0);
@@ -34,6 +36,7 @@ export function SavedBookings({phone,email,address,name}:{phone:string;email:str
  <Link href={"/book/manage?id="+b.id} className="mt-3 inline-block underline">{el?"Διαχείριση ραντεβού":"Manage appointment"}</Link>
  <VisitCalendar id={b.id} title={name+" · "+b.services} starts={b.starts_at} ends={b.ends_at} address={address}/></li>)}</ul>
  <button onClick={forget} className="mt-4 text-sm underline">{el?"Διαγραφή από αυτή τη συσκευή":"Forget on this device"}</button></>}
- {list!==null&&!issue&&!shared&&<AppReminders/>}
+ {list!==null&&!issue&&!shared&&<><AppReminders/><ClientWidget/></>}
+ {!shared&&<FindBookings wa={wa} onFound={()=>setRetry(x=>x+1)}/>}
  <BookingHelp phone={phone} email={email}/></main>;
 }

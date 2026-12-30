@@ -23,6 +23,7 @@ import { BookingNote } from "./BookingNote";
 import { BookingFollowup, FollowupFilters, FollowupLoad, useBookingFollowups } from "./BookingFollowups";
 import { matchesFollowup, type FollowupFilter } from "@/lib/bookingFollowups";
 import { BookingSearchForm } from "./BookingSearchForm";
+import { BOOKING_COLUMNS, withPrices } from "@/lib/bookings";
 import { searchBookings, type BookingSearch } from "@/lib/bookingSearch";
 import { StaffGalleryFields, StaffPortraitFields, useStaffMedia } from "./StaffMediaEditor";
 import { StaffSocialFields, useStaffSocialEditor } from "./StaffSocialEditor";
@@ -33,11 +34,13 @@ import { HomeGalleryAdmin, type HomeGalleryBases } from "./HomeGalleryAdmin";
 import { GalleryMediaAdmin } from "./GalleryMediaAdmin";
 import type { GalleryLayout } from "@/lib/types";
 import { ArrowUpRightIcon, CloseIcon } from "./Icons";
-import { AdminTabs, tabFromHash, useNewOrders } from "./AdminTabs";
+import { AccessAdmin } from "./AccessAdmin";
+import { AdminTabs, NEEDS_MONEY, tabFromHash, useNewOrders } from "./AdminTabs";
 import { ClubSettingsAdmin, DealsAdmin, MembersAdmin } from "./ClubAdmin";
 import { WhatsAppAdmin } from "./WhatsAppAdmin";
 import { useWaWaiting } from "./WhatsAppChats";
 import { PushSettings } from "./PushSettings";
+import { WidgetSettings } from "./WidgetSettings";
 import { BookingAdmin } from "./BookingAdmin";
 import { ClosedDayAlert } from "./ClosedDayAlert";
 import { checkFlags } from "@/lib/closedDays";
@@ -73,30 +76,41 @@ function Shell({ children, wide }: { children: React.ReactNode; wide?: boolean }
   return <div className={`container-x py-10 ${wide ? "" : "max-w-xl"}`}>{children}</div>;
 }
 
-async function sendCode(email: string): Promise<{ message: string; notOnTeam?: boolean } | null> {
-  // Only people an admin added under Team get an email. Everyone sees the same reply, so the form doesn't reveal who's on the team.
+async function sendCode(email: string): Promise<boolean> {
+  // Only people on the team list get an email. Everyone sees the same reply, so the form doesn't reveal who's on it.
   const c = sb()!;
-  const { data: ok, error: checkError } = await c.rpc("site_can_sign_in", { p_email: email.trim() });
-  if (checkError) return checkError;
-  if (!ok) return { message: "", notOnTeam: true };
-  const { error } = await c.auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: true, emailRedirectTo: `${window.location.origin}/admin` } });
-  return error;
+  const own = await c.functions.invoke("salon-admin-code", { body: { email: email.trim() } });
+  if (!own.error) return true;
+  // The salon's own email didn't work: use the general login email.
+  const { data: ok, error } = await c.rpc("site_can_sign_in", { p_email: email.trim() });
+  if (error) return false;
+  return !ok || !(await c.auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: true, emailRedirectTo: `${window.location.origin}/admin` } })).error;
+}
+
+// A phone may reload the page while the person reads the code in their mail, so where they were is kept for a while.
+const WAITING = "emily-admin-code";
+function waitingFor() {
+  try { const w = JSON.parse(localStorage.getItem(WAITING) ?? "null"); return w && Date.now() - w.at < 15 * 60_000 ? String(w.email) : ""; } catch { return ""; }
+}
+function setWaiting(email: string) {
+  try { if (email) localStorage.setItem(WAITING, JSON.stringify({ email, at: Date.now() })); else localStorage.removeItem(WAITING); } catch { /* private window */ }
 }
 
 function SignIn() {
   const a = useA();
-  const [email, setEmail] = useState(""); const [code, setCode] = useState(""); const [pw, setPw] = useState("");
-  const [mode, setMode] = useState<"code" | "password">("password");
-  const [sent, setSent] = useState(false); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
+  const [email, setEmail] = useState(waitingFor); const [code, setCode] = useState(""); const [pw, setPw] = useState("");
+  // /staff is the address the salon's devices use: their shared login has a password.
+  const [mode, setMode] = useState<"code" | "password">(() => (new URLSearchParams(window.location.search).get("login") === "salon" ? "password" : "code"));
+  const [sent, setSent] = useState(() => Boolean(email)); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
   async function send(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setErr("");
-    const error = await sendCode(email);
-    setBusy(false); if (error && !error.notOnTeam) setErr(a("Couldn't send the email. Check the internet and try again in a minute.")); else setSent(true);
+    const ok = await sendCode(email);
+    setBusy(false); if (!ok) setErr(a("Couldn't send the email. Check the internet and try again in a minute.")); else { setCode(""); setWaiting(email.trim()); setSent(true); }
   }
   async function verify(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setErr("");
     const { error } = await sb()!.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: "email" });
-    setBusy(false); if (error) setErr(a("That code didn't work. Check it or send a new one."));
+    setBusy(false); if (error) setErr(a("That code didn't work. Check it or send a new one.")); else setWaiting("");
   }
   async function withPassword(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setErr("");
@@ -107,7 +121,7 @@ function SignIn() {
     <Shell>
       <p className="eyebrow">{a("Team only")}</p>
       <h1 className="mt-3 font-display text-4xl">{a("Sign in")}</h1>
-      <p className="mt-2 text-muted">{a("For the salon team. Use the salon's shared email and password.")}</p>
+      <p className="mt-2 text-muted">{mode === "password" ? a("For the salon team.") : a("For the salon team. Write your own email and we'll send you a code.")}</p>
       {mode === "password" ? (
         <form onSubmit={withPassword} className="mt-8 grid gap-3">
           <input className="input" type="email" required autoComplete="username" placeholder={a("you@email.com")} value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -117,16 +131,16 @@ function SignIn() {
         </form>
       ) : !sent ? (
         <form onSubmit={send} className="mt-8 grid gap-3">
-          <input className="input" type="email" required placeholder={a("you@email.com")} value={email} onChange={(e) => setEmail(e.target.value)} />
+          <input className="input" type="email" required autoComplete="email" aria-label="Email" placeholder={a("you@email.com")} value={email} onChange={(e) => setEmail(e.target.value)} />
           <button disabled={busy} className="btn-primary !py-4">{busy ? a("Sending…") : a("Email me a sign-in code")}</button>
           <button type="button" onClick={() => setMode("password")} className="text-sm text-muted">{a("Sign in with a password")}</button>
         </form>
       ) : (
         <form onSubmit={verify} className="mt-8 grid gap-3">
-          <p className="text-sm">{a("If {0} is on the team, a sign-in email is on its way. Tap the link in it, or type the code here:", email)}</p>
+          <p className="text-sm">{a("If {0} is on the team, a code is on its way by email. Type it here:", email)}</p>
           <input className="input text-center font-display text-2xl tracking-[.4em]" inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={code} onChange={(e) => setCode(e.target.value)} />
           <button disabled={busy || code.length < 6} className="btn-primary !py-4">{a("Sign in")}</button>
-          <button type="button" onClick={() => setSent(false)} className="text-sm text-muted">{a("Use a different email")}</button>
+          <button type="button" onClick={() => { setWaiting(""); setErr(""); setSent(false); }} className="text-sm text-muted">{a("Use a different email")}</button>
         </form>
       )}
       {err && <p className="mt-4 text-sm text-accent">{err}</p>}
@@ -141,7 +155,8 @@ function Portal({ session, services, homeGalleries, legacyNailLayout }: { sessio
   const [me, setMe] = useState<Staff | null | undefined>(undefined);
   const [tab, setTab] = useState(tabFromHash); const [failed, setFailed] = useState(false);
   const waiting = useWaWaiting(Boolean(me?.is_admin), tab);
-  const newOrders = useNewOrders(Boolean(me?.is_admin), tab);
+  const money = me?.sees_money !== false;
+  const newOrders = useNewOrders(Boolean(me?.is_admin && money), tab);
   // The address follows the open tab, so a refresh or a saved link (/admin#traffic) opens the same one.
   const pick = useCallback((k: string) => { setTab(k); history.replaceState(history.state, "", `#${k}`); }, []);
   useEffect(() => {
@@ -151,9 +166,11 @@ function Portal({ session, services, homeGalleries, legacyNailLayout }: { sessio
   const openPush = useCallback((url: string) => pick(url.endsWith("#whatsapp") ? "whatsapp" : "all"), [pick]);
   const load = useCallback(async () => {
     setFailed(false);
-    const { data, error } = await c.from("site_staff").select("*").ilike("email", session.user.email ?? "").maybeSingle();
+    const { data, error } = await c.from("site_staff").select("*").eq("active", true).ilike("email", (session.user.email ?? "").replace(/[\\%_]/g, "\\$&")).maybeSingle();
     if (error) { setFailed(true); return; } // a bad connection is not "you are not on the team"
-    if (data) { markTeamDevice(); setTab((t) => (data.is_admin ? t || "all" : "profile")); }
+    // The salon's shared login lives on the calendar; /admin#all is its list of all bookings.
+    if (data?.desk && tabFromHash() !== "all") { markTeamDevice(); window.location.replace("/staff/today"); return; }
+    if (data) { markTeamDevice(); setTab((t) => (data.desk || (data.is_admin && data.sees_money === false && NEEDS_MONEY.includes(t)) ? "all" : data.is_admin ? t || "all" : "profile")); }
     setMe((data as Staff) ?? null);
   }, [c, session.user.email]);
   useEffect(() => { load(); }, [load]);
@@ -168,21 +185,32 @@ function Portal({ session, services, homeGalleries, legacyNailLayout }: { sessio
     </Shell>
   );
 
-  // The team shares one admin login, so an admin account has no page, bookings or work of its own:
+  if (me.desk) return (
+    <Shell wide>
+      <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
+        <h1 className="font-display text-3xl">{a("All bookings")}</h1>
+        <a href="/staff/today" className="btn-primary">{a("Open today's schedule")}</a>
+      </div>
+      <Bookings key={session.user.id + ":all"} />
+    </Shell>
+  );
+
+  // An admin account has no page, bookings or work of its own:
   // each technician's page and hours are edited under Team. Personal logins keep their own tabs.
   return (
     <Shell wide>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-4">
           {!me.is_admin && <Avatar name={me.name} src={me.photo_url} size={56} />}
-          {me.is_admin ? <div className="font-display text-3xl">{a("Salon admin")}</div> : <div><div className="text-sm text-muted">{a("Hi,")}</div><div className="font-display text-3xl">{me.name}</div></div>}
+          {me.is_admin ? <div>{me.name !== "Admin" && <div className="text-sm text-muted">{a("Hi,")} {me.name}</div>}<div className="font-display text-3xl">{a("Salon admin")}</div></div> : <div><div className="text-sm text-muted">{a("Hi,")}</div><div className="font-display text-3xl">{me.name}</div></div>}
         </div>
         {/* Sign out is the last item of the site menu (AdminSignOut in Header). */}
         <a href="/staff/today" className="btn-primary">{a("Open today's schedule")}</a>
         {me.is_admin && <PushSettings onOpen={openPush} />}
+        {me.is_admin && <WidgetSettings money={money} />}
       </div>
       {waiting > 0 && tab !== "whatsapp" && <button type="button" onClick={() => pick("whatsapp")} className="mt-6 min-h-12 w-full rounded-2xl border-2 border-accent bg-surface px-4 py-3 text-left font-medium text-accent">{waiting === 1 ? a("1 client is waiting for an answer on WhatsApp. Tap to see it.") : a("{0} clients are waiting for an answer on WhatsApp. Tap to see them.", waiting)}</button>}
-      <AdminTabs admin={Boolean(me.is_admin)} tab={tab} onPick={pick} counts={{ whatsapp: waiting, orders: newOrders }} />
+      <AdminTabs admin={Boolean(me.is_admin)} money={money} tab={tab} onPick={pick} counts={{ whatsapp: waiting, orders: newOrders }} />
       <div className="mt-8">
         {!me.is_admin && tab === "profile" && <ProfileEditor staff={me} services={services} uid={session.user.id} onSave={async (patch) => {
           const { error } = await c.from("site_staff").update(patch).eq("id", me.id).select("id").single();
@@ -193,14 +221,14 @@ function Portal({ session, services, homeGalleries, legacyNailLayout }: { sessio
         {me.is_admin && tab === "all" && <><a href="/staff/today#client-search" className="btn-primary mb-6">{lang==="el"?"Αναζήτηση πελάτη":"Find client"}</a><Bookings key={session.user.id+":all"}/></>}
         {me.is_admin && tab === "online" && <BookingAdmin onOpenBookings={() => pick("all")} />}
         {me.is_admin && tab === "traffic" && <TrafficAdmin />}
-        {me.is_admin && tab === "reports" && <ReportsAdmin />}
-        {me.is_admin && tab === "members" && <MembersAdmin isAdmin />}
+        {me.is_admin && money && tab === "reports" && <ReportsAdmin />}
+        {me.is_admin && money && tab === "members" && <MembersAdmin isAdmin />}
         {me.is_admin && tab === "deals" && <DealsAdmin />}
-        {me.is_admin && tab === "club" && <ClubSettingsAdmin />}
-        {me.is_admin && tab === "team" && <TeamAdmin uid={session.user.id} services={services} />}
-        {tab === "services" && <ServicesAdmin />}
-        {tab === "orders" && <OrdersAdmin />}
-        {tab === "products" && <ProductsAdmin uid={session.user.id} />}
+        {me.is_admin && money && tab === "club" && <ClubSettingsAdmin />}
+        {me.is_admin && tab === "team" && <div className="grid gap-10">{money && <AccessAdmin />}<TeamAdmin uid={session.user.id} services={services} /></div>}
+        {me.is_admin && tab === "services" && <ServicesAdmin />}
+        {me.is_admin && money && tab === "orders" && <OrdersAdmin />}
+        {me.is_admin && tab === "products" && <ProductsAdmin uid={session.user.id} />}
         {me.is_admin && tab === "salon" && <SalonAdmin />}
         {me.is_admin && tab === "gallery" && <div className="grid max-w-3xl gap-5">
           <GalleryMediaAdmin uid={session.user.id} />
@@ -208,7 +236,7 @@ function Portal({ session, services, homeGalleries, legacyNailLayout }: { sessio
           <GalleryLayoutAdmin />
         </div>}
         {me.is_admin && tab === "themes" && <ThemesAdmin />}
-        {me.is_admin && tab === "whatsapp" && <WhatsAppAdmin />}
+        {me.is_admin && tab === "whatsapp" && <WhatsAppAdmin money={money} />}
       </div>
     </Shell>
   );
@@ -353,13 +381,15 @@ function Bookings({ filter }: { filter?: string }) {
       return;
     }
     setSearching(false);
-    let q = c.from("site_bookings").select("*").gte("starts_at", new Date(Date.now() - 86400000).toISOString()).order("starts_at").limit(300);
+    let q = c.from("site_bookings").select(BOOKING_COLUMNS).gte("starts_at", new Date(Date.now() - 86400000).toISOString()).order("starts_at").limit(300);
     if (filter) q = q.eq("staff_id", filter);
     const [{ data, error }, { data: st }] = await Promise.all([q, c.from("site_staff_public").select("id,name")]);
     if (own !== request.current) return;
     if (error) { setErr(a("Couldn't load. Check the internet and try again.")); return; }
+    const list = await withPrices(c, ((data as unknown as (BookingRow & { kind?: string })[]) ?? []).filter((r) => r.kind !== "block"));
+    if (own !== request.current) return;
     shown.current = null; setSearch(null); setLimited(false);
-    setRows(((data as (BookingRow & { kind?: string })[]) ?? []).filter((r) => r.kind !== "block")); // time off shows on the desk view, not here
+    setRows(list); // time off shows on the desk view, not here
     setStaff(Object.fromEntries((st ?? []).map((s: { id: string; name: string }) => [s.id, s.name])));
   }, [c, filter, a]);
   useEffect(() => { load(); }, [load]);
@@ -433,7 +463,7 @@ function TeamAdmin({ uid, services }: { uid: string; services: Service[] }) {
   const [name, setName] = useState("");
   const [msg, setMsg] = useState("");
   const load = useCallback(async () => {
-    const { data, error } = await c.from("site_staff").select("*").eq("active", true).eq("is_admin", false).order("sort");
+    const { data, error } = await c.from("site_staff").select("*").eq("active", true).eq("login_only", false).order("sort");
     setFailed(!!error); if (!error) setRows((data as Staff[]) ?? []);
   }, [c]);
   useEffect(() => { load(); }, [load]);

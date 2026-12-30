@@ -1,0 +1,6 @@
+// Used on GitHub: takes libraries from Google's copy of Maven Central, which itself often refuses GitHub's machines (429).
+def mirror = "https://maven-central.storage-download.googleapis.com/maven2/"
+def swap = { h -> h.all { r -> if (r instanceof MavenArtifactRepository && r.url.toString().contains("repo.maven.apache.org")) r.url = uri(mirror) } }
+allprojects { swap(buildscript.repositories); swap(repositories) }
+settingsEvaluated { s -> swap(s.pluginManagement.repositories) }
+allprojects { tasks.withType(Test).configureEach { systemProperty "robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2"; systemProperty "robolectric.dependency.repo.id", "mirror" } }

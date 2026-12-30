@@ -8,6 +8,7 @@ import { hasBackend, sb } from "@/lib/supabase";
 import { athens, canDo, fmtDate, fmtDay, fmtTime, intersect, slotsForDay, tzParts } from "@/lib/slots";
 import type { Busy, DayHours, SalonSettings, Service, Staff } from "@/lib/types";
 import { eur } from "@/lib/money";
+import { BOOKING_COLUMNS, withPrices } from "@/lib/bookings";
 import { Avatar } from "./Avatar";
 import { BookingNoteIcon } from "./BookingNote";
 import { BookingFollowupDetail } from "./BookingFollowups";
@@ -138,7 +139,9 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
   const [lookup,setLookup]=useState(false);
   const [waitlist,setWaitlist]=useState<{draft?:WaitlistDraft}|null>(null);
   const [editing,setEditing]=useState<string|null>(null);
-  useEffect(()=>{if(me?.is_admin && location.hash==="#client-search"){setLookup(true); history.replaceState(null,"",location.pathname+location.search);}},[me?.is_admin]);
+  // The salon's shared login (desk) works with every booking, like an admin, but has no other screens.
+  const front = Boolean(me?.is_admin || me?.desk);
+  useEffect(()=>{if(front && location.hash==="#client-search"){setLookup(true); history.replaceState(null,"",location.pathname+location.search);}},[front]);
   const [blocking, setBlocking] = useState(false);
   const [showCancelled, setShowCancelled] = useState(false);
   const [toast, setToast] = useState("");
@@ -246,12 +249,14 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
     try {
       const from = athens(y, m, d).toISOString(), to = athens(y, m, d + 1).toISOString();
       const [b, z] = await Promise.all([
-        c.from("site_bookings").select("*").gte("starts_at", from).lt("starts_at", to).order("starts_at").abortSignal(controller.signal),
+        c.from("site_bookings").select(BOOKING_COLUMNS).gte("starts_at", from).lt("starts_at", to).order("starts_at").abortSignal(controller.signal),
         c.rpc("site_busy", { range_start: from, range_end: to }).abortSignal(controller.signal),
       ]);
       if (!isCurrent()) return;
       if (b.error || z.error) { setOffline(true); return; }
-      setOffline(false); setRows((b.data as Row[]) ?? []); setBusy((z.data as Busy[]) ?? []);
+      const list = await withPrices(c, (b.data as unknown as Row[]) ?? []);
+      if (!isCurrent()) return;
+      setOffline(false); setRows(list); setBusy((z.data as Busy[]) ?? []);
     } catch {
       if (isCurrent()) setOffline(true);
     } finally {
@@ -292,7 +297,7 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
   }, []);
 
   const waiting = useWaWaiting(Boolean(me?.is_admin));
-  const { list: closedList } = useClosedDayBookings(Boolean(me?.is_admin), `${dayId} ${rows?.map((r) => `${r.id}${r.status}${r.starts_at}`).join()}`);
+  const { list: closedList } = useClosedDayBookings(front, `${dayId} ${rows?.map((r) => `${r.id}${r.status}${r.starts_at}`).join()}`);
 
   async function setStatus(r: Row, status: string) {
     const c = sb();
@@ -343,7 +348,7 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
       const row = Array.isArray(data) ? data[0] : data;
       who = row?.staff_id ?? who;
       // Booked here on purpose on a day that is closed online: nothing for anyone to sort out later.
-      if (row?.id && me?.is_admin && isClosedDay(settings, b.start)) {
+      if (row?.id && front && isClosedDay(settings, b.start)) {
         const { data: made } = await c.from("site_bookings").select("flags").eq("id", row.id).single();
         if (made) await c.from("site_bookings").update({ flags: [...((made.flags as string[] | null) ?? []), CLOSED_OK] }).eq("id", row.id);
       }
@@ -386,7 +391,7 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
   // Keep old real appointments accessible, but do not grant new schedule hours to a hidden admin.
   const listed = useMemo(() => team.filter(s => s.active !== false && s.listed !== false && (s.listed === true || staff.some(x=>x.id===s.id))), [team, staff]);
   const bookableIds = useMemo(() => new Set(listed.map((s) => s.id)), [listed]);
-  const blockable = me?.is_admin || demo ? listed : listed.filter((s) => s.id === me?.id);
+  const blockable = front || demo ? listed : listed.filter((s) => s.id === me?.id);
   const cols = useMemo(() => {
     const ids = new Set([
       ...shown.filter((r) => !isBlock(r) || bookableIds.has(r.staff_id)).map((r) => r.staff_id),
@@ -431,7 +436,7 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
         <header className="grid gap-1 border-b border-line bg-surface px-2 pb-1 pt-[max(env(safe-area-inset-top),8px)]">
           <div className="flex items-center gap-2">
             <DayNav compact day={day} isToday={isToday} today={today} onPick={(k) => setPicked(keyOf(k) === keyOf(today) ? null : k)} />
-            <a href="/admin" aria-label={a("Close the desk and go to admin")} className="btn-ghost h-11 w-11 shrink-0 !p-0"><CloseIcon size={20} /></a>
+            <a href={me?.desk ? "/admin#all" : "/admin"} aria-label={a("Close the desk and go to admin")} className="btn-ghost h-11 w-11 shrink-0 !p-0"><CloseIcon size={20} /></a>
           </div>
           <div className="flex items-center gap-2">
             <button onClick={() => setBlocking(true)} disabled={!blockable.length} className="btn-ghost h-11 flex-1 justify-center !px-2 !text-sm">{a("Block time")}</button>
@@ -445,7 +450,7 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
           {cancelled.length > 0 && <button onClick={() => setShowCancelled(true)} className="h-12 shrink-0 px-2 text-sm text-muted underline underline-offset-4">{a("{0} cancelled", cancelled.length)}</button>}
           <button onClick={() => setBlocking(true)} disabled={!blockable.length} className="btn-ghost h-12 shrink-0 !px-4 !text-base">{a("Block time")}</button>
           <button onClick={() => setDraft({})} className="btn-primary h-12 shrink-0 !px-5 !text-base"><PlusIcon size={20} /> {a("New booking")}</button>
-          <a href="/admin" aria-label={a("Close the desk and go to admin")} className="btn-ghost h-12 w-12 shrink-0 !p-0"><CloseIcon size={20} /></a>
+          <a href={me?.desk ? "/admin#all" : "/admin"} aria-label={a("Close the desk and go to admin")} className="btn-ghost h-12 w-12 shrink-0 !p-0"><CloseIcon size={20} /></a>
         </header>
       ) : (
       <header className="flex flex-wrap items-center gap-3 border-b border-line bg-surface px-4 py-3">
@@ -455,16 +460,16 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
         <div className="hidden px-2 text-3xl font-light tabular-nums lg:block" aria-label={a("Time now")}>{fmtTime(now)}</div>
         <button onClick={() => setBlocking(true)} disabled={!blockable.length} className="btn-ghost h-14 !px-6 !text-lg">{a("Block time")}</button>
         <button onClick={() => setDraft({})} className="btn-primary h-14 !px-7 !text-lg"><PlusIcon size={22} /> {a("New booking")}</button>
-        <a href="/admin" aria-label={a("Close the desk and go to admin")} className="btn-ghost h-14 w-14 !p-0"><CloseIcon size={22} /></a>
+        <a href={me?.desk ? "/admin#all" : "/admin"} aria-label={a("Close the desk and go to admin")} className="btn-ghost h-14 w-14 !p-0"><CloseIcon size={22} /></a>
       </header>
       )}
 
-      {me?.is_admin && <div className="shrink-0 border-b border-line bg-surface px-2 py-1 flex flex-wrap gap-1"><button className="btn-ghost min-h-11 flex-1 md:flex-none" onClick={()=>setLookup(true)}>{lang==="el"?"Αναζήτηση πελάτη":"Find client"}</button><button className="btn-ghost min-h-11 flex-1 md:flex-none" onClick={()=>setWaitlist({})}>{lang==="el"?"Αιτήματα σε αναμονή":"Pending requests"}</button></div>}
+      {front && <div className="shrink-0 border-b border-line bg-surface px-2 py-1 flex flex-wrap gap-1"><button className="btn-ghost min-h-11 flex-1 !px-2 !py-1 !text-sm leading-tight md:flex-none md:!px-5" onClick={()=>setLookup(true)}>{lang==="el"?"Αναζήτηση πελάτη":"Find client"}</button><button className="btn-ghost min-h-11 flex-1 !px-2 !py-1 !text-sm leading-tight md:flex-none md:!px-5" onClick={()=>setWaitlist({})}>{lang==="el"?"Αιτήματα σε αναμονή":"Pending requests"}</button>{me?.desk&&<a className="btn-ghost min-h-11 flex-1 !px-2 !py-1 !text-sm leading-tight md:flex-none md:!px-5" href="/admin#all">{a("All bookings")}</a>}</div>}
       {demo && <Bar>{a("Demo: these are sample bookings. Nothing you tap here is saved.")}</Bar>}
       {waiting > 0 && <Bar strong><a href="/admin#whatsapp" className="underline underline-offset-4">{waiting === 1 ? a("1 client is waiting for an answer on WhatsApp. Tap to see it.") : a("{0} clients are waiting for an answer on WhatsApp. Tap to see them.", waiting)}</a></Bar>}
-      {closedList.length > 0 && <Bar strong><a href="/admin" className="underline underline-offset-4">{closedList.length === 1 ? a("1 booking on a closed day needs attention. Tap to see it.") : a("{0} bookings on closed days need attention. Tap to see them.", closedList.length)}</a></Bar>}
+      {closedList.length > 0 && <Bar strong><a href="/admin#all" className="underline underline-offset-4">{closedList.length === 1 ? a("1 booking on a closed day needs attention. Tap to see it.") : a("{0} bookings on closed days need attention. Tap to see them.", closedList.length)}</a></Bar>}
       {offline && <Bar strong>{a("No connection. Showing what was loaded last; it updates by itself when the internet is back.")}</Bar>}
-      {!demo && me && !me.is_admin && <Bar>{a("Signed in as {0}: you see your own clients. Other people's times show as “Booked”. Sign in as an admin on this tablet to see everyone.", me.name)}</Bar>}
+      {!demo && me && !front && <Bar>{a("Signed in as {0}: you see your own clients. Other people's times show as “Booked”. Sign in as an admin on this tablet to see everyone.", me.name)}</Bar>}
 
       {rows === null ? <Notice title={a("Loading…")} />
         : cols.length === 0 ? (
@@ -495,7 +500,7 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
       {open && isBlock(open) && <BlockDetails r={open} staffName={nameOf(open.staff_id)} onClose={() => setOpenId(null)} onRemove={() => setStatus(open, "cancelled")} />}
       {blocking && <BlockTime day={day} today={today} isToday={isToday} staff={blockable} hours={settings.hours} step={settings.slot_step_minutes}
         onPickDay={(k) => setPicked(keyOf(k) === keyOf(today) ? null : k)} onClose={() => setBlocking(false)} onBlock={block} />}
-      {open && !isBlock(open) && <Details r={open} staffName={nameOf(open.staff_id)} now={now} onClose={() => setOpenId(null)} onStatus={(s) => setStatus(open, s)} onCalled={() => calledOk(open)} onEdit={me?.is_admin&&open.status==="confirmed"&&Date.parse(open.starts_at)>now.getTime()?()=>{setOpenId(null);setEditing(open.id);}:undefined} />}
+      {open && !isBlock(open) && <Details r={open} staffName={nameOf(open.staff_id)} now={now} onClose={() => setOpenId(null)} onStatus={(s) => setStatus(open, s)} onCalled={() => calledOk(open)} onEdit={front&&open.status==="confirmed"&&Date.parse(open.starts_at)>now.getTime()?()=>{setOpenId(null);setEditing(open.id);}:undefined} />}
       {showCancelled && (
         <Drawer title={a("Cancelled bookings")} onClose={() => setShowCancelled(false)}>
           <div className="grid gap-3">
@@ -509,12 +514,12 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
           </div>
         </Drawer>
       )}
-      {me?.is_admin && lookup && <ClientLookup onClose={()=>setLookup(false)} onCancel={()=>load()} onJump={when=>{setLookup(false); const k=ymd(new Date(when)); setPicked(keyOf(k)===keyOf(today)?null:k);}} onSelect={client=>{setLookup(false);setPicked(null);setDraft({client});}} onEdit={id=>{setLookup(false);setEditing(id);}}/>}
-      {me?.is_admin&&editing&&<EditBooking id={editing} onClose={()=>setEditing(null)} onSaved={date=>{setEditing(null);const [y,m,d]=date.split("-").map(Number);setPicked(keyOf({y,m,d})===keyOf(today)?null:{y,m,d});void load();say(lang==="el"?"Το ραντεβού ενημερώθηκε.":"Appointment updated.");}}/>}
+      {front && lookup && <ClientLookup onClose={()=>setLookup(false)} onCancel={()=>load()} onJump={when=>{setLookup(false); const k=ymd(new Date(when)); setPicked(keyOf(k)===keyOf(today)?null:k);}} onSelect={client=>{setLookup(false);setPicked(null);setDraft({client});}} onEdit={id=>{setLookup(false);setEditing(id);}}/>}
+      {front&&editing&&<EditBooking id={editing} onClose={()=>setEditing(null)} onSaved={date=>{setEditing(null);const [y,m,d]=date.split("-").map(Number);setPicked(keyOf({y,m,d})===keyOf(today)?null:{y,m,d});void load();say(lang==="el"?"Το ραντεβού ενημερώθηκε.":"Appointment updated.");}}/>}
       {draft && <NewBooking draft={draft} day={day} today={today} isToday={isToday} now={now} services={services} staff={listed} settings={settings} busy={busy}
-        onPickDay={(k) => setPicked(keyOf(k) === keyOf(today) ? null : k)} onClose={() => setDraft(null)} onBook={book} anyHours={Boolean(me?.is_admin)} onWait={me?.is_admin?w=>{setDraft(null);setWaitlist({draft:w});}:undefined} /> }
+        onPickDay={(k) => setPicked(keyOf(k) === keyOf(today) ? null : k)} onClose={() => setDraft(null)} onBook={book} anyHours={front} onWait={front?w=>{setDraft(null);setWaitlist({draft:w});}:undefined} /> }
       </>}
-      {me?.is_admin&&waitlist&&<AdminWaitlist initial={waitlist.draft} day={isoRosterDate} services={services} staff={listed} onClose={()=>setWaitlist(null)} onBooked={date=>{setWaitlist(null);const [y,m,d]=date.split("-").map(Number);setPicked(keyOf({y,m,d})===keyOf(today)?null:{y,m,d});void load();say(lang==="el"?"Το ραντεβού οριστικοποιήθηκε.":"Appointment confirmed.");}}/>}
+      {front&&waitlist&&<AdminWaitlist initial={waitlist.draft} day={isoRosterDate} services={services} staff={listed} onClose={()=>setWaitlist(null)} onBooked={date=>{setWaitlist(null);const [y,m,d]=date.split("-").map(Number);setPicked(keyOf({y,m,d})===keyOf(today)?null:{y,m,d});void load();say(lang==="el"?"Το ραντεβού οριστικοποιήθηκε.":"Appointment confirmed.");}}/>}
       {toast && <div role="status" className="pointer-events-none fixed inset-x-0 top-24 z-[95] flex justify-center px-4"><div className="rounded-full bg-ink px-6 py-4 text-lg text-bg shadow-xl">{toast}</div></div>}
     </>
   );

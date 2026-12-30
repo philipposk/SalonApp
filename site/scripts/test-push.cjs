@@ -12,7 +12,7 @@ test("days read as today, tomorrow or a date, by the Athens calendar", () => {
 });
 test("one event says who, when and why", () => {
   assert.deepEqual(pushMessage([e({ kind: "cancelled", reasons: ["gap"], at: "2027-01-05 12:00" })], now),
-    { title: "Ακύρωση: Μαρία, αύριο 12:00", body: "Άνοιξε κενό\nΜανικιούρ, με Νίκη", url: "/admin", tag: "salon-7" });
+    { title: "Ακύρωση: Μαρία, αύριο 12:00", body: "Άνοιξε κενό\nΜανικιούρ, με Νίκη", url: "/admin?bell=1", tag: "salon-7" });
   assert.equal(pushMessage([e({ kind: "moved", was: "2027-01-05 12:00" })], now).title, "Αλλαγή ώρας: Μαρία, αύριο 12:00 → Παρ 8/1 12:00");
   assert.equal(pushMessage([e({ kind: "chat", at: undefined })], now).url, "/admin#whatsapp");
 });

@@ -11,5 +11,5 @@ create function storage.foldername(text) returns text[] language sql immutable a
 create schema net;create table net._http_response(id bigint,status_code int,content text);
 create schema vault;create table vault.decrypted_secrets(name text,decrypted_secret text);
 create schema cron;create function cron.schedule(text,text,text) returns bigint language sql as $$select 1::bigint$$;
-alter table auth.users add column email text,add column email_confirmed_at timestamptz;
+alter table auth.users add column email text,add column email_confirmed_at timestamptz,add column encrypted_password text,add column updated_at timestamptz,add column last_sign_in_at timestamptz,add column deleted_at timestamptz;
 create table auth.sessions(id uuid primary key,user_id uuid references auth.users,created_at timestamptz default now());

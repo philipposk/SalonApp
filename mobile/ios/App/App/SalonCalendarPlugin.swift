@@ -48,9 +48,30 @@ public class SalonCalendarPlugin: CAPPlugin, CAPBridgedPlugin, EKEventEditViewDe
     }
 }
 
-/// The app's only screen: the salon, plus the calendar feature above.
+/// The app's only screen: the salon, plus the calendar feature above and the widgets.
 class SalonViewController: CAPBridgeViewController {
+    private var waiting: URL?
+
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(SalonCalendarPlugin())
+        bridge?.registerPluginInstance(SalonWidgetsPlugin())
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        if let url = waiting { open(widget: url) }
+    }
+
+    /// A tapped widget opens its page. Only pages of the site itself are accepted.
+    func open(widget url: URL) {
+        guard url.scheme == "emily-widget", let site = bridge?.config.serverURL, isViewLoaded else {
+            waiting = url
+            return
+        }
+        waiting = nil
+        let path = url.path + (url.fragment.map { "#\($0)" } ?? "")
+        guard path.range(of: "^/([a-z][a-z/-]*)?(#[a-z]+)?$", options: .regularExpression) != nil,
+              let page = URL(string: path, relativeTo: site) else { return }
+        webView?.load(URLRequest(url: page))
     }
 }

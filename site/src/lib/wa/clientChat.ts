@@ -1,6 +1,6 @@
 import { sb } from "@/lib/supabase";
-import { answerClient } from "./client";
-import { buttons, intro, langOf, outcomeText, say, yesNo, type ClientHistory, type Outcome, type SalonInfo } from "./clientText";
+import { answerClient, findLink } from "./client";
+import { asksForLink, buttons, intro, langOf, linkText, outcomeText, say, yesNo, type ClientHistory, type Outcome, type SalonInfo } from "./clientText";
 import { markRead, sendConfirm, sendText, type Inbound } from "./whatsapp";
 
 // One client message, from arrival to answer. The admins' assistant is in the route; nothing is shared
@@ -25,7 +25,7 @@ export async function handleClient(m: Inbound, until: number) {
   });
   if (error) { console.error("[wa-client] inbound", error.message); return; }
   const status = inb?.status as string | undefined;
-  const send = async (t: string) => { const ok = await sendText(m.from, t); await db.rpc("site_wa_client_reply", { ...who, p_body: ok ? t : `[not delivered] ${t}` }); return ok; };
+  const send = async (t: string, log = t) => { const ok = await sendText(m.from, t); await db.rpc("site_wa_client_reply", { ...who, p_body: ok ? log : `[not delivered] ${log}` }); return ok; };
   if (status === "capped") { await send(say.capped(langOf(m.text), PHONE)); return; }
   if (status !== "ok") return; // dup, off, silent, or a person from the salon is answering
 
@@ -58,10 +58,14 @@ export async function handleClient(m: Inbound, until: number) {
     const hello = async () => { if (st.first) await send(intro(lang)); };
     if (m.kind === "other") { await hello(); await send(say.media(lang)); return; }
 
+    if (asksForLink(m.text)) { await hello(); const l = linkText(await findLink(m.from), lang, phone); await send(l.text, l.log); return; }
+
     const deadline = Math.min(Date.now() + ANSWER_MS, until - 15_000);
     await hello();
     try {
       const r = await answerClient({ phone: m.from, salon: st.salon, history: st.history ?? [], message: m.text.slice(0, 2000), waiting: st.pending, deadline });
+      // First, so that a question about a booking stays the last thing said: a typed yes counts only straight after it.
+      if (r.link) { const l = linkText(r.link, lang, phone); await send(l.text, l.log); if (!r.reply && !r.proposal) return; }
       if (r.proposal) {
         const [yes, no, fallback] = buttons(r.proposal.lang);
         if (await sendConfirm(m.from, r.proposal.id, r.proposal.summary, yes, no, fallback)) await db.rpc("site_wa_client_shown", { ...who, p_id: r.proposal.id });

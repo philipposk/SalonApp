@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { athens, dayKey } from "./slots";
+import { BOOKING_COLUMNS, withPrices } from "./bookings";
 
 // Admin > All bookings: find bookings by date, name and phone, any one of them or together.
 export type BookingSearch = { date: string; name: string; phone: string };
@@ -54,9 +55,9 @@ export async function searchBookings<T extends SearchRow>(c: SupabaseClient<any,
   // One day is a short list: read all of it and narrow it down here.
   if (s.date) {
     const [from, to] = dayRange(s.date)!;
-    const { data, error } = await c.from("site_bookings").select("*").gte("starts_at", from.toISOString()).lt("starts_at", to.toISOString()).order("starts_at");
+    const { data, error } = await c.from("site_bookings").select(BOOKING_COLUMNS).gte("starts_at", from.toISOString()).lt("starts_at", to.toISOString()).order("starts_at");
     if (error) throw error;
-    return { rows: keep((data as T[]) ?? []), limited: false };
+    return { rows: await withPrices(c, keep((data as unknown as T[]) ?? [])), limited: false };
   }
 
   // Without a date, the database lookup searches every booking. It takes one term: the phone if there
@@ -71,13 +72,13 @@ export async function searchBookings<T extends SearchRow>(c: SupabaseClient<any,
   const limited = found.some((f) => f.length >= LOOKUP_LIMIT);
   const ids = [...new Set(found.flat().filter((r) => matchesSearch(r, s)).map((r) => r.id))];
   if (!ids.length) return { rows: [], limited };
-  const { data, error } = await c.from("site_bookings").select("*").in("id", ids);
+  const { data, error } = await c.from("site_bookings").select(BOOKING_COLUMNS).in("id", ids);
   if (error) throw error;
   // Next appointment first, then the past ones from the newest back.
   const now = Date.now(); const at = (r: T) => Date.parse(r.starts_at);
-  const rows = keep((data as T[]) ?? []).sort((a, b) => {
+  const rows = keep((data as unknown as T[]) ?? []).sort((a, b) => {
     const nextA = at(a) >= now, nextB = at(b) >= now;
     return nextA !== nextB ? (nextA ? -1 : 1) : nextA ? at(a) - at(b) : at(b) - at(a);
   });
-  return { rows, limited };
+  return { rows: await withPrices(c, rows), limited };
 }

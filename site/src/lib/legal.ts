@@ -72,7 +72,7 @@ export function privacyDoc(s: SalonSettings, lang: Lang): LegalDoc {
       { h: "Cookies και αποθήκευση στη συσκευή σας", b: [
         "Δεν χρησιμοποιούμε cookies διαφήμισης ή παρακολούθησης, γι' αυτό δεν εμφανίζουμε μήνυμα συγκατάθεσης για cookies. Χρησιμοποιούμε μόνο ό,τι χρειάζεται για να λειτουργεί η σελίδα όπως τη ζητήσατε:",
         [
-          ...(process.env.NEXT_PUBLIC_DEVICE_BOOKINGS !== "0"?["Τα ραντεβού μου: απαραίτητο ασφαλές cookie για κάθε επερχόμενο online ραντεβού, χωρίς όνομα ή τηλέφωνο. Λήγει όταν ξεκινήσει το ραντεβού (το αργότερο σε 100 ημέρες). Η επιλογή «Διαγραφή από αυτή τη συσκευή» δεν ακυρώνει το ραντεβού. Στις κοινόχρηστες συσκευές του καταστήματος η αποθήκευση απενεργοποιείται."]:[]),
+          ...(process.env.NEXT_PUBLIC_DEVICE_BOOKINGS !== "0"?["Τα ραντεβού μου: απαραίτητο ασφαλές cookie για κάθε επερχόμενο online ραντεβού, χωρίς όνομα ή τηλέφωνο. Λήγει όταν ξεκινήσει το ραντεβού (το αργότερο σε 100 ημέρες). Το ίδιο cookie μπαίνει αν βρείτε τα ραντεβού σας με σύνδεσμο από το WhatsApp ή με κωδικό στο email σας. Η επιλογή «Διαγραφή από αυτή τη συσκευή» δεν ακυρώνει το ραντεβού. Στις κοινόχρηστες συσκευές του καταστήματος η αποθήκευση απενεργοποιείται."]:[]),
           "lang (cookie): η γλώσσα που επιλέξατε, για 1 χρόνο.",
           "emily-hair-visitor (cookie): μετρά τη δωρεάν δοκιμή μαλλιών και αποτρέπει κατάχρηση, για 24 ώρες.",
           "Σύνδεση στο Emily Club ή στη σελίδα της ομάδας (τοπική αποθήκευση): για να παραμένετε συνδεδεμένοι.",
@@ -87,7 +87,7 @@ export function privacyDoc(s: SalonSettings, lang: Lang): LegalDoc {
         "Η εφαρμογή Emily Nail Bar δείχνει τις ίδιες σελίδες κράτησης και ισχύει γι' αυτήν ό,τι γράφει αυτή η πολιτική. Επιπλέον:",
         [
           "Υπενθυμίσεις: αν τις ανοίξετε, το ίδιο το κινητό σας δείχνει ειδοποίηση μία μέρα και 2 ώρες πριν από το ραντεβού. Δεν στέλνεται τίποτα σε εμάς και μπορείτε να τις κλείσετε όποτε θέλετε.",
-          "Αντίγραφο των επερχόμενων ραντεβού μένει στο κινητό σας, για να το βλέπετε χωρίς internet. Σβήνεται όταν διαγράψετε την εφαρμογή.",
+          "Αντίγραφο των επερχόμενων ραντεβού μένει στο κινητό σας, για να το βλέπετε χωρίς internet. Αν βάλετε το widget μας στην αρχική οθόνη, δείχνει το επόμενο ραντεβού από αυτό το αντίγραφο και το βλέπει όποιος βλέπει την οθόνη. Σβήνεται όταν διαγράψετε την εφαρμογή.",
           "Κάμερα: μόνο για τη δοκιμή νυχιών. Η εικόνα δεν φεύγει από το κινητό σας. Η δοκιμή μαλλιών με AI δεν υπάρχει στην εφαρμογή.",
           "Ημερολόγιο: ανοίγει η οθόνη νέου συμβάντος με το ραντεβού συμπληρωμένο. Δεν διαβάζουμε το ημερολόγιό σας.",
         ],
@@ -152,7 +152,7 @@ export function privacyDoc(s: SalonSettings, lang: Lang): LegalDoc {
       { h: "Cookies and storage on your device", b: [
         "We use no advertising or tracking cookies, which is why there is no cookie consent banner. We only store what the site needs to work the way you asked:",
         [
-          ...(process.env.NEXT_PUBLIC_DEVICE_BOOKINGS !== "0"?["My appointments: a secure essential cookie for each upcoming online appointment, without a name or phone number. It expires at the start of the appointment (at most 100 days). Forget on this device removes access without cancelling the booking. Shared salon devices do not remember client appointments."]:[]),
+          ...(process.env.NEXT_PUBLIC_DEVICE_BOOKINGS !== "0"?["My appointments: a secure essential cookie for each upcoming online appointment, without a name or phone number. It expires at the start of the appointment (at most 100 days). The same cookie is set if you find your appointments with a link from WhatsApp or a code to your email. Forget on this device removes access without cancelling the booking. Shared salon devices do not remember client appointments."]:[]),
           "lang (cookie): the language you chose, for 1 year.",
           "emily-hair-visitor (cookie): counts the free hair preview and prevents abuse, for 24 hours.",
           "Sign-in to Emily Club or the team page (local storage): keeps you signed in.",
@@ -167,7 +167,7 @@ export function privacyDoc(s: SalonSettings, lang: Lang): LegalDoc {
         "The Emily Nail Bar app shows the same booking pages, and everything in this policy applies to it. In addition:",
         [
           "Reminders: if you turn them on, your own phone shows a notification one day and 2 hours before your appointment. Nothing is sent to us, and you can turn them off at any time.",
-          "A copy of your upcoming appointments stays on your phone so you can see it without internet. It is deleted when you delete the app.",
+          "A copy of your upcoming appointments stays on your phone so you can see it without internet. If you put our widget on your home screen, it shows the next appointment from that copy, and anyone who can see the screen can read it. It is deleted when you delete the app.",
           "Camera: only for the nail try-on. The picture does not leave your phone. The AI hair preview is not part of the app.",
           "Calendar: the new-event screen opens with your appointment filled in. We do not read your calendar.",
         ],

@@ -30,8 +30,11 @@ jobs:
         with: { distribution: temurin, java-version: 21, cache: gradle }
       - run: npm ci --no-audit --no-fund
       - run: npx cap sync android
-      - run: ./gradlew --console=plain assembleDebug bundleRelease
+      - run: ./gradlew --console=plain -I ../scripts/maven-mirror.init.gradle testDebugUnitTest assembleDebug bundleRelease
         working-directory: mobile/android
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: android-widgets, path: mobile/build/widgets }
       - uses: actions/upload-artifact@v4
         with:
           name: android
@@ -71,6 +74,7 @@ jobs:
             -destination 'generic/platform=iOS' -archivePath build/App.xcarchive \
             CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "error:|warning: .*(App/App|Info.plist|Privacy)|ARCHIVE" | tail -40
           test -d build/App.xcarchive/Products/Applications/App.app
+          test -d build/App.xcarchive/Products/Applications/App.app/PlugIns/Widgets.appex
           plutil -p build/App.xcarchive/Products/Applications/App.app/Info.plist
           ls build/App.xcarchive/Products/Applications/App.app
 
@@ -93,3 +97,14 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: ios-pictures, path: mobile/build/pictures }
+
+  # The iPhone widgets drawn to pictures. It needs a Mac, but no simulator.
+  ios-widgets:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash mobile/scripts/ios-widget-pictures.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: ios-widgets, path: mobile/build/widgets }
