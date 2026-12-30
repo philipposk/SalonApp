@@ -3,9 +3,11 @@ const lib = path.join(__dirname, "../src/lib"), read = (f) => fs.readFileSync(pa
 function load(file, mocks = {}, env = { TRYON_SECRET: "s", ANTHROPIC_API_KEY: "a" }) {
   const m = { exports: {} };
   const js = ts.transpileModule(read(file), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText;
-  new Function("exports", "module", "require", "process", js)(m.exports, m, (p) => mocks[p] ?? (p.startsWith("node:") ? require(p) : load(path.join(path.dirname(file), p + ".ts"), mocks, env)), { env });
+  new Function("exports", "module", "require", "process", js)(m.exports, m, (p) => mocks[p] ?? (p === "@/lib/services" ? services() : p.startsWith("node:") ? require(p) : load(path.join(path.dirname(file), p + ".ts"), mocks, env)), { env });
   return m.exports;
 }
+// What the calls report about the services (lib/services.ts), as [service, worked, why].
+const told = [], services = () => ({ whyOf: load("services.ts", { "@vercel/functions": {}, "@/lib/supabase": {} }).whyOf, report: (...a) => { told.push(a); } });
 const T = load("wa/clientText.ts");
 
 test("only a plain yes or no confirms or refuses", () => {
@@ -243,4 +245,26 @@ test("what arrives from WhatsApp: recordings and photos carry their id, a video 
   const W = load("wa/whatsapp.ts", {}, { WHATSAPP_PHONE_NUMBER_ID: "1" }), m = (type, x) => ({ id: type, from: "3", timestamp: "1", type, [type]: x });
   const out = W.parseWebhook({ object: "whatsapp_business_account", entry: [{ changes: [{ value: { metadata: { phone_number_id: "1" }, messages: [m("audio", { id: "11111", mime_type: "audio/ogg; codecs=opus", voice: true }), m("image", { id: "22222", mime_type: "image/jpeg", caption: "αυτό" }), m("video", { id: "33333" })] } }] }] });
   assert.deepEqual(out.map((x) => [x.mediaType, x.media?.id, x.text]), [["audio", "11111", ""], ["image", "22222", "αυτό"], ["video", undefined, ""]]);
+});
+test("a failed call is reported with its reason, for the service that failed", () => quiet(async () => {
+  const after = async (f) => { told.length = 0; await f(); return told.map((a) => a.slice(0, 3).join(" ")); };
+  const S = load("services.ts", { "@vercel/functions": {}, "@/lib/supabase": {} });
+  assert.equal(S.whyOf(400, "400 Your credit balance is too low to access the Anthropic API"), "money");
+  assert.equal(S.whyOf(402, ""), "money"); assert.equal(S.whyOf(401, "invalid x-api-key"), "key");
+  for (const c of [403, 429, 500, 529, undefined]) assert.equal(S.whyOf(c, "overloaded"), "other");
+  const f = fakeAI(both, (to, _, E) => { if (to === "claude") throw new E(401); return msg({ type: "text", text: "ok" }); });
+  assert.deepEqual(await after(() => load("wa/model.ts", f.mocks, f.env).modelFor("t", 25000)({ model: "m", messages: [] }, 60000)), ["claude false key", "openrouter true"]);
+  assert.ok((await after(() => chat(VOICE, { hear: "Πόσο κάνει;" }))).includes("voice true"));
+  assert.ok((await after(() => chat(VOICE, { hear: null }))).includes("voice false other"));
+}));
+test("the OpenRouter credit: the smaller of the account's and the key's, or unknown", async () => {
+  const real = globalThis.fetch, S = load("services.ts", { "@vercel/functions": {}, "@/lib/supabase": {} }, { OPENROUTER_API_KEY: "o" });
+  const left = async (credits, key) => {
+    globalThis.fetch = async (u) => { const d = String(u).endsWith("/credits") ? credits : key; return new Response(JSON.stringify({ data: d }), { status: d ? 200 : 403 }); };
+    try { return (await S.openRouterLeft()).left; } finally { globalThis.fetch = real; }
+  };
+  assert.equal(await left({ total_credits: 10, total_usage: 4 }, { limit_remaining: null }), 6);
+  assert.equal(await left({ total_credits: 10, total_usage: 4 }, { limit_remaining: 1.5 }), 1.5);
+  assert.equal(await left(null, { limit_remaining: 2 }), 2);
+  assert.equal(await left(null, { limit_remaining: null }), null);
 });

@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { report, whyOf } from "@/lib/services";
 
 // The one place where both WhatsApp assistants call the model. Claude directly first; if that call fails
 // for any reason (key, credit, limits, outage, timeout), the same request goes to the same Claude model
@@ -62,12 +63,15 @@ export function modelFor(tag: string, capMs: number) {
       if (!Array.isArray(res?.content) || !res.stop_reason) throw new Error("empty answer");
       via = to;
       wroteBy.set(res.content, to);
+      report(to, true);
       return { res, via: to };
     };
-    if (!backup) return run("claude");
+    const failed = (to: Via, e: unknown) => report(to, false, whyOf(e instanceof Anthropic.APIError ? e.status : undefined, why(e)));
+    if (!backup) try { return await run("claude"); } catch (e) { failed("claude", e); throw e; }
     const order: Via[] = !direct ? ["openrouter"] : via === "openrouter" || Date.now() < claudeDownUntil ? ["openrouter", "claude"] : ["claude", "openrouter"];
     for (const [i, to] of order.entries()) {
       try { return await run(to); } catch (e) {
+        failed(to, e);
         if (to === "claude") claudeDownUntil = Date.now() + SKIP_MS;
         console.error(`[${tag}] ${to} failed:`, why(e));
         if (i === order.length - 1 || remaining() < 4_000) throw e;

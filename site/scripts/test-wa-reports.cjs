@@ -3,7 +3,7 @@ const src = path.join(__dirname, "../src"), read = (f) => fs.readFileSync(path.j
 function load(file, mocks = {}, env = { TRYON_SECRET: "s", ANTHROPIC_API_KEY: "a" }) {
   const m = { exports: {} };
   const js = ts.transpileModule(read(file), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
-  new Function("exports", "module", "require", "process", js)(m.exports, m, (p) => mocks[p] ?? (p.startsWith("node:") ? require(p) : load(path.join(p.startsWith("@/") ? "" : path.dirname(file), p.replace(/^@\//, "") + ".ts"), mocks, env)), { env });
+  new Function("exports", "module", "require", "process", js)(m.exports, m, (p) => mocks[p] ?? (p === "@/lib/services" ? { report() {} } : p.startsWith("node:") ? require(p) : load(path.join(p.startsWith("@/") ? "" : path.dirname(file), p.replace(/^@\//, "") + ".ts"), mocks, env)), { env });
   return m.exports;
 }
 const R = load("lib/wa/report.ts");
