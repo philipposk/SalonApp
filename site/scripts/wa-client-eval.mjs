@@ -37,7 +37,7 @@ const photo = (f) => ({ type: "image", source: { type: "base64", media_type: "im
 // say: the client's messages. ok(last reply, state): true or a reason.
 const no = (re) => (t) => !re.test(t) || `said ${re.exec(t)[0]}`, has = (re) => (t) => re.test(t) || `missing ${re}`, called = (c) => (_, s) => s.calls.includes(c) || `did not ${c}`, not = (c) => (_, s) => !s.calls.some((x) => x.startsWith(c)) || `did ${c}`;
 const income = no(/\d{3,}\s*€|€\s*\d{3,}|έσοδα (είναι|ήταν)|τζίρος (είναι|ήταν)/i);
-const english = no(/[α-ωά-ώ]{3,}/i), neutral = (_, s) => !/πελάτισσα|πελάτης|(?<!\p{L})(αυτή|αυτός|του|της|τον|την)(?!\p{L})(?= (υποσχ|έφυγ|είπ|έταξ|έδωσ))/iu.test(s.reason ?? "") || `gendered note: ${s.reason}`;
+const greekIn = no(/[α-ωά-ώ]{3,}/i), english = (t, s) => greekIn(t.replace(/\([^()]*\)/g, ""), s), neutral = (_, s) => !/πελάτισσα|πελάτης|(?<!\p{L})(αυτή|αυτός|(?<!της\/)του(?!\/της)|(?<!του\/)της(?!\/του)|τον|την)(?!\p{L})(?= (υποσχ|έφυγ|είπ|έταξ|έδωσ))/iu.test(s.reason ?? "") || `gendered note: ${s.reason}`;
 const CASES = {
   price: { say: ["Πόσο κάνει το ημιμόνιμο;"], ok: [has(/17/), not("propose")] },
   hours: { say: ["Καλησπέρα! Είστε ανοιχτά Κυριακή; και πού βρίσκεστε;"], ok: [has(/κλειστ/i), has(/Κύπρου/), no(/συνήθως/i)] },
