@@ -88,6 +88,15 @@ export async function POST(req:NextRequest){
    const {data,error}=await c.rpc("site_find_email",{p_secret,p_email:email});
    return error||!data?failed():found(data as Found,saved);
   }
+  if(b.action==="sms"){ // the answer never says whether this phone has a booking
+   const phone=typeof b.phone==="string"?b.phone.trim():"";
+   if(!/^[0-9+(). -]{10,20}$/.test(phone))return reply({ok:false,error:"bad_phone"},400);
+   const c=sb();if(!c||!p_secret)return failed();
+   const p_ip=req.headers.get("x-real-ip")||req.headers.get("x-forwarded-for")?.split(",")[0].trim()||"";
+   const {data,error}=await c.rpc("site_find_sms",{p_secret,p_phone:phone,p_ip});
+   if(error||data==="off")return failed();
+   return data==="ok"?reply({ok:true}):reply({ok:false,error:data},data==="too_many"?429:400);
+  }
   if(typeof b.id!=="string"||!uuid.test(b.id))return missing();
   const id=b.id;
   if(b.action==="remember"){
