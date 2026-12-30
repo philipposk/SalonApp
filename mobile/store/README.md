@@ -113,6 +113,7 @@ Google extra questions: encrypted in transit, yes. People can ask for deletion, 
 ## Note for the Apple reviewer
 
 > Emily Nail Bar is a real nail and hair salon in Athens, Greece, and this is its own app. Customers need no account.
+> The app opens in Greek: tap the menu (top right), then "English".
 >
 > To test: Book tab, choose any service, "Anyone available", a day and a time. Bookings are real, so please use the name
 > "App Review" and cancel afterwards from the Visits tab (Manage appointment, Cancel). Then try the reminders switch in the
@@ -129,6 +130,7 @@ Google extra questions: encrypted in transit, yes. People can ask for deletion, 
 
 ## Note for Google (app access)
 
+> The app opens in Greek: tap the menu (top right), then "English".
 > Everything for customers works without signing in. Menu, "Staff sign-in", is for the salon's own team only.
 > Tap "Sign in with a password" to use the review login.
 > The review login opens the page of a team member who has no customers. An owner's login also has the salon's appointments and
@@ -138,7 +140,8 @@ Google extra questions: encrypted in transit, yes. People can ask for deletion, 
 ## Before submitting
 
 - Review login: make a team member for the reviewer at the lowest access level (own page only), with a password, hidden from the
-  site and from booking. Sign in with it in the app once and check that no customer appears. Turn it off when the review is over.
+  site and from booking. The password button shows only at team level and after one sign-in with an email code, so: sign in once
+  with a code, set the password at team level, then lower the level. Sign in with it in the app once and check that no customer appears. Turn it off when the review is over.
 - Try every widget once on a real phone, the owner's ones with an admin signed in.
 - Apple: register the App Group `group.gr.emilynailbar.app` and the second app id `gr.emilynailbar.app.widgets` (Xcode does both
   when signing automatically). A store build has only the customer's widget, see "Widgets" in `../README.md`.
