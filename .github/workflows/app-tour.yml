@@ -9,7 +9,15 @@ on:
 permissions: { contents: read }
 jobs:
   android:
-    concurrency: { group: "tour-android-${{ github.ref }}", cancel-in-progress: true }
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { n: api34, api: 34, opt: "-gpu swiftshader_indirect" }
+          - { n: api36, api: 36, opt: "-gpu swiftshader_indirect" }
+          - { n: swangle, api: 35, opt: "-gpu swangle_indirect" }
+          - { n: novulkan, api: 35, opt: "-gpu swiftshader_indirect -feature -Vulkan,-GLDirectMem" }
+          - { n: guest, api: 35, opt: "-gpu guest" }
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -32,7 +40,7 @@ jobs:
       - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666"' | sudo tee /etc/udev/rules.d/99-kvm.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
           profile: pixel_7
@@ -40,13 +48,13 @@ jobs:
           ram-size: 4096M
           disable-animations: true
           # Videos decoded inside the phone: the emulator's own decoder ended it on the home page.
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -feature -HardwareDecoder
+          emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim ${{ matrix.opt }}
           script: adb install -r mobile/android/app/build/outputs/apk/debug/app-debug.apk && bash mobile/scripts/tour.sh android
       - if: failure()
         run: free -m; sudo dmesg | tail -30; ls -la /tmp/android-* 2>/dev/null | head
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: tour-android, path: mobile/build/tour }
+        with: { name: "tour-android-${{ matrix.n }}", path: mobile/build/tour }
 
   ios:
     # Macs are scarce: "[android]" in the commit message leaves this one out.
