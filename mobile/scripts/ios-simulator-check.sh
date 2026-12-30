@@ -18,10 +18,12 @@ import json,os,sys
 d=json.load(sys.stdin)['devices']
 print([x['udid'] for k in sorted(d) for x in d[k] if x['name']==os.environ['DEVICE']][-1])"
 }
+start() { limit 200 xcrun simctl launch --terminate-running-process "$1" gr.emilynailbar.app; }
 show() { # name, seconds, app
   local id; id=$(cat build/udid)
   limit 180 xcrun simctl install "$id" "$3"
-  limit 180 xcrun simctl launch --terminate-running-process "$id" gr.emilynailbar.app
+  # On a slow Mac the first start right after boot can take minutes, so it gets a second try. An app that can't start fails both.
+  start "$id" || start "$id"
   sleep "$2"
   limit 120 xcrun simctl io "$id" screenshot "build/pictures/$1.png"
   # Still running? A crash would have ended it.

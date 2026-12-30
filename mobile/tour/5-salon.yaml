@@ -1,0 +1,7 @@
+appId: gr.emilynailbar.app
+---
+- launchApp: { permissions: { all: allow } }
+- extendedWaitUntil: { visible: "Κατάστημα", timeout: 120000 }
+- tapOn: "Κατάστημα"
+- extendedWaitUntil: { visible: ".*Κύπρου 6.*", timeout: 60000 }
+- takeScreenshot: 5-salon

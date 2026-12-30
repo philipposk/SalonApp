@@ -1,0 +1,11 @@
+# The App Store version has no staff sign-in.
+appId: gr.emilynailbar.app
+---
+- launchApp: { permissions: { all: allow } }
+- extendedWaitUntil: { visible: "Κατάστημα|Salon", timeout: 120000 }
+- tapOn: "Κατάστημα|Salon"
+- extendedWaitUntil: { visible: ".*(Κύπρου|Kyprou).*", timeout: 60000 }
+- tapOn: "Μενού|Menu"
+- extendedWaitUntil: { visible: "Πολιτική απορρήτου|Privacy policy", timeout: 30000 }
+- waitForAnimationToEnd: { timeout: 5000 }
+- assertNotVisible: "Είσοδος ομάδας|Staff sign-in"

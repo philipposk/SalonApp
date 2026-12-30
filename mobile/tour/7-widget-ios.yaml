@@ -1,0 +1,21 @@
+appId: gr.emilynailbar.app
+---
+- launchApp: { permissions: { all: allow } }
+- extendedWaitUntil: { visible: "Ραντεβού|Visits", timeout: 120000 }
+- pressKey: Home
+- longPressOn: { point: "50%,68%" }
+- extendedWaitUntil: { visible: "Edit", timeout: 30000 }
+- tapOn: "Edit"
+- tapOn: "Add Widget"
+- extendedWaitUntil: { visible: "Search Widgets", timeout: 60000 }
+- tapOn: "Search Widgets"
+- inputText: "Emily"
+- waitForAnimationToEnd: { timeout: 5000 }
+- takeScreenshot: 7-widget-search
+- tapOn: { text: "Emily.*", index: 0 }
+- extendedWaitUntil: { visible: ".*Add Widget", timeout: 30000 }
+- takeScreenshot: 7-widget-ask
+- tapOn: ".*Add Widget"
+- waitForAnimationToEnd: { timeout: 5000 }
+- pressKey: Home
+- takeScreenshot: 7-widget
