@@ -2,6 +2,7 @@
 /* eslint-disable @next/next/no-img-element */
 import { useEffect, useId, useRef, useState } from "react";
 import { claimInlinePreview, inlinePreviewAllowed, isPreviewOwner, playableWork, releaseInlinePreview, workLabel, workStill, WorkPlayMark, InlineWorkVideo, homeClipPosition, type WorkItem } from "./workItem";
+import { slowInternet } from "@/lib/network";
 import { resolveHomeRotation, type HomeRotationSpeed } from "@/lib/homePresentation";
 import { ArrowLeftIcon, ArrowRightIcon } from "@/components/Icons";
 
@@ -172,7 +173,8 @@ function HomepageClip({ item, poster }: { item: WorkItem; poster?: string }) {
   const [started, setStarted] = useState(false);
   useEffect(() => {
     const clip = ref.current;
-    if (!clip) return;
+    // The clips are 1 to 6 MB each. On a weak connection their cover photo stays instead.
+    if (!clip || slowInternet()) return;
     let disposed = false, inFlight = false, needsGesture = false;
     const showFrame = () => {
       if (!disposed && !clip.paused && clip.readyState >= 2 && clip.currentTime > 0) setStarted(true);
@@ -517,7 +519,7 @@ function Ring({ items, alt, by, lang, onOpen, paused = false, inlineVideos = fal
                 style={{ objectPosition: inlineVideos ? homeClipPosition(g) : undefined, ...(ready ? {} : { position: "absolute", inset: 0, opacity: 0 }) }}
                 onLoad={(event) => {
                   const image = event.currentTarget;
-                  const stillWanted = () => wanted.current[i]?.idx === idx && image.isConnected && image.getAttribute("src") === still;
+                  const stillWanted = () => wanted.current[i]?.idx === idx && image.isConnected && [still, g.src, g.poster].includes(image.getAttribute("src") ?? undefined);
                   const reveal = () => {
                     if (!image.naturalWidth || !stillWanted()) return;
                     setPainted((last) => {

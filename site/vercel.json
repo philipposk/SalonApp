@@ -1,10 +1,4 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "functions": {
-    "src/app/api/whatsapp/route.ts": { "regions": ["fra1"] },
-    "src/app/api/whatsapp/notify/route.ts": { "regions": ["fra1"] },
-    "src/app/api/whatsapp/reply/route.ts": { "regions": ["fra1"] },
-    "src/app/api/push/route.ts": { "regions": ["fra1"] },
-    "src/app/api/widget/route.ts": { "regions": ["fra1"] }
-  }
+  "regions": ["fra1"]
 }

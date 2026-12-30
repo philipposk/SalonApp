@@ -10,7 +10,7 @@ export const visitsChanged=()=>{if(typeof window!=="undefined")window.dispatchEv
 const CHANGES=["open","code","remember","move","cancel","forget","team"];
 export async function deviceAction(action:string, fields:Record<string,unknown>={}):Promise<AccessResponse>{
  try{
-  const r=await fetch(accessPath,{method:"POST",cache:"no-store",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,...fields}),signal:AbortSignal.timeout(12000)});
+  const r=await fetch(accessPath,{method:"POST",cache:"no-store",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,...fields}),signal:AbortSignal.timeout?.(12000)});
   const out=await r.json() as AccessResponse;
   if(out.ok&&CHANGES.includes(action))visitsChanged();
   return out;

@@ -46,7 +46,7 @@ const reply = (results) => {
 function data(results, backend = true) {
   const client = reply(results);
   const slots = load("slots.ts");
-  return load("data.ts", { "./seed": load("seed.ts"), "./supabase": { sb: () => (backend ? client : null) }, "./bookingWindow": load("bookingWindow.ts", { "./slots": slots }) });
+  return load("data.ts", { "./seed": load("seed.ts"), "./supabase": { sb: () => (backend ? client : null) }, "./network": load("network.ts"), "./bookingWindow": load("bookingWindow.ts", { "./slots": slots }) });
 }
 const down = { data: null, error: { message: "down" } };
 
@@ -59,8 +59,12 @@ test("a failed read never shows invented staff or an open calendar", async () =>
 
 test("a failed read reuses the last good answer", async () => {
   const d = data([{ data: [{ id: "stella" }], error: null }, down, { data: { data: { fully_booked: false, phone: "1" } }, error: null }, down]);
-  await d.getStaff(); assert.deepEqual(await d.getStaff(), [{ id: "stella" }]);
-  await d.getSettings(); const s = await d.getSettings();
+  // Reads within one second share one answer (one page asks several times), so step past that.
+  const real = Date.now; const later = (ms) => { Date.now = () => real() + ms; };
+  try {
+    await d.getStaff(); later(1500); assert.deepEqual(await d.getStaff(), [{ id: "stella" }]);
+    await d.getSettings(); later(3000); var s = await d.getSettings();
+  } finally { Date.now = real; }
   assert.equal(s.fully_booked, false); assert.equal(s.phone, "1");
 });
 

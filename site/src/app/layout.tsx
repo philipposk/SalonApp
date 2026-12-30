@@ -19,6 +19,7 @@ import { cleanHomeFx } from "@/lib/homeFx";
 import { Backdrop, fxBootScript } from "@/components/immersive/Backdrop";
 import { Motion } from "@/components/immersive/Motion";
 import { Track } from "@/components/Track";
+import { Offline } from "@/components/Offline";
 import { AppShell } from "@/components/AppShell";
 import { isAppUA } from "@/lib/app";
 import type { SalonSettings } from "@/lib/types";
@@ -40,8 +41,9 @@ function businessLd(s: SalonSettings) {
   };
 }
 
-const script = Great_Vibes({ subsets: ["latin", "latin-ext"], weight: "400", variable: "--font-script", display: "swap" });
-const sans = Inter({ subsets: ["latin", "latin-ext", "greek"], weight: ["300", "400", "500", "600"], variable: "--font-sans", display: "swap" });
+// "subsets" is what every visit downloads up front. Rarer letters still load by themselves when a page has them.
+const script = Great_Vibes({ subsets: ["latin"], weight: "400", variable: "--font-script", display: "swap" });
+const sans = Inter({ subsets: ["latin", "greek"], weight: ["300", "400", "500", "600"], variable: "--font-sans", display: "swap" });
 
 // Pages depend on the language cookie, so they render per request.
 export const dynamic = "force-dynamic";
@@ -86,6 +88,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <Motion />
         <LangProvider lang={lang} address={settings.greek_address}>
         <ThemeProvider {...offer}>
+          <Offline app={app} />
           <Header name={settings.name} phone={settings.phone} club={settings.club?.enabled !== false && !isSimple(settings)} simple={isSimple(settings)} />
           <main>{children}</main>
           {app ? <AppShell /> : <>

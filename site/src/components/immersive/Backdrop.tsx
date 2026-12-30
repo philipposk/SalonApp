@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import type { SceneHandle } from "./scene";
 import type { HomeFx } from "@/lib/homeFx";
+import { slowInternet } from "@/lib/network";
 
 // Pages that keep the plain, static look: booking and the team's back office stay light and quiet.
 const quiet = (p: string) => p.startsWith("/book") || p.startsWith("/admin") || p.startsWith("/staff");
@@ -36,6 +37,8 @@ export function Backdrop({ fx }: { fx?: HomeFx }) {
     };
     if (state.current === "ready" || q) { apply(); return; }
     if (state.current === "loading") return;
+    // On a weak connection the page itself comes first: the still marble stays, the moving one isn't downloaded.
+    if (slowInternet() && !/fx=force/.test(location.search)) return fail();
     state.current = "loading";
     apply();
     // Let the page paint and become interactive first; three.js arrives as its own chunk.

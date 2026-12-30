@@ -99,7 +99,7 @@ export function useStaffMedia(initial: Media) {
       if (!client) return asDataUrl(item.jpeg); // offline preview mode only
       const bucket = client.storage.from("salon-media");
       const path = `${uid}/${crypto.randomUUID()}.jpg`; // auth.uid of the uploader, not the profile being edited
-      const { error } = await bucket.upload(path, item.jpeg, { contentType: "image/jpeg", upsert: false });
+      const { error } = await bucket.upload(path, item.jpeg, { contentType: "image/jpeg", upsert: false, cacheControl: "31536000" });
       if (error) throw error;
       item.savedUrl = bucket.getPublicUrl(path).data.publicUrl;
       return item.savedUrl;
