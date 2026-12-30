@@ -93,7 +93,8 @@ export function NextPage() {
     const click = (e: MouseEvent) => {
       if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const a = (e.target as Element | null)?.closest?.("a");
-      if (!a?.href || a.hasAttribute("download") || (a.target && a.target !== "_self")) return;
+      // A link that opens a window on this page (a technician's profile) goes nowhere.
+      if (!a?.href || a.getAttribute("aria-haspopup") === "dialog" || a.hasAttribute("download") || (a.target && a.target !== "_self")) return;
       const to = new URL(a.href);
       // Files and downloads (/api, .ics) leave the page where it is.
       if (to.origin === location.origin && !/^\/api\/|\.[a-z0-9]+$/i.test(to.pathname)) show(to.pathname);
