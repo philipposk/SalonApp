@@ -68,7 +68,8 @@ export async function handleClient(came: Inbound, until: number) {
     if (m.kind === "button" || typed !== null) {
       markRead(m.id);
       const { data: c, error: e } = await db.rpc("site_wa_client_confirm", { ...who, p_id: (m.kind === "button" ? btnId : inb.asked) || null, p_yes: m.kind === "button" ? btn === "wa_yes" : typed, p_lang: lang });
-      await send(outcomeText(e ? { done: false, error: "generic" } : (c as Outcome), lang, phone));
+      const text = outcomeText(e ? { done: false, error: "generic" } : (c as Outcome), lang, phone);
+      await send(text, text.replace(/\/m\/[0-9a-f]{16,}/g, "/m/[...]")); // the booking's key stays out of the log, which admins and the AI read
       return;
     }
     // People send a thought in three messages: answer once, at the last one, which sees the others as history.
