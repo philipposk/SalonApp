@@ -1,3 +1,5 @@
+import { getMedia, type Inbound } from "./whatsapp";
+
 // Voice messages: from WhatsApp's recording to words. Used by both assistants. The recording is held in
 // memory for this one call and never saved; the words then go the same way as a typed message.
 //
@@ -8,6 +10,8 @@ export const MAX_VOICE_BYTES = 3_000_000; // for recordings that don't say how l
 const TIMEOUT_MS = 20_000;
 // Salon words that a general model may not expect.
 export const SALON_WORDS = ["ημιμόνιμο", "μανικιούρ", "πεντικιούρ", "ενισχυμένο ημιμόνιμο", "ακρυλικά", "τεχνητά νύχια", "αφαίρεση", "ραντεβού", "Emily Nail Bar"];
+
+export const MAX_FILE_BYTES = 4_000_000; // 2 minutes of WhatsApp's own recordings are far below this
 
 export type Heard = { text: string } | { error: "off" | "too_long" | "nothing" | "failed" };
 
@@ -50,4 +54,31 @@ export async function hear(audio: Buffer, mime: string): Promise<Heard> {
     console.error("[wa] hear", String((e as Error)?.message ?? e).slice(0, 200));
     return { error: "failed" };
   }
+}
+
+/** The words of a voice message that just came in. */
+export async function hearMessage(m: Inbound): Promise<Heard> {
+  if (!process.env.OPENROUTER_API_KEY) return { error: "off" };
+  const f = m.media && await getMedia(m.media.id, MAX_FILE_BYTES);
+  return f ? hear(f.data, f.mime || m.media!.mime) : { error: "failed" };
+}
+export const isVoice = (m: Inbound) => m.kind === "other" && Boolean(m.media) && (m.mediaType === "audio" || m.mediaType === "voice");
+export const isPhoto = (m: Inbound) => m.kind === "other" && Boolean(m.media) && m.mediaType === "image";
+
+export type Photo = { type: "image"; source: { type: "base64"; media_type: "image/jpeg" | "image/png" | "image/webp"; data: string } };
+/** Photos as the model takes them. One that can't be fetched is left out. */
+export async function photosFor(ids: string[]): Promise<Photo[]> {
+  const got = await Promise.all(ids.map((id) => getMedia(id, 3_700_000)));
+  return got.flatMap((f) => {
+    const type = f && (["image/jpeg", "image/png", "image/webp"] as const).find((t) => f.mime.startsWith(t));
+    return f && type ? [{ type: "image" as const, source: { type: "base64" as const, media_type: type, data: f.data.toString("base64") } }] : [];
+  });
+}
+/** What the model is told about how the message came. */
+export function mediaNote(o: { voice?: boolean; photos?: Photo[]; photoFailed?: boolean }): string[] {
+  return [
+    ...(o.voice ? ["[This was a voice message, turned into text by a machine: words, names, days and times may be misheard.]"] : []),
+    ...(o.photos?.length ? [`[${o.photos.length > 1 ? "Their latest photos are" : "Their latest photo is"} attached.]`] : []),
+    ...(o.photoFailed ? ["[They sent a photo that could not be opened: you can't see it.]"] : []),
+  ];
 }

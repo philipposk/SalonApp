@@ -84,7 +84,12 @@ export function linkText(r: FindLink | null, l: Lang, phone = ""): { text: strin
 }
 
 export const say = {
-  media: (l: Lang) => l === "en" ? "I can only read text messages, not photos or voice messages. Could you write it to me?" : "Διαβάζω μόνο γραπτά μηνύματα, όχι φωτογραφίες ή ηχητικά. Μπορείς να μου το γράψεις;",
+  media: (l: Lang) => l === "en" ? "I can't open videos or files, only messages, voice messages and photos. Could you write it to me?" : "Δεν μπορώ να ανοίξω βίντεο ή αρχεία, μόνο μηνύματα, ηχητικά και φωτογραφίες. Μπορείς να μου το γράψεις;",
+  unheard: (l: Lang, why: string) => why === "too_long"
+    ? (l === "en" ? "I can listen to voice messages of up to 2 minutes. Could you send a shorter one, or write it to me?" : "Ακούω ηχητικά μέχρι 2 λεπτά. Μπορείς να στείλεις ένα πιο σύντομο ή να μου το γράψεις;")
+    : (l === "en" ? "I couldn't make out your voice message. Could you say it again, or write it to me?" : "Δεν κατάφερα να ακούσω το ηχητικό σου. Μπορείς να μου το ξαναπείς ή να μου το γράψεις;"),
+  // a spoken yes changes nothing by itself: one short word is too easy to mishear
+  heardYes: (l: Lang) => l === "en" ? "I heard a yes. To be sure, please press the button:" : "Άκουσα «ναι». Για σιγουριά, πάτησε το κουμπί:",
   capped: (l: Lang, phone = "") => l === "en" ? `I can't answer more messages today. The salon's team will see your message${phone ? `, or you can call ${phone}` : ""}.` : `Δεν μπορώ να απαντήσω σε άλλα μηνύματα σήμερα. Η ομάδα μας θα δει το μήνυμά σου${phone ? `, ή μπορείς να καλέσεις στο ${phone}` : ""}.`,
   failed: (l: Lang, phone = "") => l === "en" ? `Sorry, I couldn't answer that. The salon's team will see your message${phone ? `, or you can call ${phone}` : ""}.` : `Συγγνώμη, δεν μπόρεσα να απαντήσω. Η ομάδα μας θα δει το μήνυμά σου${phone ? `, ή μπορείς να καλέσεις στο ${phone}` : ""}.`,
 };

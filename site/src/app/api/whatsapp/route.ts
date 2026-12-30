@@ -3,6 +3,8 @@ import { waitUntil } from "@vercel/functions";
 import { sb } from "@/lib/supabase";
 import { answer, assistantReady, type HistoryItem } from "@/lib/wa/assistant";
 import { handleClient } from "@/lib/wa/clientChat";
+import { say as clientSay } from "@/lib/wa/clientText";
+import { hearMessage, isPhoto, isVoice, photosFor } from "@/lib/wa/hear";
 import { reportPayload, reportText, type Report } from "@/lib/wa/report";
 import { noticeReply, type NoticeReply } from "@/lib/wa/bookingMessages";
 import { markRead, parseStatuses, parseWebhook, sendConfirm, sendText, verifySignature, VERIFY_TOKEN, waReady, type Inbound } from "@/lib/wa/whatsapp";
@@ -72,8 +74,8 @@ async function handle(m: Inbound, until: number) {
   if (!db || !SECRET) return;
   if (Date.now() / 1000 - m.at > 30 * 60) return; // a late retry from Meta is not acted on
   const [btn, btnId] = m.kind === "button" ? m.text.split(":") : ["", ""];
-  const text = m.kind === "button" ? (btn === "wa_yes" ? "yes" : "no") : m.text;
-  const { data: inb, error } = await db.rpc("site_wa_inbound", { p_secret: SECRET, p_phone: m.from, p_wa_id: m.id, p_body: m.kind === "other" ? `[${m.mediaType}]` : text });
+  let text = m.kind === "button" ? (btn === "wa_yes" ? "yes" : "no") : m.text;
+  const { data: inb, error } = await db.rpc("site_wa_inbound", { p_secret: SECRET, p_phone: m.from, p_wa_id: m.id, p_body: m.kind === "other" ? `[${m.mediaType}] ${m.text}`.trim() : text });
   if (error) { console.error("[wa] inbound", error.message); return; }
   const status = inb?.status as string | undefined;
   if (status === "unknown") return replyToNotice(m.from);
@@ -95,10 +97,21 @@ async function handle(m: Inbound, until: number) {
     return;
   }
 
+  // A voice message becomes its words first; from here on it is the same as a typed one, except that a spoken yes confirms nothing.
+  const voice = status === "ok" && isVoice(m), photo = isPhoto(m);
+  const over = Number(inb.used_today) >= DAILY_CAP || Number(inb.used_today_all) >= DAILY_CAP_ALL;
+  let unheard = "";
+  if (voice && !over) {
+    markRead(m.id);
+    const h = await hearMessage(m);
+    if ("text" in h) { text = h.text; await db.rpc("site_wa_heard", { p_secret: SECRET, p_phone: m.from, p_wa_id: m.id, p_body: `🎤 ${text}` }); }
+    else unheard = h.error;
+  }
+
   // Answer in the admin's language: this message, or (for a button or a yes/no) the last thing they wrote.
   const history = (inb.history ?? []) as HistoryItem[];
   const lastWords = [...history].reverse().find((h) => h.role === "user" && !h.body.startsWith("[") && !YES.test(h.body) && !NO.test(h.body))?.body ?? "";
-  const el = m.kind === "text" && !YES.test(text) && !NO.test(text) && /\p{L}{3,}/u.test(text) ? greek(text) : greek(text) || greek(lastWords);
+  const el = m.kind !== "button" && !YES.test(text) && !NO.test(text) && /\p{L}{3,}/u.test(text) ? greek(text) : greek(text) || greek(lastWords);
   const log = async (t: string) => { await db.rpc("site_wa_reply", { p_secret: SECRET, p_phone: m.from, p_body: t }); };
   // Logged as sent only when WhatsApp took it, so the conversation history stays true.
   const say = async (t: string) => { const ok = await sendText(m.from, t); await log(ok ? t : `[not delivered] ${t}`); return ok; };
@@ -128,6 +141,11 @@ async function handle(m: Inbound, until: number) {
 
     // A Yes/No button, or a typed yes/no to the question shown at the time, answers that question and nothing else.
     const typed = !!seen?.shown_at && (YES.test(text) || NO.test(text));
+    if (voice && typed && YES.test(text) && pending?.id === seen!.id) {
+      const shown = await sendConfirm(m.from, seen!.id, `${el ? "Άκουσα «ναι». Για σιγουριά, πάτησε το κουμπί:" : "I heard a yes. To be sure, please press the button:"}\n\n${seen!.summary}`, el ? "Ναι, κάν' το" : "Yes, do it", el ? "Όχι" : "No", el ? "Απάντησε ΝΑΙ ή ΟΧΙ." : "Reply YES or NO.");
+      if (shown) await db.rpc("site_wa_shown", { p_secret: SECRET, p_phone: m.from, p_id: seen!.id });
+      return;
+    }
     if (m.kind === "button" || typed) {
       const id = m.kind === "button" ? btnId : seen!.id;
       const yes = m.kind === "button" ? btn === "wa_yes" : YES.test(text);
@@ -141,9 +159,10 @@ async function handle(m: Inbound, until: number) {
     // Anything else drops a waiting change: a later "yes" must never confirm something old.
     if (pending?.shown_at) await db.rpc("site_wa_confirm", { p_secret: SECRET, p_phone: m.from, p_id: pending.id, p_yes: null });
 
-    if (m.kind === "other") { await say(el ? "Για την ώρα διαβάζω μόνο γραπτά μηνύματα." : "For now I can only read text messages."); return; }
+    if (unheard) { await say(clientSay.unheard(el ? "el" : "en", unheard)); return; }
+    if (m.kind === "other" && !voice && !photo) { await say(clientSay.media(el ? "el" : "en")); return; }
     if (!assistantReady) { await say(el ? "Ο βοηθός δεν είναι ακόμα ενεργός (λείπει το κλειδί AI)." : "The assistant isn't switched on yet (the AI key is missing)."); return; }
-    if (Number(inb.used_today) >= DAILY_CAP || Number(inb.used_today_all) >= DAILY_CAP_ALL) {
+    if (over) {
       await say(el ? "Φτάσαμε το σημερινό όριο ερωτήσεων. Τα λέμε αύριο!" : "That's today's question limit reached. Talk tomorrow!");
       return;
     }
@@ -159,7 +178,8 @@ async function handle(m: Inbound, until: number) {
       say(el ? "Αυτό μου πήρε πολύ, δοκίμασε να το ρωτήσεις πιο συγκεκριμένα." : "This is taking too long. Try asking something narrower.").catch(() => {});
     }, Math.min(deadline + 20_000, until - 5_000) - Date.now());
     try {
-      const r = await answer(m.from, String(inb.staff_name ?? ""), history, text, null, deadline);
+      const photos = photo ? await photosFor([m.media!.id]) : [];
+      const r = await answer(m.from, String(inb.staff_name ?? ""), history, text, null, deadline, { voice, photos, photoFailed: photo && !photos.length });
       if (sent) return;
       sent = true;
       if (r.proposal) {
