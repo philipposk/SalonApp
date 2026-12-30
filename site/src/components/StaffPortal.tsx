@@ -696,7 +696,7 @@ function ProductsAdmin({ uid }: { uid: string }) {
     setMsg(a("Uploading photo…"));
     const blob = await shrink(f, 1200);
     const path = `${uid}/products/${id}-${Date.now()}.jpg`;
-    const { error } = await c.storage.from("salon-media").upload(path, blob, { contentType: "image/jpeg" });
+    const { error } = await c.storage.from("salon-media").upload(path, blob, { contentType: "image/jpeg", cacheControl: "31536000" });
     if (error) { setMsg(a("The photo didn't upload. Please try again.")); return; }
     await patch(id, { image: c.storage.from("salon-media").getPublicUrl(path).data.publicUrl });
     setMsg("");

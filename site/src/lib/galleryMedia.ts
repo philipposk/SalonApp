@@ -120,7 +120,7 @@ export function galleryUploadFormat(file: Pick<File,"name"|"type"|"size">) {
 }
 
 type OriginalBucket = {
-  upload(path: string, file: File, options: { contentType: string; upsert: false }): Promise<{error:unknown}>;
+  upload(path: string, file: File, options: { contentType: string; upsert: false; cacheControl: string }): Promise<{error:unknown}>;
   getPublicUrl(path: string): {data:{publicUrl:string}};
 };
 
@@ -129,7 +129,7 @@ export async function uploadGalleryOriginal(bucket: OriginalBucket, uid: string,
   const format = galleryUploadFormat(file);
   if (!ID.test(uid) || !ID.test(itemId) || !format) throw new Error("Invalid gallery file or identity");
   const path = `${uid}/work/${itemId}.${format.ext}`;
-  const {error} = await bucket.upload(path,file,{contentType:format.mime,upsert:false});
+  const {error} = await bucket.upload(path,file,{contentType:format.mime,upsert:false,cacheControl:"31536000"});
   if (error) throw error;
   const src = bucket.getPublicUrl(path).data.publicUrl;
   if (!allowedWorkMedia(src,format.kind)) throw new Error("Storage returned an invalid URL");

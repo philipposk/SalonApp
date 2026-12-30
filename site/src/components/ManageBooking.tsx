@@ -19,7 +19,7 @@ export function ManageBooking({ phone = "", email="", address="", name="", wa=nu
   const id = p.get("id") ?? ""; const token = p.get("token") ?? "";
   const [epoch, refresh]=useState(0);
   useEffect(()=>{const update=()=>{if(!token && document.visibilityState==="visible")refresh(n=>n+1);};window.addEventListener("storage",update);window.addEventListener("pageshow",update);document.addEventListener("visibilitychange",update);return()=>{window.removeEventListener("storage",update);window.removeEventListener("pageshow",update);document.removeEventListener("visibilitychange",update);};},[token]);
-  const [b, setB] = useState<B | null | undefined>(undefined);
+  const [b, setB] = useState<B | null | undefined | "offline">(undefined);
   const noLink = !id || !token;
   const tel = phone ? `tel:${phone.replace(/[^0-9+]/g, "")}` : "";
   const [msg, setMsg] = useState(""); const [cancelling, setCancelling] = useState(false);
@@ -27,16 +27,16 @@ export function ManageBooking({ phone = "", email="", address="", name="", wa=nu
     let current = true;
     setB(undefined); setMsg("");
     if (!id || (!token && (!deviceBookingsEnabled||isTeamDevice()))) { setB(null); return; }
-    (token ? lookupBooking(id, token) : deviceAction("detail",{id}).then(r=>r.booking||null)).then((r) => { if (current) setB(r); });
+    (token ? lookupBooking(id, token) : deviceAction("detail",{id}).then(r=>r.booking||(r.error==="unavailable"?"offline" as const:null))).then((r) => { if (current) setB(r); });
     return () => { current = false; };
   }, [id, token,epoch]);
   async function cancel() {
-    if (!b || b.id !== id || cancelling) return;
+    if (!b || b === "offline" || b.id !== id || cancelling) return;
     if (!window.confirm(m.cancelAsk(`${fmtDay(new Date(b.starts_at), locale(lang))} ${m.at} ${fmtTime(new Date(b.starts_at))}`))) return;
     setCancelling(true);
     const r = token ? await cancelBooking(b.id, token) : await deviceAction("cancel",{id:b.id});
     setCancelling(false);
-    if (r.ok) { if (token) visitsChanged(); setB((x) => (x ? { ...x, status: "cancelled" } : x)); setMsg(m.cancelled); }
+    if (r.ok) { if (token) visitsChanged(); setB((x) => (x && x !== "offline" ? { ...x, status: "cancelled" } : x)); setMsg(m.cancelled); }
     else setMsg((t.errors as Record<string, string>)[r.error ?? ""] ?? m.cantCancel);
   }
   if(deviceBookingsEnabled && !id && !token)return <SavedBookings {...{phone,email,address,name,wa}}/>;
@@ -54,7 +54,9 @@ export function ManageBooking({ phone = "", email="", address="", name="", wa=nu
           </div>
         </>
       )}
-      {b && (
+      {b === "offline" && <div role="alert" className="mt-6"><p className="text-muted">{t.errors.offline}</p>
+        <div className="mt-4 flex flex-wrap gap-3"><button type="button" onClick={() => refresh((n) => n + 1)} className="btn-primary">{t.book.tryAgain}</button>{tel && <a href={tel} className="btn-ghost">{m.call}</a>}</div></div>}
+      {b && b !== "offline" && (
         <div className="card mt-6 p-6">
           <div className="text-lg font-medium">{b.services}</div>
           <div className="mt-1 text-muted">{fmtDay(new Date(b.starts_at), locale(lang))} {m.at} {fmtTime(new Date(b.starts_at))} {m.with} {b.staff_name}</div>

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { checkBotId } from "botid/server";
 import { APP_MARK } from "@/lib/app";
+import { lostConnection } from "@/lib/network";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -56,6 +57,8 @@ export async function POST(req: NextRequest) {
   if (error) {
     // The database's own answers (time taken, limits, emailed code) go to the form. Anything else lets the form try the direct way.
     if (status >= 400 && status < 500 && status !== 404 && status !== 401) return reply({ ok: false, error: error.message.slice(0, 200) });
+    // No answer from the database: the booking may have gone through, so the form must not send it again.
+    if (!status || lostConnection(error)) return reply({ ok: false, error: "unsure" });
     return reply({ ok: false }, 503);
   }
   const row = Array.isArray(data) ? data[0] : data;

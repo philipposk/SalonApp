@@ -1,4 +1,5 @@
 /* eslint-disable @next/next/no-img-element */
+import { smallPhoto } from "@/lib/smallPhoto";
 type Props = {
   name: string;
   src?: string | null;
@@ -54,7 +55,7 @@ function Illustration({ size, className, seed }: { size: number; className: stri
 }
 
 export function Avatar({ name, src, size = 64, className = "", illustrated, decorative, seed = name }: Props) {
-  if (src?.trim()) return <img src={src} alt={decorative ? "" : name} width={size} height={size} className={`shrink-0 rounded-full object-cover ${className}`} style={{ width: size, height: size }} />;
+  if (src?.trim()) return <img src={smallPhoto(src, 384)} alt={decorative ? "" : name} width={size} height={size} className={`shrink-0 rounded-full object-cover ${className}`} style={{ width: size, height: size }} />;
   if (illustrated) return <Illustration size={size} className={className} seed={seed} />;
   const initials = name.trim().split(/\s+/).map((p) => p[0]).join("").slice(0, 2).toUpperCase();
   return (
