@@ -121,10 +121,13 @@ Google extra questions: encrypted in transit, yes. People can ask for deletion, 
 > Widget (iOS 17 or newer): hold the home screen, Edit, Add Widget, Emily. "Το ραντεβού μου" (My appointment) shows the next booking.
 > With the phone offline, the app shows the saved appointments, the address and the phone number.
 >
-> Menu, "Staff sign-in", is for the salon's own team, to see and manage appointments. Customers can't create an account there.
-> Tap "Sign in with a password" to use the review login.
-> The review login opens the page of a team member who has no customers. The owner's screens show real customers' names and
-> phone numbers, so we can't open them for a review. We can send pictures or a video of them if you need to see them.
+> Customers have no account in this app. "Find them by email" in the Visits tab only sends a one-time code, to show an appointment
+> that was booked elsewhere. The salon's own team works on the website, not in this iPhone app. The menu has the privacy policy.
+>
+> What the app adds to the website: a home screen and lock screen widget with the next appointment, reminders set by the phone itself,
+> appointments that open without internet, and "Add to calendar" in the phone's own calendar.
+>
+> We publish the app for the salon with its written permission (attached).
 >
 > Services are paid at the salon, so there are no in-app purchases.
 
@@ -133,7 +136,8 @@ Google extra questions: encrypted in transit, yes. People can ask for deletion, 
 > The app opens in Greek: tap the menu (top right), then "English".
 > Everything for customers works without signing in. Menu, "Staff sign-in", is for the salon's own team only.
 > Tap "Sign in with a password" to use the review login.
-> The review login opens the page of a team member who has no customers. An owner's login also has the salon's appointments and
+> The review login opens the page of a team member who has no customers. We publish the app for the salon with its permission.
+> An owner's login also has the salon's appointments and
 > statistics, and five more home screen widgets with them (Today, To look at, 7 days, Team, Website). Those show real customers'
 > data, so we can't open them for a review. We can send pictures or a video if you need to see them.
 
@@ -142,6 +146,10 @@ Google extra questions: encrypted in transit, yes. People can ask for deletion, 
 - Review login: make a team member for the reviewer at the lowest access level (own page only), with a password, hidden from the
   site and from booking. The password button shows only at team level and after one sign-in with an email code, so: sign in once
   with a code, set the password at team level, then lower the level. Sign in with it in the app once and check that no customer appears. Turn it off when the review is over.
+- Permission letter: `permission-letter.pdf` in the project folder, signed by the salon. Apple asks for it when the publisher isn't
+  the business in the app (5.2.1), Google when an app shows someone's website.
+- The iPhone version in the App Store has no staff sign-in: without the owner's widgets it would only add a login the reviewer must
+  test. The site shows the link when the build has the admin widgets (`EMILY_FLAGS=ADMIN_WIDGETS`) and on Android.
 - Try every widget once on a real phone, the owner's ones with an admin signed in.
 - Apple: register the App Group `group.gr.emilynailbar.app` and the second app id `gr.emilynailbar.app.widgets` (Xcode does both
   when signing automatically). A store build has only the customer's widget, see "Widgets" in `../README.md`.

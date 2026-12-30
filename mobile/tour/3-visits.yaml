@@ -1,0 +1,10 @@
+appId: gr.emilynailbar.app
+---
+- launchApp: { permissions: { all: allow } }
+- extendedWaitUntil: { visible: "Ραντεβού", timeout: 120000 }
+- tapOn: "Ραντεβού"
+- extendedWaitUntil: { visible: "Υπενθυμίσεις στο κινητό", timeout: 60000 }
+- takeScreenshot: 3-visits
+- tapOn: { text: "Υπενθυμίσεις στο κινητό", index: 1 }
+- waitForAnimationToEnd: { timeout: 5000 }
+- takeScreenshot: 3-visits-reminders-on

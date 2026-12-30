@@ -1,0 +1,27 @@
+appId: gr.emilynailbar.app
+---
+# Fills everything in and stops: the last button would make a real booking.
+- launchApp: { permissions: { all: allow } }
+- extendedWaitUntil: { visible: "Κράτηση", timeout: 120000 }
+- tapOn: "Κράτηση"
+- extendedWaitUntil: { visible: "Μανικιούρ ημιμόνιμο.*", timeout: 60000 }
+- takeScreenshot: 2-book-services
+- tapOn: "Μανικιούρ ημιμόνιμο.*"
+- tapOn: ".*Συνέχεια.*"
+- extendedWaitUntil: { visible: ".*Όποια είναι διαθέσιμη.*", timeout: 30000 }
+- takeScreenshot: 2-book-technician
+- tapOn: ".*Όποια είναι διαθέσιμη.*"
+- extendedWaitUntil: { visible: "[0-2][0-9]:[0-5][0-9]", timeout: 60000 }
+- takeScreenshot: 2-book-times
+- tapOn: { text: "1[0-9]:[0-5][0-9]", index: 1 }
+- tapOn: ".*Συνέχεια.*"
+- extendedWaitUntil: { visible: ".*Όνομα και επώνυμο.*", timeout: 30000 }
+- tapOn: { text: ".*Όνομα και επώνυμο.*", index: 0 }
+- inputText: "Test Client"
+- takeScreenshot: 2-book-typing
+- tapOn: "Θα τα χρησιμοποιήσουμε.*"
+- tapOn: { text: ".*Κινητό τηλέφωνο.*", index: 0 }
+- inputText: "6900000000"
+- tapOn: "Θα τα χρησιμοποιήσουμε.*"
+- extendedWaitUntil: { visible: ".*Επιβεβαίωση ραντεβού.*", timeout: 30000 }
+- takeScreenshot: 2-book-last-step

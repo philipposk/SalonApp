@@ -1,0 +1,65 @@
+name: App tour
+
+# Uses the app like a client on a virtual iPhone and Android phone, against the live site. By hand, or when the tour changes.
+on:
+  workflow_dispatch:
+  push:
+    paths: ["mobile/tour/**", "mobile/scripts/tour.sh", ".github/workflows/app-tour.yml"]
+
+permissions: { contents: read }
+concurrency: { group: "tour-${{ github.ref }}", cancel-in-progress: true }
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: |
+          curl -fsSL https://get.maestro.mobile.dev | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+      - run: npm ci --no-audit --no-fund && npx cap sync android
+        working-directory: mobile
+      - run: ./gradlew --console=plain -I ../scripts/maven-mirror.init.gradle assembleDebug
+        working-directory: mobile/android
+      - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666"' | sudo tee /etc/udev/rules.d/99-kvm.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          cores: 4
+          ram-size: 4096M
+          disable-animations: true
+          script: adb install -r mobile/android/app/build/outputs/apk/debug/app-debug.apk && bash mobile/scripts/tour.sh android
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: tour-android, path: mobile/build/tour }
+
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 75
+    env: { DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer }
+    defaults: { run: { working-directory: mobile } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: |
+          curl -fsSL https://get.maestro.mobile.dev | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+      - run: npm ci --no-audit --no-fund && npx cap sync ios
+      - { run: bash scripts/ios-simulator-check.sh build, timeout-minutes: 15 }
+      - { run: bash scripts/ios-simulator-check.sh boot, timeout-minutes: 12 }
+      - { run: xcrun simctl install "$(cat build/udid)" build/dd/Build/Products/Debug-iphonesimulator/App.app, timeout-minutes: 5 }
+      - { run: bash scripts/tour.sh ios, timeout-minutes: 45 }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: tour-ios, path: mobile/build/tour }

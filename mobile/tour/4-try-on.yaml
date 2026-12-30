@@ -1,0 +1,14 @@
+appId: gr.emilynailbar.app
+---
+- launchApp: { permissions: { all: allow } }
+- extendedWaitUntil: { visible: "Δοκιμή", timeout: 120000 }
+- tapOn: "Δοκιμή"
+- extendedWaitUntil: { visible: "Κλείσιμο στούντιο", timeout: 60000 }
+- waitForAnimationToEnd: { timeout: 8000 }
+- takeScreenshot: 4-try-on
+- swipe: { direction: UP, duration: 700 }
+- takeScreenshot: 4-try-on-lower
+- swipe: { direction: DOWN, duration: 700 }
+- swipe: { direction: DOWN, duration: 700 }
+- tapOn: "Κλείσιμο στούντιο"
+- extendedWaitUntil: { visible: "Κλείσε ραντεβού", timeout: 60000 }

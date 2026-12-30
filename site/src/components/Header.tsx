@@ -10,6 +10,7 @@ import { LangSwitch, useLang, useT } from "./Lang";
 import { deviceBookingsEnabled,myLabel } from "@/lib/deviceBookings";
 import { AccountLink } from "./Club";
 import { inApp } from "@/lib/app";
+import { widgetInfo } from "@/lib/widgetsDevice";
 
 // Fetched only on /admin, so visitors never download it.
 const AdminSignOut = dynamic(() => import("./AdminSignOut").then((m) => m.AdminSignOut), { ssr: false });
@@ -17,6 +18,7 @@ const AdminSignOut = dynamic(() => import("./AdminSignOut").then((m) => m.AdminS
 export function Header({ name, phone, club, simple }: { name: string; phone?: string; club?: boolean; simple?: boolean }) {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
+  const [staff, setStaff] = useState(false); // app versions that have the team's part (not the iPhone version in the App Store)
   const path = usePathname();
   const t = useT(); const lang=useLang();
   const links = [
@@ -34,6 +36,7 @@ export function Header({ name, phone, club, simple }: { name: string; phone?: st
     return () => window.removeEventListener("scroll", f);
   }, []);
   useEffect(() => setOpen(false), [path]);
+  useEffect(() => { if (open && inApp()) void widgetInfo().then((i) => setStaff(!!i?.admin)); }, [open]);
   // The open menu covers the whole screen: the page behind neither scrolls nor takes focus.
   const header = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -85,8 +88,12 @@ export function Header({ name, phone, club, simple }: { name: string; phone?: st
           {!isHome && !onBook && <Link href="/book" onClick={() => setOpen(false)} className="rounded-lg px-2 py-3 text-base hover:bg-soft">{t.nav.book}</Link>}
           {club && <AccountLink className="rounded-lg px-2 py-3 text-base hover:bg-soft" />}
           <LangSwitch full />
-          {/* The app has no address bar, so the team needs a way to the admin and its widgets. */}
-          {open && inApp() && !path?.startsWith("/admin") && <Link href="/admin" onClick={() => setOpen(false)} className="rounded-lg px-2 py-3 text-sm text-muted hover:bg-soft">{lang === "el" ? "Είσοδος ομάδας" : "Staff sign-in"}</Link>}
+          {/* The app has no footer and no address bar, so these are here. */}
+          {open && inApp() && <div className="mt-2 flex flex-wrap gap-x-5 border-t border-line px-2 pt-2 text-sm text-muted">
+            <Link href="/privacy" onClick={() => setOpen(false)} className="py-3">{lang === "el" ? "Πολιτική απορρήτου" : "Privacy policy"}</Link>
+            <Link href="/terms" onClick={() => setOpen(false)} className="py-3">{lang === "el" ? "Όροι χρήσης" : "Terms of use"}</Link>
+            {staff && !path?.startsWith("/admin") && <Link href="/admin" onClick={() => setOpen(false)} className="py-3">{lang === "el" ? "Είσοδος ομάδας" : "Staff sign-in"}</Link>}
+          </div>}
           {open && path?.startsWith("/admin") && <AdminSignOut onDone={() => setOpen(false)} />}
       </nav>
       </div>
