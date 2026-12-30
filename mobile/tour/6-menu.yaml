@@ -1,6 +1,8 @@
 appId: gr.emilynailbar.app
 ---
-- launchApp: { permissions: { all: allow } }
+# From zero, so a second try doesn't start with what the first one switched.
+- launchApp: { clearState: true, permissions: { all: allow } }
+- runFlow: parts/ready.yaml
 - extendedWaitUntil: { visible: "Κατάστημα", timeout: 120000 }
 - tapOn: "Κατάστημα"
 - extendedWaitUntil: { visible: ".*Κύπρου 6.*", timeout: 60000 }
@@ -12,5 +14,5 @@ appId: gr.emilynailbar.app
 - extendedWaitUntil: { visible: "Privacy policy", timeout: 30000 }
 - takeScreenshot: 6-menu-english
 - tapOn: "Privacy policy"
-- extendedWaitUntil: { visible: ".*iPhone and Android app.*|.*Who we are.*|Privacy policy", timeout: 60000 }
+- extendedWaitUntil: { visible: ".*Who we are.*", timeout: 60000 }
 - takeScreenshot: 6-privacy

@@ -2,6 +2,7 @@ appId: gr.emilynailbar.app
 ---
 # Fills everything in and stops: the last button would make a real booking.
 - launchApp: { permissions: { all: allow } }
+- runFlow: parts/ready.yaml
 - extendedWaitUntil: { visible: "Κράτηση", timeout: 120000 }
 - tapOn: "Κράτηση"
 - extendedWaitUntil: { visible: "Μανικιούρ ημιμόνιμο.*", timeout: 60000 }
@@ -9,10 +10,17 @@ appId: gr.emilynailbar.app
 - tapOn: "Μανικιούρ ημιμόνιμο.*"
 - tapOn: ".*Συνέχεια.*"
 - extendedWaitUntil: { visible: ".*Όποια είναι διαθέσιμη.*", timeout: 30000 }
+# A slow machine needs a moment to finish drawing the list.
+- waitForAnimationToEnd: { timeout: 8000 }
 - takeScreenshot: 2-book-technician
+- swipe: { start: "50%,60%", end: "50%,45%", duration: 600 }
+- waitForAnimationToEnd: { timeout: 5000 }
+- takeScreenshot: 2-book-technician-lower
+- swipe: { start: "50%,45%", end: "50%,65%", duration: 600 }
 - tapOn: ".*Όποια είναι διαθέσιμη.*"
 - extendedWaitUntil: { visible: "[0-2][0-9]:[0-5][0-9]", timeout: 60000 }
 - takeScreenshot: 2-book-times
+# Not the first match: after 10 o'clock that is the phone's own clock.
 - tapOn: { text: "1[0-9]:[0-5][0-9]", index: 1 }
 - tapOn: ".*Συνέχεια.*"
 - extendedWaitUntil: { visible: ".*Όνομα και επώνυμο.*", timeout: 30000 }

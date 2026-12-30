@@ -116,7 +116,7 @@ Google extra questions: encrypted in transit, yes. People can ask for deletion, 
 > The app opens in Greek: tap the menu (top right), then "English".
 >
 > To test: Book tab, choose any service, "Anyone available", a day and a time. Bookings are real, so please use the name
-> "App Review" and cancel afterwards from the Visits tab (Manage appointment, Cancel). Then try the reminders switch in the
+> "App Review" and, after trying the widget below, cancel from the Visits tab (Manage appointment, Cancel). Also try the reminders switch in the
 > Visits tab, "Add to calendar", and the live colour try-on in the Try on tab (needs a hand in front of the camera).
 > Widget (iOS 17 or newer): hold the home screen, Edit, Add Widget, Emily. "Το ραντεβού μου" (My appointment) shows the next booking.
 > With the phone offline, the app shows the saved appointments, the address and the phone number.
@@ -127,7 +127,9 @@ Google extra questions: encrypted in transit, yes. People can ask for deletion, 
 > What the app adds to the website: a home screen and lock screen widget with the next appointment, reminders set by the phone itself,
 > appointments that open without internet, and "Add to calendar" in the phone's own calendar.
 >
-> We publish the app for the salon with its written permission (attached).
+> 6x7 designed and built this app specially for this one salon, and runs it. It isn't made from a template and no other business has it.
+> 6x7 is the sole proprietorship of the account holder. We publish the app under the salon's written licence for its name and content
+> (attached), as guideline 5.2.1 allows for whoever "has licensed" the rights.
 >
 > Services are paid at the salon, so there are no in-app purchases.
 
@@ -136,7 +138,8 @@ Google extra questions: encrypted in transit, yes. People can ask for deletion, 
 > The app opens in Greek: tap the menu (top right), then "English".
 > Everything for customers works without signing in. Menu, "Staff sign-in", is for the salon's own team only.
 > Tap "Sign in with a password" to use the review login.
-> The review login opens the page of a team member who has no customers. We publish the app for the salon with its permission.
+> The review login opens the page of a team member who has no customers. 6x7 designed and built the app specially for this
+> salon and publishes it with its written licence.
 > An owner's login also has the salon's appointments and
 > statistics, and five more home screen widgets with them (Today, To look at, 7 days, Team, Website). Those show real customers'
 > data, so we can't open them for a review. We can send pictures or a video if you need to see them.
@@ -146,8 +149,12 @@ Google extra questions: encrypted in transit, yes. People can ask for deletion, 
 - Review login: make a team member for the reviewer at the lowest access level (own page only), with a password, hidden from the
   site and from booking. The password button shows only at team level and after one sign-in with an email code, so: sign in once
   with a code, set the password at team level, then lower the level. Sign in with it in the app once and check that no customer appears. Turn it off when the review is over.
-- Permission letter: `permission-letter.pdf` in the project folder, signed by the salon. Apple asks for it when the publisher isn't
-  the business in the app (5.2.1), Google when an app shows someone's website.
+- Permission letter: `permission-letter.pdf` in the project folder, signed by the salon. It is the licence that Apple's 5.2.1 and Google's
+  rule on showing a website ask for. Apple may still refuse: some developers with a client's letter were told that the client's own
+  account must publish the app (developer.apple.com/forums/thread/114606). If that happens: answer once with the letter, then the salon
+  opens its own company account and adds Filippos as Admin. An app that was never released can't be moved between accounts, and its id
+  can't be used again after an upload, so it goes in as a new app with the id `gr.emilynailbar.salon` (`capacitor.config.json`, the Xcode
+  project, and the widget and App Group ids in both `.entitlements` files and `WidgetStore.swift`; register those ids instead of the ones below) and a new build. Then take the two sentences about 6x7's account and licence out of the note.
 - The iPhone version in the App Store has no staff sign-in: without the owner's widgets it would only add a login the reviewer must
   test. The site shows the link when the build has the admin widgets (`EMILY_FLAGS=ADMIN_WIDGETS`) and on Android.
 - Try every widget once on a real phone, the owner's ones with an admin signed in.

@@ -1,0 +1,12 @@
+# Waits for the app's bar. Without a graphics card drawing the first page takes seconds, so Android may ask, more than once, whether to wait.
+appId: gr.emilynailbar.app
+---
+- retry:
+    maxRetries: 3
+    commands:
+      - extendedWaitUntil: { visible: "Κατάστημα|Salon|Wait", timeout: 120000 }
+      - runFlow:
+          when: { visible: "Wait" }
+          commands:
+            - tapOn: "Wait"
+      - extendedWaitUntil: { visible: "Κατάστημα|Salon", timeout: 30000 }

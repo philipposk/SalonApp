@@ -11,7 +11,7 @@ jobs:
   android:
     concurrency: { group: "tour-android-${{ github.ref }}", cancel-in-progress: true }
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -32,7 +32,8 @@ jobs:
       - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666"' | sudo tee /etc/udev/rules.d/99-kvm.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          # 36, not 35: the built-in browser of the Android 15 image (version 124) draws the technician list with a gap.
+          api-level: 36
           target: google_apis
           arch: x86_64
           profile: pixel_7
@@ -41,7 +42,7 @@ jobs:
           disable-animations: true
           # swangle: with swiftshader_indirect the emulator itself ends on the home page (tried on Android 14, 15 and 16).
           emulator-options: -no-window -gpu swangle_indirect -no-snapshot -noaudio -no-boot-anim
-          script: adb shell settings put global hide_error_dialogs 1 && adb install -r mobile/android/app/build/outputs/apk/debug/app-debug.apk && bash mobile/scripts/tour.sh android
+          script: adb install -r mobile/android/app/build/outputs/apk/debug/app-debug.apk && bash mobile/scripts/tour.sh android
       - if: failure()
         run: free -m; sudo dmesg | tail -30; ls -la /tmp/android-* 2>/dev/null | head
       - uses: actions/upload-artifact@v4
@@ -53,7 +54,7 @@ jobs:
     if: ${{ !contains(github.event.head_commit.message, '[android]') }}
     concurrency: { group: "tour-ios-${{ github.ref }}", cancel-in-progress: true }
     runs-on: macos-15
-    timeout-minutes: 75
+    timeout-minutes: 90
     env: { DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer }
     defaults: { run: { working-directory: mobile } }
     steps:
@@ -68,8 +69,12 @@ jobs:
       - run: npm ci --no-audit --no-fund && npx cap sync ios
       - { run: bash scripts/ios-simulator-check.sh build, timeout-minutes: 15 }
       - { run: bash scripts/ios-simulator-check.sh boot, timeout-minutes: 12 }
+      # Without the moving 3D background, like Android above: with it the simulator froze at the first tap.
+      - run: |
+          sed -i '' 's#https://emilynailbar.gr"#https://emilynailbar.gr/?fx=off"#' build/dd/Build/Products/Debug-iphonesimulator/App.app/capacitor.config.json
+          grep -q 'fx=off' build/dd/Build/Products/Debug-iphonesimulator/App.app/capacitor.config.json
       - { run: xcrun simctl install "$(cat build/udid)" build/dd/Build/Products/Debug-iphonesimulator/App.app, timeout-minutes: 5 }
-      - { run: bash scripts/tour.sh ios, timeout-minutes: 45 }
+      - { run: bash scripts/tour.sh ios, timeout-minutes: 55 }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: tour-ios, path: mobile/build/tour }

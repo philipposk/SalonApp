@@ -1,6 +1,7 @@
 appId: gr.emilynailbar.app
 ---
 - launchApp: { permissions: { all: allow } }
+- runFlow: parts/ready.yaml
 - extendedWaitUntil: { visible: "Ραντεβού|Visits", timeout: 120000 }
 - tapOn: "Ραντεβού|Visits"
 - extendedWaitUntil: { visible: "Το ραντεβού στην αρχική οθόνη|Appointment on the home screen", timeout: 60000 }
@@ -12,4 +13,7 @@ appId: gr.emilynailbar.app
 - waitForAnimationToEnd: { timeout: 5000 }
 - pressKey: Home
 - waitForAnimationToEnd: { timeout: 5000 }
+- runFlow: { when: { visible: "Wait" }, commands: [{ tapOn: "Wait" }] }
+- waitForAnimationToEnd: { timeout: 5000 }
+- assertNotVisible: "Wait"
 - takeScreenshot: 7-widget

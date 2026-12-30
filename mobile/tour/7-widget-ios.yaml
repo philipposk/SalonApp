@@ -1,6 +1,7 @@
 appId: gr.emilynailbar.app
 ---
 - launchApp: { permissions: { all: allow } }
+- runFlow: parts/ready.yaml
 - extendedWaitUntil: { visible: "Ραντεβού|Visits", timeout: 120000 }
 - pressKey: Home
 - longPressOn: { point: "50%,68%" }
@@ -12,7 +13,8 @@ appId: gr.emilynailbar.app
 - inputText: "Emily"
 - waitForAnimationToEnd: { timeout: 5000 }
 - takeScreenshot: 7-widget-search
-- tapOn: { text: "Emily.*", index: 0 }
+# By place: the iPhone doesn't name the results, and "Emily.*" is the search field.
+- tapOn: { point: "35%,29%" }
 - extendedWaitUntil: { visible: ".*Add Widget", timeout: 30000 }
 - takeScreenshot: 7-widget-ask
 - tapOn: ".*Add Widget"
