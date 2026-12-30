@@ -2,6 +2,7 @@
 appId: gr.emilynailbar.app
 ---
 - launchApp: { permissions: { all: allow } }
+- runFlow: parts/ready.yaml
 - extendedWaitUntil: { visible: "Κατάστημα|Salon", timeout: 120000 }
 - tapOn: "Κατάστημα|Salon"
 - extendedWaitUntil: { visible: ".*(Κύπρου|Kyprou).*", timeout: 60000 }

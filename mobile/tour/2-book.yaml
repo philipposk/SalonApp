@@ -2,6 +2,7 @@ appId: gr.emilynailbar.app
 ---
 # Fills everything in and stops: the last button would make a real booking.
 - launchApp: { permissions: { all: allow } }
+- runFlow: parts/ready.yaml
 - extendedWaitUntil: { visible: "Κράτηση", timeout: 120000 }
 - tapOn: "Κράτηση"
 - extendedWaitUntil: { visible: "Μανικιούρ ημιμόνιμο.*", timeout: 60000 }

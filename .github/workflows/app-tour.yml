@@ -41,7 +41,7 @@ jobs:
           disable-animations: true
           # swangle: with swiftshader_indirect the emulator itself ends on the home page (tried on Android 14, 15 and 16).
           emulator-options: -no-window -gpu swangle_indirect -no-snapshot -noaudio -no-boot-anim
-          script: adb shell settings put global hide_error_dialogs 1 && adb install -r mobile/android/app/build/outputs/apk/debug/app-debug.apk && bash mobile/scripts/tour.sh android
+          script: adb install -r mobile/android/app/build/outputs/apk/debug/app-debug.apk && bash mobile/scripts/tour.sh android
       - if: failure()
         run: free -m; sudo dmesg | tail -30; ls -la /tmp/android-* 2>/dev/null | head
       - uses: actions/upload-artifact@v4

@@ -1,6 +1,5 @@
 #!/bin/bash
 # Uses the app like a client on a running simulator or emulator, with Maestro (https://docs.maestro.dev), and keeps pictures.
-# The Android job hides "isn't responding" windows: without a graphics card even the launcher gets them.
 # Every part runs even when an earlier one failed. Nothing is booked.
 #   tour.sh android|ios
 set -uo pipefail
@@ -11,4 +10,6 @@ bad=()
 for f in [1-6]-*.yaml 7-*-$1.yaml 8-*-$1.yaml; do
   (cd "$OUT" && maestro test --debug-output "$OUT/log-${f%.yaml}" --flatten-debug-output "$OLDPWD/$f") || bad+=("$f")
 done
+# Where the app was busy, when Android said it isn't responding.
+[ "$1" = android ] && { adb logcat -d -b all | grep -A6 "ANR in" | head -60; adb root; sleep 5; adb pull /data/anr "$OUT/anr"; } || true
 [ ${#bad[@]} = 0 ] || { echo "These parts failed: ${bad[*]}"; exit 1; }

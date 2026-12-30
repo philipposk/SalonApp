@@ -3,6 +3,7 @@ appId: gr.emilynailbar.app
 - launchApp:
     clearState: true
     permissions: { all: allow }
+- runFlow: parts/ready.yaml
 - extendedWaitUntil: { visible: "Κλείσε ραντεβού", timeout: 120000 }
 - takeScreenshot: 1-home
 - swipe: { direction: UP, duration: 700 }

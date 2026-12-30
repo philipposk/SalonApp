@@ -1,0 +1,13 @@
+# Waits for the app's bar. A machine without a graphics card is slow, so Android may ask first whether to wait.
+appId: gr.emilynailbar.app
+---
+- extendedWaitUntil: { visible: "Κατάστημα|Salon|Wait", timeout: 120000 }
+- repeat:
+    times: 3
+    commands:
+      - runFlow:
+          when: { visible: "Wait" }
+          commands:
+            - tapOn: "Wait"
+            - waitForAnimationToEnd: { timeout: 10000 }
+- extendedWaitUntil: { visible: "Κατάστημα|Salon", timeout: 60000 }
