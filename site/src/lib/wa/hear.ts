@@ -4,7 +4,7 @@ import { getMedia, type Inbound } from "./whatsapp";
 // memory for this one call and never saved; the words then go the same way as a typed message.
 //
 // OPENROUTER_API_KEY  the account that pays (the same key as the assistants' backup)
-// WA_VOICE_MODEL      default elevenlabs/scribe-v3 (compared for Greek with scripts/wa-voice-eval.mjs)
+// WA_VOICE_MODEL      default Microsoft's mai-transcribe-2.5 (best for Greek of the 7 in scripts/wa-voice-eval.mjs, Dec 2026)
 export const MAX_VOICE_SECONDS = 120;
 export const MAX_VOICE_BYTES = 3_000_000; // for recordings that don't say how long they are (not WhatsApp's own)
 const TIMEOUT_MS = 20_000;
@@ -41,7 +41,7 @@ export async function hear(audio: Buffer, mime: string): Promise<Heard> {
       method: "POST", headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, cache: "no-store", signal: AbortSignal.timeout(TIMEOUT_MS),
       // zdr: only companies that keep nothing of what they are sent
       body: JSON.stringify({
-        model: process.env.WA_VOICE_MODEL || "elevenlabs/scribe-v3", input_audio: { data: audio.toString("base64"), format }, temperature: 0,
+        model: process.env.WA_VOICE_MODEL || "microsoft/mai-transcribe-2.5", input_audio: { data: audio.toString("base64"), format }, temperature: 0,
         provider: { zdr: true, data_collection: "deny" }, ...(process.env.WA_VOICE_KEYTERMS === "off" ? {} : { keyterms: SALON_WORDS }),
       }),
     });

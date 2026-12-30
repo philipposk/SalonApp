@@ -97,7 +97,7 @@ async function handle(m: Inbound, until: number) {
     return;
   }
 
-  // A voice message becomes its words first; from here on it is the same as a typed one, except that a spoken yes confirms nothing.
+  // A voice message becomes its words first; from here on it is the same as a typed one, except that a spoken yes or no decides nothing.
   const voice = status === "ok" && isVoice(m), photo = isPhoto(m);
   const over = Number(inb.used_today) >= DAILY_CAP || Number(inb.used_today_all) >= DAILY_CAP_ALL;
   let unheard = "";
@@ -141,8 +141,8 @@ async function handle(m: Inbound, until: number) {
 
     // A Yes/No button, or a typed yes/no to the question shown at the time, answers that question and nothing else.
     const typed = !!seen?.shown_at && (YES.test(text) || NO.test(text));
-    if (voice && typed && YES.test(text) && pending?.id === seen!.id) {
-      const shown = await sendConfirm(m.from, seen!.id, `${el ? "Άκουσα «ναι». Για σιγουριά, πάτησε το κουμπί:" : "I heard a yes. To be sure, please press the button:"}\n\n${seen!.summary}`, el ? "Ναι, κάν' το" : "Yes, do it", el ? "Όχι" : "No", el ? "Απάντησε ΝΑΙ ή ΟΧΙ." : "Reply YES or NO.");
+    if (voice && typed && pending?.id === seen!.id) {
+      const shown = await sendConfirm(m.from, seen!.id, `${clientSay.pressIt(el ? "el" : "en")}\n\n${seen!.summary}`, el ? "Ναι, κάν' το" : "Yes, do it", el ? "Όχι" : "No", el ? "Απάντησε ΝΑΙ ή ΟΧΙ." : "Reply YES or NO.");
       if (shown) await db.rpc("site_wa_shown", { p_secret: SECRET, p_phone: m.from, p_id: seen!.id });
       return;
     }

@@ -207,16 +207,17 @@ test("a voice message is answered like a typed one, and written down as its word
   assert.equal(r.heard[0].provider.zdr, true); assert.equal(r.heard[0].input_audio.format, "ogg");
   assert.ok(!JSON.stringify(r.rpc).includes(OGG(5).toString("base64")), "the recording goes nowhere else");
 });
-test("a spoken yes books nothing: the same question comes back with its buttons", async () => {
-  const r = await chat(VOICE, { hear: "Ναι.", asked: "q1" });
+test("a spoken yes or no decides nothing: the same question comes back with its buttons", async () => {
+  for (const hear of ["Ναι.", "No.", "Όχι."]) {
+  const r = await chat(VOICE, { hear, asked: "q1" });
   assert.equal(r.did("site_wa_client_confirm").length, 0); assert.equal(r.asked.length, 0);
-  assert.equal(r.sent[0].id, "wa_yes:q1"); assert.match(r.sent[0].ask, /Άκουσα «ναι»[^]*Να κλείσω Δευτέρα;/);
+  assert.equal(r.sent[0].id, "wa_yes:q1"); assert.match(r.sent[0].ask, /(Ναι ή Όχι|Yes or No):\n\nΝα κλείσω Δευτέρα;/);
   assert.equal(r.did("site_wa_client_shown")[0].p_id, "q1");
-  assert.equal((await chat(VOICE, { hear: "Όχι.", asked: "q1" })).did("site_wa_client_confirm")[0].p_yes, false);
+  }
   assert.equal((await chat({ kind: "text", text: "ναι" }, { asked: "q1" })).did("site_wa_client_confirm")[0].p_yes, true);
 });
 test("a recording that can't be heard gets a plain answer, and never reaches the AI", async () => {
-  for (const [o, re] of [[{ hear: null }, /Δεν κατάφερα/], [{ hear: "..." }, /Δεν κατάφερα/], [{ hear: "Υπότιτλοι AUTHORWAVE" }, /Δεν κατάφερα/], [{ gone: true }, /Δεν κατάφερα/], [{ file: OGG(200) }, /2 λεπτά/], [{ env: { OPENROUTER_API_KEY: "" } }, /Δεν κατάφερα/]]) {
+  for (const [o, re] of [[{ hear: null }, /μόνο γραπτά/], [{ hear: "..." }, /Δεν κατάφερα/], [{ hear: "Υπότιτλοι AUTHORWAVE" }, /Δεν κατάφερα/], [{ gone: true }, /μόνο γραπτά/], [{ file: OGG(200) }, /2 λεπτά/], [{ env: { OPENROUTER_API_KEY: "" } }, /μόνο γραπτά/]]) {
     const r = await chat(VOICE, o);
     assert.equal(r.sent.length, 1); assert.match(r.sent[0], re); assert.equal(r.asked.length, 0); assert.equal(r.did("site_wa_client_heard").length, 0);
     if (!("hear" in o)) assert.equal(r.heard.length, 0);

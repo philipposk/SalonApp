@@ -60,9 +60,9 @@ export async function handleClient(came: Inbound, until: number) {
 
     // A pressed button answers its own question. A typed yes/no counts only straight after the question.
     const typed = m.kind === "text" && inb.asked ? yesNo(m.text) : null;
-    if (voice && typed && st.pending) {
+    if (voice && typed !== null && st.pending) {
       const [yes, no, fallback] = buttons(lang);
-      if (await sendConfirm(m.from, inb.asked, `${say.heardYes(lang)}\n\n${st.pending}`, yes, no, fallback)) await db.rpc("site_wa_client_shown", { ...who, p_id: inb.asked });
+      if (await sendConfirm(m.from, inb.asked, `${say.pressIt(lang)}\n\n${st.pending}`, yes, no, fallback)) await db.rpc("site_wa_client_shown", { ...who, p_id: inb.asked });
       return;
     }
     if (m.kind === "button" || typed !== null) {
