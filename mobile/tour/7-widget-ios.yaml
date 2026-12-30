@@ -13,8 +13,8 @@ appId: gr.emilynailbar.app
 - inputText: "Emily"
 - waitForAnimationToEnd: { timeout: 5000 }
 - takeScreenshot: 7-widget-search
-# The full name: "Emily.*" also matches the search field.
-- tapOn: "Emily Nail Bar"
+# By place: the iPhone doesn't name the results, and "Emily.*" is the search field.
+- tapOn: { point: "35%,29%" }
 - extendedWaitUntil: { visible: ".*Add Widget", timeout: 30000 }
 - takeScreenshot: 7-widget-ask
 - tapOn: ".*Add Widget"

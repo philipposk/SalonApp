@@ -32,7 +32,8 @@ jobs:
       - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666"' | sudo tee /etc/udev/rules.d/99-kvm.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          # 36, not 35: the built-in browser of the Android 15 image (version 124) draws the technician list with a gap.
+          api-level: 36
           target: google_apis
           arch: x86_64
           profile: pixel_7
