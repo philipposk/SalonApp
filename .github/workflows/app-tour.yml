@@ -7,10 +7,9 @@ on:
     paths: ["mobile/tour/**", "mobile/scripts/tour.sh", ".github/workflows/app-tour.yml"]
 
 permissions: { contents: read }
-concurrency: { group: "tour-${{ github.ref }}", cancel-in-progress: true }
-
 jobs:
   android:
+    concurrency: { group: "tour-android-${{ github.ref }}", cancel-in-progress: true }
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -40,12 +39,19 @@ jobs:
           cores: 4
           ram-size: 4096M
           disable-animations: true
+          # Videos decoded inside the phone: the emulator's own decoder ended it on the home page.
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -feature -HardwareDecoder
           script: adb install -r mobile/android/app/build/outputs/apk/debug/app-debug.apk && bash mobile/scripts/tour.sh android
+      - if: failure()
+        run: free -m; sudo dmesg | tail -30; ls -la /tmp/android-* 2>/dev/null | head
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: tour-android, path: mobile/build/tour }
 
   ios:
+    # Macs are scarce: "[android]" in the commit message leaves this one out.
+    if: ${{ !contains(github.event.head_commit.message, '[android]') }}
+    concurrency: { group: "tour-ios-${{ github.ref }}", cancel-in-progress: true }
     runs-on: macos-15
     timeout-minutes: 75
     env: { DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer }
