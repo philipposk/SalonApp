@@ -95,6 +95,21 @@ begin
   assert not (pg_temp.st('email')).low;
 end $$;
 
+-- A send Resend refused for its daily limit: today it counts, one left over from an earlier day doesn't.
+truncate salon_private.site_service_notes;
+update salon_private.site_services set told = 'ok', down_told_at = null where id = 'email';
+insert into site_mail (kind, to_email, subject, html, sent_at, status, error, created_at) values ('salon_new', 'a@x.gr', 's', 'h', date_trunc('day', now(), 'UTC') - interval '1 minute', 429, 'daily_quota_exceeded', now() - interval '1 day'),
+  ('confirm', 'a@x.gr', 's', 'h', null, null, 'daily_quota_exceeded', now() - interval '1 day');
+update site_mail set send_after = date_trunc('day', now(), 'UTC') + interval '30 minutes' where to_email = 'a@x.gr';
+select salon_private.site_service_tick();
+do $$ begin assert pg_temp.notes() is null, pg_temp.notes(); end $$;
+update site_mail set sent_at = now() where to_email = 'a@x.gr' and status = 429;
+select salon_private.site_service_tick();
+do $$ begin assert pg_temp.notes() = 'email down', pg_temp.notes(); end $$;
+delete from site_mail where to_email = 'a@x.gr';
+select salon_private.site_service_tick();
+do $$ begin assert pg_temp.notes() like '%email ok', pg_temp.notes(); end $$;
+
 -- WhatsApp: payment refused in a delivery report, then a delivered message.
 truncate salon_private.site_service_notes;
 do $$
