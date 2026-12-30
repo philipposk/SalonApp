@@ -108,6 +108,7 @@ export async function getBusy(fromISO: string, toISO: string): Promise<Busy[] | 
   return (data ?? []) as Busy[];
 }
 
+type BookingRow = { id: string; staff_id: string; staff_name: string; starts_at: string; ends_at: string; token?: string };
 export async function createBooking(req: BookingRequest): Promise<BookingResult> {
   const c = sb();
   if (!c) {
@@ -120,17 +121,35 @@ export async function createBooking(req: BookingRequest): Promise<BookingResult>
       ends_at: new Date(new Date(req.starts_at).getTime() + dur * 60000).toISOString(),
     };
   }
-  const { data, error } = await c.rpc("site_book", {
-    p_service_ids: req.service_ids,
-    p_staff_id: req.staff_id === "any" ? null : req.staff_id,
-    p_starts_at: req.starts_at,
-    p_name: req.name,
-    p_phone: req.phone,
-    p_email: req.email,
-    p_notes: req.notes,
-  });
-  if (error) return { ok: false, error: lostConnection(error) ? "unsure" : friendly(error.message) };
-  const row = Array.isArray(data) ? data[0] : data;
+  const staff_id = req.staff_id === "any" ? null : req.staff_id;
+  // In the browser the booking goes through this site, which adds the quiet human check.
+  // If the site answers that it can't take it, the booking goes straight to the database as before.
+  let viaSite: { ok: boolean; row?: BookingRow | null; error?: string } | null = null;
+  if (typeof window !== "undefined") {
+    try {
+      const token = (await c.auth.getSession()).data.session?.access_token;
+      const r = await fetch("/api/book", {
+        method: "POST", headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({ service_ids: req.service_ids, staff_id, starts_at: req.starts_at, name: req.name, phone: req.phone, email: req.email, notes: req.notes }),
+      });
+      if (r.ok) viaSite = await r.json();
+    } catch {
+      // No answer: the booking may or may not have gone through, so it is not sent a second time.
+      return { ok: false, error: "unsure" };
+    }
+  }
+  let row: BookingRow | null | undefined;
+  if (viaSite && typeof viaSite.ok === "boolean") {
+    if (!viaSite.ok) return { ok: false, error: viaSite.error === "unsure" ? "unsure" : friendly(viaSite.error ?? "") };
+    row = viaSite.row;
+  } else {
+    const { data, error } = await c.rpc("site_book", {
+      p_service_ids: req.service_ids, p_staff_id: staff_id, p_starts_at: req.starts_at,
+      p_name: req.name, p_phone: req.phone, p_email: req.email, p_notes: req.notes,
+    });
+    if (error) return { ok: false, error: lostConnection(error) ? "unsure" : friendly(error.message) };
+    row = Array.isArray(data) ? data[0] : data;
+  }
   if (!row?.id || !row?.starts_at) return { ok: false, error: friendly("") };
   return { ok: true, ...row };
 }
