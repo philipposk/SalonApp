@@ -6,7 +6,6 @@ import { sendText, waReady } from "@/lib/wa/whatsapp";
 // database checks (site_wa_chat, site_wa_chat_sent), so this route needs no list of who may use it.
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const preferredRegion = "fra1";
 
 export async function POST(req: Request) {
   const auth = req.headers.get("authorization") ?? "";

@@ -93,5 +93,7 @@ export const say = {
   // A spoken yes or no decides nothing by itself: some models heard "Ναι" as "No".
   pressIt: (l: Lang) => l === "en" ? "To be sure I heard you right, please press Yes or No:" : "Για να είμαι σίγουρος ότι άκουσα σωστά, πάτησε Ναι ή Όχι:",
   capped: (l: Lang, phone = "") => l === "en" ? `I can't answer more messages today. The salon's team will see your message${phone ? `, or you can call ${phone}` : ""}.` : `Δεν μπορώ να απαντήσω σε άλλα μηνύματα σήμερα. Η ομάδα μας θα δει το μήνυμά σου${phone ? `, ή μπορείς να καλέσεις στο ${phone}` : ""}.`,
+  // The reply still named an amount, time or date from nowhere after a second look.
+  unsure: (l: Lang, phone = "") => l === "en" ? `I'm not sure about that and I don't want to tell you something wrong.${phone ? ` You can call ${phone}, or tell me to ask the salon's team.` : " Shall I ask the salon's team?"}` : `Δεν είμαι σίγουρος γι' αυτό και δεν θέλω να σου πω κάτι λάθος.${phone ? ` Κάλεσε στο ${phone} ή πες μου να ρωτήσω την ομάδα μας.` : " Θέλεις να ρωτήσω την ομάδα μας;"}`,
   failed: (l: Lang, phone = "") => l === "en" ? `Sorry, I couldn't answer that. The salon's team will see your message${phone ? `, or you can call ${phone}` : ""}.` : `Συγγνώμη, δεν μπόρεσα να απαντήσω. Η ομάδα μας θα δει το μήνυμά σου${phone ? `, ή μπορείς να καλέσεις στο ${phone}` : ""}.`,
 };

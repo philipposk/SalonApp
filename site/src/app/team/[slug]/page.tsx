@@ -13,16 +13,18 @@ import { staffText, staffTitle } from "@/lib/staff-title";
 import { visitorDict, pick } from "@/lib/i18n";
 
 
-export async function generateMetadata({ params }: { params: { slug: string } }) {
+export async function generateMetadata(props: { params: Promise<{ slug: string }> }) {
+  const params = await props.params;
   const p = await getStaffBySlug(params.slug);
-  return { title: p ? `${p.name}, ${staffTitle(p.title, getLang())}` : "Team" };
+  return { title: p ? `${p.name}, ${staffTitle(p.title, (await getLang()))}` : "Team" };
 }
 
-export default async function Profile({ params }: { params: { slug: string } }) {
+export default async function Profile(props: { params: Promise<{ slug: string }> }) {
+  const params = await props.params;
   const [p, services, visibleTeam, settings] = await Promise.all([getStaffBySlug(params.slug), getServices(), getStaff(), getSettings()]);
   if (!p) notFound();
   const media = await getGalleryMedia(settings, visibleTeam);
-  const lang = getLang(); const t = visitorDict(lang, settings.greek_address); const tm = t.team;
+  const lang = (await getLang());const t = visitorDict(lang, settings.greek_address);const tm = t.team;
   const socials = getPublicStaffSocials(p, settings);
   const bookable = visibleTeam.some((staff) => staff.id === p.id);
   const catalogWork = media?.staff[p.slug] ?? [];

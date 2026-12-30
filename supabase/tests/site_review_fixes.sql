@@ -64,6 +64,7 @@ reset request.jwt.claims;
 
 -- mail: a 429 is tried again, a 422 is not, and it stops after 4 attempts
 delete from site_mail; delete from net._http_response;
+insert into vault.decrypted_secrets (name, decrypted_secret) values ('resend_api_key', 'k');
 insert into site_mail (kind, to_email, subject, html) values ('salon_new', 'a@x.gr', 'retry', ''), ('salon_new', 'b@x.gr', 'bad', '');
 select salon_private.site_mail_flush();
 insert into net._http_response (id, status_code) select request_id, case subject when 'retry' then 429 else 422 end from site_mail;

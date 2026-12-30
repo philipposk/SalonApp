@@ -99,7 +99,7 @@ const en = {
   },
   errors: {
     slot: "Someone just booked that time. Please pick another slot.", hours: "That time is outside working hours. Please pick another slot.",
-    past: "That time has already passed.", notFound: "We couldn't find that booking.", generic: "Something went wrong. Please try again or call us.", offline: "There is no connection right now. Check your internet and try again.", unsure: "The connection was lost, so we don't know yet if your booking went through. Press the button again: you won't be booked twice.",
+    past: "That time has already passed.", notFound: "We couldn't find that booking.", generic: "Something went wrong. Please try again or call us.", offline: "There is no connection right now. Check your internet and try again.", unsure: "The connection was lost, so we don't know yet if your booking went through. Please press the button again.",
     full: "That day is fully booked. Please pick another day.", far: "That date is too far ahead to book online yet.",
     bad_phone: "Please enter a real mobile number, e.g. 69XX XXX XXX.", too_many: "This number already has several bookings. Please call us to book more.", need_surname: "Please enter both your first name and your surname.", rate_limited: "Too many bookings were just made from this connection. Please try again in an hour, or call us.", need_code: "Please confirm your email with the code we sent you.", code_email: "For this booking we need an email. We'll send you a code to confirm it.", bad_code: "That code didn't work. Check it or send a new one.", send_fail: "We couldn't send the code. Please try again in a minute.",
     gone: "These products are no longer available. Please refresh the shop.",
@@ -201,7 +201,7 @@ const el: Dict = {
   },
   errors: {
     slot: "Κάποιος μόλις έκλεισε αυτή την ώρα. Διαλέξτε άλλη.", hours: "Η ώρα είναι εκτός ωραρίου. Διαλέξτε άλλη.",
-    past: "Αυτή η ώρα έχει ήδη περάσει.", notFound: "Δεν βρήκαμε αυτό το ραντεβού.", generic: "Κάτι πήγε στραβά. Δοκιμάστε ξανά ή καλέστε μας.", offline: "Δεν υπάρχει σύνδεση αυτή τη στιγμή. Ελέγξτε το internet και δοκιμάστε ξανά.", unsure: "Χάθηκε η σύνδεση και δεν ξέρουμε ακόμη αν έγινε η κράτηση. Πατήστε ξανά το κουμπί: δεν θα γίνει δεύτερη κράτηση.",
+    past: "Αυτή η ώρα έχει ήδη περάσει.", notFound: "Δεν βρήκαμε αυτό το ραντεβού.", generic: "Κάτι πήγε στραβά. Δοκιμάστε ξανά ή καλέστε μας.", offline: "Δεν υπάρχει σύνδεση αυτή τη στιγμή. Ελέγξτε το internet και δοκιμάστε ξανά.", unsure: "Χάθηκε η σύνδεση και δεν ξέρουμε ακόμη αν έγινε η κράτηση. Πατήστε ξανά το κουμπί.",
     full: "Αυτή η μέρα είναι πλήρης. Διαλέξτε άλλη μέρα.", far: "Αυτή η ημερομηνία δεν είναι ακόμη ανοιχτή για online ραντεβού.",
     bad_phone: "Βάλτε ένα πραγματικό κινητό, π.χ. 69XX XXX XXX.", too_many: "Αυτό το τηλέφωνο έχει ήδη αρκετά ραντεβού. Καλέστε μας για περισσότερα.", need_surname: "Γράψτε όνομα και επώνυμο.", rate_limited: "Έγιναν πάρα πολλές κρατήσεις από αυτή τη σύνδεση. Δοκιμάστε ξανά σε μία ώρα ή καλέστε μας.", need_code: "Επιβεβαιώστε το email σας με τον κωδικό που σας στείλαμε.", code_email: "Για αυτό το ραντεβού χρειάζεται email. Θα σας στείλουμε έναν κωδικό επιβεβαίωσης.", bad_code: "Ο κωδικός δεν ισχύει. Ελέγξτε τον ή ζητήστε νέο.", send_fail: "Δεν μπορέσαμε να στείλουμε τον κωδικό. Δοκιμάστε ξανά σε ένα λεπτό.",
     gone: "Αυτά τα προϊόντα δεν είναι πια διαθέσιμα. Ανανεώστε τη σελίδα.",
@@ -265,7 +265,7 @@ const elSingular: Dict = {
     ...el.errors,
     slot: "Κάποιος μόλις έκλεισε αυτή την ώρα. Διάλεξε άλλη.", hours: "Η ώρα είναι εκτός ωραρίου. Διάλεξε άλλη.",
     full: "Αυτή η μέρα είναι πλήρης. Διάλεξε άλλη μέρα.",
-    generic: "Κάτι πήγε στραβά. Δοκίμασε ξανά ή κάλεσέ μας.", offline: "Δεν υπάρχει σύνδεση αυτή τη στιγμή. Έλεγξε το internet και δοκίμασε ξανά.", unsure: "Χάθηκε η σύνδεση και δεν ξέρουμε ακόμη αν έγινε η κράτηση. Πάτησε ξανά το κουμπί: δεν θα γίνει δεύτερη κράτηση.",
+    generic: "Κάτι πήγε στραβά. Δοκίμασε ξανά ή κάλεσέ μας.", offline: "Δεν υπάρχει σύνδεση αυτή τη στιγμή. Έλεγξε το internet και δοκίμασε ξανά.", unsure: "Χάθηκε η σύνδεση και δεν ξέρουμε ακόμη αν έγινε η κράτηση. Πάτησε ξανά το κουμπί.",
     bad_phone: "Βάλε ένα πραγματικό κινητό, π.χ. 69XX XXX XXX.", too_many: "Αυτό το τηλέφωνο έχει ήδη αρκετά ραντεβού. Κάλεσέ μας για περισσότερα.", need_surname: "Γράψε όνομα και επώνυμο.", rate_limited: "Έγιναν πάρα πολλές κρατήσεις από αυτή τη σύνδεση. Δοκίμασε ξανά σε μία ώρα ή κάλεσέ μας.",
     need_code: "Επιβεβαίωσε το email σου με τον κωδικό που σου στείλαμε.", code_email: "Για αυτό το ραντεβού χρειάζεται email. Θα σου στείλουμε έναν κωδικό επιβεβαίωσης.", bad_code: "Ο κωδικός δεν ισχύει. Έλεγξέ τον ή ζήτησε νέο.",
     send_fail: "Δεν μπορέσαμε να στείλουμε τον κωδικό. Δοκίμασε ξανά σε ένα λεπτό.", gone: "Αυτά τα προϊόντα δεν είναι πια διαθέσιμα. Ανανέωσε τη σελίδα.",

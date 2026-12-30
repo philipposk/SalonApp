@@ -3,10 +3,10 @@ import { getSettings } from "@/lib/data";
 import { termsDoc } from "@/lib/legal";
 import { getLang } from "@/lib/lang";
 
-export function generateMetadata() { return { title: getLang() === "el" ? "Όροι χρήσης" : "Terms of use" }; }
+export async function generateMetadata() { return { title: (await getLang()) === "el" ? "Όροι χρήσης" : "Terms of use" }; }
 
 export default async function Page() {
-  const lang = getLang();
+  const lang = (await getLang());
   const el = lang === "el";
   return (
     <>

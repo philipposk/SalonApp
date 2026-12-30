@@ -118,6 +118,8 @@ begin
 end $$;
 
 -- "Send now" reaches that phone only, also a closed day, and is not mixed up with the daily one
+-- (today's own briefs count as sent, or the result depends on the hour this file runs)
+insert into salon_private.site_report_sends (phone, kind, day, asked, status) select phone, kind, day, asked, 'sent' from salon_private.site_report_due_now() on conflict do nothing;
 do $$ declare m date := (select mon from t); j jsonb; begin
   perform salon_private.site_report_ask('306900000002', 'morning', m);
   assert (select count(*) from net.calls where url like '%/api/whatsapp/notify') = 1, 'the website is woken';

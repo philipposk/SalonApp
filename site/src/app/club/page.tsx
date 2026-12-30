@@ -8,10 +8,10 @@ import { pick } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
 import { eur } from "@/lib/money";
 
-export function generateMetadata() { const t = clubDicts[getLang()]; return { title: t.title, description: t.sub }; }
+export async function generateMetadata() { const t = clubDicts[(await getLang())]; return { title: t.title, description: t.sub }; }
 
 export default async function Page() {
-  const lang = getLang();
+  const lang = (await getLang());
   const [settings, deals, plans] = await Promise.all([getSettings(), getDeals(), getPlans()]);
   const t = visitorClubDict(lang, settings.greek_address);
   const cfg = clubCfg(settings);

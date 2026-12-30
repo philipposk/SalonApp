@@ -6,7 +6,7 @@ import { salonInspirationByStaff } from "@/lib/photos";
 import { getLang } from "@/lib/lang";
 import { visitorDict } from "@/lib/i18n";
 
-export async function generateMetadata() { const lang = getLang(); return { title: visitorDict(lang, (await getSettings()).greek_address).nav.book }; }
+export async function generateMetadata() { const lang = (await getLang()); return { title: visitorDict(lang, (await getSettings()).greek_address).nav.book }; }
 
 export default async function BookPage() {
   const [settings, services, staff] = await Promise.all([getSettings(), getServices(), getStaff()]);

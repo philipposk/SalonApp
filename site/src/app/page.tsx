@@ -15,10 +15,11 @@ import { waHref, waLabel } from "@/lib/waLink";
 import { SITE_URL } from "@/lib/site";
 export const metadata = { alternates: { canonical: SITE_URL } };
 
-export default async function Home({ searchParams }: { searchParams?: { effects?: string } }) {
+export default async function Home(props: { searchParams?: Promise<{ effects?: string }> }) {
+  const searchParams = await props.searchParams;
   const [settings, staff] = await Promise.all([getSettings(), getStaff()]);
   const media = await getGalleryMedia(settings, staff);
-  const lang = getLang();
+  const lang = (await getLang());
   const { home } = visitorDict(lang, settings.greek_address);
   const hair = readHomeGalleryRow(settings, "hair");
   const nails = readHomeGalleryRow(settings, "nails");

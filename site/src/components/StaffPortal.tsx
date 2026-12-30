@@ -382,8 +382,8 @@ export function ProfileEditor({ staff, services, uid, onSave, own, onDirty }: { 
                 </label>
                 {hours[i] ? (
                   <span className="flex items-center gap-2 text-sm">
-                    <input type="time" step={900} className="input !w-32 !py-2" value={hours[i]!.open} onChange={(e) => setDay(i, { ...hours[i]!, open: e.target.value })} />–
-                    <input type="time" step={900} className="input !w-32 !py-2" value={hours[i]!.close} onChange={(e) => setDay(i, { ...hours[i]!, close: e.target.value })} />
+                    <input type="time" step={900} aria-label={`${a(DAYS[i])}: ${a("From")}`} className="input !w-32 !py-2" value={hours[i]!.open} onChange={(e) => setDay(i, { ...hours[i]!, open: e.target.value })} />–
+                    <input type="time" step={900} aria-label={`${a(DAYS[i])}: ${a("Until")}`} className="input !w-32 !py-2" value={hours[i]!.close} onChange={(e) => setDay(i, { ...hours[i]!, close: e.target.value })} />
                   </span>
                 ) : <span className="text-sm text-muted">{a("Day off")}</span>}
               </div>

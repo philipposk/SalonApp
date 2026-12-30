@@ -7,12 +7,9 @@ export type DateAvailabilityQuery={settings:SalonSettings;services:Service[];sta
 type Read=(params:Record<string,unknown>)=>Promise<unknown[]|null>;
 export async function readDateStarts(q:DateAvailabilityQuery,read:Read):Promise<AvailDay[]|null>{
  const result:AvailDay[]=[];
- const parts:string[][]=[];
- for(let i=0;i<q.days.length;i+=14)parts.push(q.days.slice(i,i+14).map(isoDay));
- // All parts at once: one after the other, a client on a slow phone waits for each of them.
- const answers=await Promise.all(parts.map(days=>read({p_service_ids:q.ids,p_artist:q.artist,p_from:days[0],p_days:days.length,p_id:q.move?.id??null,p_token:q.move?.token??null})));
- for(const [i,days] of parts.entries()){
-  const rows=answers[i];
+ for(let i=0;i<q.days.length;i+=14){
+  const days=q.days.slice(i,i+14).map(isoDay);
+  const rows=await read({p_service_ids:q.ids,p_artist:q.artist,p_from:days[0],p_days:days.length,p_id:q.move?.id??null,p_token:q.move?.token??null});
   if(!Array.isArray(rows)||rows.length!==days.length)return null;
   for(let n=0;n<days.length;n++){
    const r=rows[n];

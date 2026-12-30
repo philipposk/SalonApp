@@ -31,7 +31,7 @@ export function BookingAdmin({ onOpenBookings }: { onOpenBookings: () => void })
   // latest saved settings. A tablet with an old page can't undo days opened on a phone.
   const pending = useRef<Change[]>([]);
   const running = useRef(false);
-  const timer = useRef<ReturnType<typeof setTimeout>>();
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const load = useCallback(() => {
     setLoadErr(false);

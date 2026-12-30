@@ -6,7 +6,6 @@ import { adminCards, type WidgetData } from "@/lib/widgets";
 // connected it (Admin > Widgets); the database decides what that key may read.
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const preferredRegion = "fra1";
 
 const answer = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
 
