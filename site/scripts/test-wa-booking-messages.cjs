@@ -3,7 +3,7 @@ const lib = path.join(__dirname, "../src/lib"), read = (f) => fs.readFileSync(pa
 function load(file, env = {}, globals = {}) {
   const m = { exports: {} };
   const js = ts.transpileModule(read(file), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText;
-  new Function("exports", "module", "require", "process", "fetch", js)(m.exports, m, (p) => p.startsWith("node:") ? require(p) : load(path.join(path.dirname(file), p + ".ts"), env), { env }, globals.fetch);
+  new Function("exports", "module", "require", "process", "fetch", js)(m.exports, m, (p) => p === "@/lib/services" ? { report() {} } : p.startsWith("node:") ? require(p) : load(path.join(path.dirname(file), p + ".ts"), env), { env }, globals.fetch);
   return m.exports;
 }
 const B = load("wa/bookingMessages.ts");

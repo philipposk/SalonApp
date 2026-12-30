@@ -1,3 +1,4 @@
+import { report, whyOf } from "@/lib/services";
 import { getMedia, type Inbound } from "./whatsapp";
 
 // Voice messages: from WhatsApp's recording to words. Used by both assistants. The recording is held in
@@ -46,13 +47,20 @@ export async function hear(audio: Buffer, mime: string): Promise<Heard> {
         provider: { zdr: true, data_collection: "deny" }, ...(process.env.WA_VOICE_KEYTERMS === "off" ? {} : { keyterms: SALON_WORDS }),
       }),
     });
-    if (!r.ok) { console.error("[wa] hear", r.status, (await r.text().catch(() => "")).slice(0, 200)); return { error: "failed" }; }
+    if (!r.ok) {
+      const t = (await r.text().catch(() => "")).slice(0, 200), w = whyOf(r.status, t);
+      console.error("[wa] hear", r.status, t);
+      report(w === "other" ? "voice" : "openrouter", false, w); // no credit or a refused key is the whole account's problem
+      return { error: "failed" };
+    }
+    report("voice", true); report("openrouter", true);
     const j = await r.json() as { text?: unknown; usage?: { cost?: number } };
     console.log("[wa] hear", JSON.stringify({ seconds: seconds === null ? null : Math.round(seconds), cost: j.usage?.cost }));
     const text = words(String(j.text ?? ""));
     return /\p{L}{2,}/u.test(text) && !EMPTY.test(text) ? { text: text.slice(0, 1900) } : { error: "nothing" };
   } catch (e) {
     console.error("[wa] hear", String((e as Error)?.message ?? e).slice(0, 200));
+    report("voice", false);
     return { error: "failed" };
   }
 }

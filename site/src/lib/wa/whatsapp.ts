@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { report } from "@/lib/services";
 
 // Server-only: the WhatsApp Cloud API (Meta). Plain HTTPS, no extra package.
 // WHATSAPP_TOKEN            a permanent System User token with whatsapp_business_messaging
@@ -94,6 +95,11 @@ export function parseStatuses(body: unknown): Delivery[] {
   return out;
 }
 
+// Refusals that concern the salon's account, not one message: 190 token, 131042 payment, 131031 and 368 restricted account.
+function accountProblem(code: number) {
+  if ([190, 368, 131031, 131042].includes(code)) report("whatsapp", false, code === 131042 ? "money" : "key");
+}
+
 export type TemplateButton = { type: "url"; suffix: string } | { type: "quick_reply"; payload: string };
 export type Sent = { id: string } | { error: string; retry: boolean };
 // Passing faults at Meta: rate limits, "try again later", service down.
@@ -121,6 +127,7 @@ export async function sendTemplate(to: string, name: string, language: string, p
   const id = j?.messages?.[0]?.id;
   if (r.ok && id) return { id: String(id) };
   const code = Number(j?.error?.code) || 0;
+  accountProblem(code);
   console.error("[whatsapp] template refused", name, r.status, code, String(j?.error?.message ?? "").slice(0, 300));
   return { error: `${code || r.status} ${j?.error?.message ?? "refused"}`, retry: !r.ok && (PASSING.has(code) || (!code && r.status >= 500)) };
 }
@@ -132,7 +139,11 @@ async function post(payload: Record<string, unknown>) {
     body: JSON.stringify({ messaging_product: "whatsapp", ...payload }),
     cache: "no-store",
   });
-  if (!r.ok) console.error("[whatsapp] send failed", r.status, (await r.text().catch(() => "")).slice(0, 500));
+  if (!r.ok) {
+    const t = await r.text().catch(() => "");
+    console.error("[whatsapp] send failed", r.status, t.slice(0, 500));
+    accountProblem(Number(/"code"\s*:\s*(\d+)/.exec(t)?.[1]) || 0);
+  }
   return r.ok;
 }
 
