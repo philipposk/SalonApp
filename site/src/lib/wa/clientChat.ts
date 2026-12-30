@@ -91,6 +91,7 @@ export async function handleClient(came: Inbound, until: number) {
       // First, so that a question about a booking stays the last thing said: a typed yes counts only straight after it.
       if (r.link) { const l = linkText(r.link, lang, phone); await send(l.text, l.log); if (!r.reply && !r.proposal) return; }
       if (r.proposal) {
+        if (r.reply) await send(r.reply);
         const [yes, no, fallback] = buttons(r.proposal.lang);
         if (await sendConfirm(m.from, r.proposal.id, r.proposal.summary, yes, no, fallback)) await db.rpc("site_wa_client_shown", { ...who, p_id: r.proposal.id });
         else await db.rpc("site_wa_client_handoff", { ...who, p_reason: "failed" });
