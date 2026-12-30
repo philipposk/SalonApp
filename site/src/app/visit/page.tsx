@@ -3,10 +3,12 @@ import { getSettings } from "@/lib/data";
 import { WhatsAppIcon } from "@/components/Icons";
 import { waHref } from "@/lib/waLink";
 import { dicts } from "@/lib/i18n";
+import { localText } from "@/lib/i18n-local";
 import { getLang } from "@/lib/lang";
 
 export async function generateMetadata() {
-  return { title: dicts[(await getLang())].nav.visit };
+  const [lang, s] = await Promise.all([getLang(), getSettings()]); const l = localText[lang];
+  return { title: l.visitTitle, description: l.visitDesc(s.name, s.address, s.phone) };
 }
 
 export default async function VisitPage() {

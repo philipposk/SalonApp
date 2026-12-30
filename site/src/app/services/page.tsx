@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { getServices, getSettings } from "@/lib/data";
-import { visitorDict, dicts, pick, type Dict, type Lang } from "@/lib/i18n";
+import { localText } from "@/lib/i18n-local";
+import { visitorDict, pick, type Dict, type Lang } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
 import { SITE_URL } from "@/lib/site";
 import type { Service } from "@/lib/types";
 
 export async function generateMetadata() {
-  return { title: dicts[(await getLang())].home.pricesTitle };
+  const [lang, s] = await Promise.all([getLang(), getSettings()]); const l = localText[lang];
+  return { title: l.pricesTitle, description: l.pricesDesc(s.name) };
 }
 
 export default async function ServicesPage() {

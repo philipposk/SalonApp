@@ -8,7 +8,7 @@ export const locale = (l: Lang) => (l === "el" ? "el-GR" : "en-GB");
 const en = {
   theme: { more: "More themes", auto: "Automatic", autoSub: "Follows your device, light or dark", pick: "Pick your colours", close: "Close", toLight: "Switch to light colours", toDark: "Switch to dark colours" },
   nav: { about: "About", services: "Services", team: "Team", gallery: "Our work", shop: "Shop", tryon: "Try on", visit: "Visit", book: "Book now", bookShort: "Book", call: "Call", menu: "Menu", other: "Ελληνικά", otherShort: "ΕΛ" },
-  meta: { title: "Nail salon in Vyronas, Athens", desc: "Manicure, pedicure and acrygel, hair studio, lash lift and brow lamination in Vyronas, Athens. Book online in seconds." },
+  meta: { title: "Nail salon in Vyronas, Athens, online booking", desc: "Manicure, pedicure and acrygel, hair studio, lash lift and brow lamination in Vyronas, Athens. Book online in seconds." },
   home: {
     heroScript: "New look, same love",
     heroKicker: "Nail & beauty studio · Vyronas",
@@ -111,7 +111,7 @@ export type Dict = typeof en;
 const el: Dict = {
   theme: { more: "Περισσότερα θέματα", auto: "Αυτόματο", autoSub: "Ακολουθεί τη συσκευή σας, φωτεινό ή σκούρο", pick: "Διαλέξτε χρώματα", close: "Κλείσιμο", toLight: "Φωτεινό θέμα", toDark: "Σκούρο θέμα" },
   nav: { about: "Σχετικά", services: "Υπηρεσίες", team: "Ομάδα", gallery: "Δουλειές μας", shop: "Κατάστημα", tryon: "Δοκιμή", visit: "Επικοινωνία", book: "Κλείστε ραντεβού", bookShort: "Ραντεβού", call: "Κλήση", menu: "Μενού", other: "English", otherShort: "EN" },
-  meta: { title: "Μανικιούρ και πεντικιούρ στον Βύρωνα", desc: "Μανικιούρ, πεντικιούρ και acrygel, hair studio, lash lift και brow lamination στον Βύρωνα. Κλείστε ραντεβού online σε λίγα δευτερόλεπτα." },
+  meta: { title: "Μανικιούρ και πεντικιούρ στον Βύρωνα, online ραντεβού", desc: "Μανικιούρ, πεντικιούρ και acrygel, hair studio, lash lift και brow lamination στον Βύρωνα. Κλείστε ραντεβού online σε λίγα δευτερόλεπτα." },
   home: {
     heroScript: "New look, same love",
     heroKicker: "Περιποίηση νυχιών & ομορφιά · Βύρωνας",

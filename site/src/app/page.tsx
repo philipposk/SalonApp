@@ -1,11 +1,12 @@
 import Link from "next/link";
-import { getSettings, getStaff } from "@/lib/data";
+import { getServices, getSettings, getStaff } from "@/lib/data";
 import { homeGalleryDefaults } from "@/lib/photos";
 import { homeGalleryItems, homeGalleryLayout, readHomeGalleryRow } from "@/lib/homeGallery";
 import { getGalleryMedia, homeReelOrder } from "@/lib/galleryMedia";
 import { readHomePresentation } from "@/lib/homePresentation";
 import { WorkGallery } from "@/components/immersive/WorkGallery";
 import { HeroNails } from "@/components/immersive/HeroNails";
+import { HomeFacts } from "@/components/HomeFacts";
 import { LegacyHomeLinks } from "@/components/LegacyHomeLinks";
 import { fxFromQuery } from "@/lib/homeFx";
 import { getLang } from "@/lib/lang";
@@ -17,7 +18,7 @@ export const metadata = { alternates: { canonical: SITE_URL } };
 
 export default async function Home(props: { searchParams?: Promise<{ effects?: string }> }) {
   const searchParams = await props.searchParams;
-  const [settings, staff] = await Promise.all([getSettings(), getStaff()]);
+  const [settings, staff, services] = await Promise.all([getSettings(), getStaff(), getServices()]);
   const media = await getGalleryMedia(settings, staff);
   const lang = (await getLang());
   const { home } = visitorDict(lang, settings.greek_address);
@@ -72,6 +73,7 @@ export default async function Home(props: { searchParams?: Promise<{ effects?: s
       </section>
       {!between && top}
       {bottom}
+      <HomeFacts settings={settings} services={services} lang={lang} />
     </div>
   );
 }

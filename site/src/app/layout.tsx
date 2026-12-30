@@ -13,6 +13,7 @@ import { waHref } from "@/lib/waLink";
 import { isSimple } from "@/lib/types";
 import { getLang } from "@/lib/lang";
 import { visitorDict } from "@/lib/i18n";
+import { localText } from "@/lib/i18n-local";
 import { LangProvider } from "@/components/Lang";
 import { SITE_URL } from "@/lib/site";
 import { cleanHomeFx } from "@/lib/homeFx";
@@ -29,7 +30,7 @@ function businessLd(s: SalonSettings) {
   const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   return {
     "@context": "https://schema.org", "@type": "NailSalon", "@id": `${SITE_URL}/#salon`,
-    name: s.name, url: SITE_URL, image: `${SITE_URL}/opengraph-image.jpg`, logo: `${SITE_URL}/logo.png`,
+    name: s.name, description: `${localText.el.text(s.name)} ${localText.en.text(s.name)}`, url: SITE_URL, image: `${SITE_URL}/opengraph-image.jpg`, logo: `${SITE_URL}/logo.png`,
     telephone: s.phone || undefined, email: s.email || undefined, priceRange: "€€",
     address: { "@type": "PostalAddress", streetAddress: "Λεωφόρος Κύπρου 6", postalCode: "162 32", addressLocality: "Βύρωνας, Αθήνα", addressCountry: "GR" },
     hasMap: s.map_url || undefined,
