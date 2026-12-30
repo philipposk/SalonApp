@@ -168,7 +168,7 @@ test("a link and another question: both are answered, the key still hidden", asy
   const key = "0123456789abcdef0123456789abcdef";
   const f = fakeAI({ ANTHROPIC_API_KEY: "a" }, (_, n) => n === 1 ? msg({ type: "tool_use", id: "1", name: "send_bookings_link", input: { more_to_answer: true } }) : msg({ type: "text", text: "Κάνει 17€." }));
   const C = load("wa/client.ts", { ...f.mocks, "@/lib/supabase": { sb: () => ({ rpc: async () => ({ data: { key } }) }) } }, f.env);
-  const r = await C.answerClient({ phone: "3", salon: { price: 17 }, history: [], message: "λινκ, και πόσο κάνει;", waiting: null, deadline: Date.now() + 60000 });
+  const r = await C.answerClient({ phone: "3", salon: { services: [{ name: "Μανικιούρ", price: 17 }] }, history: [], message: "λινκ, και πόσο κάνει;", waiting: null, deadline: Date.now() + 60000 });
   assert.equal(r.link.key, key); assert.equal(r.reply, "Κάνει 17€."); assert.equal(f.calls.length, 2);
   assert.ok(!JSON.stringify(f.calls).includes(key));
 });
@@ -295,4 +295,24 @@ test("a figure, time or date that is still from nowhere after the second look is
   assert.match(await answer(["It costs 85€", "It costs 85€"], "how much is the haircut please"), /not sure.*3099 0353/);
   assert.match(await answer(["Έχουμε στις 11:15", "Έχουμε στις 11:15"], "Πότε;"), /σίγουρος/);
   assert.equal(await answer(["Κάνει 85€", "Κάνει 17€"], "Πόσο κάνει;"), "Κάνει 17€");
+});
+const LIST = [["Μανικιούρ απλή βαφή", "Manicure with polish", 15], ["Μανικιούρ ημιμόνιμο", "Gel manicure", 17], ["Μανικιούρ ενισχυμένο ημιμόνιμο", "Reinforced gel manicure", 20], ["Πεντικιούρ απλή βαφή", "Pedicure with polish", 19], ["Πεντικιούρ ημιμόνιμο", "Gel pedicure", 22], ["Αφαίρεση ημιμόνιμου", "Gel removal", 5], ["Αφαίρεση τεχνητών νυχιών", "Extensions removal", 10]].map(([name, name_en, price]) => ({ name, name_en, price }));
+test("an amount is a listed price or a total, and the price of the service next to it", () => {
+  const { eurosIn, unknownEuros, wrongPrices } = load("wa/prices.ts"), all = LIST.map((s) => s.price);
+  assert.deepEqual(eurosIn("17€, € 8,50, 22 ευρώ, 5 euros, στις 11:30, 3 εβδομάδες"), [17, 8.5, 22, 5]);
+  assert.deepEqual(unknownEuros("Κάνει 8€ ή 12 ευρώ", all), [8, 12]);
+  assert.deepEqual(unknownEuros("17€ και 22€, σύνολο 39€", [...all, 39]), []);
+  for (const s of ["Το μανικιούρ ημιμόνιμο κάνει 17€", "- Πεντικιούρ απλή βαφή: *19€*\n- Πεντικιούρ ημιμόνιμο: 22€", "Μανικιούρ 15€ και πεντικιούρ 22€", "Gel pedicure is 22€", "Αφαίρεση τεχνητών 10€", "Χέρια και πόδια μαζί 39€"]) assert.deepEqual(wrongPrices(s, LIST, [39]), [], s);
+  for (const s of ["Το μανικιούρ απλή βαφή κάνει 22€", "Αφαίρεση τεχνητών νυχιών: 5€", "The reinforced one is 17€"]) assert.equal(wrongPrices(s, LIST, []).length, 1, s);
+});
+test("after a look-up, only the hours that came back can be offered", () => {
+  const C = load("wa/client.ts", { "@anthropic-ai/sdk": { __esModule: true, default: class {} }, "@/lib/supabase": { sb: () => null } });
+  const seen = ['{"date":"2027-01-04","starts":["11:00","11:15"]}'], days = new Map([["2027-01-04", ["11:00"]], ["2027-01-05", ["17:15"]]]);
+  assert.deepEqual(C.unofferedTimes("Έχουμε 11:00 και 12:00.", seen), ["12:00"]);
+  assert.deepEqual(C.unofferedTimes("Στις 12:00 δεν έχουμε, αλλά στις 11:15 ναι.", seen), []);
+  assert.deepEqual(C.wrongDayTimes("Δευτέρα 4 Ιανουαρίου έχουμε 17:15", days, []), ["17:15"]);
+  assert.deepEqual(C.wrongDayTimes("Δευτέρα 4 Ιανουαρίου 11:00 ή Τρίτη 5 Ιανουαρίου 17:15", days, []), []);
+  for (const s of ["Δυστυχώς δεν κάνουμε υπηρεσίες για μαλλιά", "We don't offer waxing", "Κάνουμε μόνο νύχια"]) assert.ok(C.denies(s), s);
+  for (const s of ["Δεν έχουμε ώρα τη Δευτέρα", "Ναι, κάνουμε και μαλλιά", "Δεν είμαι σίγουρος"]) assert.ok(!C.denies(s), s);
+  for (const s of ["Σε περιμένουμε Δευτέρα στις 11:00", "See you Monday at 11:00"]) assert.ok(C.soundsDone(s), s);
 });

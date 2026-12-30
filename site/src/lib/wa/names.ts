@@ -5,7 +5,7 @@
 const GREEK: Record<string, string> = { α: "a", β: "v", γ: "g", δ: "d", ε: "e", ζ: "z", η: "i", θ: "th", ι: "i", κ: "k", λ: "l", μ: "m", ν: "n", ξ: "x", ο: "o", π: "p", ρ: "r", σ: "s", ς: "s", τ: "t", υ: "y", φ: "f", χ: "ch", ψ: "ps", ω: "o" };
 const plain = (s: string) => Array.from(s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "")).map((c) => GREEK[c] ?? c).join("")
   .replace(/ph/g, "f").replace(/nt/g, "d").replace(/mp/g, "b").replace(/oy/g, "u").replace(/ou/g, "u").replace(/[eo]i/g, "i").replace(/y/g, "i").replace(/(.)\1+/g, "$1");
-const stem = (s: string) => plain(s).replace(/(?<=..)(?:[aeiou]+s?|s)$/, "");
+export const stem = (s: string) => plain(s).replace(/(?<=..)(?:[aeiou]+s?|s)$/, "");
 
 // Capitalised words that are not people.
 const NOT_PEOPLE = "Κυριακή Δευτέρα Τρίτη Τετάρτη Πέμπτη Παρασκευή Σάββατο Ιανουάριο Φεβρουάριο Μάρτιο Απρίλιο Μάιο Ιούνιο Ιούλιο Αύγουστο Σεπτέμβριο Οκτώβριο Νοέμβριο Δεκέμβριο Πρωτοχρονιά Πρωτομαγιά Θεοφάνεια Φώτα Χριστούγεννα Πάσχα Καθαρά Μεγάλη Παναγία Αθήνα Βύρωνα Ελλάδα Instagram Google WhatsApp Yes No Ναι Όχι January February March April May June July August September October November December Monday Tuesday Wednesday Thursday Friday Saturday Sunday Easter Christmas New Our The Greek Athens".split(" ").map(stem);
