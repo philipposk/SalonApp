@@ -5,6 +5,7 @@ alter table salon_private.site_services drop constraint if exists site_services_
 alter table salon_private.site_services add constraint site_services_id_check check (id in ('claude', 'openrouter', 'voice', 'whatsapp', 'email', 'sms', 'site'));
 insert into salon_private.site_services (id) values ('site') on conflict do nothing;
 
+-- The site answers 503 when it can't read the free times. "No free times for this service" is an answer, not an outage.
 -- Reads the last answer, then asks again. Three bad answers in a row over 10 minutes count as down (site_service_mark).
 create or replace function salon_private.site_watch() returns void
 language plpgsql volatile security definer set search_path = pg_catalog as $$
@@ -14,12 +15,12 @@ begin
   if s.request_id is not null then
     select x.status_code, x.content::text body into r from net._http_response x where x.id = s.request_id;
     if found then
-      perform salon_private.site_service_mark('site', coalesce(r.status_code = 200 and r.body ~ '"online_booking":"(open|fully_booked|closed)"', false));
+      perform salon_private.site_service_mark('site', coalesce(r.status_code = 200 and r.body ~ '"(online_booking|services)":', false));
     end if; -- no answer row at all: our own sender is behind, which says nothing about the site
   end if;
   select x.id into v_service from salon.site_services x where x.active order by x.id limit 1;
-  update salon_private.site_services set read_at = now(), request_id = case when v_service is not null then
-    net.http_get(url := (salon_private.site_mail_cfg() ->> 'site') || '/api/availability', params := jsonb_build_object('service', v_service), timeout_milliseconds := 25000) end where id = 'site';
+  update salon_private.site_services set read_at = now(), request_id =
+    net.http_get(url := (salon_private.site_mail_cfg() ->> 'site') || '/api/availability', params := case when v_service is null then '{}'::jsonb else jsonb_build_object('service', v_service) end, timeout_milliseconds := 25000) where id = 'site';
 end $$;
 revoke all on function salon_private.site_watch() from public, anon, authenticated;
 
