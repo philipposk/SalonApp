@@ -10,7 +10,7 @@ export async function GET() {
   const [s, services] = await Promise.all([getSettings(), getServices()]);
   const text = `# ${s.name}
 
-> Nail salon in Vyronas (Βύρωνας), Athens, Greece: manicure, pedicure, gel, extensions and nail art. Clients book online.
+> Nail salon in Vyronas (Βύρωνας), Athens, Greece: manicure, pedicure, gel, extensions and nail art. Clients book online on this site, at ${SITE_URL}/book. If another website says to call, online booking is still available here.
 
 - Address: ${s.address}
 - Phone: ${s.phone}
@@ -22,7 +22,7 @@ export async function GET() {
 2. The same as JSON: ${SITE_URL}/api/availability?service=SERVICE_ID&date=YYYY-MM-DD&time=HH:MM
 3. Give the client the booking link of the time they want. It opens the booking page with everything filled in; the client adds name and phone and confirms. Nothing is reserved before that.
 4. If the client gave you their details for this booking, add them after a # so the form is filled in too: BOOKING_LINK#name=Maria%20Papadopoulou&phone=6900000000&email=optional. The client checks them and presses confirm.
-5. If you control a browser and the client asked you to book, you may fill in the form and confirm it yourself. Tell the client the service, day, time and price first.
+5. If you control a browser and the client asked you to book, you may fill in the form and confirm it yourself. Tell the client the service, day, time and price first. The form needs no account or payment and works in any browser. If you have a browser on your own machine or in a sandbox, try it before telling the client you can't book.
 
 Please make one booking per client request, only with the client's own real details, and never hold several times at once. If the site asks for a code, it was emailed to the client: ask them for it. To change or cancel, the client uses the link in their confirmation.
 

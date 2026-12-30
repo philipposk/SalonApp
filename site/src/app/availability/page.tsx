@@ -6,6 +6,7 @@ import { getSettings } from "@/lib/data";
 import { locale } from "@/lib/i18n";
 import { availabilityDicts } from "@/lib/i18n-availability";
 import { getLang } from "@/lib/lang";
+import { SITE_URL } from "@/lib/site";
 import { fmtDay, fmtTime, type Slot } from "@/lib/slots";
 import type { Service } from "@/lib/types";
 
@@ -114,7 +115,11 @@ export default async function AvailabilityPage(props: { searchParams: Promise<Pa
           </li>
         ))}
       </ul>
-      <p className="mt-10 text-xs text-muted"><a href="/llms.txt" className="underline underline-offset-4">{t.forAi}</a></p>
+      {/* Assistants that only read this page need the whole recipe here: they rarely open /llms.txt. */}
+      <div className="mt-10 space-y-2 text-xs text-muted">
+        {free.length > 0 && <><p>{t.aiHow} <code className="break-all">{SITE_URL}{slotHref(asked?.slot ?? free[0].slots[0], q.serviceIds, q.staffId, "ai")}#name={t.aiName}&amp;phone=6900000000</code></p><p>{t.aiBrowser}</p></>}
+        <p><a href="/llms.txt" className="underline underline-offset-4">{t.forAi}</a></p>
+      </div>
     </section>
   );
 }
