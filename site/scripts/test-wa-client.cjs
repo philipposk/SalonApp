@@ -316,6 +316,26 @@ test("after a look-up, only the hours that came back can be offered", () => {
   for (const s of ["Δεν έχουμε ώρα τη Δευτέρα", "Ναι, κάνουμε και μαλλιά", "Δεν είμαι σίγουρος"]) assert.ok(!C.denies(s), s);
   for (const s of ["Σε περιμένουμε Δευτέρα στις 11:00", "See you Monday at 11:00"]) assert.ok(C.soundsDone(s), s);
 });
+test("repeating what was heard is not an offer, and hours said in words are the client's own", () => {
+  const C = load("wa/client.ts", { "@anthropic-ai/sdk": { __esModule: true, default: class {} }, "@/lib/supabase": { sb: () => null } });
+  const left = (s) => C.unofferedTimes(C.withoutHeard(s), ["11:00"]);
+  for (const s of ["Άκουσα πεντικιούρ ημιμόνιμο, Τρίτη ή Δευτέρα στις 15:00, σωστά;", "Did you mean Monday at 15:00?", "Άκουσα Δευτέρα στις 15:00. Σωστά; Στις 11:00 έχουμε."]) assert.deepEqual(left(s), [], s);
+  for (const s of ["Άκουσα Δευτέρα. Έχουμε στις 15:00.", "Αν εννοείς Δευτέρα, έχουμε 15:00", "Δευτέρα στις 15:00 είναι ελεύθερα"]) assert.deepEqual(left(s), ["15:00"], s);
+  assert.ok(C.clientTimes("τη δευτέρα στις έντεκα").includes("11:00")); assert.ok(C.clientTimes("στις τρεις και μισή").includes("15:30")); assert.ok(C.clientTimes("στις δεκαπέντε").includes("15:00"));
+  assert.ok(C.clientTimes("Monday at five").includes("17:00")); assert.deepEqual(C.clientTimes("θέλω ένα ραντεβού με μία κοπέλα"), []);
+});
+test("nails and hair in one message: the phone for the hair goes before the question about the nails", async () => {
+  const sent = [];
+  const answer = async (input) => {
+    class Fake { beta = { messages: { create: async () => ({ content: [{ type: "tool_use", id: "t", name: "propose_booking_change", input }], stop_reason: "tool_use", usage: {}, model: "x" }) } }; }
+    const { answerClient } = load("wa/client.ts", { "@anthropic-ai/sdk": { __esModule: true, default: Fake }, "@/lib/supabase": { sb: () => ({ rpc: async (n, a) => { sent.push(a.p_action); return { data: { ok: true, id: "q", summary: "Να το κλείσω;" } }; } }) } });
+    return answerClient({ phone: "306900000002", salon: { phone: "+30 21 3099 0353" }, history: [], message: "κούρεμα και ημιμόνιμο", waiting: null, deadline: Date.now() + 60000 });
+  };
+  const r = await answer({ kind: "book", language: "el", rest_by_phone: true });
+  assert.match(r.reply, /μαλλιά.*3099 0353/); assert.equal(r.proposal.id, "q"); assert.ok(!("rest_by_phone" in sent[0]));
+  assert.equal((await answer({ kind: "book", language: "el" })).reply, "");
+  const s = read("wa/clientChat.ts"), at = s.indexOf("if (r.reply) await send(r.reply)"); assert.ok(at > 0 && at < s.indexOf("sendConfirm(m.from, r.proposal.id"));
+});
 test("a long list for the team is cut by whole rows, and says so", () => {
   const { fitRows } = load("wa/assistant.ts", { "@anthropic-ai/sdk": { __esModule: true, default: class {} }, "@/lib/supabase": { sb: () => null } });
   const rows = Array.from({ length: 200 }, (_, i) => ({ id: i, t: "x".repeat(700) })), r = JSON.parse(fitRows({ total: 200, rows }));
