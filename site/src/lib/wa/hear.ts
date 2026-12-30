@@ -5,6 +5,7 @@ import { getMedia, type Inbound } from "./whatsapp";
 //
 // OPENROUTER_API_KEY  the account that pays (the same key as the assistants' backup)
 // WA_VOICE_MODEL      default Microsoft's mai-transcribe-2.5 (best for Greek of the 7 in scripts/wa-voice-eval.mjs, Dec 2026)
+//                     (the privacy page names Microsoft: change it there too, lib/legal.ts)
 export const MAX_VOICE_SECONDS = 120;
 export const MAX_VOICE_BYTES = 3_000_000; // for recordings that don't say how long they are (not WhatsApp's own)
 const TIMEOUT_MS = 20_000;
