@@ -1,5 +1,6 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
+import { LoadingRows } from "./Skeleton";
 import EditBooking from "./EditBooking";
 import { TrafficAdmin } from "./TrafficAdmin";
 import { ReportsAdmin } from "./ReportsAdmin";
@@ -47,7 +48,7 @@ import { checkFlags } from "@/lib/closedDays";
 import { readPerson, savePerson } from "@/lib/deskPerson";
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-const Loading = () => { const a = useA(); return <p className="text-muted">{a("Loading…")}</p>; };
+const Loading = () => { const a = useA(); return <LoadingRows label={a("Loading…")} />; };
 const ORDER = [1, 2, 3, 4, 5, 6, 0];
 
 type BookingRow = { flags?: string[]; member_id?: string | null; discount?: number | null; price?: number | null; id: string; starts_at: string; ends_at: string; customer_name: string; customer_phone: string; notes: string | null; status: string; service_names: string; staff_id: string };

@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingRows } from "./Skeleton";
 import { useCallback, useEffect, useState } from "react";
 import { sb } from "@/lib/supabase";
 import { useA } from "@/lib/i18n-admin";
@@ -43,7 +44,7 @@ export function TrafficAdmin() {
         </div>
       </div>
       {err && <div><p className="text-muted">{a("Couldn't load the numbers.")}</p><button onClick={load} className="btn-ghost mt-3">{a("Try again")}</button></div>}
-      {!t && !err && <p className="text-muted">{a("Loading…")}</p>}
+      {!t && !err && <LoadingRows label={a("Loading…")} />}
       {t && <>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Tile label={a("Visitors")} value={nf.format(t.visitors)} />

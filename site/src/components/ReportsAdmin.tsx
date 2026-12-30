@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingRows } from "./Skeleton";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { sb } from "@/lib/supabase";
 import { useA } from "@/lib/i18n-admin";
@@ -60,7 +61,7 @@ export function ReportsAdmin() {
         <div className="flex flex-wrap gap-2" role="group" aria-label={a("Which reports")}>
           {KINDS.map(([k, l]) => <button key={l} type="button" aria-pressed={kind === k} onClick={() => { setKind(k); setLinked(null); }} className={`min-h-11 rounded-full border px-4 ${kind === k ? "border-accent bg-accent text-accent-ink" : "border-line bg-surface"}`}>{a(l)}</button>)}
         </div>
-        {!rows && !err && <p className="text-muted">{a("Loading…")}</p>}
+        {!rows && !err && <LoadingRows label={a("Loading…")} />}
         {rows && list.length === 0 && <p className="text-muted">{a("No reports yet. The first one is written at 8:15 on the next open day.")}</p>}
         <ul className="grid gap-2">{list.map((r) => <Brief key={r.id} r={r} open={open === r.id} onOpen={() => setOpen(open === r.id ? null : r.id)} jump={r.id === linked?.id} />)}</ul>
         {err && <div><p role="alert" className="text-red-600">{a("Couldn't load. Check the internet and try again.")}</p><button type="button" className="btn-ghost mt-2 min-h-11" onClick={() => load(kind, rows?.at(-1)?.updated_at ?? null)}>{a("Try again")}</button></div>}

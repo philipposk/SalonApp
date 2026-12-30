@@ -1,3 +1,4 @@
+import { NextPage } from "@/components/Skeleton";
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import { Inter, Great_Vibes } from "next/font/google";
@@ -70,6 +71,10 @@ export async function generateViewport(): Promise<Viewport> {
   ] };
 }
 
+// The app keeps its start screen (with the salon's name) until this page can be drawn. This runs as soon as the
+// page and its styles are here, long before the rest of the code; the app itself gives up after 15 seconds.
+const hideStartScreen = `try{Capacitor.nativePromise("SplashScreen","hide",{}).catch(function(){})}catch(e){}`;
+
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const settings = await getSettings(); const lang = (await getLang());
   const app = isAppUA((await headers()).get("user-agent"));
@@ -92,6 +97,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <Offline app={app} />
           <Header name={settings.name} phone={settings.phone} club={settings.club?.enabled !== false && !isSimple(settings)} simple={isSimple(settings)} />
           <main>{children}</main>
+          <NextPage />
+          {app && <script dangerouslySetInnerHTML={{ __html: hideStartScreen }} />}
           {app ? <AppShell /> : <>
             <Footer settings={settings} simple={isSimple(settings)} />
             <MobileBar phone={settings.phone} wa={waHref(settings, lang)} />

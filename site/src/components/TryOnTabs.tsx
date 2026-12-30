@@ -1,4 +1,5 @@
 "use client";
+import { pageComing } from "./Skeleton";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -107,7 +108,7 @@ export function TryOnTabs({ initial, cfg, hairServices, gridSettings }: {
       if (event.key !== "Escape" || event.defaultPrevented || root.querySelector("dialog[open]")) return;
       const example = root.querySelector<HTMLDetailsElement>("details[open]:not([data-always-open])");
       if (example) { example.open = false; example.querySelector("summary")?.focus(); }
-      else router.push("/");
+      else { pageComing("/"); router.push("/"); }
     };
     root.addEventListener("keydown", onEscape);
     return () => {

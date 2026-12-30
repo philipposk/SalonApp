@@ -1,4 +1,5 @@
 "use client";
+import { LoadingRows } from "./Skeleton";
 import { useCallback, useEffect, useState } from "react";
 import { useA } from "@/lib/i18n-admin";
 import { sb } from "@/lib/supabase";
@@ -65,7 +66,7 @@ export function GalleryLayoutAdmin() {
   }
 
   if (status === "couldnt-load") return <div><p role="alert" className="text-muted">{a("Couldn't load the gallery styles.")}</p><button type="button" onClick={() => void load()} className="btn-ghost mt-3">{a("Try again")}</button></div>;
-  if (!values || !baseline || status === "loading") return <p role="status" className="text-muted">{a("Loading…")}</p>;
+  if (!values || !baseline || status === "loading") return <LoadingRows label={a("Loading…")} />;
 
   const dirty = locations.some(([id]) => values[id] !== baseline[id]);
   const saving = status === "saving";

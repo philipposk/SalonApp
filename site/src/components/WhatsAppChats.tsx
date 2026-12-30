@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingRows } from "./Skeleton";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { sb } from "@/lib/supabase";
 import { useA } from "@/lib/i18n-admin";
@@ -71,7 +72,7 @@ function Conversation({ phone, onChange }: { phone: string; onChange: () => Prom
     setBusy(false);
   }
 
-  if (!chat) return <p className="px-4 pb-4 text-muted">{err || a("Loading…")}</p>;
+  if (!chat) return err ? <p className="px-4 pb-4 text-muted">{err}</p> : <LoadingRows label={a("Loading…")} className="px-4 pb-4" />;
   return (
     <div className="grid gap-3 border-t border-line p-4">
       <div ref={box} className="grid max-h-[55vh] gap-2 overflow-y-auto" role="log">

@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingRows } from "./Skeleton";
 import { useCallback, useEffect, useState } from "react";
 import { sb } from "@/lib/supabase";
 import { useA } from "@/lib/i18n-admin";
@@ -136,7 +137,7 @@ export function WhatsAppAdmin({ money }: { money: boolean }) {
       </section>
       <section className="card grid gap-3 p-6">
         <h3 className="font-medium">{a("Linked numbers")}</h3>
-        {rows === null ? <p className="text-muted">{err ? a("Couldn't load.") : a("Loading…")}</p> : rows.length === 0 ? <p className="text-muted">{a("None yet.")}</p> : (
+        {rows === null ? err ? <p className="text-muted">{a("Couldn't load.")}</p> : <LoadingRows label={a("Loading…")} /> : rows.length === 0 ? <p className="text-muted">{a("None yet.")}</p> : (
           <ul className="grid gap-2">
             {rows.map((r) => (
               <li key={r.phone} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line px-4 py-3">
