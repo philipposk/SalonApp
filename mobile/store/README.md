@@ -116,7 +116,7 @@ Google extra questions: encrypted in transit, yes. People can ask for deletion, 
 > The app opens in Greek: tap the menu (top right), then "English".
 >
 > To test: Book tab, choose any service, "Anyone available", a day and a time. Bookings are real, so please use the name
-> "App Review" and cancel afterwards from the Visits tab (Manage appointment, Cancel). Then try the reminders switch in the
+> "App Review" and, after trying the widget below, cancel from the Visits tab (Manage appointment, Cancel). Also try the reminders switch in the
 > Visits tab, "Add to calendar", and the live colour try-on in the Try on tab (needs a hand in front of the camera).
 > Widget (iOS 17 or newer): hold the home screen, Edit, Add Widget, Emily. "Το ραντεβού μου" (My appointment) shows the next booking.
 > With the phone offline, the app shows the saved appointments, the address and the phone number.
@@ -152,7 +152,9 @@ Google extra questions: encrypted in transit, yes. People can ask for deletion, 
 - Permission letter: `permission-letter.pdf` in the project folder, signed by the salon. It is the licence that Apple's 5.2.1 and Google's
   rule on showing a website ask for. Apple may still refuse: some developers with a client's letter were told that the client's own
   account must publish the app (developer.apple.com/forums/thread/114606). If that happens: answer once with the letter, then the salon
-  opens its own company account and adds Filippos as Admin. The app itself stays the same.
+  opens its own company account and adds Filippos as Admin. An app that was never released can't be moved between accounts, and its id
+  can't be used again after an upload, so it goes in as a new app with the id `gr.emilynailbar.salon` (`capacitor.config.json`, the Xcode
+  project with the widget and App Group ids) and a new build. Then take the two sentences about 6x7's account and licence out of the note.
 - The iPhone version in the App Store has no staff sign-in: without the owner's widgets it would only add a login the reviewer must
   test. The site shows the link when the build has the admin widgets (`EMILY_FLAGS=ADMIN_WIDGETS`) and on Android.
 - Try every widget once on a real phone, the owner's ones with an admin signed in.

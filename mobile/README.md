@@ -7,7 +7,7 @@ appointments, sharing try-on pictures, and light vibration.
 - The app's layout lives in the site: `site/src/components/AppShell.tsx`, `AppReminders.tsx`, `site/src/lib/app.ts`,
   `appReminders.ts`. The site knows it is inside the app from `EmilyApp/` in the browser name. A change to the
   site reaches the app at once; only changes in this folder need a new store version.
-- App id: `gr.emilynailbar.app` on both stores. It can never change after the first upload.
+- App id: `gr.emilynailbar.app` on both stores. It can never change after the first upload (one exception: "Before submitting" in `store/README.md`).
 - `www/offline.html` is the only page inside the app itself.
 
 ## Widgets

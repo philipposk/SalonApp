@@ -14,6 +14,7 @@ appId: gr.emilynailbar.app
 - tapOn: ".*Όποια είναι διαθέσιμη.*"
 - extendedWaitUntil: { visible: "[0-2][0-9]:[0-5][0-9]", timeout: 60000 }
 - takeScreenshot: 2-book-times
+# Not the first match: after 10 o'clock that is the phone's own clock.
 - tapOn: { text: "1[0-9]:[0-5][0-9]", index: 1 }
 - tapOn: ".*Συνέχεια.*"
 - extendedWaitUntil: { visible: ".*Όνομα και επώνυμο.*", timeout: 30000 }

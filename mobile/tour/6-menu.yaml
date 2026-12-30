@@ -13,5 +13,5 @@ appId: gr.emilynailbar.app
 - extendedWaitUntil: { visible: "Privacy policy", timeout: 30000 }
 - takeScreenshot: 6-menu-english
 - tapOn: "Privacy policy"
-- extendedWaitUntil: { visible: ".*iPhone and Android app.*|.*Who we are.*|Privacy policy", timeout: 60000 }
+- extendedWaitUntil: { visible: ".*Who we are.*", timeout: 60000 }
 - takeScreenshot: 6-privacy
