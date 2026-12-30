@@ -6,5 +6,7 @@ keystore.properties
 build/
 .kotlin/
 store/app-store/
+store/raw/
+store/play/strip-*.jpg
 store/play/el/
 store/play/en/

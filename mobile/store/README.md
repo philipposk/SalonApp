@@ -1,7 +1,7 @@
 # Store pages: everything to paste
 
 Pictures (made by `scripts/make-store-pictures.mjs`, kept out of git): `app-store/el`, `app-store/en` (1320 × 2868), `play/el`, `play/en` (1080 × 1920), `play/icon-512.png`,
-`play/feature-1024x500.png`. The App Store icon is inside the app itself.
+`play/feature-1024x500-el.png` and `-en.png`. The App Store icon is inside the app itself. Order, rules and Play alt texts: [PICTURES.md](PICTURES.md).
 
 ## Same on both stores
 
