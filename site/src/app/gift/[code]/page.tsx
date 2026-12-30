@@ -10,12 +10,13 @@ import { eur } from "@/lib/money";
 
 export const dynamic = "force-dynamic";
 // Each card's link is private to whoever was given it, so it stays out of search engines.
-export function generateMetadata() { return { title: clubDicts[getLang()].giftForYou, robots: { index: false, follow: false } }; }
+export async function generateMetadata() { return { title: clubDicts[(await getLang())].giftForYou, robots: { index: false, follow: false } }; }
 
-export default async function Page({ params }: { params: { code: string } }) {
+export default async function Page(props: { params: Promise<{ code: string }> }) {
+  const params = await props.params;
   const [settings, g] = await Promise.all([getSettings(), getGift(params.code)]);
   if (!clubCfg(settings).enabled) notFound();
-  const lang = getLang(); const t = clubDicts[lang];
+  const lang = (await getLang());const t = clubDicts[lang];
   if (!g) return <div className="container-x max-w-xl py-20 text-center"><h1 className="title text-xl">{t.giftTitle}</h1><p className="mt-4 text-muted">{t.giftNone}</p></div>;
   const until = g.expires ? new Date(g.expires).toLocaleDateString(locale(lang), { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Athens" }) : "";
   return (

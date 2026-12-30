@@ -3,8 +3,8 @@ import { getLang } from "@/lib/lang";
 
 // The site's own "page not found" screen. It sits inside the normal layout, so it wears the
 // salon's theme and keeps the header with its light and dark switch.
-export default function NotFound() {
-  const el = getLang() === "el";
+export default async function NotFound() {
+  const el = (await getLang()) === "el";
   return (
     <section className="marble">
       <div className="container-x grid min-h-[60vh] place-items-center py-24 text-center">

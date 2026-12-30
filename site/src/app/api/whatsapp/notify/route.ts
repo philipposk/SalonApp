@@ -10,7 +10,6 @@ import { sendTemplate, sendText, waReady } from "@/lib/wa/whatsapp";
 // database's own list, and each message is handed out once. Calling it twice does no harm.
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const preferredRegion = "fra1";
 export const maxDuration = 60;
 
 const SECRET = process.env.TRYON_SECRET || "";

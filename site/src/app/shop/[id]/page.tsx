@@ -9,16 +9,18 @@ import { getLang } from "@/lib/lang";
 import { dicts, pick } from "@/lib/i18n";
 
 
-export async function generateMetadata({ params }: { params: { id: string } }) {
+export async function generateMetadata(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const p = await getProduct(params.id);
-  const lang = getLang();
+  const lang = (await getLang());
   return { title: p ? `${p.brand} ${pick(lang, p.name, p.name_en)}` : dicts[lang].shop.title };
 }
 
-export default async function ProductPage({ params }: { params: { id: string } }) {
+export default async function ProductPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const p = await getProduct(params.id);
   if (!p) notFound();
-  const lang = getLang(); const sh = dicts[lang].shop;
+  const lang = (await getLang());const sh = dicts[lang].shop;
   return (
     <div className="container-x pb-16 pt-8">
       <Link href="/shop" className="inline-flex items-center gap-1.5 text-sm text-muted hover:text-ink"><ArrowLeftIcon size={15} />{sh.back}</Link>

@@ -47,29 +47,29 @@ const sans = Inter({ subsets: ["latin", "latin-ext", "greek"], weight: ["300", "
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const s = await getSettings(); const t = visitorDict(getLang(), s.greek_address);
+  const s = await getSettings(); const t = visitorDict((await getLang()), s.greek_address);
   return {
     metadataBase: new URL(SITE_URL),
     title: { default: `${s.name} | ${t.meta.title}`, template: `%s | ${s.name}` },
     description: t.meta.desc,
     appleWebApp: { capable: true, title: s.name, statusBarStyle: "default" },
     verification: process.env.NEXT_PUBLIC_GOOGLE_VERIFICATION ? { google: process.env.NEXT_PUBLIC_GOOGLE_VERIFICATION } : undefined,
-    openGraph: { title: s.name, description: t.meta.desc, type: "website", siteName: s.name, locale: getLang() === "el" ? "el_GR" : "en_GB" },
+    openGraph: { title: s.name, description: t.meta.desc, type: "website", siteName: s.name, locale: (await getLang()) === "el" ? "el_GR" : "en_GB" },
   };
 }
 
 export async function generateViewport(): Promise<Viewport> {
   const s = await getSettings(); const su = themeSetup(s.themes, s.default_theme);
   // The app draws up to the edges of the screen, behind the clock and the home bar.
-  return { width: "device-width", initialScale: 1, ...(isAppUA(headers().get("user-agent")) ? { viewportFit: "cover" as const } : {}), themeColor: [
+  return { width: "device-width", initialScale: 1, ...(isAppUA((await headers()).get("user-agent")) ? { viewportFit: "cover" as const } : {}), themeColor: [
     { media: "(prefers-color-scheme: light)", color: rgbToHex(su.light.vars.bg) },
     { media: "(prefers-color-scheme: dark)", color: rgbToHex(su.dark.vars.bg) },
   ] };
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const settings = await getSettings(); const lang = getLang();
-  const app = isAppUA(headers().get("user-agent"));
+  const settings = await getSettings(); const lang = (await getLang());
+  const app = isAppUA((await headers()).get("user-agent"));
   // The salon's chosen themes become one small stylesheet; nothing about the editor ships to visitors.
   const su = themeSetup(settings.themes, settings.default_theme);
   const offer = themeOffer(su);

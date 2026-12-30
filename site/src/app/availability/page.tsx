@@ -13,17 +13,18 @@ import type { Service } from "@/lib/types";
 // (/book works them out in the browser). Every time links to /book with the choice filled in.
 
 export async function generateMetadata() {
-  const t = availabilityDicts[getLang()];
+  const t = availabilityDicts[(await getLang())];
   return { title: t.metaTitle, description: t.metaDesc((await getSettings()).name), alternates: { canonical: "/availability" } };
 }
 
 type Params = Record<string, string | string[] | undefined>;
 
-export default async function AvailabilityPage({ searchParams }: { searchParams: Params }) {
+export default async function AvailabilityPage(props: { searchParams: Promise<Params> }) {
+  const searchParams = await props.searchParams;
   const params = new URLSearchParams();
   for (const [k, v] of Object.entries(searchParams)) { const one = Array.isArray(v) ? v[0] : v; if (one) params.set(k, one); }
   const { settings, services, staff, query: q, days } = await loadAvailability(params);
-  const lang = getLang(); const t = availabilityDicts[lang]; const loc = locale(lang);
+  const lang = (await getLang());const t = availabilityDicts[lang];const loc = locale(lang);
 
   // Both languages, so a question in either finds the service.
   const name = (s: Service) => (s.name_en && s.name_en !== s.name ? (lang === "el" ? `${s.name} (${s.name_en})` : `${s.name_en} (${s.name})`) : s.name);
