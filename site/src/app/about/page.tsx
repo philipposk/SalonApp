@@ -6,7 +6,7 @@ import { getSettings, getStaff } from "@/lib/data";
 import { getGalleryMedia, readGalleryMedia } from "@/lib/galleryMedia";
 import { salonAboutText, visitorDict } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
-import { homeGalleryDefaults, salonInspirationByStaff } from "@/lib/photos";
+import { homeGalleryDefaults } from "@/lib/photos";
 import { CategoryGallery } from "@/components/immersive/CategoryGallery";
 import { smallPhoto } from "@/lib/smallPhoto";
 import { workCategories } from "@/lib/workCategories";
@@ -26,7 +26,6 @@ export default async function AboutPage() {
   const about = salonAboutText(lang, settings);
   const hidden = readGalleryMedia(settings)?.items.filter(item => !item.showAbout).map(item => item.src);
   const groups = workCategories(media?.about ?? [], homeGalleryDefaults(staff), hidden);
-  const inspiration = salonInspirationByStaff(staff);
   return (
     <>
       <section className="salon-about" aria-labelledby="salon-about-title">
@@ -49,7 +48,7 @@ export default async function AboutPage() {
         <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {staff.map(({ id, name, title, slug, photo_url, bio, specialties, gallery }) => (
             <li key={id}>
-              <StaffProfilePreview person={{ name, title, slug, photo_url, bio, specialties, gallery }} inspiration={inspiration[id]}
+              <StaffProfilePreview person={{ name, title, slug, photo_url, bio, specialties, gallery }}
                 className="flex min-h-20 items-center gap-3 rounded-xl border border-line bg-surface px-4 py-4 transition hover:border-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
                 <Avatar name={name} src={photo_url} size={48} className="shrink-0" illustrated seed={slug} decorative />
                 <span><span className="block font-medium">{name}</span><span className="block text-sm text-muted">{staffTitle(title, lang)}</span></span>

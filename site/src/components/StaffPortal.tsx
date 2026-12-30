@@ -498,8 +498,8 @@ function Bookings({ filter, byPerson }: { filter?: string; byPerson?: boolean })
           className={`min-h-11 rounded-full border px-4 text-sm ${(person ?? "") === id ? "border-accent bg-accent text-accent-ink" : "border-line bg-surface"}`}>{n}</button>)}
       </div>}
       {!filter && <div className="grid gap-3">
-        <BookingSearchForm busy={searching} active={!!search} onSearch={(s) => { setErr(""); void load(s); }} onClear={() => { setErr(""); void load(null); }} />
-        <p role="status" className="text-sm text-muted">{search && !searching && !err ? <>{rows.length ? a("Found: {0}", rows.length) : a("No bookings match this search.")}{limited && ` ${a("There may be more. Add a date or phone to narrow it down.")}`}</> : ""}</p>
+        <BookingSearchForm staff={byPerson ? undefined : staff} busy={searching} active={!!search} onSearch={(s) => { setErr(""); void load(s); }} onClear={() => { setErr(""); void load(null); }} />
+        <p role="status" className="text-sm text-muted">{search && !searching && !err ? <>{theirs.length ? a("Found: {0}", theirs.length) : a("No bookings match this search.")}{limited && ` ${a("There may be more. Add a date or phone to narrow it down.")}`}</> : ""}</p>
       </div>}
       {!filter && <ClosedDayAlert staff={staff} version={rows} onEdit={setEditing} />}
       {!search && !theirs.length && <p className="text-muted">{a("No upcoming bookings.")}</p>}

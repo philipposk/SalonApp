@@ -34,7 +34,7 @@ import type { AvailDay } from "@/lib/availability";
 
 type Step = 0 | 1 | 2 | 3;
 
-export function BookingFlow({ settings, services, staff, inspiration = {} }: { settings: SalonSettings; services: Service[]; staff: Staff[]; inspiration?: Record<string, string[]> }) {
+export function BookingFlow({ settings, services, staff }: { settings: SalonSettings; services: Service[]; staff: Staff[] }) {
   const params = useSearchParams();
   const router = useRouter();
   const lang = useLang(); const t = useT(); const b = t.book; const loc = locale(lang);
@@ -379,7 +379,7 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
                         <span className="block text-xs text-muted">{staffTitle(title, lang)}</span>
                       </span>
                     </button>
-                    <StaffProfilePreview person={{ name, title, slug, photo_url, bio, specialties, gallery }} inspiration={inspiration[p.id]} onChoose={choose}
+                    <StaffProfilePreview person={{ name, title, slug, photo_url, bio, specialties, gallery }} onChoose={choose}
                       className="inline-flex min-h-11 shrink-0 items-center rounded-full border border-line px-2.5 text-xs font-medium text-ink hover:border-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
                       {lang === "el" ? "Προφίλ" : "Profile"}
                     </StaffProfilePreview>

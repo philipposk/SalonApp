@@ -13,6 +13,7 @@ function load(file) {
 const { localText } = load('lib/i18n-local.ts');
 
 test('the salon text says what it is, where, and that it books online, in both languages', () => {
-  assert.match(localText.el.text('Emily'), /νυχάδικο στον Βύρωνα[\s\S]*online/);
+  assert.match(localText.el.text('Emily'), /περιποίησης νυχιών στον Βύρωνα[\s\S]*online/);
+  for (const v of Object.values(localText.el)) assert.doesNotMatch(typeof v === 'string' ? v : v('Emily', '', ''), /νυχάδικ/i);
   assert.match(localText.en.text('Emily'), /nail salon in Vyronas, Athens[\s\S]*booked online/);
 });

@@ -5,7 +5,7 @@ function mod(name){
  return m.exports;
 }
 const s=mod("bookingSearch"),q=p=>({...s.EMPTY_SEARCH,...p});
-const row=(id,starts_at,customer_name,customer_phone,kind="booking")=>({id,starts_at,customer_name,customer_phone,kind});
+const row=(id,starts_at,customer_name,customer_phone,kind="booking")=>({id,starts_at,customer_name,customer_phone,kind,staff_id:id==="a"||id==="c"||id==="d"?"foteini":"perla"});
 const all=[
  row("a","2099-07-01T08:00:00Z","Μαρία Δοκιμή","6900000001"),
  row("b","2099-07-01T09:00:00Z","Δοκιμή Μαρία","+30 690 000 0002"),
@@ -20,7 +20,7 @@ function client({fail,lookup}={}){
   rpc:async(name,{p_query})=>{if(name==="site_booking_prices")return {data:[],error:null};calls.push(p_query);if(fail==="rpc")return {data:null,error:new Error("down")};
    const phone=/^[0-9+(). -]+$/.test(p_query);
    return {data:lookup??all.filter(r=>r.kind==="booking"&&(phone?s.phoneKey(r.customer_phone).endsWith(s.phoneKey(p_query)):s.nameKey(r.customer_name).includes(s.nameKey(p_query)))),error:null}},
-  from:()=>{let rows=all;const b={select:()=>b,order:()=>b,gte:(_,v)=>{rows=rows.filter(r=>Date.parse(r.starts_at)>=Date.parse(v));return b},lt:(_,v)=>{rows=rows.filter(r=>Date.parse(r.starts_at)<Date.parse(v));return b},in:(_,ids)=>{rows=rows.filter(r=>ids.includes(r.id));return b},
+  from:()=>{let rows=all;const b={select:()=>b,order:()=>b,limit:()=>b,eq:(k,v)=>{rows=rows.filter(r=>r[k]===v);return b},gte:(_,v)=>{rows=rows.filter(r=>Date.parse(r.starts_at)>=Date.parse(v));return b},lt:(_,v)=>{rows=rows.filter(r=>Date.parse(r.starts_at)<Date.parse(v));return b},in:(_,ids)=>{rows=rows.filter(r=>ids.includes(r.id));return b},
    then:(ok,no)=>Promise.resolve(fail==="table"?{data:null,error:new Error("down")}:{data:rows,error:null}).then(ok,no)};return b}};
 }
 const ids=async p=>(await s.searchBookings(client(),q(p))).rows.map(r=>r.id);
@@ -37,6 +37,13 @@ test("filled fields must all match",async()=>{
  A.deepEqual(await ids({name:"Μαρία",phone:"6900000002"}),["b"]);
  A.deepEqual(await ids({date:"2020-01-10",name:"μαρια",phone:"6900000001"}),["c"]);
  A.deepEqual(await ids({date:"2020-01-10",name:"Ελένη"}),[]);
+});
+test("technician narrows a day, a name or a phone, and works alone",async()=>{
+ A.deepEqual((await ids({date:"2099-07-01",staff:"foteini"})).sort(),["a","d"]);A.deepEqual(await ids({date:"2099-07-01",staff:"perla"}),["b"]);
+ A.deepEqual(await ids({date:"2020-01-10",staff:"perla"}),[]);
+ A.deepEqual(await ids({name:"Μαρία",staff:"perla"}),["b"]);A.deepEqual(await ids({phone:"6900000001",staff:"perla"}),[]);
+ A.deepEqual(await ids({staff:"foteini"}),["d","a","c"]);A.deepEqual(await ids({staff:"perla"}),["b"]);
+ await A.rejects(s.searchBookings(client({fail:"table"}),q({staff:"perla"})));
 });
 test("too short or impossible input is refused before any request",async()=>{
  A.equal(s.searchProblem(q({name:"Μα"})),"name");A.equal(s.searchProblem(q({name:"6900"})),"name");A.equal(s.searchProblem(q({phone:"123"})),"phone");A.equal(s.searchProblem(q({phone:"Μαρία"})),"phone");

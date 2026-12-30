@@ -15,10 +15,9 @@ type Props = {
   children: ReactNode;
   className: string;
   onChoose?: () => void;
-  inspiration?: string[];
 };
 
-export function StaffProfilePreview({ person, children, className, onChoose, inspiration = [] }: Props) {
+export function StaffProfilePreview({ person, children, className, onChoose }: Props) {
   const greek = useLang() === "el";
   const plural = useGreekAddress() === "plural";
   const headingId = useId();
@@ -30,8 +29,7 @@ export function StaffProfilePreview({ person, children, className, onChoose, ins
   const backdropDown = useRef(false);
   const fullProfile = `/team/${encodeURIComponent(person.slug)}`;
   const nameLabel = greek ? `Προφίλ: ${person.name}` : `Profile: ${person.name}`;
-  const ownWork = person.gallery.length > 0;
-  const visibleWork = (ownWork ? person.gallery : inspiration).slice(0, 6);
+  const visibleWork = person.gallery.slice(0, 6);
 
   function releaseScroll() {
     if (restoreOverflow.current !== null) {
@@ -117,7 +115,7 @@ export function StaffProfilePreview({ person, children, className, onChoose, ins
         {visibleWork.length > 0 && <div className="space-y-2">
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {visibleWork.map((src, index) => <img src={smallPhoto(src, 384)} key={`${src}-${index}`}
-              alt={ownWork ? (greek ? `Δουλειά: ${person.name}` : `Work by ${person.name}`) : (greek ? "Δουλειά του σαλονιού" : "Work from the salon")}
+              alt={greek ? `Δουλειά: ${person.name}` : `Work by ${person.name}`}
               loading="lazy" className="aspect-square w-full rounded-xl bg-soft object-cover" />)}
           </div>
         </div>}

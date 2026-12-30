@@ -7,7 +7,6 @@ import { Avatar } from "@/components/Avatar";
 import { WorkGallery } from "@/components/immersive/WorkGallery";
 import { ArrowLeftIcon } from "@/components/Icons";
 import { getLang } from "@/lib/lang";
-import { salonInspirationByStaff } from "@/lib/photos";
 import { getPublicStaffSocials } from "@/lib/staffSocials";
 import { staffText, staffTitle } from "@/lib/staff-title";
 import { visitorDict, pick } from "@/lib/i18n";
@@ -28,11 +27,8 @@ export default async function Profile(props: { params: Promise<{ slug: string }>
   const socials = getPublicStaffSocials(p, settings);
   const bookable = visibleTeam.some((staff) => staff.id === p.id);
   const catalogWork = media?.staff[p.slug] ?? [];
-  const ownWork = p.gallery.length > 0 || catalogWork.length > 0;
-  const inspiration = bookable && !ownWork ? salonInspirationByStaff(visibleTeam)[p.id] ?? [] : [];
-  const gallery = ownWork ? p.gallery : inspiration;
-  const galleryItems = [...catalogWork, ...gallery.map((src) => ({ src, by: ownWork ? p.name : null, slug: null }))];
-  const galleryAlt = ownWork ? tm.workBy(p.name) : (lang === "el" ? "Δουλειά του σαλονιού" : "Work from the salon");
+  // Only their own work: an empty album stays empty until they add photos (the salon's photos are on About).
+  const galleryItems = [...catalogWork, ...p.gallery.map((src) => ({ src, by: p.name, slug: null }))];
   const offers = p.service_ids?.length ? services.filter((s) => p.service_ids.includes(s.id)) : services;
   return (
     <div className="container-x pb-10 pt-8">
@@ -63,7 +59,7 @@ export default async function Profile(props: { params: Promise<{ slug: string }>
           </ul></>}
           {galleryItems.length > 0 && (
             <section className="mt-12" aria-label={tm.recent}>
-              <WorkGallery layout={settings.gallery_layouts?.staff} items={galleryItems} alt={galleryAlt} by={t.home.by} lang={lang} openUncreditedPhoto />
+              <WorkGallery layout={settings.gallery_layouts?.staff} items={galleryItems} alt={tm.workBy(p.name)} by={t.home.by} lang={lang} openUncreditedPhoto />
             </section>
           )}
         </div>
