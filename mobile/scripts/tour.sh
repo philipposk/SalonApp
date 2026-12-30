@@ -1,5 +1,6 @@
 #!/bin/bash
 # Uses the app like a client on a running simulator or emulator, with Maestro (https://docs.maestro.dev), and keeps pictures.
+# The Android job hides "isn't responding" windows: without a graphics card even the launcher gets them.
 # Every part runs even when an earlier one failed. Nothing is booked.
 #   tour.sh android|ios
 set -uo pipefail

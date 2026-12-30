@@ -9,15 +9,7 @@ on:
 permissions: { contents: read }
 jobs:
   android:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { n: api34, api: 34, opt: "-gpu swiftshader_indirect" }
-          - { n: api36, api: 36, opt: "-gpu swiftshader_indirect" }
-          - { n: swangle, api: 35, opt: "-gpu swangle_indirect" }
-          - { n: novulkan, api: 35, opt: "-gpu swiftshader_indirect -feature -Vulkan,-GLDirectMem" }
-          - { n: guest, api: 35, opt: "-gpu guest" }
+    concurrency: { group: "tour-android-${{ github.ref }}", cancel-in-progress: true }
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -40,21 +32,21 @@ jobs:
       - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666"' | sudo tee /etc/udev/rules.d/99-kvm.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: ${{ matrix.api }}
+          api-level: 35
           target: google_apis
           arch: x86_64
           profile: pixel_7
           cores: 4
           ram-size: 4096M
           disable-animations: true
-          # Videos decoded inside the phone: the emulator's own decoder ended it on the home page.
-          emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim ${{ matrix.opt }}
-          script: adb install -r mobile/android/app/build/outputs/apk/debug/app-debug.apk && bash mobile/scripts/tour.sh android
+          # swangle: with swiftshader_indirect the emulator itself ends on the home page (tried on Android 14, 15 and 16).
+          emulator-options: -no-window -gpu swangle_indirect -no-snapshot -noaudio -no-boot-anim
+          script: adb shell settings put global hide_error_dialogs 1 && adb install -r mobile/android/app/build/outputs/apk/debug/app-debug.apk && bash mobile/scripts/tour.sh android
       - if: failure()
         run: free -m; sudo dmesg | tail -30; ls -la /tmp/android-* 2>/dev/null | head
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "tour-android-${{ matrix.n }}", path: mobile/build/tour }
+        with: { name: tour-android, path: mobile/build/tour }
 
   ios:
     # Macs are scarce: "[android]" in the commit message leaves this one out.

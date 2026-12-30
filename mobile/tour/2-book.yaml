@@ -23,5 +23,5 @@ appId: gr.emilynailbar.app
 - tapOn: { text: ".*Κινητό τηλέφωνο.*", index: 0 }
 - inputText: "6900000000"
 - tapOn: "Θα τα χρησιμοποιήσουμε.*"
-- extendedWaitUntil: { visible: ".*Επιβεβαίωση ραντεβού.*", timeout: 30000 }
+- extendedWaitUntil: { visible: "Επιβεβαίωση", timeout: 30000 }
 - takeScreenshot: 2-book-last-step

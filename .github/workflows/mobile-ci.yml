@@ -59,8 +59,8 @@ jobs:
           arch: x86_64
           profile: pixel_7
           disable-animations: true
-          # Videos decoded inside the phone: the emulator's own decoder ended it on the home page.
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -feature -HardwareDecoder
+          # swangle: with swiftshader_indirect the emulator itself ends on the home page (tried on Android 14, 15 and 16).
+          emulator-options: -no-window -gpu swangle_indirect -no-snapshot -noaudio -no-boot-anim
           script: bash mobile/scripts/android-emulator-check.sh
       - if: failure()
         run: free -m; sudo dmesg | tail -30
