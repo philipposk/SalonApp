@@ -50,6 +50,15 @@ do $$ declare b site_bookings; k text; begin
   assert salon_private.site_sms_text(b, 'r24') like 'KΩNΣTANTINA, ΣE%', 'whole first name';
   b.customer_name := '李 小'; assert salon_private.site_sms_text(b, 'r24') like 'ΣE ΠEPIMENOYME%', 'a name that does not fit is left out';
 end $$;
+-- names are said the Greek way; when unsure, as typed
+do $$ declare r record; begin
+  for r in select * from (values ('Φίλιππος Κ', 'Φίλιππε'), ('ΦΙΛΙΠΠΟΣ', 'Φίλιππε'), ('philippos k', 'Φίλιππε'), ('Γιώργος Χ', 'Γιώργο'), ('Giorgos', 'Γιώργο'), ('Γεώργιος', 'Γεώργιε'), ('γιαννης παππάς', 'Γιάννη'),
+      ('Κώστας', 'Κώστα'), ('Νικόλας', 'Νικόλα'), ('Μάριος', 'Μάριε'), ('Aggelos', 'Άγγελε'), ('Dimitra P', 'Δήμητρα'), ('Μαρία-Ελένη Χ', 'Μαρία'), ('Παπαδοπούλου Μαρία', 'Μαρία'), ('Παπαδάκης Νίκος', 'Νίκο'),
+      ('Άρτεμις Χ', 'Άρτεμις'), ('Στέργιος Χ', 'Στέργιος'), ('Τάκης', 'Τάκη'), ('Νάνσυ', 'Νάνσυ'), ('Ανδρέας', 'Ανδρέα')) v(typed, said) loop
+    assert salon_private.site_sms_name(r.typed) = upper(salon_private.site_sms_plain(r.said)), r.typed || ': ' || salon_private.site_sms_name(r.typed);
+  end loop;
+  assert salon_private.site_sms_name('Emma Smith') = 'EMMA' and salon_private.site_sms_name('Thomas Miller') = 'THOMAS' and salon_private.site_sms_name('Zoë') = '' and salon_private.site_sms_name('') = '' and salon_private.site_sms_name(null) = '', 'others';
+end $$;
 -- the salon sees only those nobody could reach
 insert into site_staff (id, slug, name, title, email, is_admin, listed) values ('own', 'own', 'Own', 'x', 'own@x.gr', true, false);
 set role authenticated; set request.jwt.claims = '{"role":"authenticated","email":"own@x.gr"}';
