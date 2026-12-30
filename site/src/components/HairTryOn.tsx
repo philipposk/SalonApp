@@ -209,7 +209,7 @@ export function HairTryOn({hairServices,visible,initialSettings}:{hairServices:s
   const service=updo && hairServices.includes("coiffure")?"coiffure":hairServices.includes("haircut")?"haircut":null;
   return <section aria-label={c.title} data-hair-grid className="mx-auto max-w-2xl space-y-4 pb-6">
     {visible && <HairSamplePicker el={el} looks={looks} catalog={catalog} max={capacity} fixed={size==="4x5"} label={label} onChoose={toggleLook}
-      busy={busy} customEnabled={!!accessible && !!info?.left && info.visitorCustom===true} onSaveCustom={saveCustom} onRemoveCustom={removeCustom}/>}
+      busy={busy} always={!!info && !accessible} customEnabled={!!accessible && !!info?.left && info.visitorCustom===true} onSaveCustom={saveCustom} onRemoveCustom={removeCustom}/>}
     {board && <><LocalHairBoardPalette el={el} state={localBoard} extra={board.ideas?.shades.slice(1).map(id=>resolveHaircutColour(id)?.hex??"").filter(Boolean)}/><div data-generated-board className="relative mx-auto max-w-md overflow-hidden rounded-2xl bg-soft">
       <img ref={rendered} src={currentBoardImage} width={layout(size).width} height={layout(size).height} alt={c.title} className="block h-auto w-full"/>
       <div className="absolute inset-0 grid" style={{gridTemplateColumns:`repeat(${layout(size).cols},1fr)`,gridTemplateRows:`repeat(${layout(size).rows},1fr)`}}>
@@ -232,11 +232,11 @@ export function HairTryOn({hairServices,visible,initialSettings}:{hairServices:s
     {board?.ideas && <div data-shade-ideas className="mx-auto max-w-sm text-center">
       {studioUrl && <a className="btn-ghost" href={studioUrl} rel="noreferrer" referrerPolicy="no-referrer">{el?"Άνοιξε το Studio":"Open the studio"}</a>}
     </div>}
-    {settings.sizes.length>1 && <fieldset disabled={busy} className="text-center"><legend className="sr-only">{c.size}</legend>
+    {(!info || accessible) && settings.sizes.length>1 && <fieldset disabled={busy} className="text-center"><legend className="sr-only">{c.size}</legend>
       <div className="inline-flex gap-1 rounded-full border border-line bg-surface p-1">{settings.sizes.map(s=>
         <button type="button" key={s} aria-pressed={s===size} className={s===size?"btn-primary !py-2":"btn-ghost !py-2"} onClick={()=>chooseSize(s)}>{s.replace("x"," × ")}</button>)}</div>
     </fieldset>}
-    {!board && <fieldset disabled={busy} className="min-w-0 text-center"><legend className="sr-only">{c.colour}</legend>
+    {(!info || accessible) && !board && <fieldset disabled={busy} className="min-w-0 text-center"><legend className="sr-only">{c.colour}</legend>
       <div className="flex flex-wrap justify-center gap-0.5">
         <button type="button" className={autoColour?"btn-primary !min-h-11 !px-3 !py-1 text-xs":"btn-ghost !min-h-11 !px-3 !py-1 text-xs"} data-suggest-shade
           aria-pressed={autoColour} onClick={()=>chooseColour("suggest")}>{el?"Πρότεινέ μου":"Suggest for me"}</button>
