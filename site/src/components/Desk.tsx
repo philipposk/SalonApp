@@ -22,6 +22,7 @@ import { useClosedDayBookings } from "./ClosedDayAlert";
 import { useWaWaiting } from "./WhatsAppChats";
 import { CLOSED_OK, checkFlags } from "@/lib/closedDays";
 import { isClosedDay } from "@/lib/bookingWindow";
+import { readPerson, savePerson } from "@/lib/deskPerson";
 
 type Row = {
   id: string; staff_id: string; starts_at: string; ends_at: string; customer_name: string; customer_phone: string;
@@ -411,9 +412,13 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
 
   const narrow = useNarrow();
   const midWidth = useNarrow(1179); // iPad portrait: one-line header with the compact date
-  const [focus, setFocus] = useState<string | null>(null);
+  const [focus, setPersonState] = useState<string | null>(readPerson);
+  const setFocus = (id: string | null) => { setPersonState(id); if (me?.desk) savePerson(id); };
+  // The salon's login is shared: anyone on the team can be picked, also on a day they don't work.
+  const people = useMemo(() => (me?.desk ? [...listed.map((s) => ({ s, hours: null as DayHours })).filter((p) => !cols.some((c) => c.s.id === p.s.id)), ...cols].sort((x, y) => team.findIndex((s) => s.id === x.s.id) - team.findIndex((s) => s.id === y.s.id)) : cols), [me?.desk, listed, cols, team]);
+  const pickedCol = me?.desk && focus ? people.find((p) => p.s.id === focus) : undefined;
   // On a phone: the picked person, else yourself, else whoever has someone in the chair or next.
-  const focusId = cols.some((c) => c.s.id === focus) ? focus! : cols.find((c) => c.s.id === me?.id)?.s.id
+  const focusId = pickedCol ? pickedCol.s.id : cols.some((c) => c.s.id === focus) ? focus! : cols.find((c) => c.s.id === me?.id)?.s.id
     ?? cols.find((c) => shown.some((r) => r.staff_id === c.s.id && r.status === "confirmed" && !isBlock(r) && new Date(r.starts_at) <= now && new Date(r.ends_at) > now))?.s.id
     ?? cols.find((c) => shown.some((r) => r.staff_id === c.s.id && r.status === "confirmed" && !isBlock(r) && new Date(r.ends_at) > now))?.s.id ?? cols[0]?.s.id;
   const open = openId ? (rows ?? []).find((r) => r.id === openId) ?? null : null;
@@ -436,7 +441,7 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
         <header className="grid gap-1 border-b border-line bg-surface px-2 pb-1 pt-[max(env(safe-area-inset-top),8px)]">
           <div className="flex items-center gap-2">
             <DayNav compact day={day} isToday={isToday} today={today} onPick={(k) => setPicked(keyOf(k) === keyOf(today) ? null : k)} />
-            <a href={me?.desk ? "/admin#all" : "/admin"} aria-label={a("Close the desk and go to admin")} className="btn-ghost h-11 w-11 shrink-0 !p-0"><CloseIcon size={20} /></a>
+            <a href={me?.desk ? "/admin#home" : "/admin"} aria-label={me?.desk ? a("Start") : a("Close the desk and go to admin")} className="btn-ghost h-11 w-11 shrink-0 !p-0"><CloseIcon size={20} /></a>
           </div>
           <div className="flex items-center gap-2">
             <button onClick={() => setBlocking(true)} disabled={!blockable.length} className="btn-ghost h-11 flex-1 justify-center !px-2 !text-sm">{a("Block time")}</button>
@@ -450,7 +455,7 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
           {cancelled.length > 0 && <button onClick={() => setShowCancelled(true)} className="h-12 shrink-0 px-2 text-sm text-muted underline underline-offset-4">{a("{0} cancelled", cancelled.length)}</button>}
           <button onClick={() => setBlocking(true)} disabled={!blockable.length} className="btn-ghost h-12 shrink-0 !px-4 !text-base">{a("Block time")}</button>
           <button onClick={() => setDraft({})} className="btn-primary h-12 shrink-0 !px-5 !text-base"><PlusIcon size={20} /> {a("New booking")}</button>
-          <a href={me?.desk ? "/admin#all" : "/admin"} aria-label={a("Close the desk and go to admin")} className="btn-ghost h-12 w-12 shrink-0 !p-0"><CloseIcon size={20} /></a>
+          <a href={me?.desk ? "/admin#home" : "/admin"} aria-label={me?.desk ? a("Start") : a("Close the desk and go to admin")} className="btn-ghost h-12 w-12 shrink-0 !p-0"><CloseIcon size={20} /></a>
         </header>
       ) : (
       <header className="flex flex-wrap items-center gap-3 border-b border-line bg-surface px-4 py-3">
@@ -460,7 +465,7 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
         <div className="hidden px-2 text-3xl font-light tabular-nums lg:block" aria-label={a("Time now")}>{fmtTime(now)}</div>
         <button onClick={() => setBlocking(true)} disabled={!blockable.length} className="btn-ghost h-14 !px-6 !text-lg">{a("Block time")}</button>
         <button onClick={() => setDraft({})} className="btn-primary h-14 !px-7 !text-lg"><PlusIcon size={22} /> {a("New booking")}</button>
-        <a href={me?.desk ? "/admin#all" : "/admin"} aria-label={a("Close the desk and go to admin")} className="btn-ghost h-14 w-14 !p-0"><CloseIcon size={22} /></a>
+        <a href={me?.desk ? "/admin#home" : "/admin"} aria-label={me?.desk ? a("Start") : a("Close the desk and go to admin")} className="btn-ghost h-14 w-14 !p-0"><CloseIcon size={22} /></a>
       </header>
       )}
 
@@ -478,11 +483,12 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
           </Notice>
         ) : (
           <>
-          {narrow && cols.length > 1 && (
+          {(narrow || me?.desk) && people.length > 1 && (
             <div className="flex gap-1.5 overflow-x-auto border-b border-line bg-bg px-2 py-0.5 [scrollbar-width:none]" role="group" aria-label={a("Team")}>
-              {cols.map(({ s }) => {
+              {!narrow && <button aria-pressed={!pickedCol} onClick={() => setFocus(null)} className={`h-11 shrink-0 rounded-full border px-4 text-sm ${!pickedCol ? "border-accent bg-accent text-accent-ink" : "border-line bg-surface"}`}>{a("Everyone")}</button>}
+              {people.map(({ s }) => {
                 const n = shown.filter((r) => r.staff_id === s.id && !isBlock(r)).length + hidden.filter((b) => b.staff_id === s.id).length;
-                const on = s.id === focusId;
+                const on = narrow ? s.id === focusId : s.id === pickedCol?.s.id;
                 return (
                   <button key={s.id} aria-pressed={on} onClick={() => setFocus(s.id)}
                     className={`flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm ${on ? "border-accent bg-accent text-accent-ink" : "border-line bg-surface"}`}>
@@ -492,7 +498,7 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
               })}
             </div>
           )}
-          <Grid narrow={narrow} cols={narrow ? cols.filter((c) => c.s.id === focusId) : cols} rows={shown} hidden={hidden} lo={lo} hi={hi} now={now} isToday={isToday} dayId={dayId} step={settings.slot_step_minutes}
+          <Grid narrow={narrow} cols={pickedCol ? [pickedCol] : narrow ? cols.filter((c) => c.s.id === focusId) : cols} rows={shown} hidden={hidden} lo={lo} hi={hi} now={now} isToday={isToday} dayId={dayId} step={settings.slot_step_minutes}
             onOpen={(r) => setOpenId(r.id)} onEmpty={(staffId, min) => setDraft({ staffId: listed.some((s) => s.id === staffId) ? staffId : undefined, min })} />
           </>
         )}

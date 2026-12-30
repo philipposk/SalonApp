@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { report } from "@/lib/services";
 
 // Server-only: the WhatsApp Cloud API (Meta). Plain HTTPS, no extra package.
 // WHATSAPP_TOKEN            a permanent System User token with whatsapp_business_messaging
@@ -28,6 +29,7 @@ export type Inbound = {
   kind: "text" | "button" | "other";
   text: string; // the text, or the id of the button pressed
   mediaType?: string;
+  media?: { id: string; mime: string }; // a voice message or photo, to fetch with getMedia; a photo's caption is in text
   payload?: string; // set on a template's own button
   at: number; // when it was sent, unix seconds
 };
@@ -49,12 +51,30 @@ export function parseWebhook(body: unknown): Inbound[] {
         if (m.type === "text") out.push({ ...base, kind: "text", text: String(m.text?.body ?? "") });
         else if (m.type === "interactive" && m.interactive?.button_reply) out.push({ ...base, kind: "button", text: String(m.interactive.button_reply.id ?? "") });
         else if (m.type === "button") out.push({ ...base, kind: "text", text: String(m.button?.text ?? ""), ...(m.button?.payload ? { payload: String(m.button.payload) } : {}) });
-        else if (["audio", "voice", "image", "video", "document"].includes(m.type)) out.push({ ...base, kind: "other", text: "", mediaType: String(m.type) });
+        else if (["audio", "voice", "image", "video", "document"].includes(m.type)) out.push({ ...base, kind: "other", text: String(m[m.type]?.caption ?? ""), mediaType: String(m.type), ...(["audio", "voice", "image"].includes(m.type) && m[m.type]?.id ? { media: { id: String(m[m.type].id), mime: String(m[m.type].mime_type ?? "") } } : {}) });
         // reactions, stickers, system notices: nothing to answer
       }
     }
   }
   return out;
+}
+
+/** A photo or recording a client sent, held in memory only. WhatsApp first gives its address, good for 5 minutes. */
+export async function getMedia(id: string, maxBytes: number): Promise<{ data: Buffer; mime: string } | null> {
+  if (!/^\d{5,40}$/.test(id)) return null;
+  const get = (url: string) => fetch(url, { headers: { authorization: `Bearer ${TOKEN}` }, cache: "no-store", signal: AbortSignal.timeout(12_000) });
+  try {
+    const info = await get(`${GRAPH}/${id}?phone_number_id=${PHONE_ID}`);
+    const j = await info.json() as { url?: string; mime_type?: string; file_size?: number };
+    if (!info.ok || !j.url || Number(j.file_size) > maxBytes) { console.error("[whatsapp] media", info.status, j.file_size); return null; }
+    const r = await get(j.url);
+    if (!r.ok) { console.error("[whatsapp] media file", r.status); return null; }
+    const data = Buffer.from(await r.arrayBuffer());
+    return data.length && data.length <= maxBytes ? { data, mime: String(j.mime_type ?? "") } : null;
+  } catch (e) {
+    console.error("[whatsapp] media", String((e as Error)?.message ?? e).slice(0, 200));
+    return null;
+  }
 }
 
 export type Delivery = { id: string; status: "sent" | "delivered" | "read" | "failed"; error?: string };
@@ -73,6 +93,11 @@ export function parseStatuses(body: unknown): Delivery[] {
     }
   }
   return out;
+}
+
+// Refusals that concern the salon's account, not one message: 190 token, 131042 payment, 131031 and 368 restricted account.
+function accountProblem(code: number) {
+  if ([190, 368, 131031, 131042].includes(code)) report("whatsapp", false, code === 131042 ? "money" : "key");
 }
 
 export type TemplateButton = { type: "url"; suffix: string } | { type: "quick_reply"; payload: string };
@@ -102,6 +127,7 @@ export async function sendTemplate(to: string, name: string, language: string, p
   const id = j?.messages?.[0]?.id;
   if (r.ok && id) return { id: String(id) };
   const code = Number(j?.error?.code) || 0;
+  accountProblem(code);
   console.error("[whatsapp] template refused", name, r.status, code, String(j?.error?.message ?? "").slice(0, 300));
   return { error: `${code || r.status} ${j?.error?.message ?? "refused"}`, retry: !r.ok && (PASSING.has(code) || (!code && r.status >= 500)) };
 }
@@ -113,7 +139,11 @@ async function post(payload: Record<string, unknown>) {
     body: JSON.stringify({ messaging_product: "whatsapp", ...payload }),
     cache: "no-store",
   });
-  if (!r.ok) console.error("[whatsapp] send failed", r.status, (await r.text().catch(() => "")).slice(0, 500));
+  if (!r.ok) {
+    const t = await r.text().catch(() => "");
+    console.error("[whatsapp] send failed", r.status, t.slice(0, 500));
+    accountProblem(Number(/"code"\s*:\s*(\d+)/.exec(t)?.[1]) || 0);
+  }
   return r.ok;
 }
 

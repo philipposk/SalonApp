@@ -3,9 +3,11 @@ const lib = path.join(__dirname, "../src/lib"), read = (f) => fs.readFileSync(pa
 function load(file, mocks = {}, env = { TRYON_SECRET: "s", ANTHROPIC_API_KEY: "a" }) {
   const m = { exports: {} };
   const js = ts.transpileModule(read(file), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, esModuleInterop: true } }).outputText;
-  new Function("exports", "module", "require", "process", js)(m.exports, m, (p) => mocks[p] ?? load(path.join(path.dirname(file), p + ".ts"), mocks, env), { env });
+  new Function("exports", "module", "require", "process", js)(m.exports, m, (p) => mocks[p] ?? (p === "@/lib/services" ? services() : p.startsWith("node:") ? require(p) : load(path.join(path.dirname(file), p + ".ts"), mocks, env)), { env });
   return m.exports;
 }
+// What the calls report about the services (lib/services.ts), as [service, worked, why].
+const told = [], services = () => ({ whyOf: load("services.ts", { "@vercel/functions": {}, "@/lib/supabase": {} }).whyOf, report: (...a) => { told.push(a); } });
 const T = load("wa/clientText.ts");
 
 test("only a plain yes or no confirms or refuses", () => {
@@ -176,4 +178,93 @@ test("a day nobody looked up is caught", () => {
   assert.deepEqual(u("Την Τρίτη 5 Ιανουαρίου είμαστε γεμάτα. Την Πέμπτη 7 Ιανουαρίου;", seen), ["7 Ιανουαρίου"]);
   assert.deepEqual(u("Friday 8 January at 10:00, 2 services, 17 euros", seen), []);
   assert.deepEqual(u("Monday 11th May", seen), ["11 May"]);
+});
+
+// Voice messages and photos: a whole message through handleClient, with WhatsApp, the AI and the database played by stand-ins.
+const OGG = (seconds) => { const b = Buffer.alloc(60); b.write("OggS", 0, "latin1"); b.write("OpusHead", 28, "latin1"); b.write("OggS", 40, "latin1"); b.writeBigInt64LE(BigInt(seconds * 48000), 46); return b; };
+async function chat(m, o = {}) {
+  const rpc = [], sent = [], asked = [], heard = [];
+  const env = { TRYON_SECRET: "s", ANTHROPIC_API_KEY: "a", OPENROUTER_API_KEY: "o", WHATSAPP_TOKEN: "t", WHATSAPP_PHONE_NUMBER_ID: "1", WHATSAPP_APP_SECRET: "x", ...o.env };
+  const f = fakeAI(env, (_, n) => { asked.push(f.calls.at(-1).q.messages.at(-1).content); return o.ai?.(n) ?? msg({ type: "text", text: "απάντηση" }); });
+  const db = { rpc: async (n, a) => { rpc.push([n, a]); return { data: { site_wa_client_inbound: { status: o.status ?? "ok", log_id: 7, asked: o.asked ?? null }, site_wa_client_claim: true, site_wa_client_photos: o.photos ?? [], site_wa_client_state: { first: false, newer: o.newer ?? [], paused: false, pending: o.asked ? "Να κλείσω Δευτέρα;" : null, history: [], salon: {} }, site_wa_client_confirm: { ok: true } }[n] ?? null }; } };
+  const real = globalThis.fetch, L = console.log, E = console.error; console.log = console.error = () => {};
+  globalThis.fetch = async (url, init) => {
+    url = String(url); const json = (j, status = 200) => new Response(JSON.stringify(j), { status });
+    if (url.includes("/audio/transcriptions")) { heard.push(JSON.parse(init.body)); return o.hear === null ? json({}, 500) : json({ text: o.hear, usage: { cost: 0.001 } }); }
+    if (url === "https://media.test/file") return new Response(o.file ?? OGG(5));
+    if (/\/\d+\?phone_number_id=1$/.test(url)) return json(o.gone ? {} : { url: "https://media.test/file", mime_type: o.mime ?? "audio/ogg; codecs=opus", file_size: 60 }, o.gone ? 404 : 200);
+    if (url.endsWith("/messages")) { const b = JSON.parse(init.body); if (!b.status) sent.push(b.interactive ? { ask: b.interactive.body.text, id: b.interactive.action.buttons[0].reply.id } : b.text.body); return json({}); }
+    throw new Error("unexpected " + url);
+  };
+  try { await load("wa/clientChat.ts", { ...f.mocks, "@/lib/supabase": { sb: () => db } }, env).handleClient({ id: "w1", from: "306900000002", at: 0, ...m }, Date.now() + 200000); }
+  finally { globalThis.fetch = real; console.log = L; console.error = E; }
+  return { rpc, sent, asked, heard, did: (n) => rpc.filter(([x]) => x === n).map(([, a]) => a) };
+}
+const VOICE = { kind: "other", text: "", mediaType: "audio", media: { id: "123456", mime: "audio/ogg; codecs=opus" } }, PHOTO = { kind: "other", text: "", mediaType: "image", media: { id: "654321", mime: "image/jpeg" } };
+test("a voice message is answered like a typed one, and written down as its words", async () => {
+  const r = await chat(VOICE, { hear: "(μουσική) Πόσο κάνει το ημιμόνιμο;" });
+  assert.deepEqual(r.sent, ["απάντηση"]);
+  assert.match(JSON.stringify(r.asked[0]), /voice message/); assert.equal(r.asked[0].at(-1).text, "Πόσο κάνει το ημιμόνιμο;");
+  assert.equal(r.did("site_wa_client_heard")[0].p_body, "🎤 Πόσο κάνει το ημιμόνιμο;");
+  assert.equal(r.heard[0].provider.zdr, true); assert.equal(r.heard[0].input_audio.format, "ogg");
+  assert.ok(!JSON.stringify(r.rpc).includes(OGG(5).toString("base64")), "the recording goes nowhere else");
+});
+test("a spoken yes or no decides nothing: the same question comes back with its buttons", async () => {
+  for (const hear of ["Ναι.", "No.", "Όχι."]) {
+  const r = await chat(VOICE, { hear, asked: "q1" });
+  assert.equal(r.did("site_wa_client_confirm").length, 0); assert.equal(r.asked.length, 0);
+  assert.equal(r.sent[0].id, "wa_yes:q1"); assert.match(r.sent[0].ask, /(Ναι ή Όχι|Yes or No):\n\nΝα κλείσω Δευτέρα;/);
+  assert.equal(r.did("site_wa_client_shown")[0].p_id, "q1");
+  }
+  assert.equal((await chat({ kind: "text", text: "ναι" }, { asked: "q1" })).did("site_wa_client_confirm")[0].p_yes, true);
+});
+test("a recording that can't be heard gets a plain answer, and never reaches the AI", async () => {
+  for (const [o, re] of [[{ hear: null }, /μόνο γραπτά/], [{ hear: "..." }, /Δεν κατάφερα/], [{ hear: "Υπότιτλοι AUTHORWAVE" }, /Δεν κατάφερα/], [{ gone: true }, /μόνο γραπτά/], [{ file: OGG(200) }, /2 λεπτά/], [{ env: { OPENROUTER_API_KEY: "" } }, /μόνο γραπτά/]]) {
+    const r = await chat(VOICE, o);
+    assert.equal(r.sent.length, 1); assert.match(r.sent[0], re); assert.equal(r.asked.length, 0); assert.equal(r.did("site_wa_client_heard").length, 0);
+    if (!("hear" in o)) assert.equal(r.heard.length, 0);
+  }
+});
+test("nobody outside the chat is listened to; the salon's person gets the words", async () => {
+  for (const status of ["off", "dup", "silent", "capped"]) assert.equal((await chat(VOICE, { status, hear: "x" })).heard.length, 0, status);
+  const r = await chat(VOICE, { status: "paused", hear: "Καλησπέρα" });
+  assert.equal(r.did("site_wa_client_heard")[0].p_body, "🎤 Καλησπέρα"); assert.deepEqual(r.sent, []);
+});
+test("a photo reaches the AI, also with the question that follows it", async () => {
+  for (const [m, photos] of [[{ ...PHOTO, text: "Πόσο κάνει αυτό;" }, ["654321"]], [{ kind: "text", text: "Πόσο κάνει αυτό;" }, ["654321"]]]) {
+    const r = await chat(m, { photos, mime: "image/jpeg", file: Buffer.from("jpg") });
+    assert.deepEqual(r.asked[0].map((b) => b.type), ["text", "image", "text"]); assert.equal(r.asked[0][1].source.data, Buffer.from("jpg").toString("base64")); assert.equal(r.asked[0][2].text, "Πόσο κάνει αυτό;");
+    assert.equal(r.did("site_wa_client_heard").length, m.kind === "other" ? 1 : 0);
+  }
+  const lost = await chat(PHOTO, { photos: ["654321"], gone: true });
+  assert.match(JSON.stringify(lost.asked[0]), /could not be opened/);
+  assert.equal((await chat(PHOTO, { newer: ["πόσο κάνει;"] })).asked.length, 0); // answered with the question after it
+  assert.match((await chat({ kind: "other", text: "", mediaType: "video" })).sent[0], /βίντεο/);
+});
+test("what arrives from WhatsApp: recordings and photos carry their id, a video doesn't", () => {
+  const W = load("wa/whatsapp.ts", {}, { WHATSAPP_PHONE_NUMBER_ID: "1" }), m = (type, x) => ({ id: type, from: "3", timestamp: "1", type, [type]: x });
+  const out = W.parseWebhook({ object: "whatsapp_business_account", entry: [{ changes: [{ value: { metadata: { phone_number_id: "1" }, messages: [m("audio", { id: "11111", mime_type: "audio/ogg; codecs=opus", voice: true }), m("image", { id: "22222", mime_type: "image/jpeg", caption: "αυτό" }), m("video", { id: "33333" })] } }] }] });
+  assert.deepEqual(out.map((x) => [x.mediaType, x.media?.id, x.text]), [["audio", "11111", ""], ["image", "22222", "αυτό"], ["video", undefined, ""]]);
+});
+test("a failed call is reported with its reason, for the service that failed", () => quiet(async () => {
+  const after = async (f) => { told.length = 0; await f(); return told.map((a) => a.slice(0, 3).join(" ")); };
+  const S = load("services.ts", { "@vercel/functions": {}, "@/lib/supabase": {} });
+  assert.equal(S.whyOf(400, "400 Your credit balance is too low to access the Anthropic API"), "money");
+  assert.equal(S.whyOf(402, ""), "money"); assert.equal(S.whyOf(401, "invalid x-api-key"), "key");
+  for (const c of [403, 429, 500, 529, undefined]) assert.equal(S.whyOf(c, "overloaded"), "other");
+  const f = fakeAI(both, (to, _, E) => { if (to === "claude") throw new E(401); return msg({ type: "text", text: "ok" }); });
+  assert.deepEqual(await after(() => load("wa/model.ts", f.mocks, f.env).modelFor("t", 25000)({ model: "m", messages: [] }, 60000)), ["claude false key", "openrouter true"]);
+  assert.ok((await after(() => chat(VOICE, { hear: "Πόσο κάνει;" }))).includes("voice true"));
+  assert.ok((await after(() => chat(VOICE, { hear: null }))).includes("voice false other"));
+}));
+test("the OpenRouter credit: the smaller of the account's and the key's, or unknown", async () => {
+  const real = globalThis.fetch, S = load("services.ts", { "@vercel/functions": {}, "@/lib/supabase": {} }, { OPENROUTER_API_KEY: "o" });
+  const left = async (credits, key) => {
+    globalThis.fetch = async (u) => { const d = String(u).endsWith("/credits") ? credits : key; return new Response(JSON.stringify({ data: d }), { status: d ? 200 : 403 }); };
+    try { return (await S.openRouterLeft()).left; } finally { globalThis.fetch = real; }
+  };
+  assert.equal(await left({ total_credits: 10, total_usage: 4 }, { limit_remaining: null }), 6);
+  assert.equal(await left({ total_credits: 10, total_usage: 4 }, { limit_remaining: 1.5 }), 1.5);
+  assert.equal(await left(null, { limit_remaining: 2 }), 2);
+  assert.equal(await left(null, { limit_remaining: null }), null);
 });
