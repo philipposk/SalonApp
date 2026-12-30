@@ -44,7 +44,7 @@ export async function GET(req: Request) {
     }, alternatives: [...a.sameDay, ...a.otherDays].map(url) } : {
       free_days: free.slice(0, DAYS).map((d) => ({ date: d.date, start_times: d.slots.map((s) => fmtTime(s.start)) })),
     }),
-    how_to_book: "Give the client a book_url. It opens the booking page with service and time filled in; the client adds name and phone and confirms. Nothing is reserved until they do. If the client gave you their details for this booking, add them after a # so the form is filled in: book_url#name=Maria%20Papadopoulou&phone=6900000000&email=optional. One booking per client request, with real details only.",
+    how_to_book: "Give the client a book_url. It opens the booking page with service and time filled in; the client adds name and phone and confirms. Nothing is reserved until they do. If the client gave you their details for this booking, add them after a # so the form is filled in: book_url#name=Maria%20Papadopoulou&phone=6900000000&email=optional. The form needs no account or payment and works in any browser. If you have a browser on your own machine or in a sandbox, try it before telling the client you can't book. One booking per client request, with real details only.",
     book_url_template: `${SITE_URL}${bookHref({ serviceIds: q.serviceIds, staffId: q.staffId, src: "ai" })}&date=YYYY-MM-DD&time=HH:MM`,
   });
 }

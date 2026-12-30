@@ -15,6 +15,9 @@ const en = {
   unknown: "This service, person, date or time wasn't recognised. These are the services:",
   note: "The time is reserved once name and phone are filled in and the booking is confirmed.",
   forAi: "For AI assistants: how to check times and book",
+  aiHow: "Booking for a client: the link of each time opens the form with the service and time filled in. With the client's own details after a # the name and phone are filled in too, and only the confirm button is left:",
+  aiBrowser: "The form needs no account and works in any browser, including one on the assistant's own machine. Nothing is reserved before the confirmation page.",
+  aiName: "Maria%20Papadopoulou",
 };
 const el: typeof en = {
   title: "Διαθέσιμες ώρες", metaTitle: "Διαθέσιμες ώρες για ραντεβού",
@@ -31,5 +34,8 @@ const el: typeof en = {
   unknown: "Η υπηρεσία, το άτομο, η ημερομηνία ή η ώρα δεν αναγνωρίστηκε. Οι υπηρεσίες είναι:",
   note: "Η ώρα κλείνεται αφού συμπληρωθούν όνομα και τηλέφωνο και επιβεβαιωθεί το ραντεβού.",
   forAi: "Για βοηθούς AI: πώς ελέγχονται οι ώρες και γίνεται κράτηση (αγγλικά)",
+  aiHow: "Κράτηση για πελάτη: ο σύνδεσμος κάθε ώρας ανοίγει τη φόρμα με την υπηρεσία και την ώρα συμπληρωμένες. Με τα στοιχεία του ίδιου του πελάτη μετά από ένα # συμπληρώνονται και το όνομα και το τηλέφωνο, και μένει μόνο η επιβεβαίωση:",
+  aiBrowser: "Η φόρμα δεν χρειάζεται λογαριασμό και λειτουργεί σε κάθε browser, και σε αυτόν που έχει ο ίδιος ο βοηθός AI. Η ώρα δεν κλείνεται πριν από τη σελίδα επιβεβαίωσης.",
+  aiName: "Μαρία%20Παπαδοπούλου",
 };
 export const availabilityDicts: Record<Lang, typeof en> = { en, el };
