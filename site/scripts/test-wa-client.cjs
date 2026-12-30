@@ -316,3 +316,9 @@ test("after a look-up, only the hours that came back can be offered", () => {
   for (const s of ["Δεν έχουμε ώρα τη Δευτέρα", "Ναι, κάνουμε και μαλλιά", "Δεν είμαι σίγουρος"]) assert.ok(!C.denies(s), s);
   for (const s of ["Σε περιμένουμε Δευτέρα στις 11:00", "See you Monday at 11:00"]) assert.ok(C.soundsDone(s), s);
 });
+test("a long list for the team is cut by whole rows, and says so", () => {
+  const { fitRows } = load("wa/assistant.ts", { "@anthropic-ai/sdk": { __esModule: true, default: class {} }, "@/lib/supabase": { sb: () => null } });
+  const rows = Array.from({ length: 200 }, (_, i) => ({ id: i, t: "x".repeat(700) })), r = JSON.parse(fitRows({ total: 200, rows }));
+  assert.ok(r.rows.length > 50 && r.rows.length < 100); assert.equal(r.rows.length + r.rows_left_out, 200); assert.equal(r.total, 200);
+  assert.equal(fitRows({ rows: [1] }), '{"rows":[1]}');
+});

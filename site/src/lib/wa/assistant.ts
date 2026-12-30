@@ -31,7 +31,7 @@ Your job: answer their questions about the business from the salon's own data, q
 How to work
 - Always look things up with the tools before answering. Never answer about the salon's data from memory or by guessing. If the tools can't answer it, say so plainly and say where in the admin page (https://emilynailbar.gr/admin) they can find it.
 - The admin is waiting on their phone, so take the shortest route: make the lookups the question needs, all in the same step when they don't depend on each other, and no extra ones "to be sure". For "compared with last month" or "trend" questions, fetch both periods.
-- For "how many" or "how much" use stats, not bookings. For a range broken down by day, person or service that also needs the total, call stats twice in the same step: once grouped and once with group_by none, so there is nothing to add up.
+- For "how many" or "how much" use stats, not bookings. For how many bookings were MADE on a day (not for that day), use bookings with booked_from and read total. For a range broken down by day, person or service that also needs the total, call stats twice in the same step: once grouped and once with group_by none, so there is nothing to add up.
 - For a team member's bookings pass staff; query is only for clients. The schedule tool lists only the people who work that day, so someone missing from it is off that day.
 - Your earlier answers in this chat came from lookups made at the time. Don't look them up again, correct them or comment on them unless the admin asks.
 - Dates: the current date and time in Athens are given with each message. Resolve "today", "tomorrow", "this week" (Monday to Sunday), "last month" and weekday names yourself into from/to dates (YYYY-MM-DD). All times are Athens time.
@@ -78,6 +78,8 @@ const TOOLS: Anthropic.Tool[] = [
       staff: { type: "string", description: "Team member id or name (optional)" },
       status: { type: "string", enum: ["confirmed", "done", "cancelled", "no_show"] },
       query: { type: "string", description: "Client name, email or phone digits (optional)" },
+      booked_from: { type: "string", description: "Only bookings MADE from this day on, YYYY-MM-DD (\"how many were booked today\"). Leave out from/to then, unless they also ask about an appointment date. The answer is total; use limit 1 if they only want the number." },
+      booked_to: { type: "string", description: "Last day they were made, inclusive. Default = booked_from." },
       limit: { type: "integer", description: "Rows to return, 1-200, default 30" },
     } },
   },
@@ -226,9 +228,21 @@ async function runTool(phone: string, name: string, input: Json): Promise<ToolAn
     if (who) return { text: JSON.stringify({ off_that_day: true, team_member: who }) };
     if (team.length) return { text: JSON.stringify({ error: "no team member by that name", team: team.map((s) => s.name) }) };
   }
-  let text = JSON.stringify(data);
-  if (text.length > 60_000) text = text.slice(0, 60_000) + '..." (cut: too long, narrow the dates or use a limit)';
-  return { text };
+  return { text: fitRows(data) };
+}
+
+const MAX_ANSWER_CHARS = 60_000;
+/** A long answer loses whole rows, and says how many, so nobody counts half a list. */
+export function fitRows(data: unknown): string {
+  const text = JSON.stringify(data) ?? "null", rows = (data as { rows?: unknown[] } | null)?.rows;
+  if (text.length <= MAX_ANSWER_CHARS) return text;
+  if (!Array.isArray(rows)) return text.slice(0, MAX_ANSWER_CHARS) + '..." (cut: too long, narrow the dates or use a limit)';
+  let keep = rows.length, out = text;
+  while (keep > 0 && out.length > MAX_ANSWER_CHARS) {
+    keep = Math.min(keep - 1, Math.floor((keep * MAX_ANSWER_CHARS) / out.length));
+    out = JSON.stringify({ ...(data as object), rows: rows.slice(0, keep), rows_left_out: rows.length - keep, note: "Some rows are left out: don't count them, use total, or narrow the dates." });
+  }
+  return out;
 }
 
 // deadline: a time (ms) by which the answer must be sent; past 60% of the time left, the model must answer with what it has.
