@@ -1,0 +1,15 @@
+appId: gr.emilynailbar.app
+---
+- launchApp: { permissions: { all: allow } }
+- extendedWaitUntil: { visible: "Ραντεβού|Visits", timeout: 120000 }
+- tapOn: "Ραντεβού|Visits"
+- extendedWaitUntil: { visible: "Το ραντεβού στην αρχική οθόνη|Appointment on the home screen", timeout: 60000 }
+- scrollUntilVisible: { element: "Προσθήκη|Add", direction: DOWN }
+- tapOn: "Προσθήκη|Add"
+- extendedWaitUntil: { visible: "Add to home screen|Add automatically", timeout: 30000 }
+- takeScreenshot: 7-widget-ask
+- tapOn: "Add to home screen|Add automatically"
+- waitForAnimationToEnd: { timeout: 5000 }
+- pressKey: Home
+- waitForAnimationToEnd: { timeout: 5000 }
+- takeScreenshot: 7-widget

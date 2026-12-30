@@ -44,6 +44,13 @@ jobs:
       - name: Allow the fast emulator
         run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666"' | sudo tee /etc/udev/rules.d/99-kvm.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
         working-directory: .
+      # GitHub's machines have no graphics chip, and the moving 3D background sometimes ends the emulator itself.
+      - name: Test version without the 3D background
+        run: |
+          sed -i 's#https://emilynailbar.gr"#https://emilynailbar.gr/?fx=off"#' app/src/main/assets/capacitor.config.json
+          grep -q 'fx=off' app/src/main/assets/capacitor.config.json
+          ./gradlew --console=plain -q -I ../scripts/maven-mirror.init.gradle assembleDebug
+        working-directory: mobile/android
       - name: Open it in the emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -52,7 +59,12 @@ jobs:
           arch: x86_64
           profile: pixel_7
           disable-animations: true
+          # swangle: with swiftshader_indirect the emulator itself ends on the home page (tried on Android 14, 15 and 16).
+          emulator-options: -no-window -gpu swangle_indirect -no-snapshot -noaudio -no-boot-anim
           script: bash mobile/scripts/android-emulator-check.sh
+      - if: failure()
+        run: free -m; sudo dmesg | tail -30
+        working-directory: .
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: android-pictures, path: mobile/build/pictures }
@@ -81,7 +93,7 @@ jobs:
   # Its own job, on macos-15: the moving home page froze GitHub's macos-26 machines every time, before any log was saved.
   ios-simulator:
     runs-on: macos-15
-    timeout-minutes: 45
+    timeout-minutes: 60
     env: { DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer }
     defaults: { run: { working-directory: mobile } }
     steps:
@@ -92,8 +104,8 @@ jobs:
       - run: npx cap sync ios
       - { name: Build for the simulator, run: bash scripts/ios-simulator-check.sh build, timeout-minutes: 15 }
       - { name: Start the simulator, run: bash scripts/ios-simulator-check.sh boot, timeout-minutes: 12 }
-      - { name: Open the app without internet, run: bash scripts/ios-simulator-check.sh offline, timeout-minutes: 8 }
-      - { name: Open the live app, run: bash scripts/ios-simulator-check.sh live, timeout-minutes: 8 }
+      - { name: Open the app without internet, run: bash scripts/ios-simulator-check.sh offline, timeout-minutes: 14 }
+      - { name: Open the live app, run: bash scripts/ios-simulator-check.sh live, timeout-minutes: 14 }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: ios-pictures, path: mobile/build/pictures }

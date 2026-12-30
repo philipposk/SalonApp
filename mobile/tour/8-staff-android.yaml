@@ -1,0 +1,11 @@
+appId: gr.emilynailbar.app
+---
+- launchApp: { permissions: { all: allow } }
+- extendedWaitUntil: { visible: "Κατάστημα|Salon", timeout: 120000 }
+- tapOn: "Κατάστημα|Salon"
+- extendedWaitUntil: { visible: ".*(Κύπρου|Kyprou).*", timeout: 60000 }
+- tapOn: "Μενού|Menu"
+- extendedWaitUntil: { visible: "Είσοδος ομάδας|Staff sign-in", timeout: 30000 }
+- tapOn: "Είσοδος ομάδας|Staff sign-in"
+- extendedWaitUntil: { visible: "Email me a sign-in code|Στείλε μου κωδικό σύνδεσης", timeout: 60000 }
+- takeScreenshot: 8-staff-sign-in
