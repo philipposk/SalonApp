@@ -25,7 +25,7 @@ const no=()=>null;
 function routes(lang) {
  const texts=realDict.dicts[lang];
  const table=load('components/HoursTable.tsx',{'./Lang':{useT:()=>texts}});
- const mocks={'next/link':({href,children})=>React.createElement('a',{href},children),'next/navigation':{notFound(){throw new Error('not found')}},'@/lib/data':data,'@/components/HoursTable':table,'@/lib/galleryMedia':{getGalleryMedia:async()=>null},'@/components/Avatar':{Avatar:no},'@/components/immersive/WorkGallery':{WorkGallery:no},'@/components/Icons':{ArrowLeftIcon:no,WhatsAppIcon:no},'@/lib/waLink':{waHref:()=>null},'@/lib/lang':{getLang:()=>lang},'@/lib/photos':{salonInspirationByStaff:()=>({})},'@/lib/staffSocials':{getPublicStaffSocials:()=>[]},'@/lib/staff-title':{staffTitle:(x)=>x,staffText:(x)=>x},'@/lib/i18n':realDict,'@/lib/i18n-local':load('lib/i18n-local.ts',{})};
+ const mocks={'next/link':({href,children})=>React.createElement('a',{href},children),'next/navigation':{notFound(){throw new Error('not found')}},'@/lib/data':data,'@/components/HoursTable':table,'@/lib/galleryMedia':{getGalleryMedia:async()=>null},'@/components/Avatar':{Avatar:no},'@/components/immersive/WorkGallery':{WorkGallery:no},'@/components/Icons':{ArrowLeftIcon:no,WhatsAppIcon:no},'@/lib/waLink':{waHref:()=>null},'@/lib/lang':{getLang:()=>lang},'@/lib/staffSocials':{getPublicStaffSocials:()=>[]},'@/lib/staff-title':{staffTitle:(x)=>x,staffText:(x)=>x},'@/lib/i18n':realDict,'@/lib/i18n-local':load('lib/i18n-local.ts',{})};
  return [load('app/team/[slug]/page.tsx',mocks).default,load('app/visit/page.tsx',mocks).default];
 }
 for(const lang of ['el','en']){

@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import { getServices, getSettings, getStaff } from "@/lib/data";
 import { BookingFlow } from "@/components/BookingFlow";
-import { salonInspirationByStaff } from "@/lib/photos";
 
 import { getLang } from "@/lib/lang";
 import { localText } from "@/lib/i18n-local";
@@ -17,7 +16,7 @@ export default async function BookPage() {
   const [settings, services, staff] = await Promise.all([getSettings(), getServices(), getStaff()]);
   return (
     <Suspense>
-      <BookingFlow settings={settings} services={services} staff={staff} inspiration={salonInspirationByStaff(staff)} />
+      <BookingFlow settings={settings} services={services} staff={staff} />
     </Suspense>
   );
 }
