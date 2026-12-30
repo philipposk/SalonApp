@@ -10,7 +10,6 @@ import { SITE_URL } from "@/lib/site";
 // comes only from the database's own list, and each message is handed out once.
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const preferredRegion = "fra1";
 export const maxDuration = 60;
 
 const SECRET = process.env.TRYON_SECRET || "";

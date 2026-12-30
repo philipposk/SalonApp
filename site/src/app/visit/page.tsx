@@ -5,13 +5,13 @@ import { waHref } from "@/lib/waLink";
 import { dicts } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
 
-export function generateMetadata() {
-  return { title: dicts[getLang()].nav.visit };
+export async function generateMetadata() {
+  return { title: dicts[(await getLang())].nav.visit };
 }
 
 export default async function VisitPage() {
   const s = await getSettings();
-  const lang = getLang();
+  const lang = (await getLang());
   const { nav, home } = dicts[lang];
   // Keep the universal Google Maps link in the same tab so mobile browsers
   // can hand it to the Google Maps app (with a web fallback).

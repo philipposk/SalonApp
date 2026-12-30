@@ -6,11 +6,11 @@ import { AddToBag } from "@/components/AddToBag";
 import { getLang } from "@/lib/lang";
 import { visitorDict, dicts, pick } from "@/lib/i18n";
 
-export function generateMetadata() { return { title: dicts[getLang()].shop.title }; }
+export async function generateMetadata() { return { title: dicts[(await getLang())].shop.title }; }
 
 export default async function Shop() {
   const [products, settings] = await Promise.all([getProducts(), getSettings()]);
-  const lang = getLang(); const t = visitorDict(lang, settings.greek_address); const sh = t.shop;
+  const lang = (await getLang()); const t = visitorDict(lang, settings.greek_address); const sh = t.shop;
   const cats = Array.from(new Set(products.map((p) => p.category)));
   return (
     <div className="container-x pb-16 pt-8">

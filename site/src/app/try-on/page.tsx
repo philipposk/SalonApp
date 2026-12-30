@@ -6,11 +6,12 @@ import { tryOnCfg } from "@/lib/types";
 import { getLang } from "@/lib/lang";
 import { tryOnDict } from "@/lib/tryonText";
 
-export async function generateMetadata(): Promise<Metadata> { const lang = getLang(); const t = tryOnDict(lang, (await getSettings()).greek_address); return { title: t.metaTitle, description: t.metaDesc }; }
+export async function generateMetadata(): Promise<Metadata> { const lang = (await getLang()); const t = tryOnDict(lang, (await getSettings()).greek_address); return { title: t.metaTitle, description: t.metaDesc }; }
 
-export default async function TryOnPage({ searchParams }: { searchParams: { for?: string; mode?: string } }) {
-  const settings = await getSettings(); const cfg = tryOnCfg(settings);
-  const lang = getLang();
+export default async function TryOnPage(props: { searchParams: Promise<{ for?: string; mode?: string }> }) {
+  const searchParams = await props.searchParams;
+  const settings = await getSettings();const cfg = tryOnCfg(settings);
+  const lang = (await getLang());
   const t = tryOnDict(lang, settings.greek_address);
   const initial = searchParams.for === "hair" ? "hair" : "nails";
   const gridSettings = normalizeHairGridSettings((settings as unknown as Record<string, unknown>).hair_grid);

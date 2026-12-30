@@ -11,14 +11,14 @@ import { CategoryGallery } from "@/components/immersive/CategoryGallery";
 import { workCategories } from "@/lib/workCategories";
 
 export async function generateMetadata() {
-  const lang = getLang();
+  const lang = (await getLang());
   const settings = await getSettings();
   const { nav } = visitorDict(lang, settings.greek_address);
   return { title: nav.about, description: salonAboutText(lang, settings) };
 }
 
 export default async function AboutPage() {
-  const lang = getLang();
+  const lang = (await getLang());
   const [settings, staff] = await Promise.all([getSettings(), getStaff()]);
   const media = await getGalleryMedia(settings, staff);
   const { home: h } = visitorDict(lang, settings.greek_address);

@@ -5,13 +5,13 @@ import { getLang } from "@/lib/lang";
 import { SITE_URL } from "@/lib/site";
 import type { Service } from "@/lib/types";
 
-export function generateMetadata() {
-  return { title: dicts[getLang()].home.pricesTitle };
+export async function generateMetadata() {
+  return { title: dicts[(await getLang())].home.pricesTitle };
 }
 
 export default async function ServicesPage() {
   const [settings, services] = await Promise.all([getSettings(), getServices()]);
-  const lang = getLang(); const t = visitorDict(lang, settings.greek_address); const h = t.home;
+  const lang = (await getLang()); const t = visitorDict(lang, settings.greek_address); const h = t.home;
   const popular = services.filter((s) => s.popular).slice(0, 4);
   const categories = Array.from(new Set(services.map((s) => s.category)));
   // Service names and prices for search engines and AI assistants.
