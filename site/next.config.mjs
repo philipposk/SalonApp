@@ -1,3 +1,5 @@
+import { withBotId } from "botid/next/config";
+
 // The browser may only talk to this site, the salon's database and Vercel's visitor counter.
 // This also stops the hand-tracking library from sending usage numbers to Google, so the
 // try-on page's promise that nothing leaves the device stays true.
@@ -25,4 +27,5 @@ const nextConfig = {
     }))];
   },
 };
-export default nextConfig;
+// Adds the addresses the quiet human check on the booking form uses, all on this site's own name.
+export default withBotId(nextConfig);
