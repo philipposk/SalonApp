@@ -11,6 +11,9 @@ show() { # name, seconds
   adb exec-out screencap -p > "build/pictures/$1.png"
   adb shell pidof $APP || { echo "The app closed by itself ($1)"; adb logcat -d -t 200 AndroidRuntime:E '*:S'; exit 1; }
 }
+# The start screen with the salon's name, before the page is there (-W would wait until it has gone).
+adb shell am start -n $APP/.MainActivity
+for i in 1 2 3 4; do sleep 1; adb exec-out screencap -p > "build/pictures/start-$i.png"; done
 show live-early 30
 show live 60
 adb logcat -d | grep -iE "Capacitor/Console|chromium.*(ERR|error)" | tail -40 || true
