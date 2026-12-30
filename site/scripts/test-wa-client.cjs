@@ -268,3 +268,13 @@ test("the OpenRouter credit: the smaller of the account's and the key's, or unkn
   assert.equal(await left(null, { limit_remaining: 2 }), 2);
   assert.equal(await left(null, { limit_remaining: null }), null);
 });
+test("the assistants know every service the website shows, also those booked by phone", async () => {
+  const { dicts } = load("i18n.ts"), h = dicts.el.home;
+  let system = "";
+  class Fake { beta = { messages: { create: async (q) => { system = JSON.stringify(q.system); return { content: [{ type: "text", text: "ok" }], stop_reason: "end_turn", usage: {}, model: "x" }; } } }; }
+  const { answerClient } = load("wa/client.ts", { "@anthropic-ai/sdk": { __esModule: true, default: Fake }, "@/lib/supabase": { sb: () => ({ rpc: async () => ({ data: {} }) }) } });
+  await answerClient({ phone: "306900000002", salon: {}, history: [], message: "Κάνετε μαλλιά;", waiting: null, deadline: Date.now() + 60000 });
+  for (const x of [...h.extraCats.flatMap((c) => c.items), ...h.sign[1].items, { name: "Brow lift" }]) assert.ok(system.includes(x.name), x.name);
+  assert.equal(h.extraCats.length, 2); assert.equal(h.sign.length, 2); // a new group on the site must be added to salonFacts.ts
+  assert.match(read("wa/assistant.ts"), /\$\{phoneOnlyText\}/);
+});
