@@ -1,4 +1,5 @@
 "use client";
+import { LoadingRows } from "./Skeleton";
 import { useCallback, useEffect, useState } from "react";
 import { sb } from "@/lib/supabase";
 import { updateSiteSettings } from "@/lib/updateSiteSettings";
@@ -105,7 +106,7 @@ export function MembersAdmin({ isAdmin }: { isAdmin: boolean }) {
         </form>
         {msg && <p className="mt-3 text-sm text-accent">{msg}</p>}
         <div className="mt-5 grid gap-2">
-          {!rows ? <p className="text-muted">{a("Loading…")}</p> : !rows.length ? <p className="text-muted">{a("No members found.")}</p> : rows.map((m) => (
+          {!rows ? <LoadingRows label={a("Loading…")} /> : !rows.length ? <p className="text-muted">{a("No members found.")}</p> : rows.map((m) => (
             <div key={m.id} className="card grid gap-3 p-4 lg:grid-cols-[1.3fr_1fr_auto] lg:items-center">
               <div className="min-w-0">
                 <div className="font-medium">{m.name} <span className="ml-2 text-sm tracking-widest text-muted">{m.card_code}</span></div>
@@ -224,7 +225,7 @@ export function ClubSettingsAdmin() {
     setCfg({ ...clubDefaults, ...((s.data as { club?: Partial<ClubCfg> })?.club ?? {}) }); setPlans((p ?? []) as Plan[]);
   }, [c, a]);
   useEffect(() => { load(); }, [load]);
-  if (!cfg) return <div><p className="text-muted">{msg || a("Loading…")}</p>{msg && <button onClick={() => { setMsg(""); load(); }} className="btn-ghost mt-3">{a("Try again")}</button>}</div>;
+  if (!cfg) return <div>{msg ? <p className="text-muted">{msg}</p> : <LoadingRows label={a("Loading…")} />}{msg && <button onClick={() => { setMsg(""); load(); }} className="btn-ghost mt-3">{a("Try again")}</button>}</div>;
   async function save() {
     setMsg("");
     // Merge onto the latest stored copy so the other salon settings are kept.

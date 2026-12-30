@@ -115,13 +115,13 @@ function CompactRing({ items, alt, by, lang, onOpen, paused = false, inlineVideo
           if (wrap && offset < -count / 2) offset += count;
           if (Math.abs(offset) > 1) return null;
           const still = workStill(item);
-          if (inlineVideos && item.kind === "video" && offset === 0) return <div key={i} className="fx-ring-card" style={{ zIndex: 2 }}>
+          if (inlineVideos && item.kind === "video" && offset === 0) return <div key={i} className="fx-ring-card sk-photo" style={{ zIndex: 2 }}>
             {auto ? inView && !paused
               ? <HomepageClip key={item.src} item={item} poster={still} />
               : still && <img src={still} alt="" draggable={false} style={{ objectPosition: homeClipPosition(item) }} />
               : <InlineWorkVideo item={item} label={workLabel(item, {alt, by, lang}, i, count)} />}
           </div>;
-          return <button key={i} type="button" className="fx-ring-card" aria-haspopup={inlineVideos && item.kind === "video" ? undefined : "dialog"} draggable={false}
+          return <button key={i} type="button" className="fx-ring-card sk-photo" aria-haspopup={inlineVideos && item.kind === "video" ? undefined : "dialog"} draggable={false}
             ref={offset === 0 ? center : undefined}
             aria-label={workLabel(item, { alt, by, lang }, i, count)}
             onClick={(event) => inlineVideos && item.kind === "video" ? step(offset) : onOpen(i, event.currentTarget)}
@@ -506,9 +506,8 @@ function Ring({ items, alt, by, lang, onOpen, paused = false, inlineVideos = fal
                   return;
                 }
                 stopPreview(); onOpen(current.idx, event.currentTarget);
-              }} ref={(c) => { cards.current[i] = c; }} className="fx-ring-card" draggable={false}
-              aria-label={current && currentItem ? workLabel(currentItem, { alt, by, lang }, current.idx, n) : alt}
-              style={current ? undefined : { backgroundColor: "transparent", borderColor: "transparent", boxShadow: "none" }}>
+              }} ref={(c) => { cards.current[i] = c; }} className="fx-ring-card sk-photo" draggable={false}
+              aria-label={current && currentItem ? workLabel(currentItem, { alt, by, lang }, current.idx, n) : alt}>
               {current && !ready && currentStill && <img key={current.src} src={currentStill} alt="" draggable={false} style={{ objectPosition: inlineVideos ? homeClipPosition(currentItem) : undefined }} />}
               {currentItem?.kind === "video" && !inline && !inlineVideos && <WorkPlayMark />}
               {inline && (inlineVideos ? <HomepageClip key={`video:${g.src}`} item={g} poster={still} /> :

@@ -1,4 +1,5 @@
 "use client";
+import { LoadingRows } from "./Skeleton";
 import { useCallback, useEffect, useState } from "react";
 import { sb } from "@/lib/supabase";
 import { useA } from "@/lib/i18n-admin";
@@ -45,7 +46,7 @@ export function AccessAdmin() {
   }, [a]);
   const save = (id: string | null, set: Record<string, unknown>, done = a("Saved.")) => call("site_access_save", { p_id: id, p_set: set }, done);
 
-  if (!data) return failed ? <div className="card p-6"><p className="text-muted">{a("Couldn't load. Check the internet and try again.")}</p><button onClick={load} className="btn-ghost mt-3">{a("Try again")}</button></div> : <p className="text-muted">{a("Loading…")}</p>;
+  if (!data) return failed ? <div className="card p-6"><p className="text-muted">{a("Couldn't load. Check the internet and try again.")}</p><button onClick={load} className="btn-ghost mt-3">{a("Try again")}</button></div> : <LoadingRows label={a("Loading…")} />;
   return (
     <section className="card grid gap-4 p-4 sm:p-6" aria-busy={busy}>
       <div>

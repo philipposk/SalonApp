@@ -1,6 +1,7 @@
 "use client";
 // The front-desk tablet: today's appointment book, one column per person working.
 // Opens at /staff/today (or /desk). Reads and writes the same bookings as Admin > bookings.
+import { LoadingRows } from "./Skeleton";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { markTeamDevice } from "@/lib/track";
@@ -71,7 +72,7 @@ export function Desk({ services, staff, settings }: { services: Service[]; staff
 
   return (
     <div className="fixed inset-0 z-[80] flex flex-col bg-bg text-ink">
-      {!ready ? <Notice title={a("Loading…")} />
+      {!ready ? <LoadingRows label={a("Loading…")} rows={5} className="mx-auto max-w-3xl p-6" />
         : hasBackend && !session ? (
           <Notice title={a("Sign in to open the desk")} text={a("This screen is for the salon team. Sign in once on this tablet and it stays signed in.")}>
             <a href="/admin" className="btn-primary !px-8 !py-4 !text-base">{a("Sign in")}</a>
@@ -424,7 +425,7 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
   const open = openId ? (rows ?? []).find((r) => r.id === openId) ?? null : null;
   const nameOf = (id: string) => team.find((s) => s.id === id)?.name ?? a("the team");
 
-  if (me === undefined) return <Notice title={teamErr ? a("Couldn't load. Check the internet and try again.") : a("Loading…")} />;
+  if (me === undefined) return teamErr ? <Notice title={a("Couldn't load. Check the internet and try again.")} /> : <LoadingRows label={a("Loading…")} rows={5} className="mx-auto max-w-3xl p-6" />;
   if (!demo && me === null) return (
     <Notice title={a("Almost there")} text={a("{0} isn't on the team list yet. Ask Emily to add this email under Team, then sign in again.", email ?? "")}>
       <a href="/admin" className="btn-ghost !px-8 !py-4 !text-base">{a("Back to admin")}</a>
@@ -476,7 +477,7 @@ function Board({ services, staff, settings, email }: { services: Service[]; staf
       {offline && <Bar strong>{a("No connection. Showing what was loaded last; it updates by itself when the internet is back.")}</Bar>}
       {!demo && me && !front && <Bar>{a("Signed in as {0}: you see your own clients. Other people's times show as “Booked”. Sign in as an admin on this tablet to see everyone.", me.name)}</Bar>}
 
-      {rows === null ? <Notice title={a("Loading…")} />
+      {rows === null ? <LoadingRows label={a("Loading…")} rows={5} className="mx-auto max-w-3xl p-6" />
         : cols.length === 0 ? (
           <Notice title={a("Closed")} text={a("Nobody is working on {0} and there are no bookings.", fmtDay(noon(day), loc))}>
             {!isToday && <button onClick={() => setPicked(null)} className="btn-primary !px-8 !py-4 !text-base">{a("Back to today")}</button>}

@@ -1,4 +1,5 @@
 "use client";
+import { LoadingRows } from "./Skeleton";
 import { AdminDateHours } from "./AdminDateHours";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { sb } from "@/lib/supabase";
@@ -98,7 +99,7 @@ export function BookingAdmin({ onOpenBookings }: { onOpenBookings: () => void })
   }, [days, loc]);
 
   if (loadErr) return <div><p className="text-muted">{a("Couldn't load the booking settings.")}</p><button onClick={load} className="btn-ghost mt-3 min-h-11">{a("Try again")}</button></div>;
-  if (!cfg) return <p className="text-muted">{a("Loading…")}</p>;
+  if (!cfg) return <LoadingRows label={a("Loading…")} />;
 
   const salonOpen = (d: Date) => !hours || !!hours[tzParts(d).dow];
   const workDays = days.filter(salonOpen);

@@ -1,4 +1,5 @@
 "use client";
+import { PageSkeleton } from "./Skeleton";
 import { deviceAction,deviceBookingsEnabled } from "@/lib/deviceBookings";
 import { LegalNote } from "./LegalNote";
 import { track } from "@/lib/track";
@@ -130,7 +131,7 @@ export function AccountView({ cfg, plans }: { cfg: ClubCfg; plans: Plan[] }) {
   useEffect(() => { if (me) getMyBookings().then(setBookings); }, [me]);
   useEffect(() => { if (new URLSearchParams(window.location.search).get("paid")) { setPaid(true); const id = setTimeout(reload, 4000); return () => clearTimeout(id); } }, [reload]);
 
-  if (!ready) return <div className="container-x py-16 text-muted">…</div>;
+  if (!ready) return <PageSkeleton shape="text" />;
   if (!hasBackend) return <div className="container-x py-16 text-muted">{t.errors.generic}</div>;
   if (!session) return <div className="container-x py-12"><EmailSignIn /></div>;
   if (!me) return (

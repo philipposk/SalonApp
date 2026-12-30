@@ -1,4 +1,5 @@
 "use client";
+import { LoadingRows } from "./Skeleton";
 import Link from "next/link";
 import {useEffect,useState} from "react";
 import {deviceAction, type DeviceVisit,myLabel} from "@/lib/deviceBookings";
@@ -29,7 +30,7 @@ export function SavedBookings({phone,email,address,name,wa,sms=false,oldLink=fal
  const r=await deviceAction("forget");if(r.ok)setRetry(x=>x+1);else setIssue(true);}
  return <main className="container-x max-w-xl py-12"><h1 className="title text-2xl">{myLabel(lang)}</h1>
  {oldLink&&<p role="status" className="card mt-4 p-5">{el?"Αυτός ο σύνδεσμος δεν ισχύει πια ή δεν αντιγράφηκε ολόκληρος. Αν έχετε επερχόμενο ραντεβού, βρείτε το εδώ ή καλέστε μας.":"This link no longer works or wasn't copied in full. If you have an upcoming appointment, find it here or call us."}</p>}
- {list===null?<p className="mt-4" role="status">{el?"Φόρτωση…":"Loading…"}</p>:
+ {list===null?<LoadingRows className="mt-4" label={el?"Φόρτωση…":"Loading…"}/>:
  issue?<div role="status" className="mt-4">{el?"Δεν μπορέσαμε να φορτώσουμε τα ραντεβού.":"Could not load your appointments."} <button className="underline" onClick={()=>setRetry(x=>x+1)}>{el?"Δοκιμάστε ξανά":"Try again"}</button></div>:
  shared?<p className="mt-4">{el?"Αυτή η συσκευή χρησιμοποιείται από την ομάδα. Για την ασφάλεια των πελατών, δεν κρατά προσωπικά ραντεβού ακόμη και μετά την αποσύνδεση. Χρησιμοποιήστε το προσωπικό σας κινητό για να αποθηκεύσετε κρατήσεις.":"This device is used by the salon team. To protect clients, it does not save personal appointments even after sign-out. Use your personal phone to save bookings."}</p>:
  list.length===0?<p className="mt-4">{el?`Δεν βρέθηκε επερχόμενο ραντεβού ${inApp()?"στην εφαρμογή":"σε αυτόν τον browser"}.`:`No upcoming appointments were found in this ${inApp()?"app":"browser"}.`}</p>:

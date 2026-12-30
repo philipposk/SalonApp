@@ -2,6 +2,7 @@
 // Admin > Themes. Choose which light and dark theme visitors get, edit any theme's colours
 // and moving stone, or build new ones. Saved into site_settings.data.themes; the public site
 // only ever reads the result as a small stylesheet.
+import { LoadingRows } from "./Skeleton";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { sb } from "@/lib/supabase";
 import { updateSiteSettings } from "@/lib/updateSiteSettings";
@@ -58,7 +59,7 @@ export function ThemesAdmin() {
     setNote(done); return true;
   }
 
-  if (!cfg) return err ? <div><p className="text-muted">{err}</p><button onClick={load} className="btn-ghost mt-3">{a("Try again")}</button></div> : <p className="text-muted">{a("Loading…")}</p>;
+  if (!cfg) return err ? <div><p className="text-muted">{err}</p><button onClick={load} className="btn-ghost mt-3">{a("Try again")}</button></div> : <LoadingRows label={a("Loading…")} />;
 
   const custom = cfg.custom ?? [];
   const ownCount = custom.filter((x) => !isBuiltIn(x.id)).length;

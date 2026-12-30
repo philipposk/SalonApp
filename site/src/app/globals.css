@@ -362,3 +362,18 @@ html[data-app] header.sticky { padding-top: env(safe-area-inset-top); }
 .app-tabs { position: fixed; inset-inline: 0; bottom: 0; z-index: 40; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); height: var(--app-tabs); padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid rgb(var(--line)); background: rgb(var(--bg) / .96); backdrop-filter: blur(14px); }
 .app-tabs a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .2rem; font-size: .7rem; font-weight: 500; white-space: nowrap; user-select: none; }
 html[data-app] .app-above-tabs { bottom: var(--app-tabs); padding-bottom: .75rem; }
+
+/* Shapes that stand in for what is still loading (components/Skeleton.tsx). */
+.sk, .sk-photo { background-color: rgb(var(--accent) / .13); background-image: linear-gradient(100deg, transparent 30%, rgb(var(--accent) / .16) 50%, transparent 70%); background-size: 250% 100%; animation: sk-shine 1.5s linear infinite; }
+.sk { border-radius: .6rem; }
+.sk.arch { border-radius: 999px 999px 1.1rem 1.1rem; }
+/* Behind a photo the shine ends by itself, so a loaded page stays still. */
+.sk-photo { animation-iteration-count: 14; }
+@keyframes sk-shine { from { background-position: 125% 0; } to { background-position: -125% 0; } }
+/* A fast page arrives before these appear, so nothing blinks. */
+.sk-page { position: fixed; inset: 0; z-index: 20; overflow: hidden; animation: sk-in .15s .12s both; }
+html.page-coming :is(main, footer) { animation: sk-away 1ms .12s forwards; }
+/* Both: gallery cards set their own visibility. */
+@keyframes sk-away { to { opacity: 0; visibility: hidden; } }
+@keyframes sk-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .sk, .sk-photo { animation: none; } }

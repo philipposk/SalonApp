@@ -12,7 +12,7 @@
   },
   "ios": { "contentInset": "never", "preferredContentMode": "mobile" },
   "plugins": {
-    "SplashScreen": { "launchAutoHide": true, "launchShowDuration": 2500, "launchFadeOutDuration": 250, "backgroundColor": "#f8f2ed", "androidScaleType": "CENTER_CROP" },
+    "SplashScreen": { "launchAutoHide": true, "launchShowDuration": 15000, "launchFadeOutDuration": 250, "backgroundColor": "#f8f2ed", "androidScaleType": "CENTER_CROP" },
     "SystemBars": { "insetsHandling": "css", "initialViewportFitValueHint": "cover", "style": "DEFAULT" },
     "LocalNotifications": { "smallIcon": "ic_stat_emily", "iconColor": "#60171D" }
   }

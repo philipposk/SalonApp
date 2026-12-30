@@ -42,7 +42,7 @@ function PhotoLink({ item, props, position }: { item: WorkItem; props: GalleryPr
   const still = workStill(item);
   if (props.inlineVideos && item.kind === "video") return <InlineWorkVideo item={item} label={workLabel(item, props, position, items.length)} />;
   return <button type="button" aria-haspopup="dialog" onClick={(event) => onOpen(position, event.currentTarget)}
-    className="group relative block w-full overflow-hidden rounded-xl border border-line bg-surface focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+    className="group relative block w-full overflow-hidden rounded-xl border border-line bg-surface sk-photo focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
     aria-label={workLabel(item, props, position, items.length)}>
     {props.recoverVideoPosters && item.kind === "video" ? <GalleryVideoCover item={item} />
       : still ? <img src={still} alt="" draggable={false} loading="lazy" decoding="async" className={props.fullPhoto ? "aspect-[4/5] w-full object-contain" : "aspect-[4/5] w-full object-cover motion-safe:transition-transform motion-safe:group-hover:scale-[1.035]"} />

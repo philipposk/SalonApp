@@ -1,4 +1,5 @@
 "use client";
+import { pageComing } from "./Skeleton";
 import { waHref, waLabel } from "@/lib/waLink";
 import { BOOKING_DETAILS_KEY, forgetBookingDetails, isTeamDevice, track } from "@/lib/track";
 import { deviceAction, deviceBookingsEnabled, myLabel, visitsChanged } from "@/lib/deviceBookings";
@@ -495,7 +496,7 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
           <NextButton step={step} canNext={canNext} sending={sending} onNext={() => setStep((step + 1) as Step)} onMove={moving ? move : undefined} />
         </div>
       </aside>
-      <button onClick={() => (moving ? router.back() : step > 0 ? setStep((step - 1) as Step) : router.push("/"))} className="justify-self-start text-sm text-muted hover:text-ink lg:col-span-2 lg:justify-self-start inline-flex items-center gap-1.5"><ArrowLeftIcon size={15} />{b.back}</button>
+      <button onClick={() => (moving ? router.back() : step > 0 ? setStep((step - 1) as Step) : (pageComing("/"), router.push("/")))} className="justify-self-start text-sm text-muted hover:text-ink lg:col-span-2 lg:justify-self-start inline-flex items-center gap-1.5"><ArrowLeftIcon size={15} />{b.back}</button>
       {wa && !moving && <a href={wa} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-2 justify-self-start text-sm text-accent underline-offset-4 hover:underline lg:col-span-2"><WhatsAppIcon size={18} />{waLabel(lang)}</a>}
       <div className="app-above-tabs sticky bottom-0 z-30 -mx-4 border-t border-line bg-bg/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:-mx-6 sm:px-6 lg:hidden">
         <div className="mx-auto flex max-w-6xl items-center gap-4">
