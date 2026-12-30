@@ -26,7 +26,14 @@ npm test           # fast unit tests in site/scripts/test-*.cjs|mjs
 
 Copy `site/.env.example` to `site/.env.local` and fill in the Supabase URL and anon key. Without them the site runs on built-in demo content; demo bookings only work in development, and a production build without a database refuses bookings instead of faking them.
 
-Pull requests run typecheck and tests in GitHub Actions (`.github/workflows/site-ci.yml`).
+Pull requests run typecheck and tests in GitHub Actions (`.github/workflows/site-ci.yml`), and changes to `supabase/` run the database tests (`database-ci.yml`).
+
+## Database
+
+- **Tests:** `cd tools/release-checks && npm ci && sh run-tests.sh` (not as root) builds the database from `supabase/migrations` on an empty Postgres and runs `supabase/tests`.
+- **Changes made outside the repo:** run `tools/release-checks/fingerprint.sql` on the live database and on a rebuilt one (`EMILY_FINGERPRINT=file sh run-tests.sh`), and compare.
+- **Undo a mistake:** `salon_private.site_history` keeps what bookings, team, services and settings said before each change, for 30 days, and who changed it. `select salon_private.site_history_undo(<id>)` puts one change back.
+- **Is the site up:** `site-watch.yml` checks the live site and its database every half hour and opens an issue when they don't answer.
 
 ## License
 
