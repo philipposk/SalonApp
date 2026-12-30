@@ -21,13 +21,13 @@ const tileStyle = (sheet:string, i:number):CSSProperties => ({
 });
 
 type Look = {id:string;description?:string;replacedId?:string};
-type Props = {el:boolean;looks:Look[];catalog:HairCatalogItem[];max:number;fixed:boolean;label:(id:string)=>string;onChoose:(id:string)=>void;busy:boolean;customEnabled:boolean;
+type Props = {el:boolean;looks:Look[];catalog:HairCatalogItem[];max:number;fixed:boolean;label:(id:string)=>string;onChoose:(id:string)=>void;busy:boolean;customEnabled:boolean;always:boolean;
   onSaveCustom:(replace:string|null,description:string)=>void;onRemoveCustom:(id:string)=>void};
 type Editor = {edit:string|null;replace:string;description:string};
 const questionTile="relative isolate grid size-14 min-w-0 place-items-center overflow-hidden rounded-md border border-line bg-soft focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent disabled:opacity-70";
 const questionIcon=<span aria-hidden className="relative grid size-6 place-items-center rounded-full bg-bg/80 text-base font-semibold leading-none text-ink">?</span>;
 
-export function HairSamplePicker({el,looks,catalog,max,fixed,label,onChoose,busy,customEnabled,onSaveCustom,onRemoveCustom}:Props) {
+export function HairSamplePicker({el,looks,catalog,max,fixed,label,onChoose,busy,customEnabled,always,onSaveCustom,onRemoveCustom}:Props) {
   const scroller=useRef<HTMLDivElement>(null), details=useRef<HTMLDetailsElement>(null);
   const [page,setPage]=useState(0),[expanded,setExpanded]=useState(false);
   const sampleColour=useLocalHairBoardColour(examples[page].sheet,sampleGeometry,expanded);
@@ -38,6 +38,9 @@ export function HairSamplePicker({el,looks,catalog,max,fixed,label,onChoose,busy
     node.addEventListener("toggle",toggle);toggle();
     return ()=>node.removeEventListener("toggle",toggle);
   },[]);
+
+  // Without the personal preview the samples are all there is: no closed strip over an empty page.
+  useEffect(()=>{if(always&&details.current)details.current.open=true;},[always]);
 
   const [openPhoto,setOpenPhoto]=useState<number|null>(null);
   const summary=useRef<HTMLElement|null>(null), photoTrigger=useRef<HTMLElement|null>(null);
@@ -88,8 +91,8 @@ export function HairSamplePicker({el,looks,catalog,max,fixed,label,onChoose,busy
     if(keyboard){e.scrollLeft=e.clientWidth*next;setPage(next);}
     else e.scrollTo({left:e.clientWidth*next,behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
   }
-  return <details ref={details} data-studio-example className="group mx-auto w-full max-w-[25rem]">
-    <summary ref={el=>{summary.current=el}} className="salon-control mx-auto block w-full cursor-pointer list-none rounded-xl marker:content-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent [&::-webkit-details-marker]:hidden">
+  return <details ref={details} data-studio-example data-always-open={always||undefined} className="group mx-auto w-full max-w-[25rem]">
+    <summary ref={el=>{summary.current=el}} className={`${always?"hidden":"block"} salon-control mx-auto w-full cursor-pointer list-none rounded-xl marker:content-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent [&::-webkit-details-marker]:hidden`}>
       <span className="sr-only group-open:hidden">{name}</span><span className="sr-only hidden group-open:block">{close}</span>
       <span data-studio-thumbnails aria-hidden className="block overflow-hidden rounded-xl group-open:hidden">
         <span className="emily-hair-film flex w-max">{[0,1].map(copy=><span key={copy} className="flex shrink-0 gap-1 pr-1">{examples.flatMap(({sheet})=>cells.map((_,i)=><span key={sheet+i} data-film-cell={i} onClick={fixed?e=>{
@@ -161,6 +164,7 @@ export function HairSamplePicker({el,looks,catalog,max,fixed,label,onChoose,busy
         className={`${questionTile} border-dashed`}>{questionIcon}</button>}
     </div>
     <StudioSampleViewer items={pictures} el={el} index={openPhoto} onClose={dismissPhoto} onComplete={()=>{
+      if(always){dismissPhoto();return;}
       setOpenPhoto(null);finishStudioExamples(summary.current?.closest("details")??null);
     }}/>
     <dialog ref={editorDialog} aria-label={own} data-custom-hair-editor

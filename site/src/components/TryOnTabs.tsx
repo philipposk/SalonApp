@@ -105,7 +105,7 @@ export function TryOnTabs({ initial, cfg, hairServices, gridSettings }: {
     closeRef.current?.focus({ preventScroll: true });
     const onEscape = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented || root.querySelector("dialog[open]")) return;
-      const example = root.querySelector<HTMLDetailsElement>("details[open]");
+      const example = root.querySelector<HTMLDetailsElement>("details[open]:not([data-always-open])");
       if (example) { example.open = false; example.querySelector("summary")?.focus(); }
       else router.push("/");
     };

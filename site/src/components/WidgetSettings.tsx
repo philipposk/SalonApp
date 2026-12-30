@@ -10,6 +10,7 @@ import { WidgetsIcon } from "./Icons";
 import { Switch } from "./WhatsAppAdmin";
 
 type Device = { id: string; name: string; login: string; this: boolean; names: boolean; money: boolean };
+const ASKED = "emily-widgets-asked";
 const KINDS: [AdminWidget, string, string][] = [
   ["today", "Today", "Bookings of the day and the next ones"],
   ["attention", "To look at", "WhatsApp, bookings to check, orders"],
@@ -35,6 +36,8 @@ export function WidgetSettings({ money }: { money: boolean }) {
     if (info.id && !mine) await disconnectWidgets().catch(() => {}); // removed from another device
     else if (mine) void refreshWidgets();
     setCanAdd(info.canAdd); setDevices(list); setName(mine?.name ?? "");
+    // The phone lists the admin widgets only after "Turn on", so the panel opens by itself once.
+    if (!mine) try { if (!localStorage.getItem(ASKED)) { localStorage.setItem(ASKED, "1"); setOpen(true); } } catch { /* no storage: the button is still there */ }
   }, [c]);
   useEffect(() => { void load(); }, [load]);
 
