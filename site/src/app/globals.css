@@ -359,9 +359,6 @@ html[data-marble="normal"].fx-gl .salon-home-marble {
 html[data-app] { --app-tabs: calc(3.6rem + env(safe-area-inset-bottom)); -webkit-touch-callout: none; }
 html[data-app] body { padding-bottom: var(--app-tabs); -webkit-tap-highlight-color: transparent; }
 html[data-app] header.sticky { padding-top: env(safe-area-inset-top); }
-/* Every booking step gets its own fresh layer. In the Android app the technician list kept a strip of old drawing (a gap
-   and doubled cards) when the page got shorter after the services step. */
-html[data-app] .salon-book-marble section { will-change: opacity; }
 .app-tabs { position: fixed; inset-inline: 0; bottom: 0; z-index: 40; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); height: var(--app-tabs); padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid rgb(var(--line)); background: rgb(var(--bg) / .96); backdrop-filter: blur(14px); }
 .app-tabs a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .2rem; font-size: .7rem; font-weight: 500; white-space: nowrap; user-select: none; }
 html[data-app] .app-above-tabs { bottom: var(--app-tabs); padding-bottom: .75rem; }
