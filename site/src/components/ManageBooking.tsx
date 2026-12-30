@@ -13,7 +13,7 @@ import { useLang, useT } from "./Lang";
 
 type B = BookingInfo;
 
-export function ManageBooking({ phone = "", email="", address="", name="", wa=null }: { phone?: string;email?:string;address?:string;name?:string;wa?:string|null }) {
+export function ManageBooking({ phone = "", email="", address="", name="", wa=null, sms=false }: { phone?: string;email?:string;address?:string;name?:string;wa?:string|null;sms?:boolean }) {
   const p = useSearchParams();
   const lang = useLang(); const t = useT(); const m = t.manage;
   const id = p.get("id") ?? ""; const token = p.get("token") ?? "";
@@ -39,7 +39,9 @@ export function ManageBooking({ phone = "", email="", address="", name="", wa=nu
     if (r.ok) { if (token) visitsChanged(); setB((x) => (x && x !== "offline" ? { ...x, status: "cancelled" } : x)); setMsg(m.cancelled); }
     else setMsg((t.errors as Record<string, string>)[r.error ?? ""] ?? m.cantCancel);
   }
-  if(deviceBookingsEnabled && !id && !token)return <SavedBookings {...{phone,email,address,name,wa}}/>;
+  // A private link that is wrong, cut off or older than the appointment: say so, and help find the booking.
+  const oldLink = p.get("link") === "old" || (!!token && b === null);
+  if(deviceBookingsEnabled && ((!id && !token) || oldLink))return <SavedBookings {...{phone,email,address,name,wa,sms,oldLink}}/>;
   return (
     <div className="container-x max-w-xl py-16">
       <h1 className="title text-2xl sm:text-3xl">{m.title}</h1>
