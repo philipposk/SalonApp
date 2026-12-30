@@ -1,6 +1,7 @@
 import { seedProducts, seedServices, seedSettings, seedStaff } from "./seed";
 import { sb } from "./supabase";
 import { windowDays } from "./bookingWindow";
+import { lostConnection } from "./network";
 import type { Busy, BookingRequest, BookingResult, CartLine, Product, SalonSettings, Service, Staff } from "./types";
 
 // Without a database (local development) every reader uses the built-in demo content.
@@ -19,7 +20,23 @@ function recall<T>(key: string, fallback: T): T {
   return lastGood.has(key) ? (lastGood.get(key) as T) : fallback;
 }
 
-export async function getSettings(): Promise<SalonSettings> {
+// One page asks for the same thing several times (title, layout, page). Those share one database read.
+const underway = new Map<string, { at: number; answer: Promise<unknown> }>();
+function shared<T>(key: string, read: () => Promise<T>): Promise<T> {
+  if (typeof window !== "undefined") return read();
+  const now = Date.now(), last = underway.get(key);
+  if (last && now - last.at < 1000) return last.answer as Promise<T>;
+  const answer = read();
+  underway.set(key, { at: now, answer });
+  answer.catch(() => underway.delete(key));
+  return answer;
+}
+
+export const getSettings = () => shared("settings", readSettings);
+export const getServices = () => shared("services", readServices);
+export const getStaff = () => shared("staff", readStaff);
+
+async function readSettings(): Promise<SalonSettings> {
   const c = sb();
   if (!c) return seedSettings;
   const { data, error } = await c.from("site_settings").select("data").eq("id", 1).maybeSingle();
@@ -31,7 +48,7 @@ export async function getSettings(): Promise<SalonSettings> {
   return remember("settings", merged);
 }
 
-export async function getServices(): Promise<Service[]> {
+async function readServices(): Promise<Service[]> {
   const c = sb();
   if (!c) return seedServices;
   const { data, error } = await c.from("site_services").select("*").eq("active", true).order("sort");
@@ -39,7 +56,7 @@ export async function getServices(): Promise<Service[]> {
   return remember("services", data as Service[]);
 }
 
-export async function getStaff(): Promise<Staff[]> {
+async function readStaff(): Promise<Staff[]> {
   const c = sb();
   if (!c) return seedStaff;
   const { data, error } = await c
@@ -112,7 +129,7 @@ export async function createBooking(req: BookingRequest): Promise<BookingResult>
     p_email: req.email,
     p_notes: req.notes,
   });
-  if (error) return { ok: false, error: friendly(error.message) };
+  if (error) return { ok: false, error: lostConnection(error) ? "unsure" : friendly(error.message) };
   const row = Array.isArray(data) ? data[0] : data;
   if (!row?.id || !row?.starts_at) return { ok: false, error: friendly("") };
   return { ok: true, ...row };
@@ -120,9 +137,11 @@ export async function createBooking(req: BookingRequest): Promise<BookingResult>
 
 export type BookingInfo = { id: string; starts_at: string; status: string; staff_id: string; staff_name: string; services: string; service_ids: string[] };
 
-export async function lookupBooking(id: string, token: string): Promise<BookingInfo | null> {
+/** null: there is no such booking. "offline": it couldn't be read, so say that and not that it's gone. */
+export async function lookupBooking(id: string, token: string): Promise<BookingInfo | null | "offline"> {
   const c = sb(); if (!c) return null;
-  const { data } = await c.rpc("site_lookup_full", { p_id: id, p_token: token });
+  const { data, error } = await c.rpc("site_lookup_full", { p_id: id, p_token: token });
+  if (error && lostConnection(error)) return "offline";
   return ((Array.isArray(data) ? data[0] : data) as BookingInfo) ?? null;
 }
 
@@ -130,7 +149,7 @@ export async function lookupBooking(id: string, token: string): Promise<BookingI
 export async function rescheduleBooking(id: string, token: string, staffId: string | null, startsAt: string): Promise<BookingResult> {
   const c = sb(); if (!c) return { ok: false, error: "generic" };
   const { data, error } = await c.rpc("site_reschedule", { p_id: id, p_token: token, p_staff_id: staffId, p_starts_at: startsAt });
-  if (error) return { ok: false, error: friendly(error.message) };
+  if (error) return { ok: false, error: lostConnection(error) ? "offline" : friendly(error.message) };
   const row = Array.isArray(data) ? data[0] : data;
   if (!row?.id) return { ok: false, error: "generic" };
   return { ok: true, ...row };
@@ -140,7 +159,7 @@ export async function cancelBooking(id: string, token: string) {
   const c = sb();
   if (!c) return demoWrites ? { ok: true } : { ok: false, error: "generic" };
   const { error } = await c.rpc("site_cancel", { p_id: id, p_token: token });
-  return error ? { ok: false, error: friendly(error.message) } : { ok: true };
+  return error ? { ok: false, error: lostConnection(error) ? "offline" : friendly(error.message) } : { ok: true };
 }
 
 // Returns an error code; the UI shows it in the visitor's language (t.errors[code]).

@@ -1,5 +1,6 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
+import { smallPhoto } from "@/lib/smallPhoto";
 import { useEffect, useId, useRef } from "react";
 import type { MouseEvent, PointerEvent, ReactNode } from "react";
 import type { Staff } from "@/lib/types";
@@ -115,7 +116,7 @@ export function StaffProfilePreview({ person, children, className, onChoose, ins
         </button> : <a className="btn-ghost min-h-11 w-full justify-center" href={fullProfile}>{greek ? "Περισσότερα" : "More"}</a>}
         {visibleWork.length > 0 && <div className="space-y-2">
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {visibleWork.map((src, index) => <img src={src} key={`${src}-${index}`}
+            {visibleWork.map((src, index) => <img src={smallPhoto(src, 384)} key={`${src}-${index}`}
               alt={ownWork ? (greek ? `Δουλειά: ${person.name}` : `Work by ${person.name}`) : (greek ? "Δουλειά του σαλονιού" : "Work from the salon")}
               loading="lazy" className="aspect-square w-full rounded-xl bg-soft object-cover" />)}
           </div>

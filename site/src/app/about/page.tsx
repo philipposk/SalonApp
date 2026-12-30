@@ -8,6 +8,7 @@ import { salonAboutText, visitorDict } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
 import { homeGalleryDefaults, salonInspirationByStaff } from "@/lib/photos";
 import { CategoryGallery } from "@/components/immersive/CategoryGallery";
+import { smallPhoto } from "@/lib/smallPhoto";
 import { workCategories } from "@/lib/workCategories";
 
 export async function generateMetadata() {
@@ -37,7 +38,7 @@ export default async function AboutPage() {
             </div>
             <figure className="grid grid-cols-2 gap-3">
               {["space-nails.jpg", "space-loft.jpg"].map((photo) => (
-                <img key={photo} src={`/salon/${photo}`} alt={lang === "el" ? "Απεικόνιση AI του χώρου του Emily Nail Bar" : "AI visualization of the Emily Nail Bar interior"} width={1672} height={941} className="h-auto w-full rounded-xl object-cover" />
+                <img key={photo} src={smallPhoto(`/salon/${photo}`)} alt={lang === "el" ? "Απεικόνιση AI του χώρου του Emily Nail Bar" : "AI visualization of the Emily Nail Bar interior"} width={1672} height={941} className="h-auto w-full rounded-xl object-cover" />
               ))}
             </figure>
           </div>

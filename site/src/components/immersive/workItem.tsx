@@ -1,3 +1,4 @@
+import { smallPhoto } from "@/lib/smallPhoto";
 import { allowedWorkMedia } from "./workMedia";
 
 export type WorkItem = {
@@ -41,8 +42,8 @@ export function playableWork(items: WorkItem[]): WorkItem[] {
 }
 
 export function workStill(item: WorkItem): string | undefined {
-  if (item.kind !== "video") return item.src;
-  return item.poster && allowedWorkMedia(item.poster) ? item.poster : undefined;
+  if (item.kind !== "video") return smallPhoto(item.src);
+  return item.poster && allowedWorkMedia(item.poster) ? smallPhoto(item.poster) : undefined;
 }
 
 export function workLabel(item: WorkItem, { alt, by, lang }: { alt: string; by: string; lang: string }, index: number, count: number) {

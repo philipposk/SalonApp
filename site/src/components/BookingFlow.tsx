@@ -9,7 +9,7 @@ import { LegalNote } from "./LegalNote";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { createBooking, lookupBooking, rescheduleBooking, type BookingInfo } from "@/lib/data";
+import { lookupBooking, rescheduleBooking, type BookingInfo } from "@/lib/data";
 import { canDo, fmtDate, fmtDay, fmtTime, salonDays, tzParts, type Slot } from "@/lib/slots";
 import type { BookingResult, SalonSettings, Service, Staff } from "@/lib/types";
 import { isSimple } from "@/lib/types";
@@ -28,6 +28,7 @@ import { hairBookingNote, nailBookingNote } from "@/lib/tryOnBooking";
 import { fromIsoDay, isoDay, windowDays } from "@/lib/bookingWindow";
 import { detailsFromHash, validDay } from "@/lib/availability";
 
+import { bookSafely } from "@/lib/bookSafely";
 import { deviceDateStarts as getDateStarts } from "@/lib/deviceDateStarts";
 import type { AvailDay } from "@/lib/availability";
 
@@ -50,6 +51,7 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
   });
   const rid = params.get("reschedule"); const rtoken = params.get("token") ?? "";
   const [moving, setMoving] = useState<BookingInfo | null>(null);
+  const [moveLost, setMoveLost] = useState(false); const [moveTry, setMoveTry] = useState(0);
   const [step, setStep] = useState<Step>(() => (rid ? 2 : picked.length ? (params.get("staff") || params.get("date") ? 2 : 1) : 0));
   const dayRef = useRef<HTMLButtonElement>(null);
   const errRef = useRef<HTMLDivElement>(null);
@@ -86,14 +88,15 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
   // Changing the time of an existing booking: same services and person, straight to the times.
   useEffect(() => {
     if (!rid) return;
-    let current=true;
-    (deviceBookingsEnabled && !rtoken ? (isTeamDevice() ? Promise.resolve(null) : deviceAction("detail",{id:rid}).then(r=>r.booking || null)) : lookupBooking(rid, rtoken)).then((bk) => {
+    let current=true; setMoveLost(false);
+    (deviceBookingsEnabled && !rtoken ? (isTeamDevice() ? Promise.resolve(null) : deviceAction("detail",{id:rid}).then(r=>r.booking || (r.error==="unavailable"?"offline" as const:null))) : lookupBooking(rid, rtoken)).then((bk) => {
       if(!current)return;
+      if (bk === "offline") { setMoveLost(true); return; }
       if (!bk || bk.status !== "confirmed" || (!rtoken && isTeamDevice())) { router.replace(rtoken ? `/book/manage?id=${rid}&token=${encodeURIComponent(rtoken)}` : "/book/manage"); return; }
       setMoving(bk); setPicked(bk.service_ids); setStaffId(bk.staff_id); setStep(2);
     });
     return()=>{current=false;};
-  }, [rid, rtoken, router]);
+  }, [rid, rtoken, router, moveTry]);
 
   // An assistant can pass the client's details after the # of the link. That part never reaches a
   // server; it is read once and removed from the address. The client still checks and confirms.
@@ -275,7 +278,7 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
     else {
       try { localStorage.setItem(BOOKING_DETAILS_KEY, JSON.stringify({ name: form.name, phone: form.phone, email: form.email })); } catch {}
     }
-    const r = await createBooking({
+    const r = await bookSafely({
       service_ids: picked,
       staff_id: staffId === "any" ? (slot.staffIds.length === 1 ? slot.staffIds[0] : "any") : staffId,
       starts_at: slot.start.toISOString(), ...form,
@@ -299,6 +302,7 @@ export function BookingFlow({ settings, services, staff, inspiration = {} }: { s
   }
 
   if (result?.ok) return <Confirmed r={result} services={chosen} settings={settings} moved={!!moving} joinHint={club && !me ? ct.bookedJoin : ""} />;
+  if (rid && !moving && moveLost) return <div role="alert" className="container-x py-16 text-muted"><p>{t.errors.offline}</p><button type="button" onClick={() => setMoveTry((n) => n + 1)} className="btn-ghost mt-4">{b.tryAgain}</button></div>;
   if (rid && !moving) return <div className="container-x py-16 text-muted">{t.manage.loading}</div>;
   const errText = result && !result.ok ? (t.errors as Record<string, string>)[result.error] ?? t.errors.generic : "";
 

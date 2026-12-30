@@ -49,7 +49,7 @@ test('upload uses the exact File object and passes all bytes without transformat
   const g=sdk();const original=new File([Buffer.from([1,4,7,231]),Buffer.alloc(7_000_000,197)],'original.mp4',{type:'video/mp4'});
   let calls=0;
   const client={upload:async(name,file,options)=>{calls++;assert.equal(name,`${id(1)}/work/${id(2)}.mp4`);assert.equal(file,original);
-    assert.equal(file.size,7_000_004);assert.deepEqual(options,{contentType:'video/mp4',upsert:false});return {error:null};},
+    assert.equal(file.size,7_000_004);assert.deepEqual(options,{contentType:'video/mp4',upsert:false,cacheControl:'31536000'});return {error:null};},
     getPublicUrl:name=>({data:{publicUrl:`https://test.invalid/storage/v1/object/public/salon-media/${name}`}})};
   assert.equal((await g.uploadGalleryOriginal(client,id(1),id(2),original)).kind,'video');assert.equal(calls,1);
   await assert.rejects(()=>g.uploadGalleryOriginal(client,id(1),id(2),new File(['fixture'],'fake.mp4',{type:'text/html'})),/Invalid/);assert.equal(calls,1);

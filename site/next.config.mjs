@@ -13,9 +13,18 @@ const everyPage = [
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  images: { unoptimized: true },
+  // Only the galleries use the picture resizer (lib/smallPhoto.ts), for the salon's own photos.
+  // A photo's address never gets a new picture, so a resized copy is kept for a month.
+  images: {
+    deviceSizes: [640, 828, 1080], imageSizes: [384], minimumCacheTTL: 2678400,
+    remotePatterns: supabase ? [{ protocol: "https", hostname: new URL(supabase).hostname, pathname: "/storage/v1/object/public/salon-media/**" }] : [],
+  },
   async headers() {
-    return [{ source: "/:path*", headers: everyPage }, ...["/gift/:code", "/book/manage"].map((source) => ({
+    // Photos and versioned models: the phone keeps them, instead of asking for each one again on every visit.
+    const keep = [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=2592000" }];
+    return [{ source: "/:path*", headers: everyPage },
+      ...["/salon/:path*.(jpg|jpeg|png|webp|avif)", "/staff-avatars/:path*", "/models/:file(.+-v\\d+\\..+)", "/:file(studio-.+\\.webp)", "/logo.png"].map((source) => ({ source, headers: keep })),
+      ...["/gift/:code", "/book/manage"].map((source) => ({
       source,
       headers: [
         { key: "Referrer-Policy", value: "no-referrer" },
