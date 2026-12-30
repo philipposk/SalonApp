@@ -1,6 +1,7 @@
 appId: gr.emilynailbar.app
 ---
-- launchApp: { permissions: { all: allow } }
+# From zero, so a second try doesn't start with what the first one switched.
+- launchApp: { clearState: true, permissions: { all: allow } }
 - runFlow: parts/ready.yaml
 - extendedWaitUntil: { visible: "Ραντεβού", timeout: 120000 }
 - tapOn: "Ραντεβού"

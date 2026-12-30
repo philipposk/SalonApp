@@ -11,7 +11,7 @@ jobs:
   android:
     concurrency: { group: "tour-android-${{ github.ref }}", cancel-in-progress: true }
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

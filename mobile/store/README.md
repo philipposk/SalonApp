@@ -154,7 +154,7 @@ Google extra questions: encrypted in transit, yes. People can ask for deletion, 
   account must publish the app (developer.apple.com/forums/thread/114606). If that happens: answer once with the letter, then the salon
   opens its own company account and adds Filippos as Admin. An app that was never released can't be moved between accounts, and its id
   can't be used again after an upload, so it goes in as a new app with the id `gr.emilynailbar.salon` (`capacitor.config.json`, the Xcode
-  project with the widget and App Group ids) and a new build. Then take the two sentences about 6x7's account and licence out of the note.
+  project, and the widget and App Group ids in both `.entitlements` files and `WidgetStore.swift`; register those ids instead of the ones below) and a new build. Then take the two sentences about 6x7's account and licence out of the note.
 - The iPhone version in the App Store has no staff sign-in: without the owner's widgets it would only add a login the reviewer must
   test. The site shows the link when the build has the admin widgets (`EMILY_FLAGS=ADMIN_WIDGETS`) and on Android.
 - Try every widget once on a real phone, the owner's ones with an admin signed in.
