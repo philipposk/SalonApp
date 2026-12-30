@@ -16,6 +16,8 @@ declare n text; a jsonb := jsonb_build_object('query', 'Zed', 'sort', 'spent', '
 begin
   foreach n in array array['bookings', 'stats', 'clients', 'client', 'club', 'shop', 'schedule'] loop
     f := salon.site_wa_tool('s3cret', '306900000001', n, a)::text; r := salon.site_wa_tool('s3cret', '306900000002', n, a)::text;
+    -- random ids can hold these digits by chance
+    f := regexp_replace(f, '[0-9a-f]{8}-[0-9a-f-]{27}', '', 'g'); r := regexp_replace(r, '[0-9a-f]{8}-[0-9a-f-]{27}', '', 'g');
     assert n = 'schedule' or f ~ '(987|974|654|321)', n || ' full: ' || f;
     assert r !~ '(987|974|654|321|13\M.*discount)' and r ~ 'no_money', n || ' less: ' || r;
     assert f !~ 'no_money', n;

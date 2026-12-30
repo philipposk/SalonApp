@@ -1,0 +1,29 @@
+name: Database CI
+
+# Builds the salon database from supabase/migrations on an empty Postgres and runs supabase/tests on it.
+on:
+  pull_request:
+    paths: ["supabase/**", "tools/release-checks/**", ".github/workflows/database-ci.yml"]
+  push:
+    branches: [main]
+    paths: ["supabase/**", "tools/release-checks/**", ".github/workflows/database-ci.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: tools/release-checks
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tools/release-checks/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: sh run-tests.sh

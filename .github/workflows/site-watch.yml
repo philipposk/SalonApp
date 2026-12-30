@@ -1,0 +1,45 @@
+name: Site watch
+
+# Every half hour: does the live site open, and can it read the salon's free times from the database?
+# When it can't, three times in a row, it opens an issue for the owner (GitHub emails it) and closes it when the site is back.
+on:
+  schedule:
+    - cron: "11,41 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency: site-watch
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      OWNER: ${{ github.repository_owner }}
+      TITLE: The salon site is not answering
+    steps:
+      - run: |
+          check() {
+            curl -fsS --max-time 25 -o /dev/null https://emilynailbar.gr/ &&
+            id=$(curl -fsS --max-time 25 https://emilynailbar.gr/api/availability | jq -er '.services[0].id') &&
+            curl -fsS --max-time 25 "https://emilynailbar.gr/api/availability?service=$id" | jq -e '.online_booking and .online_booking != "unavailable"' >/dev/null
+          }
+          ok=no
+          for i in 1 2 3; do
+            if check; then ok=yes; break; fi
+            [ "$i" = 3 ] || sleep 60
+          done
+          open=$(gh api "repos/$REPO/issues?state=open&per_page=100" | jq -r --arg t "$TITLE" '[.[] | select(.title == $t and .pull_request == null)][0].number // empty')
+          if [ "$ok" = yes ]; then
+            [ -z "$open" ] || gh api -X PATCH "repos/$REPO/issues/$open" -f state=closed >/dev/null
+            echo "The site answers."
+          else
+            [ -n "$open" ] || gh api "repos/$REPO/issues" -f title="$TITLE" -f "assignees[]=$OWNER" \
+              -f body="@$OWNER https://emilynailbar.gr or its database did not answer three times in a row. This closes by itself when it is back. Run: $GITHUB_SERVER_URL/$REPO/actions/runs/$GITHUB_RUN_ID" >/dev/null
+            echo "::error::The site or its database does not answer"; exit 1
+          fi
