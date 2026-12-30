@@ -4,8 +4,9 @@ import { calculate } from "./calc";
 import { mediaNote, type Photo } from "./hear";
 import { modelFor } from "./model";
 import { backingFrom, unbackedNumbers } from "./numbers";
+import { unknownNames } from "./names";
 import { clientFacts } from "./salonFacts";
-import { plainEnglish, type ClientHistory, type FindLink, type Lang, type SalonInfo } from "./clientText";
+import { plainEnglish, say, type ClientHistory, type FindLink, type Lang, type SalonInfo } from "./clientText";
 
 // The salon's WhatsApp assistant for CLIENTS. Kept apart from the admins' one (assistant.ts) on purpose:
 // its only way to the database is the site_wa_client_* functions, which see public salon information,
@@ -255,7 +256,7 @@ export async function answerClient(o: { phone: string; salon: SalonInfo; history
           : u.name === "propose_booking_change" && u !== firstChange ? fail("one change at a time") : u.name === "send_bookings_link" ? { text: JSON.stringify({ ok: true, note: "It goes in a message of its own, just before yours. Now answer only the rest of what they asked." }) } : await runTool(o.phone, u.name, u.input);
         if (r.proposal) proposal = r.proposal;
         if (r.passed) passed = true;
-        seen.push(r.text); looked.push(r.text);
+        seen.push(r.text); looked.push(r.text, u.name === "free_times" ? JSON.stringify(u.input) : "");
         return { type: "tool_result" as const, tool_use_id: u.id, content: r.text };
       }));
       const asked = uses.find((u) => u.name === "send_bookings_link");
@@ -277,11 +278,18 @@ export async function answerClient(o: { phone: string; salon: SalonInfo; history
     if (times.length) fix.push(`You name ${times.join(", ")} without having looked it up. Call free_times first, or leave the time out.`);
     const days = uncheckedDays(reply, [...said, ...looked, nowInAthens()]);
     if (days.length) fix.push(`You name ${days.join(", ")} without having looked it up. Call free_times for that day first, or leave it out.`);
+    const names = unknownNames(reply, seen);
+    if (names.length) fix.push(`${names.join(", ")}: nobody of that name is in the salon's team or in this chat. Use the team in the salon information, or leave the name out.`);
     if (strayAlphabet(reply, [o.message, ...o.history.filter((h) => h.role === "user").map((h) => h.body)].join(" "))) fix.push("It has a word in an alphabet the client doesn't use. Write it all in the client's language.");
     if (fix.length && !checked && round < MAX_ROUNDS && Date.now() < wrapUpAt) {
       checked = true;
       messages.push({ role: "user", content: `[Check before sending, not from the client. ${fix.join(" ")} Keep the client's language. If your message was already right, repeat it. Reply with only the final message for the client.]` });
       continue;
+    }
+    // Still an amount, time or date that nothing backs: better no answer than a made-up one.
+    if (bad.length || times.length || days.length) {
+      console.error("[wa-client] unbacked, not sent", JSON.stringify([...bad, ...times, ...days]));
+      reply = say.unsure(plainEnglish(o.message) ? "en" : "el", typeof o.salon?.phone === "string" ? o.salon.phone : "");
     }
     break;
   }

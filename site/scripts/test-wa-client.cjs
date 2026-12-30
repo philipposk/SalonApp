@@ -56,7 +56,7 @@ test("a reply that sounds done, or slips into another alphabet, is sent back onc
   const script = ["Έγινε, Δευτέρα στις 11:00. Πες μου όνομα και επώνυμο.", "Δευτέρα στις 11:00 είναι ελεύθερα. Σε ποιο όνομα;"];
   class Fake { beta = { messages: { create: async (q) => { asked.push(JSON.stringify(q.messages.at(-1).content)); return { content: [{ type: "text", text: script.shift() }], stop_reason: "end_turn", usage: {}, model: "x" }; } } }; }
   const C = load("wa/client.ts", { "@anthropic-ai/sdk": { __esModule: true, default: Fake }, "@/lib/supabase": { sb: () => null } });
-  const r = await C.answerClient({ phone: "306900000002", salon: {}, history: [], message: "Δευτέρα στις 11", waiting: null, deadline: Date.now() + 60000 });
+  const r = await C.answerClient({ phone: "306900000002", salon: {}, history: [{ role: "assistant", body: "Δευτέρα έχουμε 11:00" }], message: "Δευτέρα στις 11", waiting: null, deadline: Date.now() + 60000 });
   assert.equal(r.reply, "Δευτέρα στις 11:00 είναι ελεύθερα. Σε ποιο όνομα;");
   assert.match(asked[1], /Check before sending/);
   for (const t of ["Τέλεια! Έγινε.", "Το ραντεβού σου κλείστηκε", "Your appointment is booked", "You’re all set"]) assert.ok(C.soundsDone(t), t);
@@ -277,4 +277,22 @@ test("the assistants know every service the website shows, also those booked by 
   for (const x of [...h.extraCats.flatMap((c) => c.items), ...h.sign[1].items, { name: "Brow lift" }]) assert.ok(system.includes(x.name), x.name);
   assert.equal(h.extraCats.length, 2); assert.equal(h.sign.length, 2); // a new group on the site must be added to salonFacts.ts
   assert.match(read("wa/assistant.ts"), /\$\{phoneOnlyText\}/);
+});
+test("a name nobody has is noticed, and a real one passes in any spelling", () => {
+  const { unknownNames } = load("wa/names.ts"), team = ['{"team":[{"name":"Emily"},{"name":"Νίκη"},{"name":"Ντίνα"},{"name":"Ειρήνη"},{"name":"Φωτεινή"},{"name":"Πέρλα"},{"name":"Στέλλα"},{"name":"Ελπίδα"}]}'];
+  for (const s of ["Με τη Νίκη ή την Πέρλα;", "ραντεβού της Ειρήνης την Τρίτη", "with Niki, Dina or with Foteini", "με την Έμιλυ", "with Irini on Monday", "την Πρωτοχρονιά και την Καθαρά Δευτέρα", "στην Αθήνα, η Στέλλα", "by Friday with Elpida"]) assert.deepEqual(unknownNames(s, team), [], s);
+  assert.deepEqual(unknownNames("Στις 11:00 με τη Μαρία", team), ["Μαρία"]);
+  assert.deepEqual(unknownNames("Monday with Sofia", team), ["Sofia"]);
+});
+test("a figure, time or date that is still from nowhere after the second look is not sent", async () => {
+  const answer = async (texts, message) => {
+    const script = [...texts];
+    class Fake { beta = { messages: { create: async () => ({ content: [{ type: "text", text: script.shift() }], stop_reason: "end_turn", usage: {}, model: "x" }) } }; }
+    const { answerClient } = load("wa/client.ts", { "@anthropic-ai/sdk": { __esModule: true, default: Fake }, "@/lib/supabase": { sb: () => ({ rpc: async () => ({ data: {} }) }) } });
+    return (await answerClient({ phone: "306900000002", salon: { phone: "+30 21 3099 0353", services: [{ price: 17 }] }, history: [], message, waiting: null, deadline: Date.now() + 60000 })).reply;
+  };
+  assert.match(await answer(["Κάνει 85€", "Κάνει 85€"], "Πόσο κάνει;"), /σίγουρος.*3099 0353/);
+  assert.match(await answer(["It costs 85€", "It costs 85€"], "how much is the haircut please"), /not sure.*3099 0353/);
+  assert.match(await answer(["Έχουμε στις 11:15", "Έχουμε στις 11:15"], "Πότε;"), /σίγουρος/);
+  assert.equal(await answer(["Κάνει 85€", "Κάνει 17€"], "Πόσο κάνει;"), "Κάνει 17€");
 });
