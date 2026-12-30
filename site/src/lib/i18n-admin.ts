@@ -4,6 +4,13 @@ import { useMemo } from "react";
 import { useGreekAddress, useLang } from "@/components/Lang";
 
 const el: Record<string, string> = {
+  // the salon's shared login
+  "Start": "Αρχική", "Everyone": "Όλες", "Our profiles": "Τα προφίλ μας", "Tap your name.": "Πάτα το όνομά σου.",
+  "Everyone's schedule, or only yours": "Το πρόγραμμα όλων ή μόνο το δικό σου",
+  "Your photo, your text and your work, as clients see them": "Η φωτογραφία σου, τα στοιχεία σου και οι δουλειές σου, όπως τα βλέπουν οι πελάτες",
+  "Someone else changed this page meanwhile. Go back, open it again and repeat your change.": "Κάποιος άλλαξε στο μεταξύ αυτή τη σελίδα. Γύρνα πίσω, άνοιξέ την ξανά και κάνε πάλι την αλλαγή.",
+  "The text is too long, or the job title is empty.": "Το κείμενο είναι πολύ μεγάλο ή λείπει ο τίτλος δουλειάς.",
+  "Leave without saving your changes?": "Έξοδος χωρίς αποθήκευση των αλλαγών;",
   // notifications on this device
   "Widgets on this device": "Widgets σε αυτή τη συσκευή",
   "The salon's numbers on the home screen, without opening the app. Anyone who sees the screen can read them, so clients' names and amounts are off at first.": "Τα νούμερα του καταστήματος στην αρχική οθόνη, χωρίς άνοιγμα της εφαρμογής. Τα βλέπει όποιος βλέπει την οθόνη, γι' αυτό τα ονόματα πελατών και τα ποσά είναι στην αρχή κλειστά.",

@@ -33,7 +33,7 @@ import { GalleryLayoutAdmin } from "./GalleryLayoutAdmin";
 import { HomeGalleryAdmin, type HomeGalleryBases } from "./HomeGalleryAdmin";
 import { GalleryMediaAdmin } from "./GalleryMediaAdmin";
 import type { GalleryLayout } from "@/lib/types";
-import { ArrowUpRightIcon, CloseIcon } from "./Icons";
+import { ArrowLeftIcon, ArrowRightIcon, ArrowUpRightIcon, CalendarIcon, CloseIcon, PeopleIcon } from "./Icons";
 import { AccessAdmin } from "./AccessAdmin";
 import { AdminTabs, NEEDS_MONEY, tabFromHash, useNewOrders } from "./AdminTabs";
 import { ClubSettingsAdmin, DealsAdmin, MembersAdmin } from "./ClubAdmin";
@@ -44,6 +44,7 @@ import { WidgetSettings } from "./WidgetSettings";
 import { BookingAdmin } from "./BookingAdmin";
 import { ClosedDayAlert } from "./ClosedDayAlert";
 import { checkFlags } from "@/lib/closedDays";
+import { readPerson, savePerson } from "@/lib/deskPerson";
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const Loading = () => { const a = useA(); return <p className="text-muted">{a("Loading…")}</p>; };
@@ -168,9 +169,7 @@ function Portal({ session, services, homeGalleries, legacyNailLayout }: { sessio
     setFailed(false);
     const { data, error } = await c.from("site_staff").select("*").eq("active", true).ilike("email", (session.user.email ?? "").replace(/[\\%_]/g, "\\$&")).maybeSingle();
     if (error) { setFailed(true); return; } // a bad connection is not "you are not on the team"
-    // The salon's shared login lives on the calendar; /admin#all is its list of all bookings.
-    if (data?.desk && tabFromHash() !== "all") { markTeamDevice(); window.location.replace("/staff/today"); return; }
-    if (data) { markTeamDevice(); setTab((t) => (data.desk || (data.is_admin && data.sees_money === false && NEEDS_MONEY.includes(t)) ? "all" : data.is_admin ? t || "all" : "profile")); }
+    if (data) { markTeamDevice(); setTab((t) => (data.is_admin && data.sees_money === false && NEEDS_MONEY.includes(t) ? "all" : data.is_admin ? t || "all" : "profile")); }
     setMe((data as Staff) ?? null);
   }, [c, session.user.email]);
   useEffect(() => { load(); }, [load]);
@@ -185,15 +184,7 @@ function Portal({ session, services, homeGalleries, legacyNailLayout }: { sessio
     </Shell>
   );
 
-  if (me.desk) return (
-    <Shell wide>
-      <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
-        <h1 className="font-display text-3xl">{a("All bookings")}</h1>
-        <a href="/staff/today" className="btn-primary">{a("Open today's schedule")}</a>
-      </div>
-      <Bookings key={session.user.id + ":all"} />
-    </Shell>
-  );
+  if (me.desk) return <SalonLogin session={session} services={services} />;
 
   // An admin account has no page, bookings or work of its own:
   // each technician's page and hours are edited under Team. Personal logins keep their own tabs.
@@ -242,28 +233,111 @@ function Portal({ session, services, homeGalleries, legacyNailLayout }: { sessio
   );
 }
 
+// ---------- The salon's shared login: bookings and the technicians' pages, nothing else ----------
+function SalonLogin({ session, services }: { session: Session; services: Service[] }) {
+  const a = useA();
+  const [view, setView] = useState(() => window.location.hash.slice(1));
+  useEffect(() => { const f = () => { setView(window.location.hash.slice(1)); window.scrollTo(0, 0); }; window.addEventListener("hashchange", f); return () => window.removeEventListener("hashchange", f); }, []);
+  const home = <a href="#home" className="btn-ghost min-h-11 gap-2"><ArrowLeftIcon size={18} />{a("Start")}</a>;
+  if (view === "all") return (
+    <Shell wide>
+      <div className="mb-8 flex flex-wrap items-center gap-3">
+        {home}<h1 className="mr-auto font-display text-3xl">{a("All bookings")}</h1>
+        <a href="/staff/today" className="btn-primary">{a("Open today's schedule")}</a>
+      </div>
+      <Bookings key={session.user.id + ":all"} byPerson />
+    </Shell>
+  );
+  if (view.split("/")[0] === "profiles") return <Shell wide><DeskProfiles uid={session.user.id} services={services} home={home} editing={view.split("/")[1]} /></Shell>;
+  const big = "card flex min-h-28 items-center gap-5 p-6 text-left hover:border-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent";
+  return (
+    <Shell>
+      <h1 className="font-display text-3xl">Emily Nail Bar</h1>
+      <div className="mt-8 grid gap-4">
+        <a href="/staff/today" className={big}><CalendarIcon size={36} className="shrink-0 text-accent" /><span><span className="block font-display text-2xl">{a("Bookings")}</span><span className="text-sm text-muted">{a("Everyone's schedule, or only yours")}</span></span></a>
+        <a href="#profiles" className={big}><PeopleIcon size={36} className="shrink-0 text-accent" /><span><span className="block font-display text-2xl">{a("Our profiles")}</span><span className="text-sm text-muted">{a("Your photo, your text and your work, as clients see them")}</span></span></a>
+      </div>
+    </Shell>
+  );
+}
+
+type DeskProfile = Pick<Staff, "id" | "slug" | "name" | "title" | "bio" | "specialties" | "photo_url" | "gallery" | "instagram" | "social_links">;
+function DeskProfiles({ uid, services, home, editing }: { uid: string; services: Service[]; home: React.ReactNode; editing?: string }) {
+  const a = useA();
+  const c = sb()!;
+  const [rows, setRows] = useState<DeskProfile[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const dirty = useRef(false);
+  const load = useCallback(async () => {
+    const { data, error } = await c.rpc("site_desk_profiles");
+    setFailed(Boolean(error)); if (!error) setRows(data as DeskProfile[]);
+  }, [c]);
+  useEffect(() => { if (!editing) { dirty.current = false; void load(); } }, [load, editing]);
+  useEffect(() => { if (editing && !rows) void load(); }, [load, editing, rows]);
+  useEffect(() => { const f = (e: BeforeUnloadEvent) => { if (dirty.current) e.preventDefault(); }; window.addEventListener("beforeunload", f); return () => window.removeEventListener("beforeunload", f); }, []);
+  const onDirty = useCallback((v: boolean) => { dirty.current = v; }, []);
+  async function save(person: DeskProfile, next: Partial<Staff>): Promise<string | undefined> {
+    const patch = { ...next, title: (next.title ?? person.title).trim() };
+    // Only what changed is sent, with what it was before: two phones may be on the same page.
+    const keys = (["title", "bio", "specialties", "photo_url", "gallery", "instagram", "social_links"] as const).filter((k) => k in patch && JSON.stringify(patch[k] ?? null) !== JSON.stringify(person[k] ?? null));
+    if (!keys.length) return undefined;
+    const pick = (o: Partial<Staff>) => Object.fromEntries(keys.map((k) => [k, o[k] ?? null]));
+    const { data, error } = await c.rpc("site_desk_profile_save", { p_id: person.id, p_set: pick(patch), p_seen: pick(person) });
+    const why = (data as { error?: string } | null)?.error;
+    if (!error && !why) { setRows((all) => (all ?? []).map((x) => x.id === person.id ? { ...x, ...patch } : x)); return undefined; }
+    return why === "changed" ? a("Someone else changed this page meanwhile. Go back, open it again and repeat your change.") : why === "too_long" ? a("The text is too long, or the job title is empty.") : a("Couldn't save. Please try again.");
+  }
+  if (!rows) return failed ? <div><p className="text-muted">{a("Couldn't load. Check the internet and try again.")}</p><button onClick={load} className="btn-ghost mt-3">{a("Try again")}</button></div> : <Loading />;
+  const person = rows.find((s) => s.id === editing);
+  if (person) return (
+    <div className="grid gap-6 pb-24 lg:pb-0">
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="button" className="btn-ghost min-h-11 gap-2" onClick={() => { if (dirty.current && !window.confirm(a("Leave without saving your changes?"))) return; window.location.hash = "profiles"; }}><ArrowLeftIcon size={18} />{a("Our profiles")}</button>
+        <h1 className="font-display text-3xl">{person.name}</h1>
+      </div>
+      <ProfileEditor key={person.id} own staff={person as Staff} services={services} uid={uid} onDirty={onDirty} onSave={(p) => save(person, p)} />
+    </div>
+  );
+  return (
+    <div className="mx-auto grid max-w-xl gap-3">
+      <div className="mb-3 flex flex-wrap items-center gap-3">{home}<h1 className="font-display text-3xl">{a("Our profiles")}</h1></div>
+      <p className="text-muted">{a("Tap your name.")}</p>
+      {rows.map((s) => (
+        <button key={s.id} type="button" onClick={() => { window.location.hash = `profiles/${s.id}`; }} className="card flex min-h-20 items-center gap-4 p-4 text-left hover:border-accent">
+          <Avatar name={s.name} src={s.photo_url} size={52} />
+          <span className="min-w-0 flex-1"><span className="block text-lg font-medium">{s.name}</span><span className="block truncate text-sm text-muted">{s.title}</span></span>
+          <ArrowRightIcon size={20} className="shrink-0 text-muted" />
+        </button>
+      ))}
+    </div>
+  );
+}
+
 // ---------- Profile editor (used by staff, and in demo mode) ----------
-export function ProfileEditor({ staff, services, uid, onSave }: { staff: Staff; services: Service[]; uid?: string; onSave: (patch: Partial<Staff>) => Promise<string | undefined> }) {
+// own: opened from the salon's shared login, which can't change name, hours or services.
+export function ProfileEditor({ staff, services, uid, onSave, own, onDirty }: { staff: Staff; services: Service[]; uid?: string; own?: boolean; onDirty?: (v: boolean) => void; onSave: (patch: Partial<Staff>) => Promise<string | undefined> }) {
   const a = useA();
   const [d, setD] = useState<Staff>(staff);
   const [tag, setTag] = useState(""); const [state, setState] = useState<"" | "saving" | "saved" | string>("");
   const media = useStaffMedia(staff);
   const socials = useStaffSocialEditor(staff);
   useEffect(() => setD(staff), [staff]);
+  const dirty = media.dirty || socials.dirty || d.title !== staff.title || d.bio !== staff.bio || d.specialties.join("\n") !== staff.specialties.join("\n");
+  useEffect(() => onDirty?.(dirty), [dirty, onDirty]);
   const set = (p: Partial<Staff>) => { setD((x) => ({ ...x, ...p })); setState(""); };
 
   async function save() {
     if (media.processing || state === "saving") return;
     const socialPatch = socials.build();
-    if (d.hours?.some((h) => !validHours(h))) { setState(a("Check the working hours: each day needs a start and a later end.")); return; }
+    if (!own && d.hours?.some((h) => !validHours(h))) { setState(a("Check the working hours: each day needs a start and a later end.")); return; }
     if (socialPatch === false) { setState(a("Check the social link highlighted above.")); return; }
     setState("saving");
     try {
       const photos = media.dirty ? await media.upload(uid) : undefined;
-      const err = await onSave({ name: d.name, title: d.title, bio: d.bio, specialties: d.specialties, hours: d.hours, service_ids: d.service_ids, ...socialPatch, ...photos });
+      const err = await onSave({ title: d.title, bio: d.bio, specialties: d.specialties, ...(own ? {} : { name: d.name, hours: d.hours, service_ids: d.service_ids }), ...socialPatch, ...photos });
       if (!err && photos) media.accept(photos);
       if (!err && socialPatch) socials.accept(socialPatch);
-      setState(err ? a("Couldn't save. Please try again.") : "saved");
+      setState(err ? (own ? err : a("Couldn't save. Please try again.")) : "saved");
     } catch { setState(a("The photos couldn't be saved. Please try again.")); }
   }
 
@@ -278,7 +352,7 @@ export function ProfileEditor({ staff, services, uid, onSave }: { staff: Staff; 
         </Block>
         <Block title={a("Details")}>
           <div className="grid gap-3 sm:grid-cols-2">
-            <L label={a("Name")}><input className="input" value={d.name} onChange={(e) => set({ name: e.target.value })} /></L>
+            {!own && <L label={a("Name")}><input className="input" value={d.name} onChange={(e) => set({ name: e.target.value })} /></L>}
             <L label={a("Job title")}><input className="input" value={d.title} onChange={(e) => set({ title: e.target.value })} /></L>
           </div>
           <label className="grid gap-1"><span className="sr-only">{a("Short bio")}</span><textarea rows={4} className="input placeholder:text-muted" placeholder={a("Short bio (shown on the website)")} value={d.bio} onChange={(e) => set({ bio: e.target.value })} /></label>
@@ -297,7 +371,7 @@ export function ProfileEditor({ staff, services, uid, onSave }: { staff: Staff; 
         <Block title={a("Work gallery")}>
           <StaffGalleryFields editor={media} saving={state === "saving"} />
         </Block>
-        <Block title={a("Weekly hours")}>
+        {!own && <><Block title={a("Weekly hours")}>
           <p className="text-sm text-muted">{a("Changing the hours does not move or cancel bookings already made.")}</p>
           <div className="grid gap-2">
             {ORDER.map((i) => (
@@ -326,7 +400,7 @@ export function ProfileEditor({ staff, services, uid, onSave }: { staff: Staff; 
               </label>
             ))}
           </div>
-        </Block>
+        </Block></>}
       </div>
       <div>
         <div className="card sticky top-24 p-6">
@@ -341,19 +415,26 @@ export function ProfileEditor({ staff, services, uid, onSave }: { staff: Staff; 
           <a href={`/team/${d.slug}`} target="_blank" className="mt-3 flex items-center justify-center gap-1 text-sm text-muted hover:text-ink">{a("View the public page")} <ArrowUpRightIcon size={14} /></a>
         </div>
       </div>
+      {/* A phone's album can be long: Save stays in reach. */}
+      {own && (dirty || state) && <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface p-3 pb-[max(env(safe-area-inset-bottom),12px)] lg:hidden">
+        {state && state !== "saving" && !(state === "saved" && dirty) && <p role="status" className="mb-2 text-center text-sm text-accent">{state === "saved" ? a("Saved. The site updates within a minute.") : state}</p>}
+        {(dirty || state === "saving") && <button onClick={save} disabled={state === "saving" || media.processing} className="btn-primary w-full !py-4">{state === "saving" ? a("Saving…") : a("Save changes")}</button>}
+      </div>}
     </div>
   );
 }
 
 // Same flags as the booking page hints (lib/checks.ts); set by the database when the booking is made.
 const FLAG: Record<string, string> = { two_mani: "two manicures", two_pedi: "two pedicures", two_same: "two similar services", extra_no_colour: "French or nail art without polish", two_removals: "two removals", remove_and_fill: "removal and refill together", same_day: "second booking that day", new_client: "new client, call to confirm" };
-function Bookings({ filter }: { filter?: string }) {
+// byPerson: the shared login gets everyone's names to choose from.
+function Bookings({ filter, byPerson }: { filter?: string; byPerson?: boolean }) {
   const a = useA();
   const lang = useLang();
   const c = sb()!;
   const [editing,setEditing]=useState<string|null>(null);
   const [rows, setRows] = useState<BookingRow[] | null>(null);
   const [staff, setStaff] = useState<Record<string, string>>({}); const [err, setErr] = useState("");
+  const [person, setPerson] = useState<string | null>(() => byPerson ? readPerson() : null);
   const [followFilter,setFollowFilter]=useState<FollowupFilter>("all");
   const followup=useBookingFollowups((rows??[]).filter(r=>r.status==="confirmed").map(r=>r.id),filter??"admin");
 
@@ -367,7 +448,7 @@ function Bookings({ filter }: { filter?: string }) {
     if (next) {
       setSearching(true);
       try {
-        const [found, { data: st }] = await Promise.all([searchBookings<BookingRow>(c, next), c.from("site_staff_public").select("id,name")]);
+        const [found, { data: st }] = await Promise.all([searchBookings<BookingRow>(c, next), c.from("site_staff_public").select("id,name").order("sort")]);
         if (own !== request.current) return;
         shown.current = next; setSearch(next); setLimited(found.limited); setRows(found.rows);
         if (st) setStaff(Object.fromEntries(st.map((s: { id: string; name: string }) => [s.id, s.name])));
@@ -382,8 +463,8 @@ function Bookings({ filter }: { filter?: string }) {
     }
     setSearching(false);
     let q = c.from("site_bookings").select(BOOKING_COLUMNS).gte("starts_at", new Date(Date.now() - 86400000).toISOString()).order("starts_at").limit(300);
-    if (filter) q = q.eq("staff_id", filter);
-    const [{ data, error }, { data: st }] = await Promise.all([q, c.from("site_staff_public").select("id,name")]);
+    if (filter ?? person) q = q.eq("staff_id", (filter ?? person)!);
+    const [{ data, error }, { data: st }] = await Promise.all([q, c.from("site_staff_public").select("id,name").order("sort")]);
     if (own !== request.current) return;
     if (error) { setErr(a("Couldn't load. Check the internet and try again.")); return; }
     const list = await withPrices(c, ((data as unknown as (BookingRow & { kind?: string })[]) ?? []).filter((r) => r.kind !== "block"));
@@ -391,7 +472,7 @@ function Bookings({ filter }: { filter?: string }) {
     shown.current = null; setSearch(null); setLimited(false);
     setRows(list); // time off shows on the desk view, not here
     setStaff(Object.fromEntries((st ?? []).map((s: { id: string; name: string }) => [s.id, s.name])));
-  }, [c, filter, a]);
+  }, [c, filter, person, a]);
   useEffect(() => { load(); }, [load]);
   // Only a booking that is still confirmed changes; a row the client cancelled meanwhile stays cancelled.
   async function setStatus(id: string, status: string) {
@@ -405,21 +486,26 @@ function Bookings({ filter }: { filter?: string }) {
   async function calledOk(r: BookingRow) { await c.from("site_bookings").update({ flags: (r.flags ?? []).filter((f) => f !== "new_client") }).eq("id", r.id).then(({ error }) => setErr(error ? a("Couldn't save. Please try again.") : "")); load(); }
   if (!rows) return err ? <div><p className="text-muted">{err}</p><button onClick={() => { setErr(""); load(); }} className="btn-ghost mt-3">{a("Try again")}</button></div> : <Loading />;
   if (filter && !rows.length) return <p className="text-muted">{a("No upcoming bookings.")}</p>;
-  const visibleRows=followFilter==="all"?rows:followup.data?rows.filter(r=>matchesFollowup(followup.data?.[r.id],followFilter)):[];
+  const theirs = person ? rows.filter((r) => r.staff_id === person) : rows;
+  const visibleRows=followFilter==="all"?theirs:followup.data?theirs.filter(r=>matchesFollowup(followup.data?.[r.id],followFilter)):[];
   const byDay = visibleRows.reduce<Record<string, BookingRow[]>>((m, r) => { const k = dayKey(new Date(r.starts_at)); (m[k] ||= []).push(r); return m; }, {});
   return (
     <div className="grid gap-8">
       {!filter&&editing&&<EditBooking id={editing} onClose={()=>setEditing(null)} onSaved={()=>{setEditing(null);void load();}}/>}
       {err && <p role="alert" className="fixed inset-x-4 bottom-4 z-50 mx-auto max-w-md rounded-xl bg-accent p-4 text-center text-sm text-accent-ink shadow-lg">{err}</p>}
+      {byPerson && <div role="group" aria-label={a("Team")} className="flex flex-wrap gap-2">
+        {[["", a("Everyone")], ...Object.entries(staff)].map(([id, n]) => <button key={id} type="button" aria-pressed={(person ?? "") === id} onClick={() => { setPerson(id || null); savePerson(id || null); }}
+          className={`min-h-11 rounded-full border px-4 text-sm ${(person ?? "") === id ? "border-accent bg-accent text-accent-ink" : "border-line bg-surface"}`}>{n}</button>)}
+      </div>}
       {!filter && <div className="grid gap-3">
         <BookingSearchForm busy={searching} active={!!search} onSearch={(s) => { setErr(""); void load(s); }} onClear={() => { setErr(""); void load(null); }} />
         <p role="status" className="text-sm text-muted">{search && !searching && !err ? <>{rows.length ? a("Found: {0}", rows.length) : a("No bookings match this search.")}{limited && ` ${a("There may be more. Add a date or phone to narrow it down.")}`}</> : ""}</p>
       </div>}
       {!filter && <ClosedDayAlert staff={staff} version={rows} onEdit={setEditing} />}
-      {!search && !rows.length && <p className="text-muted">{a("No upcoming bookings.")}</p>}
+      {!search && !theirs.length && <p className="text-muted">{a("No upcoming bookings.")}</p>}
       <FollowupFilters value={followFilter} onChange={setFollowFilter}/>
       {(followup.data===undefined||followup.data===null)&&<FollowupLoad failed={followup.data===null} reload={followup.reload}/>}
-      {followup.data&&!!rows.length&&!visibleRows.length&&<p className="text-muted">{lang==="el"?"Δεν βρέθηκαν ραντεβού με αυτή την εκκρεμότητα.":"No appointments match this follow-up."}</p>}
+      {followup.data&&!!theirs.length&&!visibleRows.length&&<p className="text-muted">{lang==="el"?"Δεν βρέθηκαν ραντεβού με αυτή την εκκρεμότητα.":"No appointments match this follow-up."}</p>}
       {Object.entries(byDay).map(([k, list]) => (
         <div key={k}>
           <div className="mb-3 font-display text-xl">{search ? fmtDate(new Date(list[0].starts_at), { weekday: "long", day: "numeric", month: "long", year: "numeric" }, locale(lang)) : fmtDay(new Date(list[0].starts_at), locale(lang))}</div>
