@@ -108,7 +108,7 @@ Google extra questions: encrypted in transit, yes. People can ask for deletion, 
 - Apple encryption: only standard HTTPS (already declared in the app).
 - Apple content rights: the salon owns or has permission for its content.
 - EU trader status: yes, on both stores.
-- Google app access: "All or some functionality is restricted", with the review login below and the text "Note for Google". Not a news, health, finance or government app.
+- Google app access: "Yes" (Google counts one-time codes), no username or password, and the text "Note for Google". Nothing in the app needs an account. Not a news, health, finance or government app.
 
 ## Note for the Apple reviewer
 
@@ -135,29 +135,20 @@ Google extra questions: encrypted in transit, yes. People can ask for deletion, 
 
 ## Note for Google (app access)
 
-> The app opens in Greek: tap the menu (top right), then "English".
-> Everything for customers works without signing in. Menu, "Staff sign-in", is for the salon's own team only.
-> Tap "Sign in with a password" to use the review login.
-> The review login opens the page of a team member who has no customers. 6x7 designed and built the app specially for this
-> salon and publishes it with its written licence.
-> An owner's login also has the salon's appointments and
-> statistics, and five more home screen widgets with them (Today, To look at, 7 days, Team, Website). Those show real customers'
-> data, so we can't open them for a review. We can send pictures or a video if you need to see them.
+> The app opens in Greek: tap the menu (top right), then English. No login or account exists in this app: everything works without signing in.
+> The only code is optional: Visits, "Find them by email", sends one to the customer's own email, to show an appointment booked elsewhere. A booking
+> made in the app shows in Visits without it. Bookings are real: please use the name App Review and cancel from Visits, Manage appointment.
 
 ## Before submitting
 
-- Review login: make a team member for the reviewer at the lowest access level (own page only), with a password, hidden from the
-  site and from booking. The password button shows only at team level and after one sign-in with an email code, so: sign in once
-  with a code, set the password at team level, then lower the level. Sign in with it in the app once and check that no customer appears. Turn it off when the review is over.
 - Permission letter: `permission-letter.pdf` in the project folder, signed by the salon. It is the licence that Apple's 5.2.1 and Google's
   rule on showing a website ask for. Apple may still refuse: some developers with a client's letter were told that the client's own
   account must publish the app (developer.apple.com/forums/thread/114606). If that happens: answer once with the letter, then the salon
   opens its own company account and adds Filippos as Admin. An app that was never released can't be moved between accounts, and its id
   can't be used again after an upload, so it goes in as a new app with the id `gr.emilynailbar.salon` (`capacitor.config.json`, the Xcode
   project, and the widget and App Group ids in both `.entitlements` files and `WidgetStore.swift`; register those ids instead of the ones below) and a new build. Then take the two sentences about 6x7's account and licence out of the note.
-- The iPhone version in the App Store has no staff sign-in: without the owner's widgets it would only add a login the reviewer must
-  test. The site shows the link when the build has the admin widgets (`EMILY_FLAGS=ADMIN_WIDGETS`) and on Android.
-- Try every widget once on a real phone, the owner's ones with an admin signed in.
+- Neither store version has the staff sign-in or the admin widgets ("Widgets" in `../README.md`): a reviewer can't open them without seeing real clients.
+- Try the customer's widget once on a real phone.
 - Apple: register the App Group `group.gr.emilynailbar.app` and the second app id `gr.emilynailbar.app.widgets` (Xcode does both
   when signing automatically). A store build has only the customer's widget, see "Widgets" in `../README.md`.
 - Privacy answers don't change with the widgets: the customer's widget shows appointments the app already keeps on the phone.

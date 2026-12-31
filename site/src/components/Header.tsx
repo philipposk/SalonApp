@@ -18,7 +18,7 @@ const AdminSignOut = dynamic(() => import("./AdminSignOut").then((m) => m.AdminS
 export function Header({ name, phone, club, simple }: { name: string; phone?: string; club?: boolean; simple?: boolean }) {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
-  const [staff, setStaff] = useState(false); // app versions that have the team's part (not the iPhone version in the App Store)
+  const [staff, setStaff] = useState(false); // app versions that have the team's part (the store versions don't)
   const path = usePathname();
   const t = useT(); const lang=useLang();
   const links = [
