@@ -14,11 +14,15 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 public class SalonWidgetsPlugin extends Plugin {
     @PluginMethod
     public void info(PluginCall call) {
-        call.resolve(new JSObject().put("id", new WidgetStore(getContext()).text("id")).put("canAdd", canAdd()).put("admin", true));
+        call.resolve(new JSObject().put("id", new WidgetStore(getContext()).text("id")).put("canAdd", canAdd()).put("admin", BuildConfig.ADMIN_WIDGETS));
     }
 
     @PluginMethod
     public void connect(PluginCall call) {
+        if (!BuildConfig.ADMIN_WIDGETS) {
+            call.reject("Not in this version");
+            return;
+        }
         String id = call.getString("id", ""), key = call.getString("key", ""), url = call.getString("url", "");
         // The key only ever goes to the site this app shows.
         String site = getBridge().getServerUrl();

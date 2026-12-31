@@ -20,8 +20,9 @@ Five for admins (Today, To look at, 7 days, Team, Website) and one for clients (
   reads these numbers (`salon.site_widget_*` in the database). The client's widget needs no key.
 - Android: `WidgetDraw`, `SalonWidget`, `WidgetJob`, `SalonWidgetsPlugin`. iPhone (iOS 17 or newer): `ios/App/Widgets`,
   sharing data with the app through the App Group `group.gr.emilynailbar.app`.
-- Clients never see the admin widgets. On Android they join the phone's widget list when an admin connects. On iPhone a store
-  build leaves them and the "Staff sign-in" link out, because Apple's reviewer can't sign in; build with `EMILY_FLAGS=ADMIN_WIDGETS` (TestFlight) to have them.
+- The store versions leave the admin widgets and the "Staff sign-in" link out, because a reviewer can't sign in as an admin without seeing
+  real clients. To build them in: `EMILY_FLAGS=ADMIN_WIDGETS` on iPhone (TestFlight), `./gradlew bundleRelease -PadminWidgets` on Android.
+  There the widgets join the phone's list when an admin connects.
 - Pictures of every size land in `build/widgets`: `./gradlew testDebugUnitTest` for Android, `scripts/ios-widget-pictures.sh` on a
   Mac for iPhone. After changing the words, run `node scripts/make-widget-samples.cjs` first.
 
