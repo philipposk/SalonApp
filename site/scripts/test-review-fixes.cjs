@@ -71,3 +71,10 @@ test("a failed read reuses the last good answer", async () => {
 test("local development without a database keeps the demo team", async () => {
   assert.ok((await data([], false).getStaff()).length > 0);
 });
+
+test("a 0-minute add-on needs a service that takes time", () => {
+  const { onlyAddOns } = load("checks.ts");
+  assert.equal(onlyAddOns([]), false);
+  assert.equal(onlyAddOns([{ duration: 0 }]), true);
+  assert.equal(onlyAddOns([{ duration: 0 }, { duration: 30 }]), false);
+});

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { answer, bookHref, slotHref } from "@/lib/availability";
 import { loadAvailability } from "@/lib/availabilityServer";
 import { isoDay } from "@/lib/bookingWindow";
+import { onlyAddOns } from "@/lib/checks";
 import { fmtTime, TZ, type Slot } from "@/lib/slots";
 import { SITE_URL } from "@/lib/site";
 
@@ -24,6 +25,7 @@ export async function GET(req: Request) {
   const problem = q.unknown.length ? `Unknown service: ${q.unknown.join(", ")}` : q.badStaff ? "Unknown staff member" : q.badDate ? "date must be YYYY-MM-DD" : q.badTime ? "time must be HH:MM (24-hour)" : "";
   if (problem) return reply({ error: problem, usage, ...catalogue }, 400);
   if (!q.serviceIds.length) return reply({ salon, usage, ...catalogue });
+  if (onlyAddOns(services.filter((s) => q.serviceIds.includes(s.id)))) return reply({ error: "This is an add-on with no time of its own. Ask again together with a main service, for example service=gel-nails,french-ombre.", usage, ...catalogue }, 400);
   if (!days) return reply({ error: "Free times can't be read right now. Please call the salon.", salon }, 503);
 
   const url = (s: Slot) => ({ date: isoDay(s.start), time: fmtTime(s.start), book_url: SITE_URL + slotHref(s, q.serviceIds, q.staffId, "ai") });

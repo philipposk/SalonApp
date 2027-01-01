@@ -6,6 +6,9 @@ export type Flag = "two_mani" | "two_pedi" | "two_same" | "extra_no_colour" | "t
 
 const COLOUR = ["manicure", "gel-nails", "gel-reinforced", "builder", "extensions-fill", "acrylic-nails", "pedicure", "pedi-gel"];
 
+/** Only add-ons that take no time of their own (French at 0 minutes): there is nothing to book yet. */
+export const onlyAddOns = (chosen: Pick<Service, "duration">[]) => chosen.length > 0 && chosen.every((s) => !(s.duration > 0));
+
 export function pickFlags(chosen: Service[]): Flag[] {
   const ids = chosen.map((s) => s.id);
   const has = (id: string) => ids.includes(id);

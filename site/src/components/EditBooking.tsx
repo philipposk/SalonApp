@@ -22,7 +22,7 @@ export default function EditBooking({id,onClose,onSaved}:{id:string;onClose:()=>
  const minutes=serviceChange?chosen.reduce((n,x)=>n+Number(x.duration),0):data?.minutes;
  const price=serviceChange?chosen.reduce((n,x)=>n+Number(x.price),0):data?.price;
  const discountBlocked=!!data?.discount&&serviceChange;
- const valid=!!data?.editable&&!!draft&&!!draft.name.trim()&&!!draft.day&&!!draft.time&&!!draft.staff&&!!draft.services.length&&(!serviceChange||chosen.length===draft.services.length)&&!discountBlocked;
+ const valid=!!data?.editable&&!!draft&&!!draft.name.trim()&&!!draft.day&&!!draft.time&&!!draft.staff&&!!draft.services.length&&(!serviceChange||chosen.length===draft.services.length&&!!minutes)&&!discountBlocked;
  async function save(){
   if(!draft||!data||!valid||!review||pending.current)return;
   pending.current=true;B(true);E("");
@@ -49,8 +49,9 @@ export default function EditBooking({id,onClose,onSaved}:{id:string;onClose:()=>
  <section className="card p-3 space-y-2"><h3 className="font-medium">{l("Υπηρεσίες","Services")}</h3>
  <p className="text-sm">{l("Αρχικά: ","Originally: ")}{data.service_names}</p>
  {data.service_ids.filter(id=>!data.service_options.some(x=>x.id===id)).map(id=><label key={id} className="flex items-center gap-2"><input type="checkbox" checked={draft.services.includes(id)} onChange={e=>set({services:e.target.checked?[...draft.services,id]:draft.services.filter(x=>x!==id)})}/>{l("Παλαιά υπηρεσία","Retired service")}</label>)}
- <div className="grid gap-2 sm:grid-cols-2">{data.service_options.map(s=><label key={s.id} className="flex gap-2 items-start"><input type="checkbox" checked={draft.services.includes(s.id)} onChange={e=>set({services:e.target.checked?[...draft.services,s.id]:draft.services.filter(x=>x!==s.id)})}/><span>{s.name} · {s.duration}′ · €{s.price}</span></label>)}</div>
+ <div className="grid gap-2 sm:grid-cols-2">{data.service_options.map(s=><label key={s.id} className="flex gap-2 items-start"><input type="checkbox" checked={draft.services.includes(s.id)} onChange={e=>set({services:e.target.checked?[...draft.services,s.id]:draft.services.filter(x=>x!==s.id)})}/><span>{s.name}{s.duration?` · ${s.duration}′`:""} · €{s.price}</span></label>)}</div>
  <p className="font-semibold">{l("Σύνολο","Total")}: {minutes}′{price!=null&&" · €"+price}{!!data.discount&&" − €"+data.discount}</p>
+ {serviceChange&&chosen.length>0&&!minutes&&<p role="alert">{l("Χρειάζεται και μανικιούρ ή πεντικιούρ.","Add a manicure or pedicure too.")}</p>}
  {serviceChange&&<p>{l("Η αλλαγή υπηρεσιών χρησιμοποιεί τις τρέχουσες τιμές και διάρκειες.","Changing services uses current prices and durations.")}</p>}{discountBlocked&&<p role="alert">{l("Υπάρχει έκπτωση που απαιτεί έλεγχο.","Existing discount requires review.")}</p>}</section>
  <label className="flex items-start gap-2"><input type="checkbox" checked={draft.notify} onChange={e=>set({notify:e.target.checked})}/>{l("Αποστολή ενημέρωσης για την αλλαγή (αν οι ειδοποιήσεις email είναι ενεργές).","Send an update notification (if email notifications are enabled).")}</label>
  {review?<div className="rounded-xl border border-accent p-3 space-y-3"><p>{l("Να αποθηκευτούν οι αλλαγές στο ίδιο ραντεβού;","Save changes to this same appointment?")}</p><p>{draft.day} {draft.time} · {data.staff_options.find(x=>x.id===draft.staff)?.name??draft.staff} · {chosen.length?chosen.map(x=>x.name).join(" + "):data.service_names} · {minutes}′</p><div className="flex gap-2"><button className="btn-primary" type="button" disabled={!valid} onClick={()=>void save()}>{l("Ναι, αποθήκευση","Yes, save")}</button><button className="btn-ghost" onClick={()=>R(false)}>{l("Πίσω","Back")}</button></div></div>:<button className="btn-primary" disabled={!valid} onClick={()=>R(true)}>{l("Έλεγχος αλλαγών","Review changes")}</button>}</fieldset>:(!error&&<p>{l("Φόρτωση…","Loading…")}</p>)}
