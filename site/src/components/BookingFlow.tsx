@@ -24,7 +24,7 @@ import { clubCfg, dealFor, getDeals, type Deal } from "@/lib/club";
 import { eur } from "@/lib/money";
 import { useClubT, useMember } from "./Club";
 import { sb } from "@/lib/supabase";
-import { emailFix, fullNameOk, phoneOk, pickFlags } from "@/lib/checks";
+import { emailFix, fullNameOk, phoneOk, onlyAddOns, pickFlags } from "@/lib/checks";
 import { hairBookingNote, nailBookingNote } from "@/lib/tryOnBooking";
 import { fromIsoDay, isoDay, windowDays } from "@/lib/bookingWindow";
 import { detailsFromHash, validDay } from "@/lib/availability";
@@ -53,7 +53,7 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
   const rid = params.get("reschedule"); const rtoken = params.get("token") ?? "";
   const [moving, setMoving] = useState<BookingInfo | null>(null);
   const [moveLost, setMoveLost] = useState(false); const [moveTry, setMoveTry] = useState(0);
-  const [step, setStep] = useState<Step>(() => (rid ? 2 : picked.length ? (params.get("staff") || params.get("date") ? 2 : 1) : 0));
+  const [step, setStep] = useState<Step>(() => (rid ? 2 : picked.length && !onlyAddOns(services.filter((s) => picked.includes(s.id))) ? (params.get("staff") || params.get("date") ? 2 : 1) : 0));
   const dayRef = useRef<HTMLButtonElement>(null);
   const errRef = useRef<HTMLDivElement>(null);
   const dateHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -156,7 +156,8 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
   const person = staff.find((s) => s.id === staffId);
   const deal = club && slot && !moving ? dealFor(deals, !!me, slot.start, chosen) : null;
   // Short hints for picks that are usually a mistake. They never block; the salon sees the same flags on the booking.
-  const hints = pickFlags(chosen).map((f) => b.flags[f]).filter(Boolean);
+  const addOnsOnly = onlyAddOns(chosen);
+  const hints = addOnsOnly ? [b.needsMain] : pickFlags(chosen).map((f) => b.flags[f]).filter(Boolean);
   // Deal times (marked by the salon) get a small tag on the time button. Non-members see what they would save.
   const slotDeal = (s: Slot) => (club && !moving ? dealFor(deals, true, s.start, chosen) : null);
   const fixEmail = emailFix(form.email);
@@ -307,7 +308,7 @@ export function BookingFlow({ settings, services, staff }: { settings: SalonSett
   if (rid && !moving) return <div className="container-x py-16 text-muted">{t.manage.loading}</div>;
   const errText = result && !result.ok ? (t.errors as Record<string, string>)[result.error] ?? t.errors.generic : "";
 
-  const canNext = [picked.length > 0, true, !!slot, false][step];
+  const canNext = [picked.length > 0 && !addOnsOnly, true, !!slot, false][step];
 
   return (
     <div className="salon-book-marble container-x grid gap-4 pt-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-8 lg:pb-16">

@@ -145,8 +145,8 @@ export function DealsAdmin() {
   const load = useCallback(async () => { const { data } = await c.from("site_deals").select("*").order("sort"); setRows((data ?? []) as Deal[]); }, [c]);
   useEffect(() => { load(); }, [load]);
   async function patch(id: string, p: Partial<Deal>) { const { error } = await c.from("site_deals").update(p).eq("id", id); setErr(error ? a("Couldn't save. Please check the values.") : ""); load(); }
-  async function add() { await c.from("site_deals").insert({ title: "Νέα προσφορά", title_en: "New deal", percent: 10, active: false, sort: rows.length + 1 }); load(); }
-  async function remove(id: string) { if (confirm(a("Delete this deal?"))) { await c.from("site_deals").delete().eq("id", id); load(); } }
+  async function add() { const { error } = await c.from("site_deals").insert({ title: "Νέα προσφορά", title_en: "New deal", percent: 10, active: false, sort: rows.length + 1 }); setErr(error ? a("Couldn't save. Please try again.") : ""); load(); }
+  async function remove(id: string) { if (confirm(a("Delete this deal?"))) { const { error } = await c.from("site_deals").delete().eq("id", id); setErr(error ? a("Couldn't save. Please try again.") : ""); load(); } }
   return (
     <div className="grid gap-3">
       <p className="max-w-2xl text-sm text-muted">{a("The best matching deal is taken off automatically when a booking is made. One deal per visit. Leave days empty for every day, and times empty for all day.")}</p>

@@ -606,10 +606,21 @@ function ServicesAdmin() {
   const a = useA();
   const c = sb()!;
   const [rows, setRows] = useState<(Service & { active: boolean })[]>([]);
+  const [err, setErr] = useState<{ id: string; text: string } | null>(null);
   const load = useCallback(async () => { const { data } = await c.from("site_services").select("*").order("sort"); setRows((data as (Service & { active: boolean })[]) ?? []); }, [c]);
   useEffect(() => { load(); }, [load]);
-  async function patch(id: string, p: Record<string, unknown>) { await c.from("site_services").update(p).eq("id", id); load(); }
-  async function add() { const id = "svc-" + Math.random().toString(36).slice(2, 7); await c.from("site_services").insert({ id, name: a("New service"), category: "Μανικιούρ", description: "", duration: 60, price: 20, sort: rows.length + 1 }); load(); }
+  async function patch(id: string, p: Record<string, unknown>) {
+    const { data, error } = await c.from("site_services").update(p).eq("id", id).select("id");
+    setErr(error || !data?.length ? { id, text: a("Couldn't save. Please check the values.") } : null);
+    load();
+  }
+  // An empty or impossible number is never saved as 0: the old one comes back, with a message. A typed 0 is fine.
+  function num(el: HTMLInputElement, s: Service, key: "price" | "duration", max: number) {
+    const v = el.value.trim(), n = Number(v), old = Number(s[key]);
+    if (!v || !(n >= 0 && n <= max) || (key === "duration" && !Number.isInteger(n))) { el.value = String(old); setErr({ id: s.id, text: a("Couldn't save. Please check the values.") }); return; }
+    if (n !== old) void patch(s.id, { [key]: n }); else setErr(null);
+  }
+  async function add() { const id = "svc-" + Math.random().toString(36).slice(2, 7); const { error } = await c.from("site_services").insert({ id, name: a("New service"), category: "Μανικιούρ", description: "", duration: 60, price: 20, sort: rows.length + 1 }); setErr(error ? { id: "", text: a("Couldn't save. Please try again.") } : null); load(); }
   return (
     <div className="grid gap-3">
       {rows.map((s) => (
@@ -622,15 +633,17 @@ function ServicesAdmin() {
           <select className="input col-span-2 !py-2 text-sm sm:col-span-1" defaultValue={s.category} onChange={(e) => patch(s.id, { category: e.target.value })}>
             {Array.from(new Set(["Μανικιούρ", "Πεντικιούρ", "Μανικιούρ & πεντικιούρ", "Extra", ...rows.map((r) => r.category)])).map((x) => <option key={x}>{x}</option>)}
           </select>
-          <label className="text-xs text-muted">{a("€")}<input type="number" className="input !py-2" defaultValue={s.price} onBlur={(e) => patch(s.id, { price: Number(e.target.value) })} /></label>
-          <label className="text-xs text-muted">{a("min")}<input type="number" step={5} className="input !py-2" defaultValue={s.duration} onBlur={(e) => patch(s.id, { duration: Number(e.target.value) })} /></label>
+          <label className="text-xs text-muted">{a("€")}<input type="number" min={0} className="input !py-2" defaultValue={s.price} onBlur={(e) => num(e.target, s, "price", 10000)} /></label>
+          <label className="text-xs text-muted">{a("min")}<input type="number" min={0} max={600} step={5} className="input !py-2" defaultValue={s.duration} onBlur={(e) => num(e.target, s, "duration", 600)} /></label>
           <div className="col-span-2 flex gap-4 py-2 text-sm sm:col-span-1 lg:gap-3 lg:py-0">
             <label className="flex items-center gap-1"><input type="checkbox" checked={!!s.popular} onChange={(e) => patch(s.id, { popular: e.target.checked })} />{a("Popular")}</label>
             <label className="flex items-center gap-1"><input type="checkbox" checked={s.active} onChange={(e) => patch(s.id, { active: e.target.checked })} />{a("Shown")}</label>
           </div>
           </div>
+          {err?.id === s.id && <p role="alert" className="text-sm text-accent lg:col-span-full">{err.text}</p>}
         </div>
       ))}
+      {err?.id === "" && <p role="alert" className="text-sm text-accent">{err.text}</p>}
       <button onClick={add} className="btn-ghost justify-self-start">{a("+ Add service")}</button>
     </div>
   );
@@ -643,6 +656,7 @@ function OrdersAdmin() {
   const lang = useLang();
   const c = sb()!;
   const [rows, setRows] = useState<OrderRow[] | null>(null);
+  const [err, setErr] = useState("");
   const load = useCallback(async () => { const [open, recent] = await Promise.all([
       c.from("site_orders").select("*").in("status", ["new", "ready"]).order("created_at", { ascending: false }),
       c.from("site_orders").select("*").order("created_at", { ascending: false }).limit(100),
@@ -650,12 +664,13 @@ function OrdersAdmin() {
     const all = [...((open.data as OrderRow[]) ?? []), ...((recent.data as OrderRow[]) ?? [])];
     setRows(all.filter((r, i) => all.findIndex((x) => x.id === r.id) === i).sort((a, b) => b.created_at.localeCompare(a.created_at))); }, [c]);
   useEffect(() => { load(); }, [load]);
-  async function setStatus(id: string, status: string) { await c.from("site_orders").update({ status }).eq("id", id); load(); }
+  async function setStatus(id: string, status: string) { const { data, error } = await c.from("site_orders").update({ status }).eq("id", id).select("id"); setErr(error || !data?.length ? a("Couldn't save. Please try again.") : ""); load(); }
   if (!rows) return <Loading />;
   if (!rows.length) return <p className="text-muted">{a("No shop reservations yet. They appear here when someone reserves products on the website.")}</p>;
   const label: Record<string, string> = { new: "New", ready: "Ready for pickup", collected: "Collected", cancelled: "Cancelled" };
   return (
     <div className="grid max-w-3xl gap-3">
+      {err && <p role="alert" className="text-sm text-accent">{err}</p>}
       {rows.map((o) => (
         <div key={o.id} className="card grid gap-3 p-4">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -686,10 +701,11 @@ function ProductsAdmin({ uid }: { uid: string }) {
   const [msg, setMsg] = useState("");
   const load = useCallback(async () => { const { data } = await c.from("site_products").select("*").order("sort"); setRows((data as Product[]) ?? []); }, [c]);
   useEffect(() => { load(); }, [load]);
-  async function patch(id: string, p: Partial<Product>) { const { error } = await c.from("site_products").update(p).eq("id", id); if (error) setMsg(a("Couldn't save. Please try again.")); load(); }
+  async function patch(id: string, p: Partial<Product>) { const { error } = await c.from("site_products").update(p).eq("id", id); setMsg(error ? a("Couldn't save. Please try again.") : ""); load(); return !error; }
   async function add() {
     const id = "p-" + Math.random().toString(36).slice(2, 8);
-    await c.from("site_products").insert({ id, name: a("New product"), brand: "", category: rows[0]?.category ?? "Νύχια", price: 10, sort: rows.length + 1, active: false });
+    const { error } = await c.from("site_products").insert({ id, name: a("New product"), brand: "", category: rows[0]?.category ?? "Νύχια", price: 10, sort: rows.length + 1, active: false });
+    setMsg(error ? a("Couldn't save. Please try again.") : "");
     load();
   }
   async function photo(id: string, files: FileList | null) {
@@ -700,7 +716,6 @@ function ProductsAdmin({ uid }: { uid: string }) {
     const { error } = await c.storage.from("salon-media").upload(path, blob, { contentType: "image/jpeg", cacheControl: "31536000" });
     if (error) { setMsg(a("The photo didn't upload. Please try again.")); return; }
     await patch(id, { image: c.storage.from("salon-media").getPublicUrl(path).data.publicUrl });
-    setMsg("");
   }
   const cats = Array.from(new Set(["Νύχια", "Μαλλιά", "Δώρο", ...rows.map((r) => r.category)]));
   return (
@@ -723,7 +738,7 @@ function ProductsAdmin({ uid }: { uid: string }) {
           <select className="input !py-2 text-sm" defaultValue={p.category} onChange={(e) => patch(p.id, { category: e.target.value })}>
             {cats.map((x) => <option key={x}>{x}</option>)}
           </select>
-          <label className="text-xs text-muted">{a("€")}<input type="number" step="0.1" className="input !py-2" defaultValue={p.price} onBlur={(e) => { const v = e.target.value.trim(); const n = Number(v); if (!v || !(n > 0)) { e.target.value = String(p.price); return; } if (n !== Number(p.price)) patch(p.id, { price: n }); }} /></label>
+          <label className="text-xs text-muted">{a("€")}<input type="number" step="0.1" className="input !py-2" defaultValue={p.price} onBlur={(e) => { const v = e.target.value.trim(); const n = Number(v); if (!v || !(n > 0)) { e.target.value = String(p.price); setMsg(a("Couldn't save. Please check the values.")); return; } if (n !== Number(p.price)) patch(p.id, { price: n }); }} /></label>
           <div className="col-span-2 flex gap-4 py-2 text-sm sm:col-span-1 lg:flex-col lg:gap-1 lg:py-0">
             <label className="flex items-center gap-1"><input type="checkbox" checked={p.in_stock} onChange={(e) => patch(p.id, { in_stock: e.target.checked })} />{a("In stock")}</label>
             <label className="flex items-center gap-1"><input type="checkbox" checked={p.active !== false} onChange={(e) => patch(p.id, { active: e.target.checked })} />{a("Shown")}</label>

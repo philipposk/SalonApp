@@ -942,7 +942,7 @@ function NewBooking({ draft, day, today, isToday, now, services, staff, settings
                   return (
                     <button key={s.id} aria-pressed={on} onClick={() => setPicked(on ? picked.filter((x) => x !== s.id) : [...picked, s.id])} className={`${pill(on)} py-2`}>
                       <span className="block text-[17px] font-medium leading-snug">{s.name}</span>
-                      <span className={`block text-sm ${on ? "opacity-80" : "text-muted"}`}>{a("{0} min", s.duration)} · {eur(s.price)}</span>
+                      <span className={`block text-sm ${on ? "opacity-80" : "text-muted"}`}>{s.duration > 0 ? `${a("{0} min", s.duration)} · ` : ""}{eur(s.price)}</span>
                     </button>
                   );
                 })}
@@ -961,6 +961,7 @@ function NewBooking({ draft, day, today, isToday, now, services, staff, settings
           <div className={h2}><span className={num}>3</span> {a("What time?")} <span className="normal-case tracking-normal">{fmtDay(noon(day), loc)}{duration ? a(", takes {0} min", duration) : ""}</span></div>
           <div className="mb-6">
             {!picked.length ? <p className="text-lg text-muted">{min != null ? a("Pick a service first, then {0} is chosen for you if it fits.", clock(min)) : a("Pick a service first.")}</p>
+              : !duration ? <p className="text-lg text-muted">{a("Add a manicure or pedicure too.")}</p>
               : past ? <p className="text-lg text-muted">{a("This day has passed. Pick today or a later day at the top.")}</p>
               : !slots.length && !extra.length ? <p className="text-lg text-muted">{who !== "any" ? a("No free time left on this day with this person. Try “Anyone free” or another day.") : a("No free time left on this day. Try another day.")}</p>
               : <>

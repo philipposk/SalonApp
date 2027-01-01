@@ -2,6 +2,7 @@ import Link from "next/link";
 import { answer, slotHref, timeRanges } from "@/lib/availability";
 import { loadAvailability } from "@/lib/availabilityServer";
 import { fromIsoDay } from "@/lib/bookingWindow";
+import { onlyAddOns } from "@/lib/checks";
 import { getSettings } from "@/lib/data";
 import { locale } from "@/lib/i18n";
 import { availabilityDicts } from "@/lib/i18n-availability";
@@ -62,7 +63,8 @@ export default async function AvailabilityPage(props: { searchParams: Promise<Pa
           <p className="mt-4 text-lg">{t.chosen(chosen.map(name).join(" + "), chosen.reduce((a, s) => a + s.price, 0))}</p>
           {person && <p className="mt-1 text-muted">{t.withWho(person.name)}</p>}
 
-          {!days ? <div className="card mt-8 p-6"><p>{t.error}</p>{tel}</div> : (
+          {onlyAddOns(chosen) ? <div className="card mt-8 p-6"><p>{t.needsMain}</p><Link prefetch={false} href={`/book?service=${mine}`} className="btn-primary mt-4 inline-flex">{t.bookPage}</Link></div>
+            : !days ? <div className="card mt-8 p-6"><p>{t.error}</p>{tel}</div> : (
             <>
               {asked && (
                 <div className="card mt-8 p-6">

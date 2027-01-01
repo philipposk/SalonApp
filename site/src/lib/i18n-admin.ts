@@ -451,6 +451,7 @@ const el: Record<string, string> = {
   "What time?": "Τι ώρα;",
   ", takes {0} min": ", διαρκεί {0} λεπτά",
   "Pick a service first, then {0} is chosen for you if it fits.": "Διαλέξτε πρώτα υπηρεσία και μετά θα επιλεγεί η ώρα {0}, αν χωράει.",
+  "Add a manicure or pedicure too.": "Χρειάζεται και μανικιούρ ή πεντικιούρ.",
   "Pick a service first.": "Διαλέξτε πρώτα υπηρεσία.",
   "This day has passed. Pick today or a later day at the top.": "Η μέρα αυτή έχει περάσει. Διαλέξτε σήμερα ή μεταγενέστερη μέρα από πάνω.",
   "No free time left on this day with this person. Try “Anyone free” or another day.": "Δεν έμεινε ελεύθερη ώρα αυτή τη μέρα με αυτό το μέλος. Δοκιμάστε «Όποια είναι ελεύθερη» ή άλλη μέρα.",
